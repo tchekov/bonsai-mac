@@ -622,7 +622,7 @@ b0be0b0 18:00 eval: final working tree
     ∴ Note: `json_value_equals` is defined later in the file (at line 2378). In C89, functions must be declared before …
     │ Let me check if there's a forward declaration section in parson.c (since `json_value_equals` is defined later in
     │ the file):
-    $ bash  grep -n "json_value_equals\|json_array_get_count\|/* JSON Array API */\|/* JSON Object API */" ~…  ✓
+    $ bash  grep -n "json_value_equals\|json_array_get_count\|/* JSON Array API */\|/* JSON Object API */" ~/…  ✓
     ∴ There's no forward declaration section. `json_value_equals` is defined at line 2378, and I'm planning to place `j…
     ∴ 1. Place `json_array_find` after the definition of `json_value_equals` (line 2378 onward), or
     ∴ 2. Add a forward declaration.
