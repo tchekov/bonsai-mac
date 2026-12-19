@@ -6,7 +6,7 @@
   GB; `bonsai model muse`, `-m muse`): Meta's dense 30B as Unsloth's
   UD-IQ2_XXS, on Homebrew's llama.cpp, with `muse-lite`, `muse-fast`,
   `muse-long` and `muse-max` (estimates). New suite `16g-muse`: benchmarks of
-  the four, then the easy problem.
+  the four and two more settings, then the medium problem.
 
 ## 0.7.0 (2026-12-19)
 
