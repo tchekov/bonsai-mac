@@ -1,0 +1,56 @@
+ac88e09 15:28 bonsai: #02 T1 report 01: stations per district, most stations first the
+
+ reports/01_stations_by_district.sql | 6 ++++++
+ 1 file changed, 6 insertions(+)
+ecded84 15:31 bonsai: #03 T2 report 02: open rentals (ended_at IS NULL), oldest starte
+
+ reports/02_open_rentals.sql | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+f307d0c 15:36 bonsai: #04 T3 report 03: finished rentals and revenue per month of ende
+
+ reports/03_revenue_by_month.sql | 29 +++++++++++++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+e9b5d27 15:43 bonsai: #05 T4 report 04: five members with highest revenue, rentals = f
+
+ reports/04_top_members.sql | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+df27c00 15:48 bonsai: #06 T5 report 05: per bike kind (all kinds present in bikes), fi
+
+ reports/05_duration_by_kind.sql | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+3503df6 15:52 bonsai: #07 T6 report 06: every station: departures (all rentals started
+
+ reports/06_station_balance.sql | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+6cc57bd 15:55 bonsai: #08 T7 report 07: members who never rented, by joined_on then me
+
+ reports/07_members_without_rentals.sql | 7 +++++++
+ 1 file changed, 7 insertions(+)
+7b618c4 15:58 bonsai: #09 T8 report 08: per weekday (strftime %w int), hour of day (0-
+
+ reports/08_busiest_hours.sql | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+5ffb7f6 16:03 bonsai: #10 T9 report 09: per day finished rentals ended: revenue and ru
+
+ reports/09_daily_revenue.sql | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+211977c 16:08 bonsai: #11 T10 report 10: pairs of different stations with >=3 finished
+
+ reports/10_frequent_routes.sql | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+1ad141f 16:12 bonsai: #12 T11 report 11 part 1: bike_usage with bike_id, kind, rentals
+
+ reports/11_bike_usage.sql | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+87e7ba4 16:16 bonsai: #13 T12 report 11 part 2: add repairs count and open_repair ('ye
+
+ reports/11_bike_usage.sql | 11 ++++++++---
+ 1 file changed, 8 insertions(+), 3 deletions(-)
+d39c3f6 16:21 bonsai: #14 T13 report 12: retention by joined month cohort; active = st
+
+ reports/12_retention.sql | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+f65ed84 16:26 bonsai: #15 T14 migration 002: add first_name/last_name to members fille
+
+ migrations/002_member_names.sql | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)

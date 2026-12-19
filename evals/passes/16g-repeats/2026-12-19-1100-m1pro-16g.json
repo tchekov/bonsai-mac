@@ -1,0 +1,9 @@
+{
+  "id": "2026-12-19-1100-m1pro-16g",
+  "suite": "16g-repeats",
+  "started": "2026-12-19T11:00:13",
+  "finished": "2026-12-19T16:34:38",
+  "status": "stopped",
+  "harness": "pi",
+  "entries": 7
+}

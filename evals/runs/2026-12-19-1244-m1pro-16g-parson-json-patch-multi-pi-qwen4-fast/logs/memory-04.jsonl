@@ -1,0 +1,11 @@
+{"s": 0, "step": 0, "context": 0, "wired_gb": 11.65, "available_gb": 0.92, "swap_gb": 0.17, "compressed_gb": 4.85, "server_gb": 1.89, "pressure": "warn", "power_w": 31.7, "power_from": "adapter"}
+{"s": 61, "step": 1, "context": 4066, "wired_gb": 11.67, "available_gb": 0.96, "swap_gb": 0.17, "compressed_gb": 4.79, "server_gb": 1.73, "pressure": "warn", "power_w": 12.3, "power_from": "adapter"}
+{"s": 121, "step": 1, "context": 4066, "wired_gb": 11.66, "available_gb": 0.92, "swap_gb": 0.17, "compressed_gb": 4.86, "server_gb": 1.83, "pressure": "warn", "power_w": 18.8, "power_from": "adapter"}
+{"s": 182, "step": 4, "context": 11256, "wired_gb": 11.66, "available_gb": 0.89, "swap_gb": 0.17, "compressed_gb": 4.91, "server_gb": 1.89, "pressure": "warn", "power_w": 21.9, "power_from": "adapter"}
+{"s": 242, "step": 6, "context": 13763, "wired_gb": 11.66, "available_gb": 0.88, "swap_gb": 0.17, "compressed_gb": 4.98, "server_gb": 1.89, "pressure": "warn", "power_w": 21.1, "power_from": "adapter"}
+{"s": 303, "step": 6, "context": 13763, "wired_gb": 11.66, "available_gb": 0.89, "swap_gb": 0.17, "compressed_gb": 4.92, "server_gb": 1.89, "pressure": "warn", "power_w": 26.3, "power_from": "adapter"}
+{"s": 363, "step": 7, "context": 17124, "wired_gb": 11.66, "available_gb": 0.89, "swap_gb": 0.17, "compressed_gb": 4.92, "server_gb": 1.89, "pressure": "warn", "power_w": 31.1, "power_from": "adapter"}
+{"s": 424, "step": 7, "context": 17124, "wired_gb": 11.66, "available_gb": 0.88, "swap_gb": 0.17, "compressed_gb": 4.95, "server_gb": 1.89, "pressure": "warn", "power_w": 26.9, "power_from": "adapter"}
+{"s": 484, "step": 8, "context": 20024, "wired_gb": 11.67, "available_gb": 0.89, "swap_gb": 0.17, "compressed_gb": 4.84, "server_gb": 1.89, "pressure": "warn", "power_w": 30.7, "power_from": "adapter"}
+{"s": 544, "step": 10, "context": 21710, "wired_gb": 11.65, "available_gb": 0.92, "swap_gb": 0.17, "compressed_gb": 4.68, "server_gb": 1.89, "pressure": "warn", "power_w": 31.3, "power_from": "adapter"}
+{"s": 605, "step": 10, "context": 21710, "wired_gb": 11.65, "available_gb": 0.92, "swap_gb": 0.17, "compressed_gb": 4.74, "server_gb": 1.89, "pressure": "warn", "power_w": 30.8, "power_from": "adapter"}
