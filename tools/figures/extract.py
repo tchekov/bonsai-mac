@@ -10,7 +10,8 @@ level, each row keyed by the run id (`run`):
   runs.csv           one row per run: setup, status, score on the hidden checks, metrics
   decode.csv         generation speed by context depth (run.json's decode_by_context)
   sessions.csv       one row per session (logs/iterations.jsonl)
-  steps.csv          one row per model step (logs/iter-NN.jsonl): context, tokens, tools
+  steps.csv          one row per model step (logs/iter-NN.jsonl): context, tokens, tools,
+                     and `commands`, the program each bash call ran (see program())
   memory.csv         the 60 s memory samples (logs/memory-NN.jsonl)
   benches.csv        one row per benchmark size (evals/benches)
   checks.csv         each result line of a hidden check (checks/*.txt): every FAIL, and
@@ -63,7 +64,7 @@ SESSION_FIELDS = [
 ]
 STEP_FIELDS = [
     "run", "session", "step", "t", "context", "input", "output", "cache_read", "tok_per_s",
-    "reasoning_chars", "text_chars", "tools", "tool_errors", "finish",
+    "reasoning_chars", "text_chars", "tools", "tool_errors", "commands", "finish",
 ]
 MEMORY_FIELDS = [
     "run", "session", "s", "step", "context", "wired_gb", "available_gb", "swap_gb",
@@ -184,7 +185,29 @@ def session_rows(run_id: str, logs: Path):
 
 
 def _fresh() -> dict:
-    return {"reasoning_chars": 0, "text_chars": 0, "tools": "", "tool_errors": 0}
+    return {"reasoning_chars": 0, "text_chars": 0, "tools": "", "tool_errors": 0, "commands": ""}
+
+
+SEGMENT = re.compile(r"&&|\|\||[|;\n]")
+PREFIX = {"cd", "export", "set", "source", "true", "echo", "printf", "sleep", ":", "time", "timeout", "env",
+          "(cd", "{", "if", "for", "while", "!"}
+
+
+def program(command: str) -> str:
+    """The program a bash call is about: the first one in its pipeline or list that isn't
+    cd, echo or the like (`cd src && make test` -> make; `python3 -m pytest` -> pytest)."""
+    first = ""
+    for seg in SEGMENT.split(command or ""):
+        words = [w for w in seg.split() if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", w)]
+        if not words:
+            continue
+        name = words[0].rsplit("/", 1)[-1]
+        if name.startswith("python") and len(words) > 2 and words[1] == "-m":
+            name = words[2]
+        first = first or name
+        if name not in PREFIX:
+            return name
+    return first or "?"
 
 
 def step_rows(run_id: str, logs: Path):
@@ -234,6 +257,9 @@ def step_rows(run_id: str, logs: Path):
                 into = step if step is not None else pending
                 into["tools"] = ";".join(filter(None, [into["tools"], part.get("tool") or "?"]))
                 into["tool_errors"] += int(failed)
+                if part.get("tool") == "bash":
+                    cmd = program(str((state.get("input") or {}).get("command") or ""))
+                    into["commands"] = ";".join(filter(None, [into["commands"], cmd.replace(";", "")]))
         if step is not None:
             yield step
             step = None

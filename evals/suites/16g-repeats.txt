@@ -8,7 +8,20 @@
 # Progress:           bonsai eval list 16g-repeats
 #
 # The lines name their model (-m), so one pass runs both models. About
-# 11.5 h in all if run to the end (showdown times; the limits allow more).
+# 11.5 h for 1-6 (showdown times; the limits allow more), and 7-9 about 8 h more.
+#
+# 0. First, on the freshly booted Mac (~15 min): Qwen4's decode speed at a 4K
+#    prompt with the experts of 6, 8, 10 and 18 layers on the CPU. One or two
+#    benchmarks each so far, and speed followed how much the model read back
+#    from the SSD (0.6-2.2 GB) more than the layer count; a second sample each
+#    says how much of the order is real. A pass skips the entries it has done,
+#    so these run first when the pass carries on.
+profile experts6 {"model": "qwen4", "context": 16384, "kv": "f16", "cpu_moe": 6, "min_p": 0.01, "wired_gb": 13.0, "experimental": true, "use": "experts of 6 layers on the CPU, for a benchmark"}
+profile experts8 {"model": "qwen4", "context": 49152, "kv": "f16", "cpu_moe": 8, "min_p": 0.01, "wired_gb": 12.7, "experimental": true, "use": "experts of 8 layers on the CPU, for a benchmark"}
+bench -p experts6 --sizes 4000
+bench -p experts8 --sizes 4000
+bench -m qwen4 -p fast --sizes 4000
+bench -m qwen4 -p lite --sizes 4000
 
 # 1. Qwen4 on orderdesk-refactor (~2.7 h): the one problem where Qwen4 wrote
 #    more tokens than Bonsai (98K vs 83K) and took 18 sessions to Bonsai's 9;
@@ -40,3 +53,26 @@ ledger-import-vague -m bonsai -p fast --harness pi --max-minutes 240
 #    at 14/25 while Bonsai's passed; the only single-session cell where Qwen4
 #    lost.
 sales-report --mode single -m qwen4 -p fast --harness pi --no-compact --max-minutes 240
+
+# 7. Does the reference job's one failed hidden test stick (~2.3 h)? Both
+#    models passed 43/44 on parson-json-pointer in the final round, and each failed
+#    the same test it had failed before: Qwen4 "huge index does not overflow"
+#    (also 15 Dec), Bonsai "no leaks or double frees" (also 8 Dec, on Q2_0).
+parson-json-pointer -m bonsai -p fast --harness pi --max-minutes 480
+parson-json-pointer -m qwen4 -p fast --harness pi --max-minutes 480
+
+# 8. Where is one session no longer enough (~4-6 h)? The larger problems in one
+#    session, ending at a full context instead of compacting, like
+#    16g-single-session: how many hidden tests a session passes before it runs
+#    out of room. Most telling first: the medium problem, then the two hard ones.
+parson-json-pointer --mode single -m qwen4 -p fast --harness pi --no-compact --max-minutes 240
+parson-json-pointer --mode single -m bonsai -p fast --harness pi --no-compact --max-minutes 240
+orderdesk-refactor --mode single -m qwen4 -p fast --harness pi --no-compact --max-minutes 240
+orderdesk-refactor --mode single -m bonsai -p fast --harness pi --no-compact --max-minutes 240
+parson-json-patch --mode single -m qwen4 -p fast --harness pi --no-compact --max-minutes 240
+parson-json-patch --mode single -m bonsai -p fast --harness pi --no-compact --max-minutes 240
+
+# 9. The vague prompt in one session (~1 h): does the task loop's planning make
+#    the careful extras (bad input, tests, docs) more likely?
+ledger-import-vague --mode single -m qwen4 -p fast --harness pi --no-compact --max-minutes 240
+ledger-import-vague --mode single -m bonsai -p fast --harness pi --no-compact --max-minutes 240
