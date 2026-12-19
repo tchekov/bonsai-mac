@@ -124,6 +124,7 @@ class SetupTests(IsolatedTest):
         m = cfg.MODELS["qwen4"]
         with mock.patch.object(install, "download", return_value=True) as dl, \
                 mock.patch.object(install, "brew_install", return_value=False), \
+                mock.patch.object(install, "install_prismml", return_value=None), \
                 mock.patch.object(install, "choose_harness", return_value=0):
             self.capture(install.setup, assume_yes=True, download=("qwen4",))
         calls = [c.args for c in dl.call_args_list]
@@ -146,8 +147,11 @@ class SetupTests(IsolatedTest):
             self.assertIs(install.verify_model(f), False)             # Bonsai's pin: another size
 
     def test_setup_mentions_the_moe_without_downloading_it(self):
+        # PrismML's runtime is downloaded on Apple Silicon only (test_prismml covers it); a
+        # Mac CI runner would otherwise count its download here
         with mock.patch.object(install, "download", return_value=False) as dl, \
                 mock.patch.object(install, "brew_install", return_value=False), \
+                mock.patch.object(install, "install_prismml", return_value=None), \
                 mock.patch.object(install, "choose_harness", return_value=0):
             rc, out = self.capture(install.setup, skip_model=True)
         dl.assert_not_called()
