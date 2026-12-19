@@ -150,6 +150,20 @@ MODELS: dict[str, Model] = {m.key: m for m in (
           # Unsloth recommends 2 tokens a draft and no probability cut.
           mtp=True, mtp_runtime="upstream", mtp_min_build=13005, mtp_draft=2, mtp_p_min=0.0,
           server_args=QWEN4_SERVER_ARGS),
+    # Muse Glimmer 1.5 30B (Meta, 18 December 2026, Apache 2.0): dense, 28B for text plus a
+    # vision encoder (--no-mmproj leaves it out). 52 layers, of which 13 keep the whole context
+    # and 39 a 2K window, with 2 KV heads of 128: 13 KiB a token at f16, a fifth of Bonsai's.
+    # Meta puts it far ahead of Qwen4-35B-A3B (DeepSWE 74.1 against 63.0, Terminal-Bench 34.9
+    # against 21.2) at full precision; this is Unsloth's smallest file, a 2-bit compression
+    # after training, so every token reads ~10 GB (16g-muse measures what that costs). Upstream
+    # llama.cpp runs it ("muse-glimmer" since August). Its template knows low, medium, high and
+    # xhigh; high as for Qwen4.
+    Model("muse", "Muse-Glimmer-1.5-30B-UD-IQ2_XXS.gguf",
+          "e47bd96abd79f277b86a73869b8cdcd29236b8a3a292940aff608cf5ea921339", 10_740_580_128,
+          "Muse UD-IQ2_XXS", repo="unsloth/Muse-Glimmer-1.5-30B-GGUF",
+          revision="2f2d818a542e31d00203291df69713c8fbbf11bf",
+          name="Muse Glimmer 1.5 30B", short="Muse Glimmer 30B", template="", kv_kib=13,
+          family="muse", effort="high"),
 )}
 # The file a profile loads unless it names another: PTQ1_0, the smallest packing. It decodes
 # 7% slower than PQ2_0 but wires 1.2 GB less, which buys a larger window in every profile
@@ -174,6 +188,8 @@ FAMILIES: dict[str, Family] = {f.key: f for f in (
            "PTQ1_0 on PrismML's llama.cpp: the default"),
     Family("qwen4", "Qwen4 35B-A3B", "qwen4-", "qwen4",
            "a 2-bit MoE, llama.cpp b12969+: about twice as fast; experimental"),
+    Family("muse", "Muse Glimmer 1.5 30B", "muse-", "muse",
+           "a dense 30B at 2 bits: strongest on paper, slowest; a trial (16g-muse)"),
 )}
 DEFAULT_FAMILY = "bonsai"
 
@@ -444,6 +460,24 @@ PROFILES: dict[str, Profile] = {
         Profile("qwen4-max", 196608, "q4_0", 8192, 2048, 11.2, "12.3 → 11.0 tok/s",
                 "192K; experts of 18 layers on the CPU", experimental=True, model="qwen4", cpu_moe=18,
                 min_p=0.01),
+        # Muse Glimmer 1.5 30B (MODELS["muse"]), estimates until 16g-muse measures them. Dense, so
+        # the weights (~10 GB on the GPU) are most of the memory and every profile wires about
+        # the same: its cache is small (48K at f16 0.6 GiB, 128K at q4_0 0.5 GiB). Estimate: weights
+        # + cache + 2.5 GB, what `fast` wires beyond its weights and cache; a GPU batch of 256 for
+        # the smaller compute buffers. lite saves only the cache. Sampling: Meta's (top_k 64),
+        # with min_p 0.01 as for Qwen4's 2-bit file. max is experimental, like the others' max.
+        Profile("muse-lite", 49152, "q4_0", 8192, 2048, 12.8, "–",
+                "48K on a q4_0 cache; barely lighter than fast", ubatch=256,
+                model="muse", top_k=64, min_p=0.01),
+        Profile("muse-fast", 49152, "f16", 8192, 2048, 13.3, "–",
+                "the task default: 48K at f16", ubatch=256, model="muse",
+                top_k=64, min_p=0.01),
+        Profile("muse-long", 131072, "q4_0", 8192, 2048, 13.1, "–",
+                "128K on a q4_0 cache, Kilo's task default", ubatch=256,
+                model="muse", top_k=64, min_p=0.01),
+        Profile("muse-max", 262144, "q4_0", 8192, 2048, 13.6, "–",
+                "256K on a q4_0 cache", experimental=True, ubatch=256, model="muse",
+                top_k=64, min_p=0.01),
     )
 }
 

@@ -34,6 +34,16 @@ class ModelTableTests(IsolatedTest):
                 self.assertTrue(m.url_of(name).endswith("/" + name))
             self.assertGreater(m.size, m.min_bytes)
 
+    def test_muse_is_unsloths_smallest_file_on_upstream(self):
+        m = cfg.MODELS["muse"]
+        self.assertEqual((m.runtime, m.family, m.moe_layers, m.kv_kib), ("upstream", "muse", 0, 13))
+        self.assertEqual((m.size, m.sha256[:12]), (10_740_580_128, "e47bd96abd79"))
+        self.assertTrue(m.url.endswith("/resolve/2f2d818a542e31d00203291df69713c8fbbf11bf/"
+                                       "Muse-Glimmer-1.5-30B-UD-IQ2_XXS.gguf"))
+        fast = cfg.PROFILES["muse-fast"]
+        self.assertEqual((fast.model, fast.top_k, fast.min_p, fast.server_runtime), ("muse", 64, 0.01, "upstream"))
+        self.assertEqual(fast.problem(), "")
+
     def test_every_profile_names_a_model_and_fits_its_layers(self):
         for p in cfg.PROFILES.values():
             self.assertIn(p.model, cfg.MODELS, p.name)

@@ -694,6 +694,27 @@ allowed on 15 December (#34647, two lines). Patching llama.cpp for a candidate
 was too much, so bonsai dropped it; worth another look once a llama.cpp release
 loads it on Metal and the file is fixed.
 
+## Muse Glimmer 1.5 30B (trial)
+
+Muse Glimmer 1.5 30B (Meta, 18 December 2026, Apache 2.0) is dense: 28B
+parameters for text plus a vision encoder bonsai leaves out. Of its 52 layers,
+13 keep the whole context and 39 a 2K window, with 2 KV heads of 128, so its
+cache is 13 KiB a token at f16 (Bonsai: 64): 48K is 0.6 GiB. Meta's numbers at
+full precision and the highest effort put it far ahead of Qwen4-35B-A3B (DeepSWE
+74.1 against 63.0, Terminal-Bench 34.9 against 21.2; Qwen3.8-27B, Bonsai's base,
+49.1 and 5.6). bonsai pins [Unsloth's UD-IQ2_XXS](https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF),
+the smallest file (10.7 GB), which Homebrew's llama.cpp runs.
+
+Two things count against it here. Every token reads the whole file, where
+Qwen4 reads 3B of its 35B: Bonsai's Q2_0 (7.7 GB) decoded 9.3 tok/s on
+upstream llama.cpp, so ~6-7 tok/s is the guess. And the weights are most of
+what a 16 GB Mac can wire: weights + cache + 2.5 GB (what `fast` wires beyond
+its own) gives 12.8-13.6 GB for its four profiles, near the 13.8 GB where a run
+stalled. Its 2 bits also come from compression after training, as Ornith's did,
+not from training as Bonsai's; Unsloth publishes no accuracy numbers for this
+file. Sampling is Meta's (temperature 1.0, top_p 0.95, top_k 64) with min_p
+0.01, effort high as for Qwen4. To be measured in `16g-muse`.
+
 ## Why not MLX
 
 The MLX pack (`prism_hadamard_qwen35`) needs Prism's own Python loader; stock

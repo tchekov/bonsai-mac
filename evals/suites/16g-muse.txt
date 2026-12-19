@@ -1,0 +1,30 @@
+# Is Muse Glimmer 1.5 30B worth the showdown suites? A dense 30B at 2 bits
+# (Unsloth's UD-IQ2_XXS, 10.7 GB): far ahead of Qwen4 on Meta's benchmarks at
+# full precision, but every token reads the whole file, and the weights alone
+# take most of what a 16 GB Mac can wire. The benchmarks say within the hour
+# whether it fits and how fast it is; the easy problem then shows whether the
+# 2-bit file still works as an agent. Stop after the benchmarks if they say no.
+#
+# First:              bonsai setup --download muse   (Homebrew's llama.cpp runs it)
+# Start or continue:  bonsai eval run 16g-muse -y
+# Progress:           bonsai eval list 16g-muse
+#
+# Reboot first and keep other apps closed. Benchmarks about 45-60 min (a dense
+# 28B reads prompts at maybe 60-100 tok/s, so the deep sizes take a while),
+# the easy problem up to an hour more. To compare: Bonsai's `fast` decodes
+# 14.6 → 10.2 tok/s and wires 11.7 GB, `qwen4-fast` 22.8 → 20.8 and 12.2 GB.
+
+# 1. Does it fit, and how fast (~15-20 min)? The task default, 48K at f16:
+#    estimated 13.3 GB wired, close to where a 16 GB Mac stalled (13.8).
+bench -p muse-fast --sizes 4000,24000,46000
+
+# 2. The other cells (~25-35 min): lite and long on a q4_0 cache (12.8 and
+#    13.1 GB estimated; its cache is small, so they save little), and whether
+#    max's 256K loads at all.
+bench -p muse-lite --sizes 4000,46000
+bench -p muse-long --sizes 4000,64000
+bench -p muse-max --sizes 4000
+
+# 3. Does the 2-bit file still work as an agent? The easy problem on the task
+#    default (showdown, 16g-defaults: Bonsai 29m47s, Qwen4 16m43s).
+parson-array-find -p muse-fast --harness pi --max-minutes 60

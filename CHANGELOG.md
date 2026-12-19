@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Muse Glimmer 1.5 30B, a trial** (`bonsai setup --download muse`, 10.7
+  GB; `bonsai model muse`, `-m muse`): Meta's dense 30B as Unsloth's
+  UD-IQ2_XXS, on Homebrew's llama.cpp, with `muse-lite`, `muse-fast`,
+  `muse-long` and `muse-max` (estimates). New suite `16g-muse`: benchmarks of
+  the four, then the easy problem.
+
 ## 0.7.0 (2026-12-19)
 
 This is the version used to compare Ternary Bonsai 2.5 27B (PTQ1_0) with
