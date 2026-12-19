@@ -172,7 +172,8 @@ When Bonsai and Qwen4 became the two models, `16g-prismml`,
 `16g-new-models` and `16g-qwen4` were retired: answered, and the main suites run
 on either model now. `16g-showdown-candidates` (one pass, 16 December 2026) asked
 what else should go into the Bonsai-against-Qwen4 showdown and was retired with
-its answer, no: see docs/measurements.md.
+its answer, no: see docs/measurements.md. bonsai 0.7.0 is the version
+that ran the comparison itself (CHANGELOG.md, 0.7.0).
 
 **One pass per model.** A suite's `-p lite` … `-p max` lines (and lines without
 `-p`) mean the chosen model's profiles (`bonsai model`), so each model gets passes

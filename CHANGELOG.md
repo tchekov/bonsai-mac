@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-19)
+
+This is the version used to compare Ternary Bonsai 2.5 27B (PTQ1_0) with
+Qwen4 35B-A3B (UD-IQ2_XXS) on a 16 GB M1 Pro: one pass of `16g-defaults`,
+`16g-vague-prompt`, `16g-single-session`, `16g-variety` and `16g-hard` on each
+model (16 to 19 December 2026), then `16g-repeats` for second samples. The
+passes ran while 0.7.0 was developed, so their runs record `bonsai 0.6.0`. The
+10-minute tool call limit and the checkpoint handover below landed during the
+passes and apply only to the runs that started after them.
 
 - New suite `16g-repeats`: second samples for the showdown cells where one
   run decides the most, in order of how much they tell, so a pass can stop
@@ -146,6 +154,8 @@
 - llama-server's build is read from Homebrew's newer version line too
   (`version: 1.1.1 (build 12977, …)`). bonsai took it for a build of
   unknown number, so runs recorded no build and Qwen4's minimum went unchecked.
+- The README's picture of `bonsai --help` is current again (0.7.0, with
+  `bonsai model`), at the 100 columns it was drawn at for 0.6.0.
 
 ## 0.6.0 (2026-12-14)
 
