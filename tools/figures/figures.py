@@ -763,14 +763,22 @@ def fig10_speed_or_tokens(d: Data) -> dict:
 
 def fig11_single_or_loop(d: Data) -> dict:
     """Problems with a one-session run, ordered by how many hidden tests that session passed."""
-    rows = []
+    best = {}      # the task loop on fast; one session on long where it ran (a whole job's room), else fast
     for r in d.final():
-        if r["profile"] != "fast" or r["status"] not in ("complete", "stopped", "failed"):
+        if r["status"] not in ("complete", "stopped", "failed") or r["profile"] not in (
+                ("fast", "long") if r["mode"] == "single" else ("fast",)):
             continue
+        key = (r["problem"], r["mode"], r["model"])
+        if key not in best or r["profile"] == "long":
+            best[key] = r
+    rows = []
+    for r in best.values():
+        window = f" · {int(num(r['context'], 0)) // 1024}K" if r["mode"] == "single" else ""
         rows.append({"problem": SHORT_PROBLEM.get(r["problem"], r["problem"]), "model": MODEL_NAMES[r["model"]],
                      "mode": "one session" if r["mode"] == "single" else "task loop",
-                     "hours": num(r["hours"]), "score": num(r["score"], 0),
-                     "text": f"{r['score_passed']}/{r['score_total']}", "status": r["status"], "run": r["run"]})
+                     "hours": num(r["hours"]), "score": num(r["score"], 0), "profile": r["profile"],
+                     "text": f"{r['score_passed']}/{r['score_total']}{window}", "status": r["status"],
+                     "run": r["run"]})
     single = defaultdict(list)
     for r in rows:
         if r["mode"] == "one session":
@@ -782,7 +790,8 @@ def fig11_single_or_loop(d: Data) -> dict:
          "axis": {"values": HOURS_TICKS, "format": "~g", "grid": True}}
     return base(
         "One session or the task loop",
-        "The same problems, ordered by how far one session got. Hollow: some hidden tests failed",
+        ["The same problems, ordered by how far one session got (its window next to the score; the",
+         "task loop gets 48K per task). Hollow: some hidden tests failed"],
         data={"values": rows},
         facet={"column": {"field": "model", "type": "nominal", "title": None}},
         spec={"width": 300, "height": {"step": 40}, "layer": [

@@ -8,7 +8,8 @@
 # Progress:           bonsai eval list 16g-repeats
 #
 # The lines name their model (-m), so one pass runs both models. About
-# 11.5 h for 1-6 (showdown times; the limits allow more), and 7-9 about 8 h more.
+# 11.5 h for 1-6 (showdown times; the limits allow more), and 7-8 about 9-10 h
+# more: stop whenever you like.
 #
 # 0. First, on the freshly booted Mac (~15 min): Qwen4's decode speed at a 4K
 #    prompt with the experts of 6, 8, 10 and 18 layers on the CPU. One or two
@@ -61,18 +62,17 @@ sales-report --mode single -m qwen4 -p fast --harness pi --no-compact --max-minu
 parson-json-pointer -m bonsai -p fast --harness pi --max-minutes 480
 parson-json-pointer -m qwen4 -p fast --harness pi --max-minutes 480
 
-# 8. Where is one session no longer enough (~4-6 h)? The larger problems in one
-#    session, ending at a full context instead of compacting, like
-#    16g-single-session: how many hidden tests a session passes before it runs
-#    out of room. Most telling first: the medium problem, then the two hard ones.
-parson-json-pointer --mode single -m qwen4 -p fast --harness pi --no-compact --max-minutes 240
-parson-json-pointer --mode single -m bonsai -p fast --harness pi --no-compact --max-minutes 240
-orderdesk-refactor --mode single -m qwen4 -p fast --harness pi --no-compact --max-minutes 240
-orderdesk-refactor --mode single -m bonsai -p fast --harness pi --no-compact --max-minutes 240
-parson-json-patch --mode single -m qwen4 -p fast --harness pi --no-compact --max-minutes 240
-parson-json-patch --mode single -m bonsai -p fast --harness pi --no-compact --max-minutes 240
-
-# 9. The vague prompt in one session (~1 h): does the task loop's planning make
-#    the careful extras (bad input, tests, docs) more likely?
-ledger-import-vague --mode single -m qwen4 -p fast --harness pi --no-compact --max-minutes 240
-ledger-import-vague --mode single -m bonsai -p fast --harness pi --no-compact --max-minutes 240
+# 8. Is the task loop needed at all, once one session has room? (~6-8 h)
+#    Two questions hide in "one session or the task loop": what the loop
+#    costs (16g-single-session answers it, both on fast, same speed, for the
+#    problems that fit in 48K), and whether one session could do the job with
+#    enough room. Only Qwen4 asks the second cheaply: its long (96K q4_0)
+#    decodes ~18 tok/s at 4K and ~16 at 60K, where Bonsai's long (128K) falls
+#    from ~13 to ~4.6. So Qwen4 runs the larger problems in one session on long,
+#    and Bonsai only the problem where 48K cut it off hardest (sqlite-reports,
+#    0/32 at a full context). Most telling first.
+parson-json-pointer --mode single -m qwen4 -p long --harness pi --no-compact --max-minutes 240
+orderdesk-refactor --mode single -m qwen4 -p long --harness pi --no-compact --max-minutes 240
+parson-json-patch --mode single -m qwen4 -p long --harness pi --no-compact --max-minutes 240
+sqlite-reports --mode single -m bonsai -p long --harness pi --no-compact --max-minutes 360
+ledger-import-vague --mode single -m qwen4 -p long --harness pi --no-compact --max-minutes 240
