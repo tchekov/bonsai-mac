@@ -10,22 +10,28 @@
 # Start or continue:  bonsai eval run 16g-muse -y
 # Progress:           bonsai eval list 16g-muse
 #
-# Reboot first and keep other apps closed. Benchmarks about 70-80 min (it
-# reads prompts at ~60 tok/s, so the deep sizes take a while), the medium
-# problem up to 3 h more. To compare: Bonsai's `fast` decodes 14.6 → 10.2
-# tok/s and wires 11.7 GB, Qwen4's 22.8 → 20.8 and 12.2 GB. The first pass's
+# Reboot first and keep other apps closed. Benchmarks about 3-3.5 h (it reads
+# prompts at ~60 tok/s, and long and max are measured nearly full: 120K and
+# 240K tokens take ~40 min and ~1.5 h alone), the medium problem up to 3 h
+# more. To compare: Bonsai's `fast` decodes 14.6 → 10.2 tok/s and wires
+# 11.7 GB, Qwen4's 22.8 → 20.8 and 12.2 GB. The first pass's
 # bench of Muse's fast: ~60 tok/s prefill, ~6 tok/s decode, ~12.5 GB wired.
 
 # 1. Does it fit, and how fast (~15-20 min)? The task default, 48K at f16:
 #    estimated 13.3 GB wired, close to where a 16 GB Mac stalled (13.8).
 bench -m muse -p fast --sizes 4000,24000,46000
 
-# 2. The other cells (~25-35 min): lite and long on a q4_0 cache (12.8 and
-#    13.1 GB estimated; its cache is small, so they save little), and whether
-#    max's 256K loads at all.
+# 2. The other cells (~2.5 h): lite and long on a q4_0 cache (12.8 and
+#    13.1 GB estimated; its cache is small, so they save little), and max's
+#    256K. long and max nearly full, as a task would use them: decode on a
+#    q4_0 cache falls the deeper it goes (Bonsai's long 13.0 → 4.6 tok/s at
+#    60K, its max 1.9 at 178K), and memory that is fine at 4K need not be when
+#    full (Qwen4 at 128K f16 died at 126K). Only 13 of Muse's 52 layers keep
+#    the whole context, so it may slow down less. Sizes leave ~8% of the
+#    window, as Muse's tokenizer may count the bench text differently.
 bench -m muse -p lite --sizes 4000,46000
-bench -m muse -p long --sizes 4000,64000
-bench -m muse -p max --sizes 4000
+bench -m muse -p long --sizes 4000,64000,120000
+bench -m muse -p max --sizes 4000,240000
 
 # 3. Two more settings (~25 min), now that its fast wires ~12.5 GB and so
 #    leaves ~1 GB: a q8_0 cache at 48K (decode when deep; on Bonsai it was the

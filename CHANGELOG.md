@@ -6,7 +6,8 @@
   GB; `bonsai model muse`, `-m muse`): Meta's dense 30B as Unsloth's
   UD-IQ2_XXS, on Homebrew's llama.cpp, with its own lite, fast, long and max
   (estimates; `-m muse -p fast`). New suite `16g-muse`: benchmarks of the four
-  and two more settings, then the medium problem.
+  (long at 120K and max at 240K, nearly full) and two more settings, then the
+  medium problem.
 - **Each model has profiles of its own**, and a profile's name no longer says
   the model: `-m` picks the model (else `bonsai model`), `-p` one of its
   profiles, so Qwen4's fast is `-m qwen4 -p fast`. `-p qwen4-fast` and `-p

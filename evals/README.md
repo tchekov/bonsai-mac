@@ -145,7 +145,7 @@ repeat its lines: another pass is the repeat.
 | `16g-vague-prompt` | how much of what a user expects does the agent do when the prompt doesn't say it? `ledger-import-vague` on the task default. | at most 4 h |
 | `16g-hard` | how far does the loop carry a job larger than one window? The hard problem and the Python architecture problem on the task default. | 10–11 h (20) |
 | `16g-repeats` | second samples for the Bonsai vs Qwen4 showdown, most telling first: Qwen4's orderdesk-refactor, json-patch and sqlite-reports, Bonsai's sales-report, the vague prompt on both. Lines name the model, so one pass runs both. Stop whenever you like. | about 11.5 h (35) |
-| `16g-muse` | is Muse Glimmer 1.5 30B (dense, 2-bit) worth the showdown suites, and on what settings? Benchmarks of its four profiles, a q8_0 cache and a GPU batch of 512, then the medium problem (capped at 3 h). | 70–80 min, then up to 3 h (3) |
+| `16g-muse` | is Muse Glimmer 1.5 30B (dense, 2-bit) worth the showdown suites, and on what settings? Benchmarks of its four profiles (long and max nearly full), a q8_0 cache and a GPU batch of 512, then the medium problem (capped at 3 h). | 3–3.5 h, then up to 3 h (3) |
 | `cloud-qwen3.8-27b` | what does the ternary compression cost? The full-precision model Bonsai 2.5 compresses, on the three parson problems. | |
 | `cloud-ternary-bonsai-2-27b` | what did Bonsai 2 → 2.5 improve? | |
 | `cloud-deepseek-v4.1-flash-1017` | how far does the same setup get with a much larger, inexpensive model? | |

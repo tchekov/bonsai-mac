@@ -1,0 +1,141 @@
+diff --git a/parson.c b/parson.c
+index d0bbee0..9d36130 100644
+--- a/parson.c
++++ b/parson.c
+@@ -1604,6 +1604,73 @@ JSON_Value * json_value_get_parent (const JSON_Value *value) {
+     return value ? value->parent : NULL;
+ }
+ 
++/* Decode one JSON Pointer token: ~1 -> '/', ~0 -> '~'; any other '~' escape is invalid.
++ * Returns a parson_malloc'd string (caller frees) and sets *out_len, or NULL if invalid. */
++static char * json_pointer_decode_token(const char *token, size_t token_len, size_t *out_len) {
++    char *decoded = (char*)parson_malloc(token_len + 1);
++    size_t i = 0;
++    size_t out = 0;
++    if (decoded == NULL) {
++        return NULL;
++    }
++    while (i < token_len) {
++        if (token[i] == '~') {
++            if (i + 1 >= token_len || (token[i + 1] != '0' && token[i + 1] != '1')) {
++                parson_free(decoded);
++                return NULL;
++            }
++            decoded[out++] = (token[i + 1] == '0') ? '~' : '/';
++            i += 2;
++        } else {
++            decoded[out++] = token[i++];
++        }
++    }
++    decoded[out] = '\0';
++    *out_len = out;
++    return decoded;
++}
++
++JSON_Value * json_value_get_pointer(const JSON_Value *root, const char *pointer) {
++    const JSON_Value *current = root;
++    const char *p;
++    if (root == NULL || pointer == NULL) {
++        return NULL;
++    }
++    if (pointer[0] == '\0') {
++        return (JSON_Value *)root;
++    }
++    if (pointer[0] != '/') {
++        return NULL;
++    }
++    p = pointer;
++    while (*p == '/') {
++        const char *token_start;
++        char *decoded;
++        size_t decoded_len = 0;
++        const JSON_Value *next;
++        p++;
++        token_start = p;
++        while (*p != '\0' && *p != '/') {
++            p++;
++        }
++        decoded = json_pointer_decode_token(token_start, (size_t)(p - token_start), &decoded_len);
++        if (decoded == NULL) {
++            return NULL;
++        }
++        if (json_value_get_type(current) != JSONObject) {
++            parson_free(decoded);
++            return NULL;
++        }
++        next = json_object_getn_value(json_value_get_object(current), decoded, decoded_len);
++        parson_free(decoded);
++        if (next == NULL) {
++            return NULL;
++        }
++        current = next;
++    }
++    return (JSON_Value *)current;
++}
++
+ void json_value_free(JSON_Value *value) {
+     switch (json_value_get_type(value)) {
+         case JSONObject:
+diff --git a/parson.h b/parson.h
+index ee92be0..f9ea842 100644
+--- a/parson.h
++++ b/parson.h
+@@ -258,6 +258,10 @@ double          json_value_get_number (const JSON_Value *value);
+ int             json_value_get_boolean(const JSON_Value *value);
+ JSON_Value  *   json_value_get_parent (const JSON_Value *value);
+ 
++/* RFC 6901 JSON Pointer. "" resolves to root; non-empty pointers start with '/'. */
++JSON_Value *    json_value_get_pointer(const JSON_Value *root, const char *pointer);
++int             json_value_set_pointer(JSON_Value *root, const char *pointer, JSON_Value *new_value);
++
+ /* Same as above, but shorter */
+ JSON_Value_Type json_type   (const JSON_Value *value);
+ JSON_Object *   json_object (const JSON_Value *value);
+diff --git a/tests.c b/tests.c
+index 2dcfc4c..c824861 100644
+--- a/tests.c
++++ b/tests.c
+@@ -70,6 +70,7 @@ void test_failing_allocations(void);
+ void test_custom_number_format(void);
+ void test_custom_number_serialization_function(void);
+ void test_object_clear(void);
++void test_json_pointer(void);
+ 
+ void print_commits_info(const char *username, const char *repo);
+ void persistence_example(void);
+@@ -142,6 +143,7 @@ int tests_main(int argc, char *argv[]) {
+     test_custom_number_format();
+     test_custom_number_serialization_function();
+     test_object_clear();
++    test_json_pointer();
+ 
+     printf("Tests failed: %d\n", g_tests_failed);
+     printf("Tests passed: %d\n", g_tests_passed);
+@@ -789,6 +791,27 @@ void test_object_clear(void) {
+     TEST(g_malloc_count == 0);
+ }
+ 
++void test_json_pointer(void) {
++    g_malloc_count = 0;
++    {
++        JSON_Value *root = json_parse_string("{\"foo\":{\"bar\":42},\"a/b\":1,\"m~n\":2,\"\":3}");
++        TEST(root != NULL);
++        TEST(json_value_get_pointer(root, "") == root);
++        TEST(json_value_get_number(json_value_get_pointer(root, "/foo/bar")) == 42);
++        TEST(json_value_get_number(json_value_get_pointer(root, "/a~1b")) == 1);
++        TEST(json_value_get_number(json_value_get_pointer(root, "/m~0n")) == 2);
++        TEST(json_value_get_number(json_value_get_pointer(root, "/")) == 3);
++        TEST(json_value_get_pointer(root, "/missing") == NULL);
++        TEST(json_value_get_pointer(root, "/foo/bar/baz") == NULL);
++        TEST(json_value_get_pointer(root, "/foo~2bar") == NULL);
++        TEST(json_value_get_pointer(root, "foo") == NULL);
++        TEST(json_value_get_pointer(NULL, "/foo") == NULL);
++        TEST(json_value_get_pointer(root, NULL) == NULL);
++        if (root) { json_value_free(root); }
++    }
++    TEST(g_malloc_count == 0);
++}
++
+ void print_commits_info(const char *username, const char *repo) {
+     JSON_Value *root_value;
+     JSON_Array *commits;
