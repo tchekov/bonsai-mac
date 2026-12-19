@@ -50,7 +50,7 @@ class ModelTableTests(unittest.TestCase):
 
 class ProfileTests(unittest.TestCase):
     def test_runtime_follows_the_file_and_mtp(self):
-        lite = cfg.PROFILES["lite"]
+        lite = cfg.PROFILES["bonsai"]["lite"]
         self.assertEqual(lite.server_runtime, "prismml")                    # PTQ1_0, the default file
         self.assertEqual(lite.runs_on, "")
         self.assertEqual(replace(lite, model="bonsai").server_runtime, "upstream")
@@ -61,7 +61,7 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(replace(p, spec="").runs_on, "PTQ1_0 + MTP")      # the head, unused
 
     def test_spec_flags(self):
-        lite = cfg.PROFILES["lite"]
+        lite = cfg.PROFILES["bonsai"]["lite"]
         self.assertEqual(lite.spec_args, [])
         self.assertEqual(replace(lite, spec="ngram-mod").spec_args, ["--spec-type", "ngram-mod"])
         mtp = replace(lite, model="bonsai-mtp", spec="draft-mtp")
@@ -71,7 +71,7 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(mtp.server_runtime, "prismml")
 
     def test_problems(self):
-        lite = cfg.PROFILES["lite"]
+        lite = cfg.PROFILES["bonsai"]["lite"]
         self.assertEqual(lite.problem(), "")
         self.assertIn("unknown model", replace(lite, model="nope").problem())
         self.assertIn("unknown spec", replace(lite, spec="ngram-mod,eagle").problem())
@@ -86,7 +86,7 @@ class ProfileTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cfg.profile_override({}, "x", bad, strict=True)
         # config.json: a bad value is dropped, the rest of the profile stays
-        p = cfg.profile_override(dict(cfg.PROFILES), "lite", {"context": 65536, "model": "bonsai-q4"})
+        p = cfg.profile_override(dict(cfg.PROFILES["bonsai"]), "lite", {"context": 65536, "model": "bonsai-q4"})
         self.assertEqual((p.context, p.model), (65536, cfg.DEFAULT_MODEL))
 
 
@@ -135,8 +135,8 @@ class SettingsTests(IsolatedTest):
 class SwapConfigTests(IsolatedTest):
     def test_each_profile_gets_its_runtime_and_file(self):
         s = Settings.load()
-        s.profiles["fast-q2"] = replace(s.profiles["fast"], name="fast-q2", model="bonsai")
-        s.profiles["fast-ptq1"] = replace(s.profiles["fast"], name="fast-ptq1", model="bonsai-ptq1-mtp",
+        s.profiles["bonsai"]["fast-q2"] = replace(s.profile("fast"), name="fast-q2", model="bonsai")
+        s.profiles["bonsai"]["fast-ptq1"] = replace(s.profile("fast"), name="fast-ptq1", model="bonsai-ptq1-mtp",
                                           spec="draft-mtp")
         text = server.swap_config(s, {"upstream": Path("/brew/llama-server"), "prismml": Path("/p/llama-server")},
                                   {"bonsai": Path("/m/q2.gguf"), "bonsai-ptq1-mtp": Path("/m/ptq1.gguf")})
@@ -149,7 +149,7 @@ class SwapConfigTests(IsolatedTest):
 
     def test_profiles_without_their_runtime_or_file_are_left_out(self):
         s = Settings.load()
-        s.profiles["fast-q2"] = replace(s.profiles["fast"], name="fast-q2", model="bonsai")
+        s.profiles["bonsai"]["fast-q2"] = replace(s.profile("fast"), name="fast-q2", model="bonsai")
         text = server.swap_config(s, {"upstream": Path("/b/llama-server")}, {"bonsai": Path("/m/q2.gguf")})
         self.assertIn("bonsai-fast-q2:", text)
         self.assertNotIn("bonsai-fast:", text)              # PTQ1_0: no PrismML build here
@@ -160,7 +160,7 @@ class SwapConfigTests(IsolatedTest):
         exe.write_text("#!/bin/sh\n")
         exe.chmod(0o755)
         s.llama_server = str(exe)
-        fast = s.profiles["fast"]
+        fast = s.profile("fast")
         self.assertIn("run `bonsai setup`", server.unavailable(s, fast))                # the chosen model's
         self.assertIn("PrismML", server.unavailable(s, fast))
         pq2 = replace(fast, name="fast-pq2", model="bonsai-pq2")
@@ -170,9 +170,9 @@ class SwapConfigTests(IsolatedTest):
         with mock.patch.object(cfg, "find_model", return_value=Path("/m.gguf")):
             self.assertEqual(server.unavailable(s, q2), "")
             s.llama_swap = str(exe)
-            s.profiles["fast-q2"] = q2
+            s.profiles["bonsai"]["fast-q2"] = q2
             with self.assertRaises(server.ServerError) as err:
-                server.prepare(s, "fast")             # pinned to a profile that can't run here
+                server.prepare(s, s.profile("fast"))  # pinned to a profile that can't run here
             self.assertIn("PrismML", str(err.exception))
             server.prepare(s)                         # all: the others are served
         text = server.swap_config_file().read_text()

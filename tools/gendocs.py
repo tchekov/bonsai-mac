@@ -569,9 +569,9 @@ def config_page(mods, targets) -> Page:
         rows.append(f"<tr><td><code>{f.name}</code></td><td><code>{esc(repr(getattr(s, f.name)))}</code></td>"
                     f"<td>{esc(comments.get(f.name, ''))}</td></tr>")
     profile_rows = []
-    for p in cfg.PROFILES.values():
+    for p in (p for table in cfg.PROFILES.values() for p in table.values()):
         profile_rows.append(
-            f"<tr><td><code>{p.name}</code></td><td>{p.context:,}</td><td>{p.kv}</td><td>{p.output:,}</td>"
+            f"<tr><td><code>{p.family}</code></td><td><code>{p.name}</code></td><td>{p.context:,}</td><td>{p.kv}</td><td>{p.output:,}</td>"
             f"<td>{p.reasoning_budget:,}</td><td>~{p.wired_gb:.1f} GB</td><td>{esc(p.decode)}</td>"
             f"<td>{harness.get('pi').room(p):,}</td><td>{harness.get('kilo').room(p):,}</td>"
             f"<td>{'<em>experimental</em>; ' if p.experimental else ''}"
@@ -593,7 +593,7 @@ def config_page(mods, targets) -> Page:
         "BONSAI_STATE_DIR": "use this folder instead of ~/.local/state/bonsai (also moves the logs on macOS)",
         "BONSAI_PORT": "llama-swap's port (default 1235)",
         "BONSAI_MODEL_DIR": "folder to look for models in and download them to (setting model_dir)",
-        "BONSAI_MODEL": "the model for this shell: bonsai or qwen4 (setting model, `bonsai model`)",
+        "BONSAI_MODEL": "the model for this shell: " + " or ".join(cfg.FAMILIES) + " (setting model, `bonsai model`)",
         "BONSAI_LLAMA_SERVER": "llama-server binary to use",
         "BONSAI_LLAMA_SWAP": "llama-swap binary to use",
         "BONSAI_HEARTBEAT_SECS": "seconds between status lines in a session; overrides status_minutes (0 = off)",
@@ -621,25 +621,33 @@ the values that came from the environment, and keeps keys it doesn't know, such 
 <table><thead><tr><th>key</th><th>default</th><th>note</th></tr></thead><tbody>{''.join(rows)}
 <tr><td><code>sampling</code></td><td><code>{{}}</code></td><td>sampling values applied to every profile
 (<code>{', '.join(cfg.SAMPLING_KEYS)}</code>)</td></tr>
-<tr><td><code>profiles</code></td><td><code>{{}}</code></td><td>per-profile overrides; a new name adds a profile based on
-<code>lite</code></td></tr></tbody></table>
+<tr><td><code>profiles</code></td><td><code>{{}}</code></td><td>each model's profile overrides, under its name
+(<code>{', '.join(cfg.FAMILIES)}</code>); a new name adds a profile of that model (48K on an f16 cache, then the
+values given)</td></tr></tbody></table>
 <pre><code>{{
   "default_profile": "fast",
   "task_profile": "max",
   "idle_unload_minutes": 30,
   "status_minutes": 10,
   "sampling": {{ "temp": 1.0, "top_p": 0.95 }},
-  "profiles": {{ "lite": {{ "context": 65536 }}, "fast36": {{ "context": 36864, "kv": "f16", "wired_gb": 12.5 }} }}
+  "profiles": {{
+    "bonsai": {{ "lite": {{ "context": 65536 }}, "fast36": {{ "context": 36864, "kv": "f16", "wired_gb": 12.5 }} }},
+    "qwen4": {{ "fast": {{ "cpu_moe": 12 }} }}
+  }}
 }}</code></pre>
-<p>Profile names must match <code>[a-z0-9][a-z0-9-]*</code>; others are ignored. Changes reach the server at the next
+<p>Profile names must match <code>[a-z0-9][a-z0-9-]*</code>; others are ignored. A name is a profile of one model:
+<code>default_profile</code> and <code>task_profile</code> name one of the chosen model's (<code>model</code>, or
+<code>-m</code> for one command). Entries in the older flat form (<code>"qwen4-fast": {{…}}</code>) are still read
+into their model's, and <code>bonsai profile</code> rewrites them. Changes reach the server at the next
 <code>bonsai start --restart</code> and reach Kilo the next time a command needs the profile
 ({link(targets, 'preflight.sync_kilo_profiles')}).</p>
 
 <h2 id="profiles">Built-in profiles</h2>
-<p>From {link(targets, 'config.PROFILES')}. <em>room</em> is {link(targets, 'harness.Harness.room')}: where a
+<p>From {link(targets, 'config.PROFILES')}, each model's apart: <code>-m qwen4 -p fast</code> is Qwen4's fast,
+<code>-p fast</code> the chosen model's. <em>room</em> is {link(targets, 'harness.Harness.room')}: where a
 task session ends ({link(targets, 'harness.Harness.context_limit')}) minus the harness's own prompt, ~{harness.PI_PROMPT_TOKENS:,}
 tokens for Pi and ~{cfg.KILO_PROMPT_TOKENS:,} for Kilo.</p>
-<table><thead><tr><th>name</th><th>context</th><th>KV</th><th>output</th><th>reasoning cap</th><th>wired</th>
+<table><thead><tr><th>model</th><th>name</th><th>context</th><th>KV</th><th>output</th><th>reasoning cap</th><th>wired</th>
 <th>decode</th><th>room (Pi)</th><th>room (Kilo)</th><th>use</th></tr></thead><tbody>{''.join(profile_rows)}</tbody></table>
 <h3>Profile fields</h3>
 <table><thead><tr><th>field</th><th>type</th><th>default</th><th>note</th></tr></thead><tbody>{pfield_rows}</tbody></table>

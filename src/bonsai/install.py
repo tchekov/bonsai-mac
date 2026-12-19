@@ -620,7 +620,7 @@ def setup(assume_yes: bool = False, model_dir: str = "", skip_model: bool = Fals
         if not kilo_bin:
             raise _SkipKilo
         kpath, changed = kilo.write_provider(settings)
-        ui.ok(f"Kilo provider `bonsai` with {len(settings.profiles)} models "
+        ui.ok(f"Kilo provider `bonsai` with {len(kilo.provider_block(settings)['models'])} models "
               f"{ui.muted(ui.home_path(kpath) + ('' if changed else ' (unchanged)'))}")
         files = kilo.install_agent_files(settings)
         ui.ok(f"Kilo agent `{cfg.KILO_AGENT}` and command `/bonsai-next` "

@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import unittest
 from dataclasses import replace
 from contextlib import redirect_stderr, redirect_stdout
@@ -19,7 +20,7 @@ def answers(*lines):
 
 
 # The 48K f16 profile these checks were written for, whatever the built-in fast is now.
-FAST48 = replace(cfg.PROFILES["fast"], context=49152, ubatch=0)
+FAST48 = replace(cfg.PROFILES["bonsai"]["fast"], context=49152, ubatch=0)
 
 
 class ParseTests(unittest.TestCase):
@@ -79,8 +80,8 @@ class ParseTests(unittest.TestCase):
     def test_warnings(self):
         p = FAST48
         self.assertEqual(pe.check(p), [])
-        self.assertTrue(pe.check(cfg.profile_override(cfg.PROFILES, "x", {"context": 16384})))
-        self.assertTrue(pe.check(cfg.profile_override(cfg.PROFILES, "x", {"wired_gb": 14.0})))
+        self.assertTrue(pe.check(cfg.profile_override({}, "x", {"context": 16384})))
+        self.assertTrue(pe.check(cfg.profile_override({}, "x", {"wired_gb": 14.0})))
 
 
 class CommandTests(IsolatedTest):
@@ -104,18 +105,38 @@ class CommandTests(IsolatedTest):
     def test_add_keeps_every_value_and_other_settings(self):
         path = cfg.Settings.path()
         path.parent.mkdir(parents=True)
-        path.write_text(json.dumps({"port": 2000, "profiles": {"lite": {"temp": 0.7}}}))
+        # written before each model had its own: rewritten in the new form, the values kept
+        path.write_text(json.dumps({"port": 2000, "profiles": {"lite": {"temp": 0.7}, "qwen4-fast": {"cpu_moe": 12}}}))
         rc, out = self.run_cli(["profile", "add", "fast36", "--from", "fast"],
                                answers("36K", "", "", "", "12.5", "", "", "fast at 36K"))
         self.assertEqual(rc, 0, out)
         raw = self.config()
         self.assertEqual(raw["port"], 2000)
-        self.assertEqual(raw["profiles"]["lite"], {"temp": 0.7})
-        self.assertEqual(raw["profiles"]["fast36"], {
+        self.assertEqual(raw["profiles"]["bonsai"]["lite"], {"temp": 0.7})
+        self.assertEqual(raw["profiles"]["qwen4"], {"fast": {"cpu_moe": 12}})
+        self.assertEqual(raw["profiles"]["bonsai"]["fast36"], {
             "context": 36864, "kv": "f16", "output": 8192, "reasoning_budget": 2048, "wired_gb": 12.5,
-            "ubatch": cfg.PROFILES["fast"].ubatch, "experimental": False, "use": "fast at 36K"})
+            "ubatch": cfg.PROFILES["bonsai"]["fast"].ubatch, "experimental": False, "use": "fast at 36K"})
         p = cfg.Settings.load().profile("fast36")
         self.assertEqual((p.context, p.kv, p.wired_gb), (36864, "f16", 12.5))
+
+    def test_dash_m_adds_and_edits_another_models_profiles(self):
+        rc, out = self.run_cli(["profile", "add", "q36", "-m", "qwen4", "--from", "fast"],
+                               answers("36K", "", "", "", "12.0", "", "", "", "qwen4 at 36K"))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(os.environ.pop("BONSAI_MODEL"), "qwen4")    # for this command alone (it exits)
+        self.assertIn("bonsai code -m qwen4 -p q36", " ".join(out.split()))
+        self.assertEqual(set(self.config()["profiles"]), {"qwen4"})
+        p = cfg.Settings.load().profile("q36", "qwen4")
+        self.assertEqual((p.context, p.model, p.cpu_moe, p.model_id), (36864, "qwen4", 10, "bonsai-qwen4-q36"))
+        rc, out = self.run_cli(["profile", "-m", "qwen4", "edit", "fast"], answers("64K"))   # -m before too
+        self.assertEqual(rc, 0, out)
+        os.environ.pop("BONSAI_MODEL")
+        self.assertEqual(self.config()["profiles"]["qwen4"]["fast"], {"context": 65536})
+        self.assertEqual(cfg.Settings.load().profile("fast").context, 49152)              # Bonsai's is as it was
+        rc, out = self.run_cli(["profile", "reset", "fast", "-m", "qwen4"])
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("fast", self.config()["profiles"]["qwen4"])
 
     def test_add_refuses_an_existing_or_bad_name(self):
         rc, out = self.run_cli(["profile", "add", "fast"])
@@ -128,7 +149,7 @@ class CommandTests(IsolatedTest):
     def test_edit_a_builtin_keeps_only_the_changes_and_reset_undoes_them(self):
         rc, out = self.run_cli(["profile", "edit", "lite"], answers("64K"))
         self.assertEqual(rc, 0, out)
-        self.assertEqual(self.config()["profiles"], {"lite": {"context": 65536}})
+        self.assertEqual(self.config()["profiles"], {"bonsai": {"lite": {"context": 65536}}})
         self.assertEqual(cfg.Settings.load().profile("lite").context, 65536)
         rc, out = self.run_cli(["profile", "edit", "lite"], answers("48K"))   # back to the built-in value
         self.assertNotIn("profiles", self.config())
@@ -150,7 +171,7 @@ class CommandTests(IsolatedTest):
 
     def test_remove_one_of_yours_unless_it_is_a_default(self):
         self.run_cli(["profile", "add", "mine"])
-        self.assertIn("mine", self.config()["profiles"])
+        self.assertIn("mine", self.config()["profiles"]["bonsai"])
         raw = self.config()
         raw["task_profile"] = "mine"
         cfg.Settings.path().write_text(json.dumps(raw))

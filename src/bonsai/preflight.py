@@ -19,14 +19,14 @@ from .config import Profile, Settings
 class Target:
     """What a run talks to: a local bonsai profile, or any other model configured in Kilo."""
     model_ref: str                # provider/model as the harness names it, e.g. bonsai/bonsai-qwen4-fast
-    name: str                     # the profile's full name (qwen4-fast), or provider/model
+    name: str                     # model and profile ("qwen4 · fast"), or provider/model
     label: str                    # the model in the banner: "Qwen4 35B-A3B · UD-IQ2_XXS", "anthropic/… (via Kilo; …)"
     context: int = 0              # 0 = unknown (other models)
     profile: Profile | None = None
 
     @classmethod
     def local(cls, p: Profile) -> "Target":
-        return cls(p.model_ref, p.name, f"{p.family_name} {cfg.DOT} {p.quant}", p.context, p)
+        return cls(p.model_ref, p.tag, f"{p.family_name} {cfg.DOT} {p.quant}", p.context, p)
 
     @classmethod
     def other(cls, model: str) -> "Target":
@@ -40,7 +40,7 @@ class Target:
     @property
     def profile_label(self) -> str:
         """The profile in the banner: "fast (48K · f16 KV)"; "" for a cloud model."""
-        return f"{self.profile.short} ({self.profile.label})" if self.profile else ""
+        return f"{self.profile.name} ({self.profile.label})" if self.profile else ""
 
     def banner_rows(self) -> list[tuple[str, str]]:
         """("model", "Ternary Bonsai 2.5 27B · PTQ1_0"), ("profile", "fast (48K · f16 KV)")."""
@@ -219,7 +219,7 @@ def restart_server(settings: Settings, problem: str, result: str) -> None:
     mode = server.current_mode()
     other = next((Path(r["project"]) for r in runners.local_runs()), None)
     why = ("it was not started by `bonsai start`" if mode is None else
-           f"it is pinned to `{mode}` (bonsai start --pin {mode})" if mode != "all" else
+           f"it is pinned to `{mode}` (bonsai start --pin)" if mode != "all" else
            f"another run uses it ({ui.home_path(other)})" if other else "")
     if why:
         ui.fail(f"the model server needs a restart: {problem}; but {why}")

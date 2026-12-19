@@ -139,7 +139,8 @@ What we learned running a 27B model on a 16 GB Mac for days on end; the numbers 
   decodes at about 21 tok/s where Bonsai does 11–14, and did the medium problem in an hour (43/44)
   and the hard one in 1.8 h (124/124). `bonsai setup --model qwen4` downloads it (23.4 GB; it
   keeps an 11.5 GB table on the SSD) and makes it the model; `bonsai model bonsai` goes back.
-  `-p qwen4:fast` uses it once ([measurements](docs/measurements.md)).
+  `-m qwen4` uses it for one command, with its own lite, fast, long and max (`-m qwen4 -p fast`;
+  [measurements](docs/measurements.md)).
 
 ## Commands
 
@@ -153,7 +154,7 @@ What we learned running a 27B model on a 16 GB Mac for days on end; the numbers 
 | `bonsai steer "…"` | tell the working agent something, without stopping it |
 | `bonsai watch` · `status` | follow the running task · server, memory and the task here |
 | `bonsai eval list` · `run` · `report` | problems and suites · run them unattended · their report ([evals/](evals/README.md)); `bonsai eval run 16g-defaults` measures the defaults overnight, to share |
-| `bonsai model [name]` | the models (Bonsai, Qwen4), or choose the one `-p lite` … `max` mean |
+| `bonsai model [name]` | the models (Bonsai, Qwen4, Muse), or choose the one bonsai runs; `-m` for one command |
 | `bonsai profile` · `bench` | profiles with memory and speed (`profile add` makes your own) · measure them on your Mac |
 | `bonsai start` · `stop` | start the model server (code and task do it themselves) · free its memory |
 

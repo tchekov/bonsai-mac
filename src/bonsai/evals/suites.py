@@ -76,6 +76,7 @@ BENCH_MAX_TOKENS = 128
 def _bench_parser() -> argparse.ArgumentParser:
     p = _LineParser(prog="suite bench line", add_help=False)
     p.add_argument("-p", "--profile", required=True)
+    p.add_argument("-m", "--model", choices=list(cfg.FAMILIES), default="")
     p.add_argument("--sizes", default=BENCH_SIZES)
     p.add_argument("--max-tokens", type=int, default=BENCH_MAX_TOKENS)
     return p
@@ -122,7 +123,8 @@ class Entry:
     problem: str = ""
     mode: str = "multi"
     profile: str = ""
-    model: str = ""
+    model: str = ""                            # a cloud model (-m provider/model)
+    local: str = ""                            # the local model -m names (FAMILIES); "": see line_model
     variant: str = "high"
     max_minutes: float = 0
     harness: str = "kilo"
@@ -138,14 +140,25 @@ class Entry:
 
     @property
     def key(self) -> str:
-        """Canonical form; how runs are matched to entries."""
+        """Canonical form; how runs are matched to entries. A line's -m and -p become
+        `-p qwen4:fast`, as 16g-repeats's lines read when its first runs were recorded."""
+        return self._key(f"{self.local}:{self.profile or '(default)'}" if self.local else self.profile)
+
+    @property
+    def keys(self) -> tuple:
+        """The key, and how runs recorded up to 0.7 spelled it: Qwen4's fast was `-p qwen4-fast`."""
+        if self.local and self.local != cfg.DEFAULT_FAMILY and self.profile:
+            return self.key, self._key(f"{self.local}-{self.profile}")
+        return (self.key,)
+
+    def _key(self, profile: str) -> str:
         if self.kind == "bench":
-            return f"bench -p {self.profile} --sizes {self.sizes} --max-tokens {self.max_tokens}"
+            return f"bench -p {profile} --sizes {self.sizes} --max-tokens {self.max_tokens}"
         parts = [self.problem, "--mode", self.mode]
         if self.model:
             parts += ["-m", self.model]
         else:
-            parts += ["-p", self.profile or "(default)"]
+            parts += ["-p", profile or "(default)"]
         if self.variant != "high":          # spelled as run.json files record it
             parts += ["--variant", self.variant]
         if self.max_minutes:
@@ -158,7 +171,8 @@ class Entry:
 
     @property
     def who(self) -> str:
-        who = self.model or self.profile or "default"
+        who = self.model or (f"{self.local} {cfg.DOT} {self.profile or 'default'}" if self.local else "") \
+            or self.profile or "default"
         return f"{who} · {self.harness}" if self.kind != "bench" else who
 
     @property
@@ -453,7 +467,7 @@ def parse(root: Path, name: str, settings: Settings, check_models: bool = True,
         suite.run = (mine or runs)[0] if runs else Pass(LEGACY, name)
     if suite.run.model in cfg.FAMILIES:
         suite.settings.model = suite.run.model     # `-p fast` means what it meant when the pass started
-    suite.settings.profiles = dict(settings.profiles)
+    suite.settings.profiles = {key: dict(table) for key, table in settings.profiles.items()}
     suite.line_harness = pass_harness(suite.run, harness, settings)
     parser, bench_parser = _parser(), _bench_parser()
     # Profiles and prices first, so a line may use one defined further down.
@@ -470,15 +484,18 @@ def parse(root: Path, name: str, settings: Settings, check_models: bool = True,
             continue
         pname, _, body = text[len("profile "):].strip().partition(" ")
         try:
-            if pname in cfg.PROFILES:
+            if any(pname in table for table in cfg.PROFILES.values()):
                 raise ValueError(f"`{pname}` is a built-in profile; give the suite's variant its own name")
+            if pname in suite.profiles:
+                raise ValueError(f"`{pname}` is defined twice")
+            # a profile of the model whose file it loads ("model": "qwen4"; Bonsai without one)
             prof = cfg.profile_override({}, pname, json.loads(body or "null"), use=f"defined in suite {name}",
                                         strict=True)
         except ValueError as exc:
             suite.errors.append(f"line {n}: {exc}")
             continue
         suite.profiles[pname] = prof
-        suite.settings.profiles[pname] = prof
+        suite.settings.profiles[prof.family][pname] = prof
     for n, raw in enumerate(lines, 1):
         text = raw.split("#", 1)[0].strip()
         if not text or text.startswith(("profile ", "price ")):
@@ -492,28 +509,25 @@ def parse(root: Path, name: str, settings: Settings, check_models: bool = True,
             a = parser.parse_args(shlex.split(text))
             e.problem, e.mode, e.profile, e.model = a.problem, a.mode, a.profile, a.model
             e.variant, e.max_minutes, e.no_compact = a.variant, a.max_minutes, a.no_compact
+            if e.model in cfg.FAMILIES:     # -m qwen4: a local model, whose profile -p names
+                e.local, e.model = e.model, ""
             if e.no_compact and e.mode != "single":
                 e.error = "--no-compact is for --mode single"
             local = not e.model or bool(suite.settings.profile_for_model(e.model))
             e.harness = a.harness or (suite.line_harness if local else "kilo")
             if e.profile and e.model:
-                e.error = "use either -p or -m"
+                e.error = f"-m {e.model} is a cloud model; -p names a local model's profile"
             if e.harness == "pi" and e.model and not settings.profile_for_model(e.model):
                 e.error = harnesses.LOCAL_ONLY
             load_problem(root, e.problem)
-            if e.profile and not _known(suite, e.profile):
-                e.error = (f"unknown profile `{e.profile}`: define it in the suite with "
-                             f"`profile {e.profile} {{...}}`, or under \"profiles\" in "
-                             f"{ui.home_path(Settings.path())}")
+            if e.profile and not e.model and _unknown(suite, e):
+                e.error = _unknown(suite, e)
             elif e.model and check_models and not settings.profile_for_model(e.model):
                 known = _kilo_models(e.model)
                 if known is None:
                     e.error = "needs Kilo's model list (is Kilo installed? `bonsai setup`)"
                 elif e.model not in known:
                     e.error = f"Kilo has no model `{e.model}` (sign in or add the provider; see `kilo models`)"
-            if e.model in cfg.FAMILIES:
-                e.error = (f"-m {e.model}: a line names a model's profile, e.g. -p {e.model}:fast; "
-                           f"`bonsai eval run SUITE -m {e.model}` runs the lines without one on it")
         except (EvalError, ValueError) as exc:
             e.error = str(exc)
         suite.entries.append(e)
@@ -526,31 +540,58 @@ def _parse_bench(e: Entry, parser: argparse.ArgumentParser, text: str, suite: Su
     e.kind, e.problem, e.mode = "bench", "bench", ""
     try:
         a = parser.parse_args(shlex.split(text)[1:])
-        e.profile, e.max_tokens = a.profile, a.max_tokens
+        e.profile, e.local, e.max_tokens = a.profile, a.model, a.max_tokens
         sizes = sorted({int(x) for x in a.sizes.split(",") if x.strip()})
         e.sizes = ",".join(str(x) for x in sizes)
     except (EvalError, ValueError) as exc:
         e.error = f"bench line: {exc}"
         return
-    if not _known(suite, e.profile):
-        e.error = f"unknown profile `{e.profile}`: define it in the suite with `profile {e.profile} {{...}}`"
+    if _unknown(suite, e):
+        e.error = _unknown(suite, e)
     elif not sizes or sizes[0] < 100 or e.max_tokens < 1:
         e.error = "bench line: --sizes needs token counts of 100 or more, --max-tokens at least 1"
-    elif not any(s <= bench.usable(suite.settings.profile(e.profile), e.max_tokens) for s in sizes):
+    elif not any(s <= bench.usable(line_profile(suite, e), e.max_tokens) for s in sizes):
         e.error = f"bench line: no size fits in {e.profile}'s window"
 
 
-def _known(suite: Suite, name: str) -> bool:
+def line_model(suite: Suite, e: Entry) -> str:
+    """The local model a line runs on: the one its -m names, else the model of the profile the
+    suite defines for it, else the pass's (the chosen model when the pass started)."""
+    if e.local:
+        return e.local
+    own = suite.profiles.get(e.profile)
+    return own.family if own else suite.settings.model
+
+
+def line_settings(suite: Suite, e: Entry) -> Settings:
+    """The suite's settings with the line's model chosen, so its -p means that model's profile."""
+    return suite.settings.on(line_model(suite, e))
+
+
+def line_profile(suite: Suite, e: Entry) -> cfg.Profile:
+    """The profile a local line names. Raises ConfigError if its model has none of that name."""
+    return suite.settings.profile(e.profile, line_model(suite, e))
+
+
+def _unknown(suite: Suite, e: Entry) -> str:
+    """Why a line's profile can't be used ('' if it can)."""
+    own = suite.profiles.get(e.profile)
+    if own and e.local and own.family != e.local:
+        return f"-m {e.local}: `{e.profile}` is a profile of {own.family}, defined in this suite"
     try:
-        suite.settings.profile(name)
-        return True
-    except cfg.ConfigError:
-        return False
+        line_profile(suite, e)
+        return ""
+    except cfg.ConfigError as exc:
+        if " -m " in str(exc) and "the model goes in -m" in str(exc):
+            return str(exc)             # -p qwen4-fast: -m qwen4 -p fast
+        return (f"unknown profile `{e.profile}`: {line_model(suite, e)} has none; define it in the suite with "
+                f"`profile {e.profile} {{...}}`, or under \"profiles\" in {ui.home_path(Settings.path())}")
 
 
 def follows_model(suite: Suite) -> bool:
-    """Do some of its local lines mean the chosen model's profiles (`-p fast`, or none)?"""
-    return any(not e.model and (not e.profile or e.profile in cfg.CATEGORIES) for e in suite.entries)
+    """Do some of its valid local lines run on the chosen model: no -m, and no profile of the suite's own?"""
+    return any(not e.error and not e.model and not e.local and e.profile not in suite.profiles
+               for e in suite.entries)
 
 
 def benches_dir(root: Path, suite: str) -> Path:
@@ -599,7 +640,7 @@ def _match_runs(root: Path, name: str, run_id: str, entries: list[Entry]) -> Non
             if getattr(e, entries_field) or (entries_field == "failed" and e.runs):
                 continue
             for rid, info, _ in infos:
-                if (rid in taken or info.get("suite_entry") != e.key
+                if (rid in taken or info.get("suite_entry") not in e.keys
                         or (info.get("harness") or "kilo") != e.harness
                         or info.get("status") not in statuses):
                     continue
@@ -613,7 +654,7 @@ def _match_runs(root: Path, name: str, run_id: str, entries: list[Entry]) -> Non
         if e.runs or e.failed:
             continue
         for rid, info, rdir in infos:
-            if (rid in taken or info.get("suite_entry") != e.key
+            if (rid in taken or info.get("suite_entry") not in e.keys
                     or (info.get("harness") or "kilo") != e.harness):
                 continue
             e.attempts.append((rid, info))
@@ -699,7 +740,7 @@ def show(suite: Suite, about: bool = False, est: dict | None = None) -> None:
     entries = suite.entries
     done = suite.done
     bits = [f"{done}/{len(entries)} done"]
-    if follows_model(suite):    # its lite, fast, long and max are this model's
+    if follows_model(suite):    # its lines without -m run on this model
         model = (suite.run.model if suite.run else "") or suite.settings.model
         if model in cfg.FAMILIES:
             bits.insert(0, cfg.FAMILIES[model].name)
@@ -1061,9 +1102,9 @@ PREFILL_TPS = 50   # for time estimates: cold prefill on an M1 Pro, slower past 
 
 
 def bench_minutes(suite: Suite, e: Entry) -> float:
-    if not _known(suite, e.profile):
+    if _unknown(suite, e):
         return 0.0
-    profile = suite.settings.profile(e.profile)
+    profile = line_profile(suite, e)
     tokens = sum(s for s in e.size_list if s <= bench.usable(profile, e.max_tokens))
     return 1 + tokens / PREFILL_TPS / 60
 
@@ -1071,7 +1112,7 @@ def bench_minutes(suite: Suite, e: Entry) -> float:
 def run_bench(root: Path, suite: Suite, e: Entry) -> int:
     """One `bench` line: measure the profile, write benches/<suite>/<date>-<model>-<profile>.json."""
     from ..preflight import ensure_server
-    profile = suite.settings.profile(e.profile)
+    profile = line_profile(suite, e)
     ensure_server(suite.settings, profile, load=False)   # serves a profile defined in the suite too
     idle = server.memory()
     started = datetime.now()
@@ -1091,7 +1132,7 @@ def run_bench(root: Path, suite: Suite, e: Entry) -> int:
         "kind": "bench", "suite": suite.name, "suite_run": suite.run.id if suite.run else LEGACY,
         "suite_entry": e.key, "status": "complete" if ok else "failed",
         "model": profile.family, "model_name": profile.family_name, "quant": profile.quant,
-        "profile": profile.short,
+        "profile": profile.name,
         "context": profile.context, "kv": bench.kv_text(profile), "ubatch": profile.ubatch,
         "sizes": e.size_list, "max_tokens": e.max_tokens,
         "started": started.isoformat(timespec="seconds"), "seconds": round(time.monotonic() - t0),
@@ -1146,7 +1187,7 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
     probe = parse(root, name, settings, check_models=False, harness=harness)
     model = settings.model if follows_model(probe) else ""
     if model_flag and not model:
-        ui.warn(f"-m {model_flag}: every line of {name} names its profile or model, so it runs as written")
+        ui.warn(f"-m {model_flag}: every line of {name} names its model, so it runs as written")
     target, is_new = resolve_pass(root, name, ref=run_ref, fresh=fresh, model=model)
     if is_new and is_retired(root, name):
         note = _about(suite_file(root, name).read_text().splitlines())[:1]
@@ -1220,7 +1261,7 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
     on = suite.settings.model if model or target.model else ""
     if on:
         other = " or ".join(k for k in cfg.FAMILIES if k != on)
-        ui.info(f"-p lite … max run on {cfg.FAMILIES[on].name} in this pass "
+        ui.info(f"lines without -m run on {cfg.FAMILIES[on].name} in this pass "
                 + ui.muted(f"(another model has passes of its own: bonsai eval run {name} -m {other})"))
     question = f"Start suite {name}" + (" in a new pass" if is_new else "") + \
                ("? Its cloud runs cost money." if cloud else "?")
@@ -1243,7 +1284,7 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
                 if e.kind == "bench":
                     rc = run_bench(root, suite, e)
                 else:
-                    rc = eval_run.run(root, e.problem, suite.settings, mode=e.mode, profile_name=e.profile,
+                    rc = eval_run.run(root, e.problem, line_settings(suite, e), mode=e.mode, profile_name=e.profile,
                                       variant=e.variant, model=e.model, max_minutes=e.max_minutes, suite=name,
                                       suite_entry=e.key, suite_run=target.id, unsafe=unsafe, harness=e.harness,
                                       verbose=verbose, no_compact=e.no_compact)

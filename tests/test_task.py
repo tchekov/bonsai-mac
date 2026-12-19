@@ -348,7 +348,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(MemoryGuard(strikes=1)(Memory(wired=15 * gb)), "")     # total unknown
 
     def test_memory_notes_name_the_wallpaper_and_the_profile_to_use_meanwhile(self):
-        big = cfg.profile_override(cfg.PROFILES, "big", {"wired_gb": 13.3})     # at the cliff
+        big = cfg.profile_override({}, "big", {"wired_gb": 13.3})     # at the cliff
         with mock.patch.object(task.server, "video_memory", return_value=3.9):
             _, out = self.capture(preflight.memory_notes, big, "pi")
         self.assertIn("moving wallpaper or screen saver holds 3.9 GB", out)
@@ -1264,7 +1264,7 @@ class RunnerRegisterTests(IsolatedTest):
         from bonsai.config import Settings
         settings = Settings.load()
         long_, max_ = preflight.Target.local(settings.profile("long")), preflight.Target.local(settings.profile("max"))
-        other = [{"project": str(self.tmp / "a"), "pid": 4242, "local": True, "profile": "max"}]
+        other = [{"project": str(self.tmp / "a"), "pid": 4242, "local": True, "profile": "bonsai · max"}]
         with mock.patch.object(runners, "running_tasks", return_value=other):
             rc, out = self.capture(runners.local_model_free, long_, False)
             self.assertFalse(rc)                                   # max there, long here: they'd swap
@@ -1275,6 +1275,8 @@ class RunnerRegisterTests(IsolatedTest):
             rc, out = self.capture(runners.local_model_free, max_, True)
             self.assertFalse(rc)                                   # an eval run wants it alone
             self.assertTrue(runners.local_model_free(preflight.Target.other("cloud/x"), True))
+            qwen4_max = preflight.Target.local(settings.profile("max", "qwen4"))
+            self.assertFalse(self.capture(runners.local_model_free, qwen4_max, False)[0])   # same name, another model
 
     def test_why_the_model_server_failed(self):
         from bonsai import server
@@ -1312,7 +1314,7 @@ class ServeNewProfileTests(IsolatedTest):
         from bonsai.config import Settings
         self.task, self.server = task, server
         self.settings = Settings.load()
-        self.profile = self.settings.profiles["lite"]
+        self.profile = self.settings.profile("lite")
 
     def run_ensure(self, served, mode, other=None):
         with mock.patch.object(self.server, "is_up", return_value=True), \
@@ -1339,7 +1341,7 @@ class ServeNewProfileTests(IsolatedTest):
         self.assertFalse(restarted)
 
     def test_pinned_other_run_or_foreign_server_is_left_alone(self):
-        for mode, other in (("long", None), ("all", self.tmp), (None, None)):
+        for mode, other in (("bonsai-long", None), ("all", self.tmp), (None, None)):
             rc, _, restarted = self.run_ensure(["bonsai-long"], mode, other)
             self.assertEqual(rc, 1, (mode, other))
             self.assertFalse(restarted)

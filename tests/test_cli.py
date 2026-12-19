@@ -239,7 +239,7 @@ class CliTests(IsolatedTest):
         self.assertEqual(rc, 0, out)
         opts, settings = run.call_args[0]
         self.assertEqual((opts.model, settings.model), ("", "qwen4"))
-        self.assertEqual(settings.profile("fast").name, "qwen4-fast")
+        self.assertEqual(settings.profile("fast").tag, "qwen4 · fast")
         self.assertEqual(os.environ.pop("BONSAI_MODEL"), "qwen4")   # what its sessions inherit
         with mock.patch("bonsai.task.run_task", return_value=0) as run:
             self.capture(cli.main, ["task", "add a test", "-m", "openai/gpt-x", "-d", str(self.tmp)])

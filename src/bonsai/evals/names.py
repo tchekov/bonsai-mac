@@ -28,8 +28,8 @@ def _old_family(info: dict) -> str:
     if weights:
         return weights                  # a model bonsai no longer knows (aitherzeal)
     name = info.get("profile") or ""
-    for key, fam in cfg.FAMILIES.items():
-        if fam.prefix and name.startswith(fam.prefix):
+    for key in cfg.FAMILIES:         # Qwen4's fast was "qwen4-fast"
+        if key != cfg.DEFAULT_FAMILY and name.startswith(key + "-"):
             return key
     words = name.split("-")
     return next((key for key in cfg.FAMILIES if key in words), cfg.DEFAULT_FAMILY)

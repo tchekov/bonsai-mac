@@ -200,7 +200,7 @@ def bench_profile(settings: Settings, profile: Profile, sizes: list[int], max_to
 
 
 def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int = 64) -> int:
-    profiles = [settings.profile(n) for n in names] if names else list(settings.profiles.values())
+    profiles = [settings.profile(n) for n in names] if names else list(settings.profiles_of().values())
     if not server.is_up(settings):
         with ui.Spinner("starting the model server") as sp:
             try:

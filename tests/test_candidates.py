@@ -16,7 +16,7 @@ def block_of(text: str, model_id: str) -> str:
 
 class QwenMtpTests(IsolatedTest):
     def test_drafts_on_upstream_with_unsloths_settings(self):
-        q = cfg.PROFILES["qwen4-fast"]
+        q = cfg.PROFILES["qwen4"]["fast"]
         self.assertEqual(q.spec_args, [])                                   # off unless asked
         mtp = replace(q, spec="draft-mtp")
         self.assertEqual(mtp.server_runtime, "upstream")
@@ -28,14 +28,14 @@ class QwenMtpTests(IsolatedTest):
         self.assertEqual(replace(mtp, spec_draft=1).runs_on, "MTP drafts of 1")
 
     def test_bonsai_keeps_prismmls_settings(self):
-        mtp = replace(cfg.PROFILES["fast"], model="bonsai-ptq1-mtp", spec="draft-mtp")
+        mtp = replace(cfg.PROFILES["bonsai"]["fast"], model="bonsai-ptq1-mtp", spec="draft-mtp")
         self.assertEqual(mtp.server_runtime, "prismml")
         self.assertEqual(mtp.spec_args[-3:], ["1", "--spec-draft-p-min", "0.6"])
 
     def test_a_build_without_the_head_fixes_is_named(self):
         s = Settings.load()
         server._builds.clear()
-        q = s.profile("qwen4-fast")
+        q = s.profile("fast", "qwen4")
         with mock.patch.object(cfg, "find_llama_server", return_value=self.tmp / "llama-server"), \
                 mock.patch.object(cfg, "find_model", return_value=self.tmp / "q.gguf"), \
                 mock.patch.object(install, "llama_build", return_value=(12990, "abc1234")):
@@ -49,7 +49,7 @@ class QwenMtpTests(IsolatedTest):
 class RotationTests(IsolatedTest):
     def test_off_sets_llama_cpps_switch_for_that_server_only(self):
         s = Settings.load()
-        s.profiles["lite-norot"] = replace(s.profiles["lite"], name="lite-norot", attn_rot=False)
+        s.profiles["bonsai"]["lite-norot"] = replace(s.profile("lite"), name="lite-norot", attn_rot=False)
         text = server.swap_config(s, {"prismml": Path("/p/llama-server")},
                                   {cfg.DEFAULT_MODEL: Path("/m/ptq1.gguf")})
         self.assertIn('    env:\n      - "LLAMA_ATTN_ROT_DISABLE=1"', block_of(text, "bonsai-lite-norot"))
@@ -57,9 +57,9 @@ class RotationTests(IsolatedTest):
         self.assertEqual(text.count("LLAMA_ATTN_ROT_DISABLE"), 1)
 
     def test_named_only_where_the_cache_is_quantized(self):
-        lite = cfg.PROFILES["lite"]
+        lite = cfg.PROFILES["bonsai"]["lite"]
         self.assertEqual(replace(lite, attn_rot=False).runs_on, "no KV rotation")
-        self.assertEqual(replace(cfg.PROFILES["fast"], attn_rot=False).runs_on, "")     # f16
+        self.assertEqual(replace(cfg.PROFILES["bonsai"]["fast"], attn_rot=False).runs_on, "")     # f16
 
     def test_a_suite_can_turn_it_off(self):
         p = cfg.profile_override({}, "norot", {"kv": "q4_0", "attn_rot": False}, strict=True)

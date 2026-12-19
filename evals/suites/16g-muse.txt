@@ -13,21 +13,21 @@
 # Reboot first and keep other apps closed. Benchmarks about 70-80 min (it
 # reads prompts at ~60 tok/s, so the deep sizes take a while), the medium
 # problem up to 3 h more. To compare: Bonsai's `fast` decodes 14.6 → 10.2
-# tok/s and wires 11.7 GB, `qwen4-fast` 22.8 → 20.8 and 12.2 GB. The first
-# pass's muse-fast bench: ~60 tok/s prefill, ~6 tok/s decode, ~12.5 GB wired.
+# tok/s and wires 11.7 GB, Qwen4's 22.8 → 20.8 and 12.2 GB. The first pass's
+# bench of Muse's fast: ~60 tok/s prefill, ~6 tok/s decode, ~12.5 GB wired.
 
 # 1. Does it fit, and how fast (~15-20 min)? The task default, 48K at f16:
 #    estimated 13.3 GB wired, close to where a 16 GB Mac stalled (13.8).
-bench -p muse-fast --sizes 4000,24000,46000
+bench -m muse -p fast --sizes 4000,24000,46000
 
 # 2. The other cells (~25-35 min): lite and long on a q4_0 cache (12.8 and
 #    13.1 GB estimated; its cache is small, so they save little), and whether
 #    max's 256K loads at all.
-bench -p muse-lite --sizes 4000,46000
-bench -p muse-long --sizes 4000,64000
-bench -p muse-max --sizes 4000
+bench -m muse -p lite --sizes 4000,46000
+bench -m muse -p long --sizes 4000,64000
+bench -m muse -p max --sizes 4000
 
-# 3. Two more settings (~25 min), now that muse-fast wires ~12.5 GB and so
+# 3. Two more settings (~25 min), now that its fast wires ~12.5 GB and so
 #    leaves ~1 GB: a q8_0 cache at 48K (decode when deep; on Bonsai it was the
 #    slowest cache), and llama-server's own GPU batch of 512 instead of 256
 #    (~0.8 GB more compute buffers; does it read prompts faster than 60 tok/s?
@@ -42,4 +42,4 @@ bench -p m48-f16-ub512 --sizes 4000,24000
 #    Bonsai 43/44 in 1h23m, Qwen4 43/44 in 53m). Capped at 3 h: at ~6 tok/s
 #    expect 2.5-3.5 h, and a stopped run still shows how far it got. The
 #    report's output tokens and reasoning share compare its thinking with theirs.
-parson-json-pointer -p muse-fast --harness pi --max-minutes 180
+parson-json-pointer -m muse -p fast --harness pi --max-minutes 180

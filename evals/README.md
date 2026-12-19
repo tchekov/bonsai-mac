@@ -139,7 +139,7 @@ repeat its lines: another pass is the repeat.
 |---|---|---|
 | `16g-defaults` | **start here, the one to run and share**: what do bonsai's defaults do on this Mac? Benchmarks of both default profiles, the easy problem in one session and in the loop, the medium problem in the loop. | one night, 6–7 h (at most 13) |
 | `16g-profile-benchmarks` | how fast is each built-in profile, and how much memory does it take? No agent: after a macOS or llama.cpp update, or for a profile of your own. | 5–6 h |
-| `16g-profile-design` | what should each model's lite, fast, long and max profile be? Benchmarks of those cells for PQ2_0, PTQ1_0 and Qwen4, then task runs: PQ2_0 at 48K, PTQ1_0 at 48K and 64K, `qwen4-lite`, the hard problem at 64K, and 64K on a q4_0 cache. | benchmarks 8.5 h, then 12–15 h (40) |
+| `16g-profile-design` | what should each model's lite, fast, long and max profile be? Benchmarks of those cells for PQ2_0, PTQ1_0 and Qwen4, then task runs: PQ2_0 at 48K, PTQ1_0 at 48K and 64K, Qwen4's lite, the hard problem at 64K, and 64K on a q4_0 cache. | benchmarks 8.5 h, then 12–15 h (40) |
 | `16g-variety` | does the task loop work on more than a C function? SQL reports, an accessible page, a test suite and a data report on the task default. | 10–11 h (32) |
 | `16g-single-session` | on jobs that fit one window, how far does one session get, and how much faster is it than the loop? The easy problem and `16g-variety`'s four, one session each on the same profile. | 5–6 h (20) |
 | `16g-vague-prompt` | how much of what a user expects does the agent do when the prompt doesn't say it? `ledger-import-vague` on the task default. | at most 4 h |
@@ -176,14 +176,15 @@ what else should go into the Bonsai-against-Qwen4 showdown and was retired with
 its answer, no: see docs/measurements.md. bonsai 0.7.0 is the version
 that ran the comparison itself (CHANGELOG.md, 0.7.0).
 
-**One pass per model.** A suite's `-p lite` … `-p max` lines (and lines without
-`-p`) mean the chosen model's profiles (`bonsai model`), so each model gets passes
-of its own: `bonsai eval run 16g-defaults` continues Bonsai's pass, and
+**One pass per model.** A suite's lines without `-m` run on the chosen model
+(`bonsai model`), `-p fast` meaning its fast, so each model gets passes of its own: `bonsai eval run 16g-defaults` continues Bonsai's pass, and
 `bonsai eval run 16g-defaults -m qwen4` starts or continues Qwen4's
 (`BONSAI_MODEL=qwen4` does the same for a whole shell). A pass's id ends in its
 model, `-bonsai` or `-qwen4`; Bonsai's passes from before 0.7 have none.
-In a suite's own lines a model's profile is `-p qwen4:fast`; `-m` there is for
-cloud models. Passes from before there were models ran on Bonsai
+A line that names its model (`-m qwen4 -p fast`, as in `16g-repeats`) runs on it
+in every pass, and so does a line whose profile the suite defines, on the model of
+that profile's file; `-m` also takes a cloud model's id. Passes from before there
+were models ran on Bonsai
 (Q2_0 at the windows of their time; each run records its file and window).
 
 The cloud suites cost money, need no local model and can run in a second

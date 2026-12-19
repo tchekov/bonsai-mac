@@ -69,7 +69,8 @@ def _run_and_checks(info: dict) -> str:
 
 
 def _who(e) -> str:
-    who = e.model or e.profile or "default"
+    who = e.model or (f"{e.local} · {e.profile or 'default'}" if getattr(e, "local", "") else "") \
+        or e.profile or "default"
     return f"{who} · {e.harness}" + (f" · {e.variant}" if getattr(e, "variant", "") else "")
 
 
@@ -84,8 +85,7 @@ def build(root: Path, suite) -> str:
     from .suites import follows_model
     model = (run.model if run else "") or (cfg.DEFAULT_FAMILY if follows_model(suite) else "")
     if model in cfg.FAMILIES:
-        lines.append(f"- model: {cfg.FAMILIES[model].name} (`{model}`): the lines' lite, fast, long and max "
-                     "are its profiles")
+        lines.append(f"- model: {cfg.FAMILIES[model].name} (`{model}`): the lines without -m ran on it")
     column = "profile" if not any(e.model for e in suite.entries) else "profile or model"
     rows, speed_rows, notes, versions, machines = [], [], [], set(), set()
     benches = []

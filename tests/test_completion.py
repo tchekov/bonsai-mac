@@ -54,6 +54,8 @@ class CompletionTests(IsolatedTest):
         self.assertEqual(self.names(*ev, "report", "2026"), ["2026-01-02-0304-demo-one-single-long"])
         self.assertIn("long", self.names("start", ""))
         self.assertIn("max", self.names("task", "-p", ""))
+        self.assertEqual(self.complete("code", "-m", "qwen4", "-p", "lo"), [["long", "96K, q4_0 KV"]])   # its model's
+        self.assertEqual(self.complete("code", "-p", "lo"), [["long", "128K, q4_0 KV"]])
 
     def test_options_and_their_values(self):
         self.assertIn("--mode", self.names("eval", "run", "x", "--mo"))

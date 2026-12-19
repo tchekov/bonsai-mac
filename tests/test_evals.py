@@ -315,8 +315,8 @@ class EvalTests(_EvalBase):
         self.assertIn("is gone", flat(out))      # wrapped after a long run path (CI: m2provirtual-14g)
 
     def test_a_local_run_names_its_model_and_profile_apart(self):
-        rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single",
-                               profile_name="qwen4:long")
+        rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load().on("qwen4"), mode="single",
+                               profile_name="long")
         self.assertEqual(rc, 0, out)
         rdir = next((self.root / "runs").iterdir())
         self.assertTrue(rdir.name.endswith("-hello-single-qwen4-long"), rdir.name)
@@ -836,7 +836,7 @@ class SuiteTests(_EvalBase):
         self.suites.write_pass(self.root, qwen)
         s = Settings.load()
         suite = self.suites.parse(self.root, "m", s, suite_run=qwen.id)
-        self.assertEqual(suite.settings.profile("long").name, "qwen4-long")   # the pass's model
+        self.assertEqual(suite.settings.profile("long").tag, "qwen4 · long")   # the pass's model
         self.assertTrue(self.suites.follows_model(suite))
         self.assertEqual(self.suites.parse(self.root, "m", s).run.id, bonsai.id)   # listing: the chosen model's
         self.assertFalse(self.suites.follows_model(self.suites.parse(self.root, "own", s)))
@@ -875,7 +875,7 @@ class SuiteTests(_EvalBase):
         }]))
         s = Settings.load()
         from dataclasses import replace
-        s.profiles["long"] = replace(s.profiles["long"], context=98304)    # 96K: full at 95K
+        s.profiles["bonsai"]["long"] = replace(s.profile("long"), context=98304)    # 96K: full at 95K
         rc, out = self.capture(evals.run.run, self.root, "hello", s, mode="single",
                                profile_name="long", no_compact=True)
         rdir = next((self.root / "runs").iterdir())
@@ -1188,14 +1188,14 @@ class SuiteTests(_EvalBase):
         self.assertEqual(rc, 0, out)
         self.assertEqual(fake.call_count, 1)
         used = fake.call_args[0][2]
-        self.assertEqual((used.profiles["wide"].context, used.profiles["wide"].kv), (65536, "f16"))
-        self.assertNotIn("wide", Settings.load().profiles)          # only for this suite's runs
-        self.assertEqual(used.profiles["long"].context, Settings.load().profiles["long"].context)
+        self.assertEqual((used.profile("wide").context, used.profile("wide").kv), (65536, "f16"))
+        self.assertNotIn("wide", Settings.load().profiles_of())     # only for this suite's runs
+        self.assertEqual(used.profile("long").context, Settings.load().profile("long").context)
         self.assertIn("wide: defined in this suite", out)
         self.assertIn("`long` is a built-in profile", out)
         self.assertIn("`context` must be int", out)
         self.assertIn("unknown key `contxt`", out)
-        self.assertIn("unknown profile `typo`: define it in the suite", out)
+        self.assertIn("unknown profile `typo`: bonsai has none; define it in the suite", flat(out))
         self.assertIn("Window sizes", out)                           # the suite's description
 
     def test_unknown_cloud_models_are_invalid_before_anything_runs(self):
@@ -1276,17 +1276,56 @@ class SuiteTests(_EvalBase):
             rc, out = self.capture(cli.main, [*ev, "run", "hello", "-m", "qwen4", "-p", "fast"])
         self.assertEqual(rc, 0, out)
         self.assertEqual(problem_run.call_args.kwargs["model"], "")      # not a cloud model
-        self.assertEqual(problem_run.call_args.args[2].profile("fast").name, "qwen4-fast")
+        self.assertEqual(problem_run.call_args.args[2].profile("fast").tag, "qwen4 · fast")
         os.environ.pop("BONSAI_MODEL")
         with mock.patch.object(evals.run, "run", return_value=0) as problem_run:
             rc, out = self.capture(cli.main, [*ev, "run", "hello", "-m", "anthropic/claude-x"])
         self.assertEqual(problem_run.call_args.kwargs["model"], "anthropic/claude-x")
         self.assertNotIn("BONSAI_MODEL", os.environ)
 
-        (self.root / "suites" / "fixed.txt").write_text("hello --mode single -p long --harness pi\n"
-                                                         "hello --mode single -m qwen4 --harness pi\n")
+    def test_a_line_names_its_model_with_dash_m(self):
+        (self.root / "suites" / "fixed.txt").write_text(
+            'profile q32 {"model": "qwen4", "context": 32768, "cpu_moe": 10}\n'
+            "hello --mode single -m qwen4 -p fast --harness pi\n"
+            "hello --mode single -m qwen4 --harness pi\n"
+            "hello --mode single -p q32 --harness pi\n"                 # its own profile names its model
+            "hello --mode single -m bonsai -p q32 --harness pi\n"
+            "hello --mode single -p qwen4:fast --harness pi\n"
+            "hello --mode single -p qwen4-fast --harness pi\n"
+            "bench -m qwen4 -p long --sizes 4000\n"
+            "hello --mode single -m cloud/x -p fast\n")
         suite = self.suites.parse(self.root, "fixed", Settings.load(), check_models=False)
-        self.assertIn("-p qwen4:fast", suite.entries[1].error)
+        e = suite.entries
+        self.assertEqual([x.error for x in e[:3]], ["", "", ""])
+        self.assertEqual(e[3].error, "-m bonsai: `q32` is a profile of qwen4, defined in this suite")
+        self.assertEqual([self.suites.line_profile(suite, x).tag for x in (e[0], e[2], e[6])],
+                         ["qwen4 · fast", "qwen4 · q32", "qwen4 · long"])
+        for bad in e[4:6]:
+            self.assertIn("the model goes in -m: -m qwen4 -p fast", bad.error)
+        self.assertIn("-m cloud/x is a cloud model", e[7].error)
+        self.assertFalse(self.suites.follows_model(suite))          # every line names its model: one pass
+        # matched to runs as 16g-repeats recorded them, and as runs before each model had its own
+        self.assertEqual(e[0].key, "hello --mode single -p qwen4:fast --harness pi")
+        self.assertEqual(e[0].keys, (e[0].key, "hello --mode single -p qwen4-fast --harness pi"))
+        self.assertEqual(e[6].keys, ("bench -p qwen4:long --sizes 4000 --max-tokens 128",
+                                     "bench -p qwen4-long --sizes 4000 --max-tokens 128"))
+        self.assertEqual(e[2].key, "hello --mode single -p q32 --harness pi")
+        self.assertEqual(e[0].who, "qwen4 · fast · pi")
+        record = self.suites.Pass("2026-12-19-1000-x", "fixed", started="2026-12-19T10:00:00",
+                                  status="stopped", harness="pi")
+        self.suites.write_pass(self.root, record)
+        for rid, key in (("old-form", "hello --mode single -p qwen4-fast --harness pi"),
+                         ("bench-old", "bench -p qwen4-long --sizes 4000 --max-tokens 128")):
+            (self.root / "runs" / rid).mkdir(parents=True)
+            (self.root / "runs" / rid / "run.json").write_text(json.dumps({
+                "id": rid, "suite": "fixed", "suite_run": record.id, "suite_entry": key, "harness": "pi",
+                "status": "complete"}))
+        bdir = self.root / "benches" / "fixed"
+        bdir.mkdir(parents=True)
+        (bdir / "b.json").write_text(json.dumps({"kind": "bench", "suite": "fixed", "suite_run": record.id,
+                                                  "suite_entry": e[6].keys[0], "status": "complete"}))
+        suite = self.suites.parse(self.root, "fixed", Settings.load(), check_models=False, suite_run=record.id)
+        self.assertEqual([len(x.runs) for x in suite.entries[:7]], [1, 0, 0, 0, 0, 0, 1])
 
     def test_eval_run_takes_several_names_and_runs_them_in_order(self):
         from bonsai import cli

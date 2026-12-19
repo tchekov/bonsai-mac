@@ -70,13 +70,13 @@ class NamesTests(unittest.TestCase):
         self.assertEqual(names.new_form(new), new)          # once is enough
 
     def test_profile_names(self):
-        p = cfg.PROFILES["qwen4-fast"]
-        self.assertEqual((p.family, p.short, p.slug, p.tag, p.family_name),
-                         ("qwen4", "fast", "qwen4-fast", "qwen4 · fast", "Qwen4 35B-A3B"))
-        b = cfg.PROFILES["fast"]
-        self.assertEqual((b.family, b.short, b.slug), ("bonsai", "fast", "bonsai-fast"))
-        own = cfg.profile_override(cfg.PROFILES, "fast-qwen4", {"model": "qwen4", "cpu_moe": 8})
-        self.assertEqual((own.family, own.short, own.slug), ("qwen4", "fast-qwen4", "fast-qwen4"))
+        p = cfg.PROFILES["qwen4"]["fast"]
+        self.assertEqual((p.family, p.name, p.slug, p.tag, p.family_name, p.model_id),
+                         ("qwen4", "fast", "qwen4-fast", "qwen4 · fast", "Qwen4 35B-A3B", "bonsai-qwen4-fast"))
+        b = cfg.PROFILES["bonsai"]["fast"]
+        self.assertEqual((b.family, b.name, b.slug, b.model_id), ("bonsai", "fast", "bonsai-fast", "bonsai-fast"))
+        own = cfg.profile_override({}, "fast-qwen4", {"model": "qwen4", "cpu_moe": 8})
+        self.assertEqual((own.family, own.name, own.slug), ("qwen4", "fast-qwen4", "fast-qwen4"))
         self.assertEqual(names.slug({"kind": "bench", "profile": "norot-qwen4-long", "weights": "qwen4"}),
                          "norot-qwen4-long")
 

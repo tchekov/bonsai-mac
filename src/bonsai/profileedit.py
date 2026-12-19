@@ -1,7 +1,10 @@
 """`bonsai profile add|edit|remove|reset`: your own profiles in config.json, asked for one value at a time.
 
-    "profiles": {"fast36": {"context": 36864, "kv": "f16", ...},   a profile of your own: every value
-                 "lite": {"context": 65536}}                         a built-in one: only what you changed
+    "profiles": {"bonsai": {"fast36": {"context": 36864, "kv": "f16", ...},   a profile of your own: every value
+                            "lite": {"context": 65536}},                       a built-in one: only what you changed
+                 "qwen4": {"fast": {"cpu_moe": 12}}}                          each model's apart
+
+They change the chosen model's profiles (`bonsai model`), or those of the model -m names.
 
 Each question shows the current value in brackets ([48K]); Enter keeps it. Answers are
 checked as they are typed and asked again when they don't fit, so config.json only ever
@@ -236,39 +239,50 @@ def _write(raw: dict) -> None:
 def stored(p: Profile) -> dict:
     """What config.json keeps for `p`: every asked value for a profile of your own, only the
     changed ones for a built-in."""
-    builtin = cfg.PROFILES.get(p.name)
+    builtin = cfg.PROFILES.get(p.family, {}).get(p.name)
     values = {f.key: getattr(p, f.key) for f in FIELDS if f.asked(p)}
     if builtin is None:
-        # a profile of your own is read back as `lite` changed by these values, so what it
-        # took from another base (the model, its sampling) is kept too
-        lite = cfg.PROFILES["lite"]
+        # a profile of your own is read back as a new profile of its model changed by these
+        # values, so what it took from another base (another file, its sampling) is kept too
+        new = cfg.profile_override({}, p.name, {}, model=p.family)
         return {**values, **{k: getattr(p, k) for k in Profile.__dataclass_fields__
-                             if k not in KEYS and k not in ("name", "decode") and getattr(p, k) != getattr(lite, k)}}
+                             if k not in KEYS and k not in ("name", "decode") and getattr(p, k) != getattr(new, k)}}
     return {k: v for k, v in values.items() if getattr(builtin, k) != v}
+
+
+def _tables(raw: dict) -> dict:
+    """config.json's profiles, each model's apart (entries from up to 0.7 moved into theirs)."""
+    return cfg.config_profiles(raw.get("profiles"))
+
+
+def _put(raw: dict, tables: dict) -> None:
+    tables = {key: table for key, table in tables.items() if table}
+    if tables:
+        raw["profiles"] = tables
+    else:
+        raw.pop("profiles", None)
+    _write(raw)
 
 
 def save(p: Profile) -> None:
     raw = _read()
-    profiles = raw.get("profiles") if isinstance(raw.get("profiles"), dict) else {}
-    old = profiles.get(p.name) if isinstance(profiles.get(p.name), dict) else {}
+    tables = _tables(raw)
+    table = tables.setdefault(p.family, {})
+    old = table.get(p.name) or {}
     # keys this command doesn't ask (sampling, kv_v) stay as they were
     kept = {k: v for k, v in old.items() if k not in KEYS}
     changed = {**kept, **stored(p)}
     if changed:
-        profiles[p.name] = changed
+        table[p.name] = changed
     else:
-        profiles.pop(p.name, None)
-    raw["profiles"] = profiles
-    if not profiles:
-        raw.pop("profiles")
-    _write(raw)
+        table.pop(p.name, None)
+    _put(raw, tables)
 
 
 # --------------------------------------------------------------------------
 # Commands
 
 def _name(name: str) -> str:
-    name = name[len(cfg.APP) + 1:] if name.startswith(cfg.APP + "-") else name
     if not cfg.PROFILE_NAME.fullmatch(name or "") or len(name) > 32:
         raise ConfigError(f"`{name}` can't be a profile name: lower-case letters, digits and dashes, "
                           "starting with a letter or digit, at most 32")
@@ -279,25 +293,31 @@ def _summary(p: Profile) -> None:
     ui.kv([(f.question, f.show(getattr(p, f.key))) for f in FIELDS if f.asked(p)], indent=4)
 
 
+def _m(s: Settings) -> str:
+    """"-m qwen4 " when -m (or BONSAI_MODEL) chose another model than config.json's, for the hints."""
+    return f"-m {s.model} " if s.model != getattr(s, "_file_values", {}).get("model", s.model) else ""
+
+
 def _done(s: Settings, p: Profile, verb: str) -> int:
     for line in check(p):
         ui.warn(line)
-    ui.ok(f"{verb} profile {ui.accent(p.name)} in {ui.home_path(Settings.path())}")
+    ui.ok(f"{verb} {p.family}'s profile {ui.accent(p.name)} in {ui.home_path(Settings.path())}")
     from . import server
     if server.is_up(s) and p.model_id in server.served_models(s):
         ui.hint("the running model server has the old values until: bonsai start --restart")
-    ui.hint(f"measure it: bonsai bench {p.name}      use it: bonsai code -p {p.name}")
+    ui.hint(f"measure it: bonsai bench {_m(s)}{p.name}      use it: bonsai code {_m(s)}-p {p.name}")
     return 0
 
 
 def add(s: Settings, name: str, base_name: str = "", ask: Callable[[str], str] | None = None) -> int:
     name = _name(name)
-    if name in s.profiles:
-        kind = "built-in" if name in cfg.PROFILES else "your"
+    if name in s.profiles_of():
+        kind = "built-in" if name in cfg.PROFILES[s.model] else "your"
         raise ConfigError(f"`{name}` is already {'a built-in' if kind == 'built-in' else 'one of your'} "
-                          f"profile{'' if kind == 'built-in' else 's'}; change it with: bonsai profile edit {name}")
+                          f"profile{'' if kind == 'built-in' else 's'} of {s.model}; change it with: "
+                          f"bonsai profile edit {_m(s)}{name}")
     base = s.profile(base_name or cfg.DEFAULT_PROFILE)
-    ui.title(f"New profile {name}  {ui.muted('starting from ' + base.name)}")
+    ui.title(f"New profile {name} of {s.family.name}  {ui.muted('starting from ' + base.name)}")
     ui.hint("Enter keeps the value in brackets")
     ui.say("")
     p = ask_values(replace(base, name=name, decode="–", use=f"based on {base.name}"), ask)
@@ -308,10 +328,9 @@ def add(s: Settings, name: str, base_name: str = "", ask: Callable[[str], str] |
 
 
 def edit(s: Settings, name: str, ask: Callable[[str], str] | None = None) -> int:
-    name = _name(s.resolve(name))
-    p = s.profile(name)
-    builtin = name in cfg.PROFILES
-    ui.title(f"Profile {name}  {ui.muted('built in: config.json keeps only what you change' if builtin else 'yours')}")
+    p = s.profile(_name(name))
+    builtin = p.name in cfg.PROFILES[s.model]
+    ui.title(f"Profile {p.name} of {s.family.name}  {ui.muted('built in: config.json keeps only what you change' if builtin else 'yours')}")
     ui.hint("Enter keeps the value in brackets")
     ui.say("")
     new = ask_values(p, ask)
@@ -332,40 +351,38 @@ def _in_use(s: Settings, raw: dict, name: str) -> str:
 
 
 def remove(s: Settings, name: str) -> int:
-    name = _name(s.resolve(name))
-    if name in cfg.PROFILES:
-        raise ConfigError(f"`{name}` is built in and can't be removed"
-                          + (f"; to undo your changes to it: bonsai profile reset {name}"
-                             if name in (_read().get("profiles") or {}) else ""))
+    name = _name(name)
     raw = _read()
-    profiles = raw.get("profiles") if isinstance(raw.get("profiles"), dict) else {}
-    if name not in profiles:
-        raise ConfigError(f"no profile `{name}` in {ui.home_path(Settings.path())}"
-                          + (" (it is defined in a suite file)" if name not in s.profiles else ""))
+    tables = _tables(raw)
+    table = tables.get(s.model, {})
+    if name in cfg.PROFILES[s.model]:
+        raise ConfigError(f"`{name}` is built in and can't be removed"
+                          + (f"; to undo your changes to it: bonsai profile reset {_m(s)}{name}"
+                             if name in table else ""))
+    if name not in table:
+        raise ConfigError(f"{s.model} has no profile `{name}` in {ui.home_path(Settings.path())}"
+                          + (" (it is defined in a suite file)" if name not in s.profiles_of() else ""))
     key = _in_use(s, raw, name)
     if key:
         raise ConfigError(f"`{name}` is your \"{key}\" in {ui.home_path(Settings.path())}; "
                           "choose another there first")
-    del profiles[name]
-    if not profiles:
-        raw.pop("profiles")
-    _write(raw)
-    ui.ok(f"removed profile {ui.accent(name)} from {ui.home_path(Settings.path())}")
+    del table[name]
+    _put(raw, tables)
+    ui.ok(f"removed {s.model}'s profile {ui.accent(name)} from {ui.home_path(Settings.path())}")
     return 0
 
 
 def reset(s: Settings, name: str) -> int:
-    name = _name(s.resolve(name))
-    if name not in cfg.PROFILES:
-        raise ConfigError(f"`{name}` is not a built-in profile; yours are removed with: bonsai profile remove {name}")
+    name = _name(name)
+    if name not in cfg.PROFILES[s.model]:
+        raise ConfigError(f"`{name}` is not a built-in profile of {s.model}; yours are removed with: "
+                          f"bonsai profile remove {_m(s)}{name}")
     raw = _read()
-    profiles = raw.get("profiles") if isinstance(raw.get("profiles"), dict) else {}
-    if name not in profiles:
-        ui.ok(f"{name} already has its built-in values")
+    tables = _tables(raw)
+    if name not in tables.get(s.model, {}):
+        ui.ok(f"{s.model}'s {name} already has its built-in values")
         return 0
-    del profiles[name]
-    if not profiles:
-        raw.pop("profiles")
-    _write(raw)
-    ui.ok(f"{ui.accent(name)} has its built-in values again")
+    del tables[s.model][name]
+    _put(raw, tables)
+    ui.ok(f"{s.model}'s {ui.accent(name)} has its built-in values again")
     return 0

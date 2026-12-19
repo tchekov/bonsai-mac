@@ -24,11 +24,12 @@ Pages occupied by compressor:             50000.
 class SwapConfigTests(IsolatedTest):
     def render(self, only=None):
         s = Settings.load()
-        return s, server.swap_config(s, Path("/opt/My Tools/llama-server"), Path("/models/b.gguf"), only)
+        return s, server.swap_config(s, Path("/opt/My Tools/llama-server"), Path("/models/b.gguf"),
+                                     s.profile(only) if only else None)
 
     def test_all_profiles_present(self):
         s, text = self.render()
-        for p in s.profiles.values():
+        for p in s.every_profile():                 # every model's: bonsai-fast, bonsai-qwen4-fast, …
             self.assertIn(f"  {p.model_id}:\n", text)
             self.assertIn(f"-c {p.context} -ctk {p.kv} -ctv {p.kv}", text)
         self.assertIn("ttl: 3600", text)
@@ -37,11 +38,11 @@ class SwapConfigTests(IsolatedTest):
     def test_v_cache_type_and_ubatch(self):
         from dataclasses import replace
         s = Settings.load()
-        s.profiles = {"mixed": replace(s.profiles["lite"], name="mixed", kv="f16", kv_v="q4_0", ubatch=256)}
+        s.profiles = {"bonsai": {"mixed": replace(s.profile("lite"), name="mixed", kv="f16", kv_v="q4_0", ubatch=256)}}
         text = server.swap_config(s, Path("/opt/llama-server"), Path("/models/b.gguf"))
         self.assertIn("-ctk f16 -ctv q4_0", text)
         self.assertIn("-ub 256", text)
-        self.assertEqual(s.profiles["mixed"].label, "48K · K f16/V q4_0 KV")
+        self.assertEqual(s.profile("mixed").label, "48K · K f16/V q4_0 KV")
 
     def test_requests_need_the_api_key(self):
         _, text = self.render()
@@ -65,6 +66,7 @@ class SwapConfigTests(IsolatedTest):
         s, text = self.render("long")
         self.assertIn("bonsai-long:", text)
         self.assertNotIn("bonsai-lite:", text)
+        self.assertNotIn("bonsai-qwen4-long:", text)
 
     def test_command_is_shell_parsable_with_spaces(self):
         _, text = self.render("lite")

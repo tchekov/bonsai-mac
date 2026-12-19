@@ -40,12 +40,12 @@ class ModelTableTests(IsolatedTest):
         self.assertEqual((m.size, m.sha256[:12]), (10_740_580_128, "e47bd96abd79"))
         self.assertTrue(m.url.endswith("/resolve/2f2d818a542e31d00203291df69713c8fbbf11bf/"
                                        "Muse-Glimmer-1.5-30B-UD-IQ2_XXS.gguf"))
-        fast = cfg.PROFILES["muse-fast"]
+        fast = cfg.PROFILES["muse"]["fast"]
         self.assertEqual((fast.model, fast.top_k, fast.min_p, fast.server_runtime), ("muse", 64, 0.01, "upstream"))
         self.assertEqual(fast.problem(), "")
 
     def test_every_profile_names_a_model_and_fits_its_layers(self):
-        for p in cfg.PROFILES.values():
+        for p in (p for table in cfg.PROFILES.values() for p in table.values()):
             self.assertIn(p.model, cfg.MODELS, p.name)
             self.assertLessEqual(p.cpu_moe, cfg.MODELS[p.model].moe_layers, p.name)
 
@@ -53,7 +53,7 @@ class ModelTableTests(IsolatedTest):
         """wired_gb of each MoE profile not measured yet (GiB, as vm_stat counts) = weights on the
         GPU + KV cache + 3.0 for the rest (what the Bonsai profiles wire beyond weights and cache:
         2.4-3.5), with ~0.2 GiB of experts a layer."""
-        for p in cfg.PROFILES.values():
+        for p in (p for table in cfg.PROFILES.values() for p in table.values()):
             m = p.weights
             if not m.moe_layers or p.decode != "not measured":
                 continue
@@ -63,16 +63,18 @@ class ModelTableTests(IsolatedTest):
             self.assertTrue(p.experimental, f"{p.name}: not measured yet")
 
     def test_a_profile_of_your_own_can_use_the_moe(self):
-        p = cfg.profile_override(cfg.PROFILES, "mine", {"model": "qwen4", "cpu_moe": 6})
-        self.assertEqual((p.model, p.cpu_moe), ("qwen4", 6))
-        p = cfg.profile_override(cfg.PROFILES, "typo", {"model": "qwen-4"})
+        p = cfg.profile_override({}, "mine", {"model": "qwen4", "cpu_moe": 6})
+        self.assertEqual((p.model, p.cpu_moe, p.family), ("qwen4", 6, "qwen4"))
+        p = cfg.profile_override({}, "mine", {"cpu_moe": 6}, model="qwen4")     # config.json's "qwen4": {...}
+        self.assertEqual((p.model, p.cpu_moe, p.family), ("qwen4", 6, "qwen4"))
+        p = cfg.profile_override({}, "typo", {"model": "qwen-4"})
         self.assertEqual(p.model, cfg.DEFAULT_MODEL)              # config.json: skipped
         with self.assertRaisesRegex(ValueError, "unknown model `qwen-4`"):
-            cfg.profile_override(cfg.PROFILES, "typo", {"model": "qwen-4"}, strict=True)   # suite files
+            cfg.profile_override({}, "typo", {"model": "qwen-4"}, strict=True)   # suite files
         with self.assertRaisesRegex(ValueError, "cpu_moe needs a mixture-of-experts model"):
-            cfg.profile_override(cfg.PROFILES, "x", {"cpu_moe": 4}, strict=True)
+            cfg.profile_override({}, "x", {"cpu_moe": 4}, strict=True)
         with self.assertRaisesRegex(ValueError, "cpu_moe must be 0 to 40"):
-            cfg.profile_override(cfg.PROFILES, "x", {"model": "qwen4", "cpu_moe": 41}, strict=True)
+            cfg.profile_override({}, "x", {"model": "qwen4", "cpu_moe": 41}, strict=True)
 
     def test_every_model_lives_in_the_model_dir(self):
         s = cfg.Settings.load()
@@ -106,7 +108,7 @@ class ServerTests(IsolatedTest):
             self.assertIn("bonsai-fast:", text)
             self.assertNotIn("bonsai-qwen4-fast:", text)
             with self.assertRaisesRegex(server.ServerError, "run `bonsai setup --model qwen4`"):
-                server.prepare(s, "qwen4-fast")
+                server.prepare(s, s.profile("fast", "qwen4"))
 
     def test_a_run_on_a_moe_profile_stops_before_the_server_if_its_file_is_missing(self):
         from bonsai import preflight
@@ -114,7 +116,7 @@ class ServerTests(IsolatedTest):
 
         def run():
             try:
-                preflight.ensure_server(s, s.profile("qwen4-fast"))
+                preflight.ensure_server(s, s.profile("fast", "qwen4"))
             except SystemExit as exc:
                 return exc.code
         with mock.patch.object(server, "is_up", return_value=False), \
@@ -140,11 +142,13 @@ class SetupTests(IsolatedTest):
         calls = [c.args for c in dl.call_args_list]
         self.assertIn((m.url, cfg.model_path(None, "qwen4"), m.sha256, m.size), calls)
 
-    def test_the_moe_is_needed_when_a_default_profile_uses_it(self):
+    def test_the_files_of_the_chosen_models_profiles_are_needed(self):
         s = cfg.Settings.load()
-        self.assertNotIn("qwen4", install.needed_models(s))
-        s.task_profile = "qwen4:fast"
-        self.assertIn("qwen4", install.needed_models(s))
+        self.assertEqual(install.needed_models(s), [cfg.DEFAULT_MODEL])
+        s.profiles["bonsai"]["pq"] = cfg.profile_override({}, "pq", {"model": "bonsai-pq2"}, model="bonsai")
+        s.task_profile = "pq"                       # a task profile of its own on another file
+        self.assertIn("bonsai-pq2", install.needed_models(s))
+        self.assertEqual(install.needed_models(s.on("qwen4")), ["qwen4"])   # pq is Bonsai's, not Qwen4's
 
     def test_verify_uses_the_models_pin(self):
         f = self.tmp / "o.gguf"
@@ -172,23 +176,24 @@ class ProfileEditTests(IsolatedTest):
     def test_a_profile_based_on_moe_keeps_its_model(self):
         ask = iter(["32K", "", "", "", "", "", "6", "", "qwen4 at 32K"])
         with redirect_stdout(io.StringIO()) as out:
-            p = pe.ask_values(cfg.PROFILES["qwen4-fast"], lambda q: next(ask))
+            p = pe.ask_values(cfg.PROFILES["qwen4"]["fast"], lambda q: next(ask))
         self.assertIn("run on the CPU", out.getvalue())
         self.assertEqual((p.context, p.cpu_moe, p.model, p.min_p), (32768, 6, "qwen4", 0.01))
         stored = pe.stored(replace(p, name="moe32"))
-        self.assertEqual((stored["model"], stored["cpu_moe"], stored["min_p"]), ("qwen4", 6, 0.01))
-        back = cfg.profile_override(cfg.PROFILES, "moe32", stored)
+        self.assertEqual((stored["cpu_moe"], stored["min_p"]), (6, 0.01))
+        self.assertNotIn("model", stored)           # Qwen4's own file: config.json keeps it under "qwen4"
+        back = cfg.profile_override({}, "moe32", stored, model="qwen4")
         self.assertEqual((back.model, back.cpu_moe, back.min_p), ("qwen4", 6, 0.01))
 
     def test_dense_profiles_are_not_asked_about_experts(self):
         prompts = []
         with redirect_stdout(io.StringIO()):
-            pe.ask_values(cfg.PROFILES["fast"], lambda q: (prompts.append(q), "")[1])
+            pe.ask_values(cfg.PROFILES["bonsai"]["fast"], lambda q: (prompts.append(q), "")[1])
         self.assertFalse(any("experts" in q for q in prompts))
 
     def test_cpu_moe_is_checked_against_the_models_layers(self):
         with self.assertRaisesRegex(pe.Invalid, "0 to 40"):
-            pe._cpu_moe("41", cfg.PROFILES["qwen4-fast"])
+            pe._cpu_moe("41", cfg.PROFILES["qwen4"]["fast"])
 
 
 class BenchTests(IsolatedTest):
@@ -282,7 +287,7 @@ class SplitModelTests(IsolatedTest):
         with mock.patch.object(cfg, "find_llama_server", return_value=self.tmp / "llama-server"), \
                 mock.patch.object(cfg, "find_model", return_value=self.tmp / "q.gguf"), \
                 mock.patch.object(install, "llama_build", return_value=(12720, "33aeb17")):
-            why = server.unavailable(s, s.profile("qwen4-fast"))
+            why = server.unavailable(s, s.profile("fast", "qwen4"))
             self.assertIn("needs llama.cpp build 12969 or later", why)
             self.assertEqual(server.unavailable(s, s.profile("fast")), "")          # no minimum
         server._builds.clear()

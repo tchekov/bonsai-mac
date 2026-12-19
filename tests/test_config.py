@@ -7,30 +7,37 @@ from helpers import IsolatedTest
 
 from bonsai import config as cfg
 
+BONSAI = cfg.PROFILES["bonsai"]
+EVERY = [p for table in cfg.PROFILES.values() for p in table.values()]
+
 
 class ProfileTests(unittest.TestCase):
     def test_profile_ids_and_budgets(self):
-        long = cfg.PROFILES["long"]
+        long = BONSAI["long"]
         self.assertEqual(long.model_id, "bonsai-long")
         self.assertEqual(long.model_ref, "bonsai/bonsai-long")
+        self.assertEqual(cfg.PROFILES["qwen4"]["long"].model_id, "bonsai-qwen4-long")   # ids stay unique
+        self.assertEqual(len({p.model_id for p in EVERY}), len(EVERY))
         from bonsai import harness
         self.assertEqual(harness.get("kilo").room(long), long.context - 8192 - 2048 - cfg.KILO_PROMPT_TOKENS)
 
     def test_every_profile_fits_kilos_prompt(self):
         from bonsai import harness
-        for p in cfg.PROFILES.values():
+        for p in EVERY:
             self.assertGreater(harness.get("kilo").room(p), 20_000, p.name)
             self.assertGreater(harness.get("pi").room(p), harness.get("kilo").room(p), p.name)
             self.assertLess(p.wired_gb, 13.8, f"{p.name} would cross the measured wired-memory cliff")
 
     def test_every_description_fits_its_column(self):
         # `bonsai profile edit` asks again for a longer one, so Enter would never get past it
-        for p in cfg.PROFILES.values():
+        for p in EVERY:
             self.assertLessEqual(len(p.use), 64, p.name)
 
     def test_defaults_exist(self):
-        self.assertIn(cfg.DEFAULT_PROFILE, cfg.PROFILES)
-        self.assertIn(cfg.DEFAULT_TASK_PROFILE, cfg.PROFILES)
+        for key, table in cfg.PROFILES.items():     # every model has them: they are names, not profiles
+            for name in (cfg.DEFAULT_PROFILE, cfg.DEFAULT_TASK_PROFILE, cfg.KILO_TASK_PROFILE):
+                self.assertIn(name, table, key)
+            self.assertTrue(all(p.family == key for p in table.values()), key)
 
     def test_task_default_depends_on_the_harness(self):
         s = cfg.Settings()
@@ -39,17 +46,19 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(s.task_profile_for("kilo"), cfg.KILO_TASK_PROFILE)
         from bonsai import harness
         for name in ("pi", "kilo"):    # the default leaves the work at least 30K tokens
-            self.assertGreater(harness.get(name).room(cfg.PROFILES[s.task_profile_for(name)]), 30_000)
+            for table in cfg.PROFILES.values():
+                self.assertGreater(harness.get(name).room(table[s.task_profile_for(name)]), 30_000)
         s.task_profile = "max"          # config.json's "task_profile" wins on both
         self.assertEqual((s.task_profile_for("pi"), s.task_profile_for("kilo")), ("max", "max"))
 
     def test_defaults_are_never_experimental(self):
-        self.assertTrue(cfg.PROFILES["max"].experimental)
-        self.assertFalse(cfg.PROFILES[cfg.DEFAULT_PROFILE].experimental)
-        self.assertFalse(cfg.PROFILES[cfg.DEFAULT_TASK_PROFILE].experimental)
-        self.assertFalse(cfg.PROFILES[cfg.KILO_TASK_PROFILE].experimental)
+        for table in cfg.PROFILES.values():
+            self.assertTrue(table["max"].experimental)
+            self.assertFalse(table[cfg.DEFAULT_PROFILE].experimental)
+            self.assertFalse(table[cfg.DEFAULT_TASK_PROFILE].experimental)
+            self.assertFalse(table[cfg.KILO_TASK_PROFILE].experimental)
         # a config.json can still change the flag, like any other profile key
-        changed = cfg.profile_override(cfg.PROFILES, "max", {"experimental": False})
+        changed = cfg.profile_override(BONSAI, "max", {"experimental": False})
         self.assertFalse(changed.experimental)
 
 
@@ -73,41 +82,66 @@ class SettingsTests(IsolatedTest):
         self.assertEqual(s.profile().name, cfg.DEFAULT_PROFILE)
 
     def test_file_and_env_overrides(self):
-        self.write({"port": 2000, "default_profile": "fast", "profiles": {"lite": {"context": 65536},
-                                                                          "tiny": {"context": 32768}}})
+        self.write({"port": 2000, "default_profile": "fast",
+                    "profiles": {"bonsai": {"lite": {"context": 65536}, "tiny": {"context": 32768}},
+                                 "qwen4": {"fast": {"cpu_moe": 12}, "q64": {"context": 65536}}}})
         os.environ["BONSAI_PORT"] = "3000"
         s = cfg.Settings.load()
         self.assertEqual(s.port, 3000)
         self.assertEqual(s.profile().name, "fast")
         self.assertEqual(s.profile("lite").context, 65536)
-        self.assertEqual(s.profile("lite").kv, cfg.PROFILES["lite"].kv)  # untouched fields keep their defaults
+        self.assertEqual(s.profile("lite").kv, BONSAI["lite"].kv)  # untouched fields keep their defaults
         self.assertEqual(s.profile("tiny").context, 32768)
+        self.assertEqual(s.profile("fast", "qwen4").cpu_moe, 12)
+        self.assertEqual(s.profile("fast", "qwen4").context, cfg.PROFILES["qwen4"]["fast"].context)
+        q64 = s.profile("q64", "qwen4")         # a new profile of Qwen4 loads Qwen4's file
+        self.assertEqual((q64.model, q64.context, q64.model_id), ("qwen4", 65536, "bonsai-qwen4-q64"))
+        with self.assertRaisesRegex(cfg.ConfigError, "has no profile 'q64'"):
+            s.profile("q64")                    # not Bonsai's
+
+    def test_profiles_written_before_each_model_had_its_own_are_read_into_theirs(self):
+        self.write({"profiles": {"lite": {"context": 65536}, "qwen4-fast": {"cpu_moe": 12},
+                                 "q48": {"model": "qwen4", "cpu_moe": 8}, "big": {"context": 98304}}})
+        s = cfg.Settings.load()
+        self.assertEqual(s.profile("lite").context, 65536)
+        self.assertEqual(s.profile("fast", "qwen4").cpu_moe, 12)
+        self.assertEqual(s.profile("q48", "qwen4").cpu_moe, 8)
+        self.assertEqual(s.profile("big").context, 98304)
+        self.assertNotIn("qwen4-fast", s.profiles_of())
+
+    def test_a_profile_cannot_load_another_models_file(self):
+        self.write({"profiles": {"qwen4": {"odd": {"model": "bonsai-pq2", "context": 65536}}}})
+        self.assertEqual(cfg.Settings.load().profile("odd", "qwen4").model, "qwen4")   # the file is ignored
+        with self.assertRaisesRegex(ValueError, "a profile of qwen4 loads one of its files"):
+            cfg.profile_override({}, "odd", {"model": "bonsai-pq2"}, strict=True, model="qwen4")
 
     def test_sampling_defaults_global_and_per_profile_overrides(self):
         s = cfg.Settings.load()
         self.assertEqual((s.profile("long").temp, s.profile("long").top_p, s.profile("long").min_p), (1.0, 0.95, 0.0))
         self.write({"sampling": {"temp": 0.7, "top_p": 0.8, "bogus": 1},
-                    "profiles": {"max": {"temp": 0.6}}})
+                    "profiles": {"bonsai": {"max": {"temp": 0.6}}}})
         s = cfg.Settings.load()
         self.assertEqual((s.profile("lite").temp, s.profile("lite").top_p), (0.7, 0.8))
         self.assertEqual((s.profile("max").temp, s.profile("max").top_p), (0.6, 0.8))  # profile wins
         self.assertEqual(s.profile("lite").top_k, 20)
+        self.assertEqual(s.profile("fast", "qwen4").temp, 0.7)       # every model's
 
-    def test_profile_lookup_accepts_model_ids(self):
+    def test_a_harness_model_id_names_its_profile(self):
         s = cfg.Settings.load()
-        self.assertEqual(s.profile("bonsai-max").name, "max")
-        self.assertEqual(s.profile_for_model("bonsai/bonsai-long").name, "long")
+        self.assertEqual(s.profile_for_model("bonsai/bonsai-long").tag, "bonsai · long")
+        self.assertEqual(s.profile_for_model("bonsai/bonsai-qwen4-long").tag, "qwen4 · long")
+        self.assertIsNone(s.profile_for_model("bonsai/bonsai-huge"))
         with self.assertRaises(cfg.ConfigError):
             s.profile("huge")
 
     def test_save_keeps_unknown_keys(self):
-        self.write({"profiles": {"lite": {"context": 65536}}})
+        self.write({"profiles": {"bonsai": {"lite": {"context": 65536}}}})
         s = cfg.Settings.load()
         s.model_dir = "/models"
         s.save()
         raw = json.loads(cfg.Settings.path().read_text())
         self.assertEqual(raw["model_dir"], "/models")
-        self.assertEqual(raw["profiles"]["lite"]["context"], 65536)
+        self.assertEqual(raw["profiles"]["bonsai"]["lite"]["context"], 65536)
 
     def test_environment_overrides_are_not_saved(self):
         os.environ["BONSAI_LLAMA_SERVER"] = "/tmp/experiment/llama-server"
@@ -150,24 +184,33 @@ class SettingsTests(IsolatedTest):
 
 
 class ModelTests(IsolatedTest):
-    """`bonsai model`: which model's profiles `-p lite` … `-p max` mean."""
+    """`bonsai model` and -m: whose profiles -p names."""
 
-    def test_categories_follow_the_chosen_model(self):
+    def test_a_profile_name_means_the_chosen_models(self):
         s = cfg.Settings.load()
         self.assertEqual(s.model, "bonsai")
-        self.assertEqual(s.profile("fast").name, "fast")
+        self.assertEqual(s.profile("fast").tag, "bonsai · fast")
         self.assertEqual(s.profile("fast").model, cfg.DEFAULT_MODEL)
+        self.assertEqual(s.profile("fast", "qwen4").tag, "qwen4 · fast")    # another model's, once
+        self.assertEqual(s.on("muse").profile("fast").tag, "muse · fast")
+        self.assertEqual(s.model, "bonsai")                                 # on() leaves s as it was
         s.model = "qwen4"
-        self.assertEqual(s.profile("fast").name, "qwen4-fast")
-        self.assertEqual(s.profile().name, "qwen4-lite")                 # default_profile is a category
-        self.assertEqual(s.profile("bonsai:fast").name, "fast")          # another model's, once
-        self.assertEqual(s.profile("bonsai-fast").name, "fast")          # a server model id is exact
-        self.assertEqual(s.profile("qwen4-long").name, "qwen4-long")
-        self.assertEqual([p.name for p in s.model_profiles()], [f"qwen4-{c}" for c in cfg.CATEGORIES])
+        self.assertEqual(s.profile("fast").tag, "qwen4 · fast")
+        self.assertEqual(s.profile().tag, "qwen4 · lite")                   # default_profile too
+        self.assertEqual([p.name for p in s.model_profiles()], list(cfg.CATEGORIES))
+        self.assertTrue(all(p.family == "qwen4" for p in s.model_profiles()))
         with self.assertRaisesRegex(cfg.ConfigError, "unknown model 'llama'"):
-            s.profile("llama:fast")
-        with self.assertRaisesRegex(cfg.ConfigError, "unknown profile 'huge'"):
-            s.profile("qwen4:huge")
+            s.profile("fast", "llama")
+        with self.assertRaisesRegex(cfg.ConfigError, r"Qwen4 35B-A3B has no profile 'huge' \(its profiles: lite, fast"):
+            s.profile("huge")
+
+    def test_the_model_is_never_part_of_a_profiles_name(self):
+        s = cfg.Settings.load()
+        for name in ("qwen4-fast", "qwen4:fast", "muse-long"):
+            with self.assertRaisesRegex(cfg.ConfigError, "the model goes in -m: -m (qwen4 -p fast|muse -p long)"):
+                s.profile(name)
+        with self.assertRaisesRegex(cfg.ConfigError, "-m bonsai -p fast"):
+            s.on("qwen4").profile("bonsai:fast")
 
     def test_every_model_has_all_four(self):
         s = cfg.Settings.load()

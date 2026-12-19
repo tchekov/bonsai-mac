@@ -31,12 +31,12 @@ profile qwen4-cpu6 {"model": "qwen4", "context": 16384, "kv": "f16", "cpu_moe": 
 #    with the n-gram table and the CPU's experts both mapped from the SSD, this
 #    is where the model would slow down instead of stalling.
 bench -p qwen4 --sizes 4000,16000,32000,46000
-bench -p qwen4-lite --sizes 4000,16000,32000,46000
+bench -m qwen4 -p lite --sizes 4000,16000,32000,46000
 bench -p qwen4-cpu6 --sizes 4000,14000
 
 # 2. 16g-defaults' easy problem in one session, on the profile that wires the
 #    least (Bonsai's `lite` there).
-parson-array-find --mode single -p qwen4-lite --harness pi --no-compact --max-minutes 240
+parson-array-find --mode single -m qwen4 -p lite --harness pi --no-compact --max-minutes 240
 
 # 3. The easy and the medium problem in the task loop on `qwen4` (Bonsai's
 #    `fast` there: 3.9 h and 44/44 on the medium one on an M1 Pro).
@@ -50,4 +50,4 @@ parson-json-patch -p qwen4 --harness pi --max-minutes 720
 # Not lines, by hand if you need them: 16g-variety's problems on Qwen4, and
 # Kilo's task profile for it:
 #   bonsai eval run sqlite-reports -p qwen4 --harness pi
-#   bonsai eval run parson-json-pointer -p qwen4-long --harness kilo
+#   bonsai eval run parson-json-pointer -m qwen4 -p long --harness kilo

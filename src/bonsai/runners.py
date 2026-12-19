@@ -111,13 +111,13 @@ def local_model_free(target, exclusive: bool) -> bool:
         return True
     other = others[0]
     theirs = other.get("profile") or ""
-    if not exclusive and theirs == target.profile.name:
+    if not exclusive and theirs == target.profile.tag:
         ui.warn(f"another run uses the same model ({ui.home_path(other['project'])}); both run, each slower")
         return True
     ui.fail(f"another run uses the local model: {ui.home_path(other['project'])} "
             f"({theirs or 'a local profile'}, pid {other['pid']})")
-    if theirs and theirs != target.profile.name:
-        ui.hint(f"with {target.profile.name} as well, the server would load the two models in turn and each load "
+    if theirs and theirs != target.profile.tag:
+        ui.hint(f"with {target.profile.tag} as well, the server would load the two models in turn and each load "
                 "would cut off the other run's session")
     else:
         ui.hint("an eval run measures the model alone; sharing it would skew time and speed")

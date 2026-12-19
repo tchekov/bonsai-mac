@@ -102,7 +102,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         # (bonsai/bonsai-qwen4-fast) and profile the full name (qwen4-fast): evals/info.py reads both.
         "model": target.model, "model_name": target.profile.family_name if target.profile else None,
         "quant": target.profile.quant if target.profile else None,
-        "profile": target.profile.short if target.profile else None, "local": target.profile is not None,
+        "profile": target.profile.name if target.profile else None, "local": target.profile is not None,
         "context": target.context or None, "kv": target.profile.kv if target.profile else None,
         "kv_v": (target.profile.kv_v or None) if target.profile else None,
         "ubatch": target.profile.ubatch if target.profile else None,
@@ -153,7 +153,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
             if not h.check_sandbox(repo, settings, unsafe, quiet=True):   # the clone's own kilo.json too
                 raise EvalError(f"{h.title}'s sandbox is required for auto-approved runs")
             runners.register(repo, local=target.profile is not None,
-                             profile=target.profile.name if target.profile else "", kind="single",
+                             profile=target.profile.tag if target.profile else "", kind="single",
                              harness=harness)
             ensure_target(settings, target, sync_kilo=harness == "kilo")
             log = rdir / "logs" / "iter-01.jsonl"
@@ -192,7 +192,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
                 "outcome": ui.strip_ansi(f"session ended  {summary_text}").lstrip(),
                 "rows": [[k, ui.strip_ansi(v)] for k, v in details],
                 "seconds": round(result.seconds, 1)})
-            _append_iteration(rdir, 1, result, target.name)
+            _append_iteration(rdir, 1, result, target)
     except KeyboardInterrupt:
         status = "interrupted"
     finally:
@@ -348,9 +348,10 @@ def _tool_version(cmd: list[str]) -> str:
         return ""
 
 
-def _append_iteration(rdir: Path, n: int, result, profile: str) -> None:
+def _append_iteration(rdir: Path, n: int, result, target) -> None:
     (rdir / "logs").mkdir(parents=True, exist_ok=True)
-    rec = {"n": n, "task": "single", "profile": profile, "seconds": round(result.seconds, 1),
+    rec = {"n": n, "task": "single", "model": target.model,
+           "profile": target.profile.name if target.profile else None, "seconds": round(result.seconds, 1),
            "rc": result.rc, "interrupted": result.interrupted, **result.stats.as_dict()}
     with open(rdir / "logs" / "iterations.jsonl", "a") as fh:
         fh.write(json.dumps(rec) + "\n")

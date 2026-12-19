@@ -643,7 +643,7 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
     if check_git_config(plan.project) is None:
         return 1
     if profile is not None and profile.context < 90_000:
-        ui.info(f"profile {profile.short} has a {profile.context // 1024}K window: a session ends near "
+        ui.info(f"profile {profile.name} has a {profile.context // 1024}K window: a session ends near "
                 f"{ui.tokens(h.context_limit(profile))} tokens and the next resumes from the checkpoint")
     if not opts.quiet_preflight:     # bonsai eval shows them itself
         preflight.memory_notes(profile, h.name)
@@ -668,7 +668,7 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
         return 1
     runners.register(plan.project, local=profile is not None,
                      daemon=h.has_daemon,
-                     profile=profile.name if profile else "", harness=h.name)
+                     profile=profile.tag if profile else "", harness=h.name)
     if h.name == "pi":
         from . import steer
         steer.clear(plan.project)       # messages for a run that is over are stale
@@ -836,7 +836,7 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
 
         record_iteration(plan, {
             "n": n, "task": task.id, "title": task.title, "model": target.model,
-            "profile": target.profile.short if target.profile else None, "harness": h.name,
+            "profile": target.profile.name if target.profile else None, "harness": h.name,
             "started": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - result.seconds)),
             "seconds": round(result.seconds, 1), "rc": result.rc, "interrupted": result.interrupted,
             "ended_early": result.ended_early, "timed_out": result.timed_out, "context_full": cguard.fired,

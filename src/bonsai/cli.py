@@ -85,13 +85,12 @@ def cmd_uninstall(a, s: Settings) -> int:
 
 
 def cmd_start(a, s: Settings) -> int:
-    if a.only:
-        s.profile(a.only)  # validate early
+    pin = s.profile(a.only) if a.only else None    # validated before anything stops
     mode = server.current_mode()
-    want = a.only or "all"
+    want = pin.model_id if pin else "all"
     if server.is_up(s):
         # A plain `bonsai start` never restarts: that could cut off a running task.
-        if a.restart or (a.only and mode != want):
+        if a.restart or (pin and mode != want):
             if _server_in_use(a.yes, "restarting the server"):
                 return 1
             with ui.Spinner("stopping the running server") as sp:
@@ -107,11 +106,11 @@ def cmd_start(a, s: Settings) -> int:
             sync_kilo_profiles(s)
         with ui.Spinner("starting the model server") as sp:
             try:
-                pid = server.start_detached(s, a.only)
+                pid = server.start_detached(s, pin)
             except server.ServerError as exc:
                 sp.failed(str(exc))
                 return 1
-            pinned = f"pinned to {a.only}" if a.only else "all profiles, loaded on demand"
+            pinned = f"pinned to {pin.tag}" if pin else "all profiles, loaded on demand"
             sp.update(text=f"server on {s.base_url} {ui.muted(f'({pinned}, pid {pid})')}")
     target = a.profile or a.only
     if target:
@@ -252,23 +251,14 @@ def cmd_profiles(a, s: Settings) -> int:
     except harnesses.HarnessError:
         h = harnesses.get("pi")
     ui.title(f"Profiles of {s.family.name}")
-    others = {p.name for key in cfg.FAMILIES if key != s.model for p in s.model_profiles(key)}
-    listed = [p for p in s.profiles.values() if p.name not in others]
     cells, uses = [], []
-
-    def resolved(name: str) -> str:
-        try:
-            return s.resolve(name)
-        except cfg.ConfigError:
-            return name
-    for p in listed:
+    for p in s.profiles_of().values():
         tags = []
-        if p.name == resolved(s.default_profile):
+        if p.name == s.default_profile:
             tags.append("code")
-        if p.name == resolved(s.task_profile_for(h.name)):
+        if p.name == s.task_profile_for(h.name):
             tags.append("task")
-        mine = p.family == s.model and p.short in cfg.CATEGORIES    # -p fast picks it
-        cells.append([p.short if mine else p.name, ui.ctx(p.context), p.kv, f"~{p.wired_gb:.1f} GB", p.decode, ui.tokens(h.room(p))])
+        cells.append([p.name, ui.ctx(p.context), p.kv, f"~{p.wired_gb:.1f} GB", p.decode, ui.tokens(h.room(p))])
         uses.append(("experimental; " if p.experimental else "") + (p.runs_on + "; " if p.runs_on else "") + p.use
                     + ("\u00a0←\u00a0" + ",\u00a0".join(tags) if tags else ""))   # the tag stays in one piece
     # the "use" column gets what is left of the terminal and wraps once; in a narrow
@@ -300,7 +290,8 @@ def cmd_profiles(a, s: Settings) -> int:
     ui.hint("measure on your Mac: bonsai bench · your own: bonsai profile add")
     for key in cfg.FAMILIES:
         if key != s.model:
-            ui.hint(f"{cfg.FAMILIES[key].name}: bonsai model {key}, or once: -p {key}:fast")
+            ui.hint(f"{cfg.FAMILIES[key].name}'s: bonsai profile -m {key}; to use it, bonsai model {key}, "
+                    f"or once: -m {key}")
     ui.say("")
     return 0
 
@@ -310,7 +301,7 @@ def cmd_model(a, s: Settings) -> int:
     if a.name and a.name != s.model:
         s.model = a.name
         s.save()
-        ui.ok(f"model {ui.accent(s.family.name)}: -p lite, fast, long and max mean its profiles now "
+        ui.ok(f"model {ui.accent(s.family.name)}: -p names its profiles now "
               + ui.muted(f"({ui.home_path(Settings.path())})"))
     ui.title("Models")
     rows = []
@@ -324,7 +315,7 @@ def cmd_model(a, s: Settings) -> int:
     ui.say("")
     if not all(cfg.find_model(s, k) for k in needed_models(s)):
         ui.hint("download it: bonsai setup")
-    ui.hint("choose one: bonsai model NAME · its profiles: bonsai profile · once: -p qwen4:fast")
+    ui.hint("choose one: bonsai model NAME · its profiles: bonsai profile · once: -m qwen4 -p fast")
     ui.say("")
     return 0
 
@@ -390,12 +381,14 @@ def cmd_code(a, s: Settings) -> int:
 
 
 def _local_model(a) -> None:
-    """`-m qwen4` on code, task and eval run: that local model, for this command alone, as
-    BONSAI_MODEL=qwen4 would choose it (never saved; runs it starts inherit it). A cloud
-    model's id names its provider (anthropic/…), a local model's never does."""
+    """`-m qwen4`: that local model, for this command alone, as BONSAI_MODEL=qwen4 would choose
+    it (never saved; runs it starts inherit it), so -p names its profiles. On code, task and
+    eval run -m also takes a cloud model, whose id names its provider (anthropic/…); a local
+    model's never does."""
     if getattr(a, "model", None) not in cfg.FAMILIES:
         return
-    if a.func in (cmd_code, cmd_task) or (a.func is cmd_eval and getattr(a, "eval_cmd", "") == "run"):
+    if (a.func in (cmd_code, cmd_task, cmd_start, cmd_bench, cmd_profile)
+            or (a.func is cmd_eval and getattr(a, "eval_cmd", "") == "run")):
         os.environ["BONSAI_MODEL"] = a.local_model = a.model
         a.model = None
 
@@ -674,9 +667,9 @@ class _Parser(argparse.ArgumentParser):
 
 
 # Options several commands share, described the same way everywhere
-PROFILE_HELP = ("local profile: lite, fast, long or max of the chosen model (bonsai model), model:profile "
-                "such as qwen4:fast, or a name from `bonsai profile` (default: {key} in config.json, "
-                "normally `{default}`)")
+PROFILE_HELP = ("local profile of the model (-m, else `bonsai model`): lite, fast, long, max, or one of "
+                "yours from `bonsai profile` (default: {key} in config.json, normally `{default}`)")
+LOCAL_MODEL_HELP = "the model whose profiles these are: " + " or ".join(cfg.FAMILIES) + " (default: `bonsai model`)"
 MODEL_HELP = ("the model: " + " or ".join(cfg.FAMILIES) + " for this command (default: `bonsai model`), "
               "or a cloud model through Kilo, e.g. anthropic/claude-sonnet-4-5 (see `kilo models`)")
 EFFORT_HELP = "reasoning effort, e.g. low, medium or high (default high)"
@@ -709,8 +702,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="also download this file (and what it runs on) for profiles and suites that name "
                          "it, such as bonsai (Q2_0) or bonsai-pq2; repeatable")
 
-    sp = add("model", cmd_model, "Show the models, or choose the one `-p lite`, `fast`, `long` and `max` "
-             "mean from now on.")
+    sp = add("model", cmd_model, "Show the models, or choose the one bonsai runs (and whose profiles -p "
+             "names) from now on.")
     sp.add_argument("name", nargs="?", choices=list(cfg.FAMILIES), help="the model to use")
 
     sp = add("uninstall", cmd_uninstall, "Remove bonsai's server, config, Kilo integration and (if you agree) the model.")
@@ -721,6 +714,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("profile", nargs="?", help="profile to load right away (see `bonsai profile`)")
     sp.add_argument("--pin", dest="only", metavar="PROFILE",
                     help="serve only this profile, so no other request can swap it out (good for long runs)")
+    sp.add_argument("-m", "--model", choices=list(cfg.FAMILIES), help=LOCAL_MODEL_HELP)
     sp.add_argument("--restart", action="store_true", help="restart if already running")
     sp.add_argument("-y", "--yes", action="store_true", help="restart even if a running task uses the server")
 
@@ -729,19 +723,27 @@ def build_parser() -> argparse.ArgumentParser:
     add("status", cmd_status, "Show the server, loaded model, memory and the task in this directory.")
     sp = add("profile", cmd_profile, "List the profiles (context size, KV cache, memory, speed), or add, change "
              "or remove your own in config.json, one value at a time.")
+    sp.add_argument("-m", "--model", choices=list(cfg.FAMILIES), help=LOCAL_MODEL_HELP)
     psub = sp.add_subparsers(dest="profile_cmd", parser_class=_Parser)
+
+    def model_option(e) -> None:   # after the subcommand too; SUPPRESS keeps one given before it
+        e.add_argument("-m", "--model", choices=list(cfg.FAMILIES), default=argparse.SUPPRESS, help=LOCAL_MODEL_HELP)
     e = psub.add_parser("add", help="a new profile, starting from another one's values",
                         epilog="examples:\n  bonsai profile add fast36             # asks for each value, lite's in brackets\n"
                                "  bonsai profile add big --from long    # starting from long's values",
                         formatter_class=argparse.RawDescriptionHelpFormatter)
     e.add_argument("name", help="its name: lower-case letters, digits and dashes")
-    e.add_argument("--from", dest="base", metavar="PROFILE", help="the profile to start from (default: lite)")
+    e.add_argument("--from", dest="base", metavar="PROFILE", help="the model's profile to start from (default: lite)")
+    model_option(e)
     e = psub.add_parser("edit", help="change a profile's values (a built-in one too: only the changes are kept)")
     e.add_argument("profile", help="the profile (see `bonsai profile`)")
+    model_option(e)
     e = psub.add_parser("remove", help="remove one of your profiles (built-in ones stay)")
     e.add_argument("profile", help="the profile (see `bonsai profile`)")
+    model_option(e)
     e = psub.add_parser("reset", help="give a built-in profile its built-in values again")
     e.add_argument("profile", help="the built-in profile")
+    model_option(e)
 
     sp = add("code", cmd_code, "Open the agent's TUI (Pi or Kilo) on the local model in a project.")
     sp.add_argument("dir", nargs="?", default=".", help="project directory (default: current)")
@@ -815,7 +817,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("-d", "--dir", default=".", help="project directory (default: current)")
 
     sp = add("bench", cmd_bench, "Measure load time, prefill/decode speed and memory per profile.")
-    sp.add_argument("profiles", nargs="*", help="profiles to test (default: all)")
+    sp.add_argument("profiles", nargs="*", help="profiles to test (default: all of the model's)")
+    sp.add_argument("-m", "--model", choices=list(cfg.FAMILIES), help=LOCAL_MODEL_HELP)
     sp.add_argument("--sizes", default="4000,24000", help="prompt sizes in tokens (default 4000,24000)")
     sp.add_argument("--max-tokens", type=int, default=64, help="tokens to generate per request (default 64)")
     sp.add_argument("-y", "--yes", action="store_true", help="run even if a task uses the model server")
@@ -862,7 +865,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="problem: multi is the bonsai task loop (default), single one agent session")
     e.add_argument("-p", "--profile", help="problem: local profile (default: problem.json's, else the task default)")
     e.add_argument("-m", "--model", help=MODEL_HELP + "; a suite takes " + " or ".join(cfg.FAMILIES)
-                   + ", for its lines without a model's profile (each model has passes of its own)")
+                   + ", for its lines that name no model (each model has passes of its own)")
     e.add_argument("--effort", dest="variant", metavar="LEVEL", default=None, help="problem: " + EFFORT_HELP)
     e.add_argument("--max-minutes", type=float,
                    help="problem: time limit for the whole run "

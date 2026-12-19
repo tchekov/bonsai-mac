@@ -16,7 +16,7 @@ class KiloConfigTests(IsolatedTest):
         data = json.loads(path.read_text())
         models = data["provider"]["bonsai"]["models"]
         self.assertEqual(set(models), {p.model_id for p in s.model_profiles()})   # Qwen4's isn't downloaded
-        self.assertEqual(models["bonsai-long"]["limit"], {"context": cfg.PROFILES["long"].context, "output": 8192})
+        self.assertEqual(models["bonsai-long"]["limit"], {"context": cfg.PROFILES["bonsai"]["long"].context, "output": 8192})
         self.assertEqual(data["provider"]["bonsai"]["options"]["baseURL"], "http://127.0.0.1:1235/v1")
         from bonsai import server
         self.assertEqual(data["provider"]["bonsai"]["options"]["apiKey"], server.api_key())

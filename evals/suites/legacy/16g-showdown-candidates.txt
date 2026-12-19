@@ -33,7 +33,7 @@ profile norot-qwen4-long {"context": 98304, "kv": "q4_0", "wired_gb": 10.9, "mod
 
 # 2. MTP (~20 min): qwen4-fast again first, since the new llama.cpp build may
 #    change its numbers too; the same sizes with drafts of 2 and 1.
-bench -p qwen4-fast --sizes 4000,24000,46000
+bench -m qwen4 -p fast --sizes 4000,24000,46000
 bench -p mtp-qwen4 --sizes 4000,24000,46000
 bench -p mtp1-qwen4 --sizes 4000,24000,46000
 
@@ -42,7 +42,7 @@ bench -p mtp1-qwen4 --sizes 4000,24000,46000
 #    without, a task run decides whether answers suffer (not in this suite).
 bench -p rot-lite --sizes 4000,30000
 bench -p norot-lite --sizes 4000,30000
-bench -p qwen4-long --sizes 4000,64000
+bench -m qwen4 -p long --sizes 4000,64000
 bench -p norot-qwen4-long --sizes 4000,64000
 
 # 4. MTP in a real session (~12 min): the easy problem, as on `qwen4` (15/15,
