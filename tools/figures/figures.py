@@ -35,7 +35,8 @@ SCHEMA = "https://vega.github.io/schema/vega-lite/v6.json"
 # -- look ---------------------------------------------------------------------------
 # Dark, in Catppuccin Mocha (https://catppuccin.com/palette): the post's own colours.
 # Bonsai is blue and Qwen4 peach in every figure; Bonsai's older Q2_0 file on Homebrew's
-# llama.cpp a deep teal, Muse (a trial model) yellow. Other categories take PARTS in this order (mauve, yellow, maroon, sage,
+# llama.cpp a deep teal, Qwen3.8 27B (in the cloud) yellow. Other categories take PARTS in this
+# order (mauve, yellow, maroon, sage,
 # then grey for "other"). Every pair that shares a figure was checked with the dataviz
 # skill's colour-vision simulation (OKLab ΔE under deutan and protan vision): Catppuccin's
 # pastels sit close in lightness, so blue and mauve, green and yellow, or green and peach
@@ -52,7 +53,7 @@ SAGE = "#7da87e"                      # Catppuccin green, 30% towards the base: 
 QWEN4_PAGED = "#8c695b"               # peach at half strength: Qwen4's experts in pageable memory
 DEEP_TEAL = "#2fa79a"                 # Catppuccin teal, darker and more saturated: less glare on the base
 INK, INK2, GRID, AXIS = TEXT, SUBTEXT0, SURFACE0, SURFACE1
-BONSAI, QWEN4, BONSAI_OLD, MUSE = BLUE, PEACH, DEEP_TEAL, YELLOW
+BONSAI, QWEN4, BONSAI_OLD, QWEN38 = BLUE, PEACH, DEEP_TEAL, YELLOW
 PARTS = [MAUVE, YELLOW, MAROON, SAGE]
 GREEN_DIM, RED_DIM = "#404f4b", "#53394c"     # green and red a quarter strength on the base: cell fills
 OTHER = OVERLAY1
@@ -90,15 +91,20 @@ CONFIG = {
 }
 
 MODEL_SCALE = {"domain": ["Bonsai", "Qwen4"], "range": [BONSAI, QWEN4]}
-ENGINE_SCALE = {"domain": ["Bonsai, Q2_0 on Homebrew's llama.cpp", "Bonsai, PrismML build", "Qwen4", "Muse"],
-                "range": [BONSAI_OLD, BONSAI, QWEN4, MUSE]}
-ENGINE_MODELS = ("bonsai", "qwen4", "muse")     # the local models figures by setup (1-3, 16) show
-LOCAL_NAMES = {"bonsai": "Bonsai", "qwen4": "Qwen4", "muse": "Muse"}
+ENGINE_SCALE = {"domain": ["Bonsai, Q2_0 on Homebrew's llama.cpp", "Bonsai, PrismML build", "Qwen4"],
+                "range": [BONSAI_OLD, BONSAI, QWEN4]}
+ENGINE_MODELS = ("bonsai", "qwen4")     # the local models figures by setup (1-3, 16) show
+LOCAL_NAMES = {"bonsai": "Bonsai", "qwen4": "Qwen4"}
 # The final evaluation round: both models on every problem, then second samples
 FINAL_SUITES = ("16g-defaults", "16g-vague-prompt", "16g-single-session", "16g-variety", "16g-hard",
                 "16g-repeats")
 NEW_QUANTS = ("PTQ1_0", "UD-IQ2_XXS")
 MODEL_NAMES = {"bonsai": "Bonsai", "qwen4": "Qwen4"}
+# Qwen3.8 27B, the full-precision model Bonsai compresses, ran the parson problems in the
+# cloud (suite cloud-qwen3.8-27b): figure 17 sets it next to the Mac's two models
+CLOUD_SUITE, CLOUD_NAME = "cloud-qwen3.8-27b", "Qwen3.8 27B (cloud)"
+THREE_SCALE = {"domain": ["Bonsai", "Qwen4", CLOUD_NAME], "range": [BONSAI, QWEN4, QWEN38]}
+PARSON = ("parson-array-find", "parson-json-pointer", "parson-json-patch")
 SHORT_PROBLEM = {
     "parson-array-find": "array-find", "parson-json-pointer": "json-pointer", "parson-json-patch": "json-patch",
     "orderdesk-refactor": "orderdesk", "sqlite-reports": "sqlite-reports", "signup-a11y": "signup-a11y",
@@ -176,8 +182,6 @@ class Data:
 def engine(r: dict) -> str:
     if r["model"] == "qwen4":
         return "Qwen4"
-    if r["model"] == "muse":
-        return "Muse"
     return ENGINE_SCALE["domain"][0] if r["quant"] == "Q2_0" else ENGINE_SCALE["domain"][1]
 
 
@@ -239,11 +243,13 @@ def group_labels(domain: list[str], width: int, axis: bool = True) -> list[dict]
                           "text": {"field": "label"}}} for m in marks]
 
 
-def row_bands(domain: list[str], width: int, axis: bool = True) -> list[dict]:
+def row_bands(domain: list[str], width: int, step: int, axis: bool = True) -> list[dict]:
     """A faint band behind every other row, so a problem's marks read as one line. Light
-    and see-through, so the grid stays visible under it."""
+    and see-through, so the grid stays visible under it. step is the figure's row height:
+    a rect beside point marks is otherwise drawn 18 px tall from the row's top."""
     rows = [{"row": r} for i, r in enumerate(domain) if i % 2 == 0]
-    return [{"data": {"values": rows}, "mark": {"type": "rect", "strokeWidth": 0, "color": TEXT, "opacity": 0.045},
+    return [{"data": {"values": rows}, "mark": {"type": "rect", "strokeWidth": 0, "color": TEXT, "opacity": 0.045,
+                                              "height": step},
              "encoding": {"y": y_rows(domain, axis=axis), "x": {"value": 0}, "x2": {"value": width}}}]
 
 
@@ -681,7 +687,7 @@ def fig08_time_and_tokens(d: Data) -> dict:
         f"{TOKENS_PER_HOUR // 1000}K tokens",
         width=width, height={"step": 40},
         layer=[
-            *row_bands(domain, width),
+            *row_bands(domain, width, 40),
             *header_rule(domain, width),
             *group_labels(domain, width),
             {"data": {"values": long_c}, "mark": {"type": "rule", "color": SURFACE2, "strokeWidth": 3},
@@ -925,7 +931,7 @@ def fig13_plans(d: Data) -> dict:
         "Qwen4 plans more tasks for most problems",
         "Tasks the planning session wrote for each problem. Each run a ring, each model's mean a dot",
         width=420, height={"step": ROW_STEP},
-        layer=row_bands(domain, 420) + _dumbbell(domain, samples, means, conns, x, "tasks", 420))
+        layer=row_bands(domain, 420, ROW_STEP) + _dumbbell(domain, samples, means, conns, x, "tasks", 420))
 
 
 BASH_PURPLE = "#a88bd0"      # the faint line between programs inside the bash block: mauve, a little darker
@@ -947,7 +953,7 @@ def fig14_tools(d: Data) -> dict:
             for prog in call.split("+"):
                 if prog != "?":
                     progs[m][prog] += 1
-    width = 900
+    width = 620
     totals = Counter()
     for (m, _), n in calls.items():
         totals[m] += n
@@ -1114,10 +1120,127 @@ def fig16_project_energy(d: Data) -> dict:
         ])
 
 
+def _cloud(d: Data) -> list[dict]:
+    """Qwen3.8 27B's completed cloud runs."""
+    return [r for r in d.runs if r["suite"] == CLOUD_SUITE and r["dev"] == "0" and r["status"] == "complete"]
+
+
+def fig17_compression(d: Data) -> dict:
+    """Tokens per parson problem: the cloud's full-precision model in one session next to
+    Bonsai and Qwen4, in one session (the largest context they ran) and in the task loop."""
+    runs: dict[tuple, list[dict]] = defaultdict(list)    # (group, problem, model) -> runs
+    for r in d.samples():
+        if r["problem"] in PARSON and r["status"] == "complete":
+            runs[(group(r), r["problem"], MODEL_NAMES[r["model"]])].append(r)
+    for (g, prob, m), rs in list(runs.items()):
+        if g == ONE:    # one session: only the profile with the most context, as the cloud had
+            top = max(num(r["context"], 0) for r in rs)
+            runs[(g, prob, m)] = [r for r in rs if num(r["context"], 0) == top]
+    for r in _cloud(d):
+        runs[(ONE, r["problem"], CLOUD_NAME)].append(r)
+    cloud = {prob: gmean([num(r["output_tokens"]) for r in rs]) for (g, prob, m), rs in runs.items()
+             if m == CLOUD_NAME}
+    means = []
+    for (g, prob, m), rs in runs.items():
+        tokens = gmean([num(r["output_tokens"]) for r in rs])
+        means.append({"row": rid((g, SHORT_PROBLEM[prob])), "problem": SHORT_PROBLEM[prob], "model": m,
+                      "mode": g, "runs": len(rs), "tokens": round(tokens),
+                      "profile": ", ".join(sorted({r["profile"] or "cloud" for r in rs})),
+                      "hours": round(gmean([num(r["hours"]) for r in rs]), 2),
+                      "hidden tests": ", ".join(f"{r['score_passed']}/{r['score_total']}" for r in rs),
+                      "× the cloud model": round(tokens / cloud[prob], 1) if prob in cloud and m != CLOUD_NAME
+                      else None})
+    order = {SHORT_PROBLEM[p]: i for i, p in enumerate(PARSON)}
+    domain = rows_domain({(g, SHORT_PROBLEM[p]) for g, p, _ in runs}, sort=lambda k: order[k[1]])
+    y = y_rows(domain)
+    x = {"field": "tokens", "type": "quantitative", "title": "tokens, thinking included (log scale)",
+         "scale": {"type": "log", "domain": [3000, 300000]},
+         "axis": {"values": [3000, 7500, 15000, 30000, 60000, 120000, 240000], "format": "~s"}}
+    cloud_min = [round(num(r["hours"]) * 60) for r in _cloud(d)]
+    took = f"{min(cloud_min)} to {max(cloud_min)} minutes" if cloud_min else "minutes"
+    width = 560
+    return base(
+        "Bonsai next to its full-precision original",
+        ["Qwen3.8 27B is the full-precision model Bonsai is compressed from. In the cloud it solved",
+         f"each problem in one session, in {took}. Geometric mean of each model's runs"],
+        width=width, height={"step": 24},
+        layer=[
+            *row_bands(domain, width, 24),
+            *header_rule(domain, width),
+            *group_labels(domain, width),
+            {"data": {"values": means}, "mark": {"type": "point", "size": 100, "filled": True, "stroke": BASE,
+                                                 "strokeWidth": 1},
+             "encoding": {"y": y, "x": x,
+                          "color": {"field": "model", "type": "nominal", "scale": THREE_SCALE, "title": None},
+                          "tooltip": tip(("problem", "nominal"), ("model", "nominal"), ("mode", "nominal"),
+                                         ("profile", "nominal"), ("runs", "quantitative"),
+                                         ("tokens", "quantitative"), ("× the cloud model", "quantitative"),
+                                         ("hours", "quantitative"), ("hidden tests", "nominal"))}},
+        ])
+
+
+
+PASS_FILL = {"domain": ["all hidden tests passed", "90% or more passed", "fewer passed"],
+             "range": ["#4c6155", "#323c3f", MANTLE]}   # green at 35% and 15% on the base, then darker than
+                                                        # the base: steps of lightness, apart for any eye
+
+
+def _hours_text(h: float) -> str:
+    return f"{h * 60:.0f} min" if h < 1 else f"{h:.1f} h"
+
+
+def fig18_scoreboard(d: Data) -> dict:
+    """Every problem of the final round, both models: hidden tests passed and time taken,
+    the cell's fill by how many passed (a range of scores and the geometric mean of the
+    time when a cell has several runs)."""
+    cells = _cells(d)
+    rows = []
+    for (g, row), by_model in cells.items():
+        for m, runs in by_model.items():
+            total = num(runs[0]["score_total"])
+            scores = [num(r["score_passed"], 0) for r in runs]
+            share = sum(scores) / (total * len(scores)) if total else 0
+            lo, hi = min(scores), max(scores)
+            text = f"{lo}/{total}" if lo == hi else f"{lo}–{hi}/{total}"
+            full = [r for r in runs if r["status"] == "stopped"]
+            text += " · context full" if full else f" · {_hours_text(gmean([num(r['hours']) for r in runs]))}"
+            if len(runs) > 1:
+                text += f" · {len(runs)} runs"
+            rows.append({"row": rid((g, row)), "problem": row, "mode": g, "model": MODEL_NAMES[m], "text": text,
+                         "result": PASS_FILL["domain"][0 if share == 1 else 1 if share >= 0.9 else 2],
+                         "scores": ", ".join(f"{x}/{total}" for x in scores),
+                         "hours": ", ".join(f"{num(r['hours']):.2f}" for r in runs),
+                         "stopped": ", ".join(r["stop_reason"] for r in full) or None})
+    domain = rows_domain(cells.keys())
+    col = 150
+    width = col * len(MODEL_NAMES)
+    y = y_rows(domain)
+    x = {"field": "model", "type": "nominal", "title": None, "scale": {"domain": list(MODEL_NAMES.values())},
+         "axis": {"orient": "top", "labelAngle": 0, "labelColor": TEXT, "labelFontSize": 12, "labelFontWeight": 600,
+                  "domain": False, "ticks": False}}
+    return base(
+        "The scoreboard",
+        ["Hidden tests passed and time taken, for every problem of the final round.",
+         "Several runs: the range of scores and the geometric mean of the time"],
+        width=width, height={"step": 26},
+        layer=[
+            *header_rule(domain, width),
+            *group_labels(domain, width),
+            {"data": {"values": rows}, "mark": {"type": "rect", "cornerRadius": 3, "stroke": BASE, "strokeWidth": 2},
+             "encoding": {"y": y, "x": x,
+                          "color": {"field": "result", "type": "nominal", "title": None, "scale": PASS_FILL,
+                                    "legend": {"symbolType": "square", "symbolStrokeColor": SURFACE2,
+                                               "symbolStrokeWidth": 1, "symbolSize": 160}},
+                          "tooltip": tip(("problem", "nominal"), ("mode", "nominal"), ("model", "nominal"),
+                                         ("scores", "nominal"), ("hours", "nominal"), ("stopped", "nominal"))}},
+            {"data": {"values": rows}, "mark": {"type": "text", "color": TEXT, "fontSize": 11},
+             "encoding": {"y": y, "x": x, "text": {"field": "text"}}},
+        ])
+
 FIGURES = [fig01_reference_job, fig02_decode_over_time, fig03_night_shift, fig04_speed_by_context,
            fig05_memory_budget, fig06_where_time_goes, fig07_tricks, fig08_time_and_tokens, fig09_speed_or_tokens,
            fig10_single_or_loop, fig11_anatomy, fig12_anatomy_hard, fig13_plans, fig14_tools, fig15_vague,
-           fig16_project_energy]
+           fig16_project_energy, fig17_compression, fig18_scoreboard]
 
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">

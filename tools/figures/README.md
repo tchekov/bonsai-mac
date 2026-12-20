@@ -27,14 +27,17 @@ saves it as SVG or PNG. `--images` writes all of them to `site/img/` at once, wi
 vega-cli through Node's `npx` (the first run downloads it and takes a minute or two).
 
 The look is dark, in Catppuccin Mocha, set once at the top of `figures.py`: Bonsai is
-always blue, Qwen4 peach, Bonsai's older Q2_0 setup a deep teal and Muse yellow. Colours
-that share a figure were checked for red-green colour weakness (the comment above `PARTS`
-says which Catppuccin pairs look alike). One function per figure, `figNN_name(data) -> spec`.
+always blue, Qwen4 peach, Bonsai's older Q2_0 setup a deep teal and Qwen3.8 27B (in the
+cloud) yellow. Colours that share a figure were checked for red-green colour weakness (the
+comment above `PARTS` says which Catppuccin pairs look alike). One function per figure, `figNN_name(data) -> spec`.
 Figures of the final evaluation round (the suites in `FINAL_SUITES`) use every run of a
 cell, repeats included: means are geometric over the runs. The energy figure counts runs
 since power logging began (17 Dec) as measured and fills in older ones from each model's
 measured average draw. Figure 14 splits bash calls by the programs they ran (`commands`
-in steps.csv; a call running several counts for each).
+in steps.csv; a call running several counts for each). Figure 17 sets Qwen3.8 27B,
+the full-precision model Bonsai is compressed from, next to the Mac's models: its runs are
+in the cloud (`cloud-qwen3.8-27b`), with the Kilo harness instead of Pi, in one session. Figure 18 is the
+scoreboard: hidden tests passed and time taken for every cell of the final round.
 
 Read results with the caveats in AGENTS.md: one run is one sample, and the dev runs span
 several bonsai versions, llama.cpp builds and weight files, so a change over time is
