@@ -10,8 +10,8 @@ memory that sessions share: the agent writes it, the runner reads it. This page 
   .gitignore        logs/, lock, archive/
   lock              pid of the runner working here           (runner)
   logs/
-    iter-01.jsonl         raw Kilo events of session 1      (runner)
-    iter-01.stderr.log    Kilo's stderr, if any
+    iter-01.jsonl         the agent's events of session 1   (runner)
+    iter-01.stderr.log    the harness's stderr, if any
     iterations.jsonl      one summary record per session    (runner)
   archive/&lt;stamp&gt;/  older plans moved aside by task --new</code></pre>
 <p><code>state.json</code>, <code>PLAN.md</code> and <code>JOURNAL.jsonl</code> are meant to be committed with your
@@ -79,9 +79,10 @@ handoff section. It is for people and for the agent's orientation; <code>state.j
 disagree.</p>
 
 <h2 id="logs">logs/</h2>
-<p><code>iter-NN.jsonl</code> is exactly what <code>kilo run --format json</code> printed: the input for
-<code>bonsai watch</code>, for eval metrics and for <code>bonsai eval analyze</code>. <code>NN</code> continues across
-resumes ([[task.next_iteration_number]]).</p>
+<p><code>iter-NN.jsonl</code> is what <code>kilo run --format json</code> printed, or Pi's events translated into
+the same shape ([[harness.PiAdapter]]), plus bonsai's own status lines: the input for <code>bonsai watch</code>, for
+eval metrics and for <code>bonsai eval analyze</code>. <code>NN</code> continues across resumes
+([[task.next_iteration_number]]).</p>
 <p><code>iterations.jsonl</code> holds one record per session, written by [[task.record_iteration]]:</p>
 <table><thead><tr><th>field</th><th>meaning</th></tr></thead><tbody>
 <tr><td><code>n</code>, <code>task</code>, <code>title</code>, <code>profile</code>, <code>started</code>, <code>seconds</code></td><td>which session, for what, on which model, when, how long</td></tr>
@@ -89,7 +90,7 @@ resumes ([[task.next_iteration_number]]).</p>
 <tr><td><code>task_status</code>, <code>plan_status</code>, <code>next</code></td><td>the plan after the session</td></tr>
 <tr><td><code>session_id</code>, <code>steps</code>, <code>tools</code>, <code>tool_errors</code>, <code>context</code>, <code>peak_context</code>, <code>input_tokens</code>, <code>output_tokens</code>, <code>tok_per_s</code>, <code>compactions</code>, <code>first_compaction</code>, <code>first_step_s</code>, <code>errors</code>, <code>files_edited</code></td><td>[[events.Stats.as_dict]]</td></tr>
 <tr><td><code>avg_tok_per_s</code>, <code>peak_wired_gb</code>, <code>min_available_gb</code>, <code>swap_growth_gb</code>, <code>memory_pressure</code></td><td>average generation speed, and memory sampled during the session (macOS; <code>null</code> elsewhere)</td></tr>
-<tr><td><code>session_deleted</code></td><td>set when a task run ends (or, for eval runs, when the run is collected) once the Kilo session is deleted</td></tr>
+<tr><td><code>session_deleted</code></td><td>set when a task run ends (or, for eval runs, when the run is collected) once the harness's session is deleted</td></tr>
 </tbody></table>
 
 <h2 id="lock">lock</h2>

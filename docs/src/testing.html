@@ -1,6 +1,6 @@
 <!-- title: How the tests work | nav: Learn | order: 90 -->
 <h1>How the tests work</h1>
-<p class="lede">The tests run in seconds, need no model, no network and no Kilo account, and still exercise the
+<p class="lede">The tests run in seconds, need no model, no network, no Pi and no Kilo, and still exercise the
 whole task loop end to end. This page explains the tricks that make that possible, so you can write your own.</p>
 
 <pre><code>python3 -m unittest discover -s tests          # everything
@@ -14,7 +14,7 @@ inside it) and the original environment back afterwards. So bonsai-mac's config,
 "home folder" secrets the sandbox tests plant all live in a throwaway directory.
 <code>self.capture(fn, …)</code> runs a function and returns its result together with everything it printed.</p>
 
-<h2 id="fake-kilo">A fake kilo</h2>
+<h2 id="fake-kilo">A fake kilo and a fake pi</h2>
 <p><code>tests/fake_kilo.py</code> stands in for the <code>kilo</code> CLI. Tests put a symlink named
 <code>kilo</code> to it first on <code>PATH</code>. For <code>kilo run</code> it replays one scripted session per
 call from <code>$FAKE_KILO_SCRIPT</code>:</p>
@@ -37,6 +37,10 @@ call from <code>$FAKE_KILO_SCRIPT</code>:</p>
     with a <code>kilo.json</code> in the working directory, like a project config. <code>kilo daemon</code> fails, so
     the runner falls back to standalone sessions.</li>
 </ul>
+<p><code>tests/fake_pi.py</code> does the same for Pi, in its RPC mode: it reads the prompt from stdin, replays a
+scripted session from <code>~/.fake-pi/script.json</code> (Pi gets a filtered environment, so the fake finds its files
+through <code>HOME</code>), and can wait for a steering message or start a command that never ends, to test
+<code>bonsai steer</code> and the tool-call limit.</p>
 <p>The model server is patched out (<code>task.ensure_server</code>, <code>server.is_up</code>,
 <code>task.keep_awake</code>), so nothing tries to load a model.</p>
 

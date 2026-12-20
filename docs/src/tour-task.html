@@ -2,8 +2,8 @@
 <h1>Life of a task run</h1>
 <p class="lede">What happens, function by function, when you type
 <code>bonsai task "Add JSON Pointer support; make test must pass"</code>. Keep [[task.py]] open alongside; the session itself runs in [[session.py]].
-The steps are the same on both harnesses; where they differ, this page follows Kilo and <a href="harnesses.html">Harnesses</a>
-has Pi's side.</p>
+The steps are the same on both harnesses; where they differ, this page follows Kilo, which has more moving parts, and
+<a href="harnesses.html">Harnesses</a> has Pi's side.</p>
 
 <h2 id="entry">1. From the shell to run_task</h2>
 <p>The <code>bonsai</code> script calls [[cli.main]]. It rejects unknown commands early, refuses to run from a folder
@@ -76,7 +76,8 @@ the registry entry removed and <code>caffeinate</code> stopped.</p>
   --model bonsai/bonsai-long --variant high --dir &lt;project&gt; \
   --title "proj #04 T3: write the token decoder" [--attach &lt;daemon url&gt;] \
   "Continue the plan in .bonsai/. This session's task: T3 — …"</code></pre>
-    The message comes from [[task.session_message]]; it names exactly one task. Before starting, the runner takes a
+    With Pi, [[harness.build_argv]] makes it <code>pi --mode rpc --offline --no-approve … --model bonsai/bonsai-fast</code>
+    inside Seatbelt instead. The message comes from [[task.session_message]]; it names exactly one task. Before starting, the runner takes a
     [[plan.Plan.fingerprint]] of the plan files, the commit and <code>git status</code>, for stall detection later.</li>
   <li><strong>Watch it.</strong> [[session.run_session]] streams the events (next section) until the session ends by
     itself or a guard ends it.</li>
@@ -98,16 +99,11 @@ the registry entry removed and <code>caffeinate</code> stopped.</p>
     context twice had passed its check or found a bug, and filled it a third time. If the task fills the context as
     often again after its re-plan, the run stops (exit 2) so you can split it by hand.
     Sessions that end by themselves count too: a task still not done after [[task.TASK_SESSIONS_REPLAN]] sessions
-    gets the re-plan, and [[task.TASK_SESSIONS_AFTER_REPLAN]] more sessions without it done stop the run, however
-    much they edited. Ornith's json-pointer run spent 7 sessions on T1 because two of them ended on their own
-    between context-full ones. Sessions ended by the date or the memory guard don't count. The reason is kept in
-    <code>TaskOptions.stop_reason</code>; an eval run records it in <code>run.json</code> as <code>stop_reason</code>,
-    with the status <code>stopped</code>.
-    <strong>Known limitation:</strong> Bonsai 2.5 doesn't keep to the re-plan message. Of its two re-plan sessions
-    so far, one marked the task done after its verify command passed, but only after 50 minutes of further checks;
-    the other debugged copies of the code until its context was full and neither split nor closed the task, and
-    what it found was lost with the session. The re-plan stays because the first run went on instead of stopping
-    as failed.</li>
+    gets the re-plan, and [[task.TASK_SESSIONS_AFTER_REPLAN]] more sessions without it done stop the run. Sessions
+    ended by the date or the memory guard don't count. The reason is kept in <code>TaskOptions.stop_reason</code>; an
+    eval run records it in <code>run.json</code> with the status <code>stopped</code>.
+    <strong>Known limitation:</strong> Bonsai 2.5 doesn't keep to the re-plan message: its re-plan sessions went on
+    checking the code instead of only deciding.</li>
   <li><strong>Stall detection.</strong> Same fingerprint as before the session → a warning; twice in a row → exit 1.</li>
 </ol>
 <p>When the loop ends, [[task._final]] first shows how the sessions compared. With two sessions or more,
@@ -154,10 +150,11 @@ Eval reports get the same sessions table.</p>
     session again (6-7 minutes, about 8K tokens freed; see measurements). It shows as <code>↪ bonsai:</code>, and
     the session's record in <code>iterations.jsonl</code> has <code>nudged</code>. The status line shows the context
     against the session's limit, not the window, so the nudge comes at 80%.
-    <strong>Known limitation:</strong> Bonsai 2.5 has never written the checkpoint: none of the 9 nudged sessions
-    that went on to fill their context did. The nudge stays for the room it frees (5 of the 14 sessions that
-    marked their task done after it needed that room), and the next session resumes from the work the loop
-    committed. A model that follows the message would get the handoff it was meant for.</li>
+    <strong>Known limitation:</strong> Bonsai 2.5 has never written the checkpoint the nudge asks for. The nudge
+    stays for the room it frees, and the next session resumes from the work the loop committed.</li>
+  <li>A tool call that runs longer than [[session.tool_limit]] (<code>tool_minutes</code>, 10 by default) ends the
+    session (Pi has no timeout of its own): bonsai asks Pi to abort the call, which kills its process tree, and the
+    next session on the task is told which command hung and to give such commands a timeout.</li>
   <li>After every memory reading (every [[session.MEMORY_SAMPLE_SECS]] s), <code>memory_guard</code> is asked too:
     [[task.MemoryGuard]] ends the session when the kernel reports critical pressure, or wired memory is within
     [[task.MEMORY_HEADROOM_GB]] GB of the physical memory, for [[task.MEMORY_STRIKES]] readings in a row. The loop then

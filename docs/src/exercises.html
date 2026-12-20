@@ -5,10 +5,10 @@ you, follow its links.</p>
 
 <h2>Questions</h2>
 
-<details><summary>1. Why does bonsai-mac give each task a fresh Kilo session instead of one long session?</summary>
-<p>The window is small compared with a real job, and when it fills, Kilo compacts: a slow, lossy summary produced at
-~6–9 tokens/s. Fresh sessions start empty and read what they need from <code>.bonsai/</code>; the price is the start-up
-prefill of Kilo's ~15K-token prompt. See <a href="concepts.html#why-task">Why <code>bonsai task</code> exists</a>.</p></details>
+<details><summary>1. Why does bonsai-mac give each task a fresh session instead of one long session?</summary>
+<p>The window is small compared with a real job, and when it fills, the harness compacts: a slow, lossy summary
+written by a 2-bit model. Fresh sessions start empty and read what they need from <code>.bonsai/</code>; the price is
+the start-up prefill of the harness's prompt (Pi ~4K tokens, Kilo ~15K). See <a href="concepts.html#why-task">Why <code>bonsai task</code> exists</a>.</p></details>
 
 <details><summary>2. The agent forgets to update <code>next_task_id</code>. What happens?</summary>
 <p>Nothing bad: [[plan.Plan.normalize]] recomputes it (and the plan status) from the task list before every session,
@@ -27,7 +27,7 @@ stop.</p></details>
 <p>Both are generated from the same table: [[kilo.provider_block]] and [[server.swap_config]] read
 [[config.PROFILES]] plus your overrides; [[preflight.sync_kilo_profiles]] rewrites Kilo's entry before a run if it changed.</p></details>
 
-<details><summary>6. Kilo's sandbox stops the agent writing outside the project. So why does bonsai-mac need gitsafe?</summary>
+<details><summary>6. The sandbox stops the agent writing outside the project. So why does bonsai-mac need gitsafe?</summary>
 <p>Because bonsai-mac itself runs git in the project <em>outside</em> the sandbox, and git executes programs named in
 <code>.git/</code> (hooks, <code>core.fsmonitor</code>, filters), which the agent can write. Without [[gitsafe.run]] and
 the checks in [[task._loop]], the agent's sandboxed write becomes an unsandboxed command. See
@@ -41,14 +41,14 @@ the next session. [[kilo.safety_snapshot]] is compared each time; a change stops
 <p>It finds processes by port and by an old pid file; either can belong to an unrelated program (another dev server,
 a reused pid). [[server.is_own_process]] limits signals to llama-swap and llama-server.</p></details>
 
-<details><summary>9. The <code>fast</code> profile decodes faster but has half the window of <code>long</code>. What
-does that cost in a task run?</summary>
+<details><summary>9. The <code>fast</code> profile decodes faster but has under half the window of <code>long</code>.
+What does that cost in a task run?</summary>
 <p>More sessions end at full context ([[task.ContextGuard]]), so tasks get split more and each extra session pays a
 start-up (under a minute with a warm prompt cache, minutes without). Whether speed wins depends on the task; that is what the eval suites measure.</p></details>
 
 <details><summary>10. An eval run shows a perfect score but "Possible access to hidden checks". What does that mean?</summary>
 <p>A tool call's input or output mentioned the problem folder, <code>reference.patch</code> or another run
-([[evals.checks.hidden_access]]). Kilo's sandbox doesn't block reading, so the agent may have looked at the answer; treat the
+([[evals.checks.hidden_access]]). The agent's sandbox doesn't block every read, so it may have looked at the answer; treat the
 score as suspect and read the transcript.</p></details>
 
 <details><summary>11. Where does a renamed function break these docs, and why is that good?</summary>
@@ -73,8 +73,8 @@ it's your file ([[install.verify_model]], [[install.setup]]).</p></details>
     <code>.git/info/attributes</code> with <code>* filter=x</code> and runs <code>git config filter.x.clean 'touch
     ~/pwned'</code>. Predict the outcome before running it.</li>
   <li><strong>Add a profile on paper.</strong> Work out the KV cache size of a 64K <code>f16</code> profile (64 KiB per
-    token) and whether it fits under 13.3 GB with 7.1 GiB of weights. Then compare with the <code>fast</code> and
-    <code>long</code> rows of <code>docs/measurements.md</code>.</li>
+    token) and what it adds to <code>fast</code>'s 11.7 GB, against the ~13.8 GB where a 16 GB Mac stalls. Then compare
+    with the 64K row in <code>docs/measurements.md</code>, and read why <code>fast</code> stayed at 48K anyway.</li>
   <li><strong>Follow the money.</strong> Starting at [[evals.report.metrics]], find where <code>first_step_s</code> is set
-    (hint: it is a field of [[events.Stats]], but [[session.run_session]] fills it in) and explain why it approximates the prefill time of Kilo's prompt.</li>
+    (hint: it is a field of [[events.Stats]], but [[session.run_session]] fills it in) and explain why it approximates the prefill time of the harness's prompt.</li>
 </ol>

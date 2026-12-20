@@ -1,7 +1,8 @@
 <!-- title: Kilo integration | nav: Learn | order: 60 -->
 <h1>Kilo integration</h1>
-<p class="lede">bonsai-mac doesn't drive the model itself; Kilo does. This page shows what bonsai-mac writes into Kilo's
-configuration, how it reads Kilo's effective settings, and how it uses Kilo's daemon. Code: [[kilo.py]].</p>
+<p class="lede">When Kilo is the harness, Kilo drives the model. This page shows what bonsai-mac writes into Kilo's
+configuration, how it reads Kilo's effective settings, and how it uses Kilo's daemon. Code: [[kilo.py]]. Pi, the
+default, is on <a href="harnesses.html#pi">Harnesses</a>.</p>
 
 <h2 id="config">What bonsai-mac adds to Kilo's config</h2>
 <p>Kilo merges <code>~/.config/kilo/config.json</code> with your own <code>kilo.json</code>/<code>kilo.jsonc</code>
@@ -14,8 +15,8 @@ their comments are never touched:</p>
       "name": "Bonsai (local)",
       "options": { "baseURL": "http://127.0.0.1:1235/v1", "timeout": 5400000 },
       "models": {
-        "bonsai-long": { "name": "Bonsai 27B · long (96K, q4_0 KV)", "tool_call": true, "reasoning": true,
-                         "limit": { "context": 98304, "output": 8192 } },
+        "bonsai-long": { "name": "Bonsai 27B · long (128K, q4_0 KV)", "tool_call": true, "reasoning": true,
+                         "limit": { "context": 131072, "output": 8192 } },
         …
       }
     }
@@ -33,16 +34,17 @@ their comments are never touched:</p>
 
 <h2 id="agent">The agent and the slash command</h2>
 <p>[[kilo.install_agent_files]] copies two markdown files from <code>src/bonsai/data/</code> into Kilo's config
-folder ([[kilo.MANAGED_FILES]]), filling in the task profile's model and the task-size target:</p>
+folder ([[kilo.MANAGED_FILES]]), filling in the task-size target and the scratch folder:</p>
 <ul>
   <li><code>agent/bonsai-task.md</code>: the instructions every task session follows. One task per session, read
     line ranges rather than whole files, checkpoint after each unit of work, how T0 sizes the plan to the goal (one function with tests: 2–4 tasks), stop
     rules, and what never to do (manage the server, start other <code>bonsai</code> commands, spawn subagents).</li>
   <li><code>command/bonsai-next.md</code>: a <code>/bonsai-next</code> command for interactive Kilo, which does the next
-    task of the plan by hand.</li>
+    task of the plan by hand on the task profile's model.</li>
 </ul>
-<p>Changing the agent prompt is the most direct way to change how sessions behave. Rerun <code>bonsai setup</code>
-after editing it.</p>
+<p>The agent file names no model: <code>bonsai task</code> passes <code>--model</code>, and a model named in both
+places made Kilo switch between them, reloading the model each time. Every Kilo run rewrites these files when this
+version's differ. Pi gets the same worker prompt as an appended system prompt.</p>
 
 <h2 id="resolved">Reading Kilo's effective settings</h2>
 <p>Which settings apply depends on the folder, because a project can have its own <code>kilo.json</code>. So bonsai-mac

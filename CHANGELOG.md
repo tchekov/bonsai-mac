@@ -2,32 +2,30 @@
 
 ## Unreleased
 
-- **Muse Glimmer 1.5 30B, a trial** (`bonsai setup --download muse`, 10.7
-  GB; `bonsai model muse`, `-m muse`): Meta's dense 30B as Unsloth's
-  UD-IQ2_XXS, on Homebrew's llama.cpp, with its own lite, fast, long and max
-  (estimates; `-m muse -p fast`). New suite `16g-muse`: benchmarks of the four
-  (long at 120K and max at 240K, nearly full) and two more settings, then the
-  medium problem.
+- **Muse Glimmer 1.5 30B, a trial** (`bonsai setup --download muse`, 10.7 GB;
+  `bonsai model muse`, `-m muse`): Meta's dense 30B as Unsloth's UD-IQ2_XXS, on
+  Homebrew's llama.cpp, with its own lite, fast, long and max. New suite
+  `16g-muse`: benchmarks of the four and two more settings, then the medium
+  problem (44/44 in 1h34m at 6.9 tok/s, 13.8 GB wired at the peak).
 - **Each model has profiles of its own**, and a profile's name no longer says
   the model: `-m` picks the model (else `bonsai model`), `-p` one of its
   profiles, so Qwen4's fast is `-m qwen4 -p fast`. `-p qwen4-fast` and `-p
   qwen4:fast` stop with that hint. `bonsai profile`, `bench` and `start` take
-  `-m` too, and `bonsai profile -m qwen4 add|edit|remove|reset` changes
-  Qwen4's. The server ids stay (`bonsai-fast`, `bonsai-qwen4-fast`), and so do
-  run and benchmark ids.
+  `-m` too. Server ids (`bonsai-qwen4-fast`), run ids and benchmark ids stay.
   - config.json keeps each model's profiles under its name: `"profiles":
-    {"bonsai": {"lite": {…}}, "qwen4": {"fast": {…}}}`. Entries in the old
-    flat form are still read into their model's (`"qwen4-fast"` into Qwen4's
-    fast, one of your own into the model of its `"model"` file, else Bonsai's),
-    and `bonsai profile` rewrites them in the new form when it saves.
-  - Suite lines name their model with `-m` (`-m qwen4 -p fast`; a bench line
+    {"bonsai": {"lite": {…}}, "qwen4": {"fast": {…}}}`. The old flat form is
+    still read, and `bonsai profile` rewrites it in the new form when it saves.
+  - Suite lines name their model with `-m` (`-m qwen4 -p fast`, a bench line
     too) and run on it in every pass; a profile the suite defines belongs to
-    the model of its file, so its lines need no `-m`. `16g-repeats`,
-    `16g-muse` and `16g-profile-design` use the new form; their runs still
-    count, because a line is matched by `-p qwen4:fast` as before, and by
-    `-p qwen4-fast` as runs up to 0.7 recorded it.
+    the model of its file. Runs recorded as `-p qwen4:fast` or `-p qwen4-fast`
+    still count for the matching line.
   - `bonsai start --pin` and `bonsai status` name the pinned profile by its
     server id, and a run says "qwen4 · fast" where it said "qwen4-fast".
+- **Docs:** shorter and up to date with the final round of evals: the README
+  and `evals/capabilities.md` show both models' scores, `docs/measurements.md`
+  starts from the current defaults and keeps the Q2_0 findings as history, and
+  the HTML docs follow Pi as the default harness. The HTML docs now share the
+  figures' look: dark, in Catppuccin Mocha.
 
 ## 0.7.0 (2026-12-19)
 

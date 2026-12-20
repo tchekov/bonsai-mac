@@ -1,8 +1,9 @@
 # Working on bonsai-mac
 
-bonsai runs Ternary Bonsai 2.5 27B on a 16 GB Mac behind Pi or Kilo; see README.md.
-Evals live in evals/ (evals/README.md), measurements and design notes in
-docs/measurements.md.
+bonsai runs Ternary Bonsai 2.5 27B (and Qwen4 35B-A3B, Muse Glimmer 1.5 30B) on a
+16 GB Mac behind Pi or Kilo; see README.md. Evals live in evals/ (evals/README.md),
+measurements and design notes in docs/measurements.md, the HTML docs in docs/src/
+(built by tools/gendocs.py), the write-up's figures in tools/figures/.
 
 ## Checks
 
@@ -39,7 +40,9 @@ Docs, analyses, changelog entries and commit messages:
 Where things go: a pass's analysis in `evals/passes/<suite>/<pass>/analysis.md`
 (the tables are its `report.md`); numbers behind a default in
 docs/measurements.md; what the model can do in evals/capabilities.md; user-facing
-changes in CHANGELOG.md under the version's existing subsections.
+changes in CHANGELOG.md under the version's existing subsections. The HTML docs and
+the figures share one look, dark Catppuccin Mocha: the CSS in tools/gendocs.py and
+the colours at the top of tools/figures/figures.py.
 
 ## Before the clean runs
 

@@ -57,10 +57,12 @@ calls, peak context, speed and what comes next. At the end a table lists every s
   <li><strong>Limits.</strong> One call runs for at most 12 hours (<code>--max-minutes</code>). The run stops when the
     plan is done or blocked, after repeated failures, when nothing changes, or when a task doesn't get done (filling
     the context twice in a row, or three sessions however they end, gets it a session that only re-plans it; two more
-    sessions without it done stop the run); the last lines say why. The Mac stays awake, but closing the lid still sleeps it.</li>
+    sessions without it done stop the run); the last lines say why. A tool call that runs over 10 minutes ends its
+    session, and the next one is told which command hung (<code>tool_minutes</code> in <code>config.json</code>). The
+    Mac stays awake, but closing the lid still sleeps it.</li>
   <li><strong>Memory.</strong> When the Mac is about to run out of memory (critical pressure, or wired memory within
-    1 GB of the total), bonsai ends the session, stops the model server for a minute and resumes the task; the third
-    time it stops. Before a run it warns when macOS's moving wallpaper or screen saver holds memory for decoding video:
+    1 GB of the total), bonsai ends the session, stops the model server for a minute and resumes the task; after
+    three such pauses, the next one stops the run. Before a run it warns when macOS's moving wallpaper or screen saver holds memory for decoding video:
     choose a still wallpaper, or keep a fullscreen app in front.</li>
   <li><strong>Commits.</strong> <code>--commit</code> commits after every session.</li>
   <li><strong>Cleaning up.</strong> bonsai's logs keep every event, so a run deletes the agent's own copies of its
@@ -79,11 +81,12 @@ takes both. <code>bonsai profile -m qwen4</code> lists Qwen4's profiles; <code>b
 <table><thead><tr><th>model</th><th>file</th><th>runs on</th><th></th></tr></thead><tbody>
 <tr><td><code>bonsai</code></td><td>Ternary Bonsai 2.5 27B, PTQ1_0 (6.0 GB)</td><td>PrismML's llama.cpp</td><td>the default</td></tr>
 <tr><td><code>qwen4</code></td><td>Qwen4 35B-A3B, UD-IQ2_XXS (23.4 GB in two files)</td><td>llama.cpp b12969+</td><td>about twice as fast; experimental</td></tr>
+<tr><td><code>muse</code></td><td>Muse Glimmer 1.5 30B, UD-IQ2_XXS (10.7 GB)</td><td>llama.cpp</td><td>half Bonsai's speed; a trial</td></tr>
 </tbody></table>
 
 <h3 id="profiles">Bonsai's profiles</h3>
 <table><thead><tr><th>profile</th><th>context</th><th>KV cache</th><th>wired memory</th><th>decode</th><th>use</th></tr></thead><tbody>
-<tr><td><code>lite</code></td><td>48K</td><td>q4_0</td><td>~9.6 GB (estimate)</td><td>13.0 → 7.0 tok/s</td><td>default for <code>bonsai code</code>; leaves room for a browser, slower when deep</td></tr>
+<tr><td><code>lite</code></td><td>48K</td><td>q4_0</td><td>~9.6 GB (9.1 measured)</td><td>13.0 → 7.0 tok/s</td><td>default for <code>bonsai code</code>; leaves room for a browser, slower when deep</td></tr>
 <tr><td><code>fast</code></td><td>48K</td><td>f16</td><td>~11.7 GB</td><td>14.6 → 10.2 tok/s</td><td>default for <code>bonsai task</code> with Pi; close browsers and other big apps</td></tr>
 <tr><td><code>long</code></td><td>128K</td><td>q4_0</td><td>~10.7 GB</td><td>13.0 → 4.6 tok/s</td><td>tasks that outgrow 48K; the task default with Kilo; slow when full</td></tr>
 <tr><td><code>max</code></td><td>192K</td><td>q4_0</td><td>~12.7 GB</td><td>13.0 → 1.9 tok/s</td><td>experimental: the largest window, very slow when full</td></tr>
@@ -99,13 +102,13 @@ takes both. <code>bonsai profile -m qwen4</code> lists Qwen4's profiles; <code>b
 
 <h3>Muse Glimmer's profiles (<code>-m muse</code>, a trial)</h3>
 <p>Muse Glimmer 1.5 30B (<code>bonsai setup --download muse</code>, 10.7 GB) is a dense model at 2 bits: far ahead
-of Qwen4 on Meta's benchmarks at full precision, but every token reads the whole file. Its numbers are estimates
-until <code>16g-muse</code> measures them.</p>
-<table><thead><tr><th>profile</th><th>context</th><th>cache</th><th>wired memory</th><th>use</th></tr></thead><tbody>
-<tr><td><code>lite</code></td><td>48K</td><td>q4_0</td><td>~12.8 GB (estimate)</td><td>barely lighter than fast</td></tr>
-<tr><td><code>fast</code></td><td>48K</td><td>f16</td><td>~13.3 GB (estimate)</td><td>the task default</td></tr>
-<tr><td><code>long</code></td><td>128K</td><td>q4_0</td><td>~13.1 GB (estimate)</td><td>the task default with Kilo</td></tr>
-<tr><td><code>max</code></td><td>256K</td><td>q4_0</td><td>~13.6 GB (estimate)</td><td>experimental</td></tr>
+of Qwen4 on Meta's benchmarks at full precision, but every token reads the whole file. Measured in
+<code>16g-muse</code>:</p>
+<table><thead><tr><th>profile</th><th>context</th><th>cache</th><th>wired memory</th><th>decode</th><th>use</th></tr></thead><tbody>
+<tr><td><code>lite</code></td><td>48K</td><td>q4_0</td><td>~11.9 GB</td><td>6.5 → 5.6 tok/s</td><td>the lightest</td></tr>
+<tr><td><code>fast</code></td><td>48K</td><td>f16</td><td>~12.7 GB, 13.8 in a task run</td><td>6.7 → 6.1 tok/s</td><td>the task default</td></tr>
+<tr><td><code>long</code></td><td>128K</td><td>q4_0</td><td>~12.7 GB</td><td>6.5 → 4.4 tok/s</td><td>the task default with Kilo</td></tr>
+<tr><td><code>max</code></td><td>256K</td><td>q4_0</td><td>14.1 GB</td><td>failed past 4K</td><td>don't use on 16 GB</td></tr>
 </tbody></table>
 <p>Wired memory is the higher of a benchmark's and a task run's peak on a 16 GB M1 Pro; decode is from a 4K
 prompt to the deepest one measured. Every profile lets a step generate 8K tokens with at most 2K of reasoning.</p>
@@ -150,14 +153,11 @@ downloads as a pinned release into <code>~/.local/share/bonsai/runtimes/</code>.
   "fast-pq2": { "context": 49152, "kv": "f16", "model": "bonsai-pq2", "wired_gb": 12.1 },
   "fast-mtp": { "context": 49152, "kv": "f16", "model": "bonsai-ptq1-mtp", "spec": "draft-mtp", "wired_gb": 11.8 }
 }</code></pre>
-<p><code>ngram-mod</code> drafts from text already in the context and needs no memory; <code>draft-mtp</code> drafts
-one token at a time with the model's own head. Neither is a default: on a 16 GB M1 Pro both decoded slower than no
-drafts (<code>16g-prismml</code>). Qwen4's file carries a head too, and <code>"spec": "draft-mtp"</code> on a Qwen4
-profile drafts with it on Homebrew's build (13005 or later; <code>"spec_draft"</code> sets the tokens a draft, 2
-by default), but that was slower too: the head's memory pushes Qwen4's mapped experts out to the SSD.
-<code>"attn_rot": false</code> turns off llama.cpp's rotation of a q4_0 or q8_0 cache for one profile, an
-experiment: it costs Bonsai nothing on PrismML's build, and Qwen4's q4_0 cache decoded 12–16% faster without
-it, with no task run yet to show the answers hold up.</p>
+<p><code>ngram-mod</code> drafts from text already in the context; <code>draft-mtp</code> drafts with the model's own
+head (Qwen4's file has one too; <code>"spec_draft"</code> sets the tokens a draft). Neither is a default: on a 16 GB
+M1 Pro both decoded slower than no drafts. <code>"attn_rot": false</code> turns off llama.cpp's rotation of a
+quantized cache, an experiment: Qwen4's q4_0 cache decoded 12–16% faster without it, with no task run yet to show
+the answers hold up.</p>
 
 <h2 id="harnesses">Harnesses: Pi and Kilo</h2>
 <p>bonsai runs the model; an agent harness gives it tools (read, edit, shell) and a loop. bonsai works with either
@@ -176,9 +176,8 @@ with <code>--harness kilo</code>, or for good with <code>bonsai setup --harness 
 <tr><td>steering a running task</td><td><code>bonsai steer "…"</code> from any terminal</td><td>type into <code>bonsai watch --tui</code></td></tr>
 <tr><td>from your phone</td><td>no</td><td>Kilo's remote mode (read <a href="security.html#remote">what it opens up</a>)</td></tr>
 </tbody></table>
-<p>In the <code>harness-16g</code> eval suite, Pi's runs of the same task passed every hidden test (3 of 3) and Kilo's 1 of
-2; on <code>long</code> their times overlapped (Pi 5.9 h and 8.5 h, Kilo 6.9 h and 8.9 h). How each harness is wired in is on
-<a href="harnesses.html">Harnesses</a>.</p>
+<p>In the <code>harness-16g</code> eval suite, Pi passed every hidden test in 3 of 3 runs and Kilo in 1 of 2, in
+overlapping times. How each harness is wired in is on <a href="harnesses.html">Harnesses</a>.</p>
 
 <h2 id="security">Security in short</h2>
 <p><code>bonsai task</code>, <code>bonsai eval run</code> and Pi in <code>bonsai code</code> let the agent act without

@@ -7,17 +7,20 @@ of every recipe; they also build these docs and fail on a broken reference.</p>
 python3 tools/gendocs.py                   # build docs/html/ to read the result</code></pre>
 
 <h2 id="profile">Add or retune a profile</h2>
-<p><strong>For yourself:</strong> no code change needed. Add it under <code>profiles</code> in
-<code>~/.config/bonsai/config.json</code>; it starts from <code>lite</code> and overrides what you give
-(<a href="configuration.html#settings">Configuration</a>). <code>bonsai start --restart</code> and the next task run
-pick it up.</p>
+<p><strong>For yourself:</strong> no code change needed. <code>bonsai profile add &lt;name&gt; --from fast</code> asks
+for each value and writes it to <code>~/.config/bonsai/config.json</code>, under the chosen model's profiles
+(<code>-m qwen4</code> for another model's; <a href="configuration.html#settings">Configuration</a>).
+<code>bonsai start --restart</code> and the next task run pick it up.</p>
 <p><strong>For everyone:</strong></p>
 <ol class="steps">
-  <li>Measure it: <code>bonsai bench &lt;profile&gt;</code> with other apps closed. Stay at or below ~13.3 GB wired.</li>
-  <li>Add a [[config.Profile]] to [[config.PROFILES]] with the measured <code>wired_gb</code> and <code>decode</code>.</li>
-  <li>Add the numbers to <code>docs/measurements.md</code> and the README's profile table.</li>
-  <li>Nothing else: llama-swap's config ([[server.swap_config]]) and Kilo's provider ([[kilo.provider_block]]) are
-    generated from the table. The tests in <code>tests/test_server.py</code> check that every profile appears.</li>
+  <li>Measure it: <code>bonsai bench &lt;profile&gt;</code> after a fresh boot, with other apps closed, or as
+    <code>bench</code> lines in a suite. Stay well below [[profileedit.WIRED_CLIFF_GB]] GB wired.</li>
+  <li>Add a [[config.Profile]] to its model's table in [[config.PROFILES]] with the measured <code>wired_gb</code> and
+    <code>decode</code>.</li>
+  <li>Add the numbers to <code>docs/measurements.md</code> and the profile tables in <code>docs/src/guide.html</code>.</li>
+  <li>Nothing else: llama-swap's config ([[server.swap_config]]), Kilo's provider ([[kilo.provider_block]]) and Pi's
+    model list are generated from the table. The tests in <code>tests/test_server.py</code> check that every profile
+    appears.</li>
 </ol>
 
 <h2 id="command">Add a command</h2>
@@ -43,11 +46,13 @@ pick it up.</p>
 </ol>
 
 <h2 id="agent-prompt">Change how task sessions behave</h2>
-<p>Most behaviour comes from the agent prompt, <code>src/bonsai/data/kilo-agent.md</code>, and the per-session
-message, [[task.session_message]]. Edit them, then run <code>bonsai setup</code> to install the agent file. Measure the
-effect with an eval suite before and after: prompt changes that look obviously better often aren't.</p>
-<p>Runner-side behaviour (when a session ends) lives in the guards: [[task.OneTaskGuard]], [[task.ContextGuard]], [[task.DateGuard]] and
-the stop conditions in [[task._loop]]. Each has tests in <code>tests/test_task.py</code>.</p>
+<p>Most behaviour comes from the worker prompt, <code>src/bonsai/data/kilo-agent.md</code> (both harnesses use it),
+and the per-session message, [[task.session_message]]. The next task run installs a changed prompt. Measure the effect
+with an eval suite before and after: small wording changes have moved results a lot, and changes that look obviously
+better often aren't (AGENTS.md).</p>
+<p>Runner-side behaviour (when a session ends) lives in the guards: [[task.OneTaskGuard]], [[task.ContextGuard]],
+[[task.ContextNudge]], [[task.MemoryGuard]], [[task.DateGuard]] and the stop conditions in [[task._loop]]. Each has
+tests in <code>tests/test_task.py</code>.</p>
 
 <h2 id="eval-problem">Add an eval problem</h2>
 <ol class="steps">
@@ -82,10 +87,10 @@ repository itself doesn't contain anything that looks like a real key.</p>
 
 <h2 id="model-pin">Move to a newer model upload</h2>
 <ol class="steps">
-  <li>Read the new commit, and the file's SHA-256 and size from
+  <li>Read the new commit, and the file's SHA-256 and size from the Hugging Face API, for Bonsai
     <code>https://huggingface.co/api/models/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/revision/main?blobs=true</code>
     (<code>sha</code>, and <code>lfs.sha256</code>/<code>lfs.size</code> of the GGUF).</li>
-  <li>Update [[config.MODEL_REVISION]], [[config.MODEL_SHA256]] and [[config.MODEL_SIZE]] together.</li>
+  <li>Update the file's entry in [[config.MODELS]] (commit, SHA-256 and size together).</li>
   <li>Check whether the model repository's chat template changed; if so, refresh
     <code>src/bonsai/data/chat_template.jinja</code> and keep the <code>high</code> → <code>xhigh</code> mapping.</li>
   <li>Re-measure the profiles (<code>bonsai bench</code>) and update <code>docs/measurements.md</code>.</li>

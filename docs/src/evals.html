@@ -40,7 +40,7 @@ their progress, the newest run) and the first commands to try, starting with a <
                                      // repository, or a plain folder such as "source"
   "commit": "ec53fb6",
   "prompt": "PROMPT.md",
-  "profile": "long",                 // default local profile
+  // "profile": "lite",              // pin a profile (default: the task default for the harness)
   "allowed_files": ["parson.c", "parson.h", "tests.c"],   // paths or globs: "tests/test_*.py"
   "max_iter": 40,                    // sessions, multi mode (default 30)
   // "max_minutes": 1440,            // whole run (default EVAL_MAX_MINUTES)
@@ -57,9 +57,9 @@ feature checks must fail, and with <code>check/reference.patch</code> applied ev
 <h2 id="run">A run, step by step</h2>
 <ol class="steps">
   <li><strong>Name and folder.</strong> [[evals.run.run]] picks the target like <code>bonsai task</code> does and names the
-    run <code>&lt;date-time&gt;-&lt;machine&gt;-&lt;problem&gt;-&lt;mode&gt;-&lt;model&gt;</code>; the model part
-    is cut to 28 characters.</li>
-  <li><strong>Sandbox required.</strong> Kilo's sandbox must be on ([[preflight.require_sandbox]]).</li>
+    run <code>&lt;date-time&gt;-&lt;machine&gt;-&lt;problem&gt;-&lt;mode&gt;-&lt;harness&gt;-&lt;model&gt;-&lt;profile&gt;</code>
+    ([[evals.names]]); a cloud model's id takes the place of model and profile.</li>
+  <li><strong>Sandbox required.</strong> The harness's sandbox must hold ([[harness.Harness.check_sandbox]]).</li>
   <li><strong>The local model to itself.</strong> [[runners.local_model_free]] refuses to start while another run uses
     the local model ([[runners.running_tasks]]): two profiles would be loaded in turn, each load ending the other run's
     request, and even one shared model skews the measurement. A plain <code>bonsai task</code> may share a model with
@@ -69,11 +69,13 @@ feature checks must fail, and with <code>check/reference.patch</code> applied ev
     file stops the run), checks out the pinned commit on a branch
     <code>eval</code>, removes the remote (nothing can be pushed), sets a local git identity and excludes build noise
     (<code>*.dSYM/</code>, <code>.DS_Store</code>).</li>
-  <li><strong>Record.</strong> <code>prompt.md</code> and <code>run.json</code> (settings, versions of bonsai-mac and Kilo,
-    the machine) are written before anything runs.</li>
+  <li><strong>Record.</strong> <code>prompt.md</code> and <code>run.json</code> (settings; the model, its file and
+    profile; the versions of bonsai-mac, the harness, llama-server and macOS; the machine) are written before anything
+    runs.</li>
   <li><strong>Work.</strong> Multi mode calls [[task.run_task]] on the working copy with <code>--commit</code>, so the
-    working copy gets one commit per session. Single mode runs one <code>kilo run</code> with the problem's agent until
-    it ends or hits the time limit, compactions and all. That is the comparison: task setup vs one long session.</li>
+    working copy gets one commit per session. Single mode runs one agent session until it ends or hits the time limit,
+    compacting when it fills, or, with <code>--no-compact</code>, ending there. That is the comparison: the task loop
+    against one long session.</li>
   <li><strong>Collect.</strong> [[evals.report.finalize]] first refuses a working copy whose git config now runs programs
     ([[evals.collection.require_clean_git]]), commits leftovers, exports <code>changes.patch</code> and <code>commits.txt</code>
     without build noise ([[evals.report.export_changes]]), copies logs and plan files out of <code>repo/.bonsai/</code>,
@@ -86,14 +88,14 @@ feature checks must fail, and with <code>check/reference.patch</code> applied ev
     and the final <code>run.json</code>.</li>
 </ol>
 <p><code>bonsai eval clean</code> ([[evals.clean.clean]]) deletes failed and interrupted runs and run folders without
-<code>run.json</code>, or the runs it is given by name, including their Kilo sessions. The working copies hold files the
+<code>run.json</code>, or the runs it is given by name, including their harness sessions. The working copies hold files the
 agent wrote, so [[evals.clean._remove_tree]] removes links instead of following them, and makes folders the agent made
 read-only writable again (never through a link).</p>
 <p><code>bonsai eval report &lt;run&gt;</code> ([[evals.report.report_cmd]]) reruns steps 6–7 on an existing run; <code>bonsai eval report</code> without a run ([[evals.report.report_all]]) does it for every finished run that has no <code>report.md</code> yet, or with <code>--force</code> for every finished run. Every report also rewrites the page of all runs (below).</p>
 
 <h2 id="checks">Running checks safely</h2>
 <p>Checks build and run code the agent wrote, so [[evals.checks.run_checks]] runs them in a separate OS sandbox
-([[sandbox.Sandbox]]), stricter than Kilo's: no network, no reading of your home folder (except the working copy and
+([[sandbox.Sandbox]]), stricter than the agent's: no network, no reading of your home folder (except the working copy and
 the problem folder, as <code>$PROBLEM_DIR</code>), writes only to the working copy and a private temp folder, a short list of environment variables
 ([[sandbox.check_env]]), and no terminal. Before the first check, [[sandbox.Sandbox.verify]] tries to break out
 (write outside, read a planted secret in your home folder, reach the network, open an app on macOS) and refuses to
@@ -101,8 +103,8 @@ run checks if any attempt succeeds. Check output is truncated to [[evals.checks.
 summary line such as <code>12 passed, 0 failed</code> is picked out for the report ([[evals.checks._check_summary]]).</p>
 
 <h2 id="integrity">Integrity: did the agent peek?</h2>
-<p>The hidden checks and the reference solution sit next to the working copy, and Kilo's sandbox doesn't prevent
-reading. So [[evals.checks.hidden_access]] scans every tool call's input and output for [[evals.checks.integrity_markers]]: the problem
+<p>The hidden checks and the reference solution sit next to the working copy, and the agent's sandbox doesn't prevent
+reading them (Pi's hides your home folder, but the collection may be elsewhere; Kilo's restricts no reads). So [[evals.checks.hidden_access]] scans every tool call's input and output for [[evals.checks.integrity_markers]]: the problem
 folder's path, <code>reference.patch</code>, <code>evals/problems</code> (and the old <code>evals/tasks</code>), the runs folder. Hits go into
 <code>report.md</code> under "Possible access to hidden checks": the result may not be a fair measurement.</p>
 
@@ -124,14 +126,14 @@ names carry a machine tag ([[config.machine_tag]]) so runs from different Macs s
 <p>[[evals.report.metrics]] sums the per-session records (or, for old runs, re-reads the event logs): sessions and failed
 sessions, wall time, tool calls and errors, tokens processed, peak context, compactions and when the first one
 happened, sessions ended at full context, and start-up time (time to the first finished step, mostly the prefill of
-Kilo's prompt), plus the average generation speed and the memory peaks across sessions. These are what make "window vs speed" comparisons possible: a fast small-window profile ends more
+the harness's prompt), plus the average generation speed, the memory peaks and, on a MacBook, power and energy. These are what make "window vs speed" comparisons possible: a fast small-window profile ends more
 sessions at full context and pays more start-ups.</p>
 
 <h2 id="analyze">AI analysis</h2>
 <p>[[evals.analyze.analyze]] writes <code>analysis-prompt.md</code>: fixed review instructions ([[evals.analyze.ANALYSIS_INSTRUCTIONS]]),
 the prompt, <code>run.json</code>, check outputs, integrity findings, the patch, commits, plan, journal and a condensed
-transcript ([[evals.analyze.condensed_transcript]]). Paste it into any model, or pass <code>--model</code> to run it through
-Kilo's read-only <code>ask</code> agent; the answer becomes <code>analysis.md</code>, with what the analysis cost
+transcript ([[evals.analyze.condensed_transcript]]). Paste it into any model, or pass <code>--model</code> to send it
+through Kilo's read-only <code>ask</code> agent (or your own Pi and its sign-ins, without Kilo); the answer becomes <code>analysis.md</code>, with what the analysis cost
 and processed (dollars, input/output tokens and cache reads) printed under it. With <code>--model</code>, the id is
 checked against <code>kilo models</code> once before the first run (a missing gateway prefix such as <code>kilo/</code>
 is a common mistake, and would otherwise fail once per run), and one Ctrl-C stops the whole batch. When several
@@ -166,6 +168,10 @@ request would change it; it is rewritten after results are merged.</p>
   <li><strong>Validation up front.</strong> Each run line is parsed with a small argument parser; an unknown problem or
     profile, or a model Kilo doesn't list ([[evals.suites._kilo_models]], one <code>kilo models</code> call), marks the line
     invalid instead of failing hours later.</li>
+  <li><strong>Models.</strong> A line without <code>-m</code> runs on the chosen model, so each model gets passes of its
+    own, with ids ending in the model (<code>…-m1pro-16g-qwen4</code>); <code>bonsai eval run &lt;suite&gt; -m qwen4</code>
+    starts or continues Qwen4's. A line that names its model (<code>-m qwen4 -p fast</code>) runs on it in every pass,
+    and a profile the suite defines belongs to the model of its file.</li>
   <li><strong>Passes.</strong> Every <code>bonsai eval run &lt;suite&gt;</code> works through one pass with its own id
     ([[evals.suites.Pass]]). Runs and benchmarks record that id in their JSON (as <code>suite_run</code>), so each pass
     is its own collection of results and a suite can be repeated and the passes compared. [[evals.suites.resolve_pass]]
@@ -180,7 +186,7 @@ request would change it; it is rewritten after results are merged.</p>
     gone ([[evals.collection.effective_info]]) is shown as failed, not as in progress.</li>
   <li><strong>Retired suites.</strong> Because runs and passes record the suite's name, a suite that has runs is
     never renamed or deleted: it moves to <code>suites/legacy/</code> ([[evals.suites.retired_names]]), with a first
-    comment line that says what replaced it. <code>list</code>, <code>report</code> and <code>info</code> still find it
+    comment line that says what replaced it. <code>list</code> and <code>report</code> still find it
     ([[evals.suites.suite_file]]) and an unfinished pass can be finished, but [[evals.suites.run]] starts no new pass.
     A test checks that every suite a run or benchmark names has a file.</li>
 </ul>

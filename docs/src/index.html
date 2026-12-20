@@ -12,23 +12,24 @@ command it installs. <em>Ternary Bonsai 2.5 27B</em> is the model, made by
 <a href="https://huggingface.co/prism-ml">Prism ML</a>; bonsai-mac is an independent project that downloads and runs
 it, and is not involved in developing it.</p></div>
 
-<p>bonsai-mac is a small Python package (standard library only, about 6,000 lines in <code>src/bonsai/</code>) that glues
+<p>bonsai-mac is a Python package (standard library only, about 16,000 lines in <code>src/bonsai/</code>) that glues
 three outside programs together:</p>
 <ul>
-  <li><strong>llama-server</strong> from llama.cpp runs the model, Ternary Bonsai 2.5 27B, on the Mac's GPU;</li>
+  <li><strong>llama-server</strong> from llama.cpp runs the model (Ternary Bonsai 2.5 27B, or Qwen4 35B-A3B) on the
+    Mac's GPU;</li>
   <li><strong>llama-swap</strong>, a small proxy in front of it, starts whichever <em>profile</em> (context size and
     cache format) a request asks for;</li>
   <li>an <strong>agent harness</strong>, <a href="harnesses.html">Pi or Kilo</a>, talks to the model, reads and
     edits files and runs commands.</li>
 </ul>
 <p>bonsai-mac's own job is everything around them: choosing settings that fit in memory, installing and wiring the
-pieces, and, its main feature, <code>bonsai task</code>, which splits a big job into many small Kilo sessions so a
+pieces, and, its main feature, <code>bonsai task</code>, which splits a big job into many small agent sessions so a
 model with a small context window can still finish it.</p>
 
 <h2>Pick a path</h2>
 <div class="cards">
   <div class="card"><h3><a href="concepts.html">New to local LLMs?</a></h3>
-    <p>Tokens, context windows, KV cache, prefill vs decode, wired memory, and what Kilo is. Ten minutes.</p></div>
+    <p>Tokens, context windows, KV cache, prefill vs decode, wired memory, and what a harness is. Ten minutes.</p></div>
   <div class="card"><h3><a href="architecture.html">Want the big picture?</a></h3>
     <p>The processes, the module layers, and where each responsibility lives.</p></div>
   <div class="card"><h3><a href="tour-task.html">Want to follow the code?</a></h3>
@@ -47,8 +48,8 @@ model with a small context window can still finish it.</p>
   <li><a href="architecture.html">Architecture</a>: the map.</li>
   <li><a href="tour-task.html">Life of a task run</a> and <a href="plan-files.html">The plan in .bonsai/</a>:
     the heart of the project.</li>
-  <li><a href="tour-server.html">The model server</a> and <a href="tour-kilo.html">Kilo integration</a>: the two
-    outside systems.</li>
+  <li><a href="tour-server.html">The model server</a>, <a href="harnesses.html">Harnesses</a> and
+    <a href="tour-kilo.html">Kilo integration</a>: the outside systems.</li>
   <li><a href="evals.html">Evaluations</a>: how runs are measured and compared.</li>
   <li><a href="security.html">Security model</a> and <a href="testing.html">How the tests work</a>.</li>
   <li>Then dip into the reference: <a href="cli.html">Command line</a>, <a href="configuration.html">Configuration</a>,
