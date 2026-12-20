@@ -1,0 +1,192 @@
+diff --git a/analysis/clean.py b/analysis/clean.py
+new file mode 100644
+index 0000000..4327d1a
+--- /dev/null
++++ b/analysis/clean.py
+@@ -0,0 +1,82 @@
++"""Load and clean the sales export (data/orders.csv).
++
++Known problems with the export (see README.md):
++- Some lines appear twice, exactly the same (or differing only in the
++  region capitalisation / the leading euro sign). They are one line.
++- The region is typed in by hand: "north", " North" and "NORTH " are all
++  North (East, North, South, West).
++- Some unit prices have a euro sign in front ("€24.90").
++- A blank discount_pct means no discount (0).
++"""
++import csv
++
++REGIONS = ("East", "North", "South", "West")
++
++FIELDS = (
++    "order_id",
++    "order_date",
++    "customer_id",
++    "region",
++    "product",
++    "category",
++    "quantity",
++    "unit_price",
++    "discount_pct",
++    "status",
++)
++
++
++def clean_region(raw):
++    """Trim and capitalise a hand-typed region (East, North, South, West)."""
++    region = raw.strip().title()
++    if region not in REGIONS:
++        raise ValueError("unknown region: %r" % raw)
++    return region
++
++
++def clean_price(raw):
++    """Parse a unit price; a leading '€' is not part of the price."""
++    price = raw.strip()
++    if price.startswith("€"):
++        price = price[1:].strip()
++    return float(price)
++
++
++def clean_discount(raw):
++    """Parse a discount percentage; a blank discount is 0."""
++    raw = raw.strip()
++    if raw == "":
++        return 0.0
++    return float(raw)
++
++
++def load_rows(path):
++    """Load the export and return the cleaned lines.
++
++    Lines are cleaned (region, price, discount) and identical lines count
++    once; the first occurrence is kept. Each line is a dict with the keys
++    in FIELDS; quantity is an int, unit_price and discount_pct are floats,
++    region is one of East/North/South/West.
++    """
++    rows = []
++    seen = set()
++    with open(path, newline="", encoding="utf-8") as f:
++        for raw in csv.DictReader(f):
++            row = {
++                "order_id": raw["order_id"].strip(),
++                "order_date": raw["order_date"].strip(),
++                "customer_id": raw["customer_id"].strip(),
++                "region": clean_region(raw["region"]),
++                "product": raw["product"].strip(),
++                "category": raw["category"].strip(),
++                "quantity": int(raw["quantity"].strip()),
++                "unit_price": clean_price(raw["unit_price"]),
++                "discount_pct": clean_discount(raw["discount_pct"]),
++                "status": raw["status"].strip(),
++            }
++            key = tuple(row[field] for field in FIELDS)
++            if key in seen:
++                continue
++            seen.add(key)
++            rows.append(row)
++    return rows
+diff --git a/analysis/test_clean.py b/analysis/test_clean.py
+new file mode 100644
+index 0000000..4e918d7
+--- /dev/null
++++ b/analysis/test_clean.py
+@@ -0,0 +1,98 @@
++"""Tests for clean.py: load + clean the export."""
++import os
++import tempfile
++import unittest
++
++from clean import REGIONS, clean_discount, clean_price, clean_region, load_rows
++
++HEADER = (
++    "order_id,order_date,customer_id,region,product,category,"
++    "quantity,unit_price,discount_pct,status"
++)
++
++
++def write_csv(lines):
++    """Write a CSV with HEADER and lines; return the path (caller deletes)."""
++    fd, path = tempfile.mkstemp(suffix=".csv")
++    with os.fdopen(fd, "w", encoding="utf-8") as f:
++        f.write(HEADER + "\n")
++        for line in lines:
++            f.write(line + "\n")
++    return path
++
++
++class TestCleaner(unittest.TestCase):
++    def test_clean_region(self):
++        self.assertEqual(clean_region("north"), "North")
++        self.assertEqual(clean_region(" North"), "North")
++        self.assertEqual(clean_region("NORTH "), "North")
++        self.assertEqual(clean_region("west"), "West")
++        self.assertEqual(clean_region("South "), "South")
++        self.assertEqual(clean_region("East"), "East")
++        with self.assertRaises(ValueError):
++            clean_region("Middle")
++
++    def test_clean_price(self):
++        self.assertEqual(clean_price("€24.90"), 24.90)
++        self.assertEqual(clean_price("54.00"), 54.00)
++        self.assertEqual(clean_price(" 39.00 "), 39.0)
++
++    def test_clean_discount(self):
++        self.assertEqual(clean_discount(""), 0.0)
++        self.assertEqual(clean_discount("   "), 0.0)
++        self.assertEqual(clean_discount("20"), 20.0)
++        self.assertEqual(clean_discount(" 5 "), 5.0)
++
++    def test_load_rows_dedup_and_cleaning(self):
++        lines = [
++            # identical line appears twice: counts once
++            "1,2025-01-01,100,north,Tea,Tea,2,5.10,,completed",
++            "1,2025-01-01,100,north,Tea,Tea,2,5.10,,completed",
++            # same line, region typed differently: counts once
++            "2,2025-01-02,101, North,Tea,Tea,1,€8.90,10,returned",
++            "2,2025-01-02,101,NORTH,Tea,Tea,1,€8.90,10,returned",
++            # same line, only the euro sign differs: counts once
++            "3,2025-01-03,102,west,Tea,Tea,1,4.20,,completed",
++            "3,2025-01-03,102,West,Tea,Tea,1,€4.20,,completed",
++            # genuinely different lines: both kept
++            "4,2025-01-04,103,EAST,Tea,Tea,1,4.20,,completed",
++            "4,2025-01-04,103,EAST,Tea,Tea,3,4.20,,completed",
++        ]
++        path = write_csv(lines)
++        try:
++            rows = load_rows(path)
++        finally:
++            os.unlink(path)
++        self.assertEqual(len(rows), 5)
++        self.assertEqual(rows[0]["region"], "North")
++        self.assertEqual(rows[0]["unit_price"], 5.10)
++        self.assertEqual(rows[0]["discount_pct"], 0.0)
++        self.assertEqual(rows[1]["region"], "North")
++        self.assertEqual(rows[1]["unit_price"], 8.90)
++        self.assertEqual(rows[1]["discount_pct"], 10.0)
++        self.assertEqual(rows[2]["region"], "West")
++        self.assertEqual(rows[2]["unit_price"], 4.20)
++        self.assertEqual(rows[3]["region"], "East")
++        self.assertEqual(rows[3]["quantity"], 1)
++        self.assertEqual(rows[4]["region"], "East")
++        self.assertEqual(rows[4]["quantity"], 3)
++
++    def test_load_rows_real_data(self):
++        path = os.path.join(
++            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
++            "data",
++            "orders.csv",
++        )
++        rows = load_rows(path)
++        # 1138 rows; 24 exact duplicates + 5 formatting-variant groups
++        # (6 extra lines) -> 1108 lines
++        self.assertEqual(len(rows), 1108)
++        for row in rows:
++            self.assertIn(row["region"], REGIONS)
++            self.assertIsInstance(row["quantity"], int)
++            self.assertIsInstance(row["unit_price"], float)
++            self.assertIsInstance(row["discount_pct"], float)
++
++
++if __name__ == "__main__":
++    unittest.main()

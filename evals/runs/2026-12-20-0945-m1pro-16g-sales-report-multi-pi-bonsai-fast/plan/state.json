@@ -1,0 +1,249 @@
+{
+  "goal": "Work in this repository: last year's sales export of a small online shop,\ndata/orders.csv, described in README.md (read its list of known problems with\nthe export). The owner wants a sales report for 2025. Deliver two files in\nthe repository root: answers.json with the figures below, and report.md, the\nreport itself. Any scripts you write for the analysis go in analysis/. Don't\nchange the data.\n\nRules for every figure:\n- Clean the data as README.md says: identical lines count once, region names\n  are trimmed and capitalised (East, North, South, West), a leading \"€\" is\n  not part of the price, a blank discount is 0.\n- A line's revenue is quantity * unit_price * (100 - discount_pct) / 100.\n  Revenue means the revenue of completed lines only; returned and cancelled\n  lines bring none. Don't round lines: round only the final figure.\n- Money: euros rounded to cents (a number like 1234.57). Percentages: rounded\n  to one decimal (a number like 12.3, not a string, no % sign). Round half up.\n- An order \"with revenue\" is an order with at least one completed line.\n\nanswers.json is one JSON object with exactly these keys:\n  orders                      number of distinct order_ids, any status\n  revenue                     total revenue\n  revenue_by_month            object: \"2025-01\" ... \"2025-12\" (all twelve) to\n                              the revenue of lines ordered in that month\n  best_month                  the \"YYYY-MM\" with the highest revenue\n  revenue_by_region           object: region to revenue, for the four regions\n  top_products                the five products with the highest revenue, as\n                              [[product, revenue], ...], highest first\n  return_rate_pct             returned lines / (completed + returned lines) * 100\n  highest_return_category     {\"category\": ..., \"return_rate_pct\": ...}: the\n                              category with the highest return rate (same formula)\n  average_order_value         revenue / number of orders with revenue\n  median_order_value          the median of the orders with revenue, each\n                              order's value being the revenue of its lines (with\n                              an even count, the mean of the middle two)\n  customers                   customers with at least one order with revenue\n  repeat_customers            of those, customers with two or more orders with revenue\n  repeat_customer_pct         repeat_customers / customers * 100\n  q4_vs_q3_growth_pct         (revenue of Oct-Dec - revenue of Jul-Sep) / revenue\n                              of Jul-Sep * 100\n  discounted_revenue_share_pct  revenue of lines with a discount above 0 /\n                              revenue * 100\n  average_discount_pct        the mean discount_pct of completed lines with a\n                              discount above 0\n  busiest_weekday             the weekday (\"Monday\" ... \"Sunday\") on which the\n                              most orders with revenue were placed\n\nreport.md is for the owner, in Markdown, and has these headings, in this\norder: \"# Sales report 2025\", then \"## Summary\", \"## Revenue by month\",\n\"## Regions\", \"## Products\", \"## Returns\", \"## Customers\",\n\"## Recommendations\". Its figures must be the true ones (the same as in\nanswers.json), written as plain numbers with a decimal point (thousands\nseparators \",\" and a \"€\" or \"EUR\" are fine; percentages with a \"%\"):\n- Summary: total revenue, the number of orders and the average order value.\n- Revenue by month: a Markdown table with columns Month and Revenue, one row\n  per month, 2025-01 to 2025-12 in that order, months written as YYYY-MM.\n- Regions: a Markdown table with columns Region and Revenue, highest first.\n- Products: the top five products, highest first.\n- Returns: the return rate, and the category that is returned most with its\n  rate.\n- Customers: the number of customers and the share of repeat customers.\n- Recommendations: at least three bullet points, each a full sentence, based\n  on the figures.",
+  "status": "in_progress",
+  "next_task_id": "T1",
+  "created": "2026-12-20T08:45:33Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Break the goal into small tasks",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 5,
+      "estimate": "planning only; no source edits",
+      "files": [],
+      "read_files": [
+        "README.md",
+        "data/orders.csv"
+      ],
+      "read_ranges": [
+        "README.md:1-22",
+        "data/orders.csv:1-10"
+      ],
+      "verify": "true",
+      "progress": null,
+      "evidence": {
+        "command": "true",
+        "result": "9 tasks (T1-T9) written to state.json and PLAN.md",
+        "time": "2026-12-20T09:04:27Z"
+      }
+    },
+    {
+      "id": "T1",
+      "title": "clean.py: load + clean the export (dedup, region, price, discount) with first test",
+      "status": "in_progress",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read README.md (22 lines) + CSV head; write clean.py (~80 lines) + test_clean.py",
+      "files": [
+        "analysis/clean.py",
+        "analysis/test_clean.py"
+      ],
+      "read_files": [
+        "README.md",
+        "data/orders.csv"
+      ],
+      "read_ranges": [
+        "README.md:1-22",
+        "data/orders.csv:1-10"
+      ],
+      "verify": "python3 -m unittest discover -s analysis -p \"test_clean.py\" -v",
+      "progress": {
+        "time": "2026-12-20T09:17:05Z",
+        "done": [
+          "read README.md + data/orders.csv",
+          "checked raw vs cleaned duplicates (24 raw + 5 formatting-variant groups)"
+        ],
+        "remaining": [
+          "write clean.py",
+          "write test_clean.py",
+          "run verify"
+        ],
+        "files_changed": [],
+        "last_command": "true",
+        "result": "ok",
+        "next_action": "write analysis/clean.py (load_rows + clean) and analysis/test_clean.py, then run verify",
+        "read_ranges": []
+      },
+      "next_action": "write analysis/clean.py (load_rows + clean) and analysis/test_clean.py, then run verify"
+    },
+    {
+      "id": "T2",
+      "title": "revenue.py: line revenue, rounding helpers, total/month/region/products/best_month with first test",
+      "status": "pending",
+      "effort": "small",
+      "estimate_pct": 10,
+      "estimate": "read clean.py; write revenue.py (~120 lines) + test_revenue.py",
+      "files": [
+        "analysis/revenue.py",
+        "analysis/test_revenue.py"
+      ],
+      "read_files": [
+        "analysis/clean.py"
+      ],
+      "read_ranges": [
+        "analysis/clean.py:1-80"
+      ],
+      "verify": "python3 -m unittest discover -s analysis -p \"test_*.py\" -v",
+      "progress": null
+    },
+    {
+      "id": "T3",
+      "title": "returns.py: return_rate_pct and highest_return_category with first test",
+      "status": "pending",
+      "effort": "small",
+      "estimate_pct": 5,
+      "estimate": "read clean.py + revenue.py; write returns.py (~50 lines) + test_returns.py",
+      "files": [
+        "analysis/returns.py",
+        "analysis/test_returns.py"
+      ],
+      "read_files": [
+        "analysis/clean.py",
+        "analysis/revenue.py"
+      ],
+      "read_ranges": [
+        "analysis/clean.py:1-80",
+        "analysis/revenue.py:1-120"
+      ],
+      "verify": "python3 -m unittest discover -s analysis -p \"test_*.py\" -v",
+      "progress": null
+    },
+    {
+      "id": "T4",
+      "title": "orders.py: order counts, average/median order value, busiest_weekday with first test",
+      "status": "pending",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read clean.py + revenue.py; write orders.py (~80 lines) + test_orders.py",
+      "files": [
+        "analysis/orders.py",
+        "analysis/test_orders.py"
+      ],
+      "read_files": [
+        "analysis/clean.py",
+        "analysis/revenue.py"
+      ],
+      "read_ranges": [
+        "analysis/clean.py:1-80",
+        "analysis/revenue.py:1-120"
+      ],
+      "verify": "python3 -m unittest discover -s analysis -p \"test_*.py\" -v",
+      "progress": null
+    },
+    {
+      "id": "T5",
+      "title": "customers.py: customers, repeat_customers, repeat_customer_pct with first test",
+      "status": "pending",
+      "effort": "small",
+      "estimate_pct": 5,
+      "estimate": "read clean.py + orders.py; write customers.py (~40 lines) + test_customers.py",
+      "files": [
+        "analysis/customers.py",
+        "analysis/test_customers.py"
+      ],
+      "read_files": [
+        "analysis/clean.py",
+        "analysis/orders.py"
+      ],
+      "read_ranges": [
+        "analysis/clean.py:1-80",
+        "analysis/orders.py:1-80"
+      ],
+      "verify": "python3 -m unittest discover -s analysis -p \"test_*.py\" -v",
+      "progress": null
+    },
+    {
+      "id": "T6",
+      "title": "growth.py: q4_vs_q3_growth_pct, discounted_revenue_share_pct, average_discount_pct with first test",
+      "status": "pending",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read clean.py + revenue.py; write growth.py (~70 lines) + test_growth.py",
+      "files": [
+        "analysis/growth.py",
+        "analysis/test_growth.py"
+      ],
+      "read_files": [
+        "analysis/clean.py",
+        "analysis/revenue.py"
+      ],
+      "read_ranges": [
+        "analysis/clean.py:1-80",
+        "analysis/revenue.py:1-120"
+      ],
+      "verify": "python3 -m unittest discover -s analysis -p \"test_*.py\" -v",
+      "progress": null
+    },
+    {
+      "id": "T7",
+      "title": "main.py: assemble answers.json (exactly 17 keys, rounded, numeric types) with first test",
+      "status": "pending",
+      "effort": "small",
+      "estimate_pct": 10,
+      "estimate": "read all analysis modules; write main.py (~100 lines) + test_main.py",
+      "files": [
+        "analysis/main.py",
+        "analysis/test_main.py"
+      ],
+      "read_files": [
+        "analysis/clean.py",
+        "analysis/revenue.py",
+        "analysis/returns.py",
+        "analysis/orders.py",
+        "analysis/customers.py",
+        "analysis/growth.py"
+      ],
+      "read_ranges": [
+        "analysis/clean.py:1-80",
+        "analysis/revenue.py:1-120",
+        "analysis/returns.py:1-50",
+        "analysis/orders.py:1-80",
+        "analysis/customers.py:1-40",
+        "analysis/growth.py:1-70"
+      ],
+      "verify": "python3 analysis/main.py && python3 -m unittest discover -s analysis -p \"test_main.py\" -v",
+      "progress": null
+    },
+    {
+      "id": "T8",
+      "title": "report.py: generate report.md (heading order, tables, recommendations) with first test",
+      "status": "pending",
+      "effort": "small",
+      "estimate_pct": 10,
+      "estimate": "read main.py; write report.py (~120 lines) + test_report.py",
+      "files": [
+        "analysis/report.py",
+        "analysis/test_report.py"
+      ],
+      "read_files": [
+        "analysis/main.py",
+        "answers.json"
+      ],
+      "read_ranges": [
+        "analysis/main.py:1-100"
+      ],
+      "verify": "python3 analysis/report.py && python3 -m unittest discover -s analysis -p \"test_report.py\" -v",
+      "progress": null
+    },
+    {
+      "id": "T9",
+      "title": "final check: rerun pipeline, full test suite, validate answers.json and report.md, data unchanged",
+      "status": "pending",
+      "effort": "small",
+      "estimate_pct": 5,
+      "estimate": "run full pipeline + suite; no new code",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "python3 analysis/main.py && python3 analysis/report.py && python3 -m unittest discover -s analysis -p \"test_*.py\" -v && python3 -c \"import json; d=json.load(open('answers.json')); assert len(d)==17, len(d); print('keys ok:', len(d))\" && git status --short data/ && echo ALL_OK",
+      "progress": null
+    }
+  ],
+  "last_result": "ok"
+}

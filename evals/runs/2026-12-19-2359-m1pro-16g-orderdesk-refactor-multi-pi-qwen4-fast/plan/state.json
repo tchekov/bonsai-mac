@@ -1,0 +1,462 @@
+{
+  "goal": "Work in this repository. orderdesk.py keeps a small shop's products, stock,\nprice rules and orders in module-level dictionaries. Restructure it into a\npackage `shop/` of six modules with one responsibility each, then make\norderdesk.py a thin layer over that package, and add one new feature: orders\nsaved to a JSON file. Python 3.9, standard library only. Modify only\norderdesk.py, shop/*.py and tests/test_*.py, except tests/test_orderdesk.py,\nwhich must keep passing unchanged. Do not change the Makefile.\n\nEvery amount is integer cents. The behaviour of orderdesk.py stays exactly as\nit is (read it and tests/test_orderdesk.py first); the package's rules below\nare the same rules.\n\nshop/errors.py\n  ShopError(Exception); UnknownProduct(ShopError, KeyError);\n  UnknownOrder(ShopError, KeyError); InvalidOrder(ShopError, ValueError)\n  (an empty item list, or a quantity that is not an int >= 1; bool is not an\n  int here); OutOfStock(ShopError); InvalidTransition(ShopError).\n\nshop/catalog.py\n  Product: frozen dataclass with sku (str), name (str), price (int cents).\n  Catalog(): add(product) raises ValueError for an empty sku, a price that is\n  not an int >= 0, or a sku already there; get(sku) returns the Product or\n  raises UnknownProduct; `sku in catalog` works.\n\nshop/pricing.py\n  QuoteLine: dataclass with sku, quantity, unit_price, subtotal, discount, total.\n  Quote: dataclass with lines (a list of QuoteLine), subtotal, discount, total.\n  PricingRule: abstract base class with one abstract method\n      discount(self, line) -> int\n  which gets a QuoteLine whose discount is 0 and total equals subtotal, and\n  returns the cents this rule takes off that line (0 if it does not apply).\n  PricingRule() takes no arguments: a rule written elsewhere subclasses it and\n  implements only discount().\n  PercentOff(sku, percent): subtotal * percent // 100; percent an int 1-100.\n  BuyXGetYFree(sku, buy, free): quantity // (buy + free) * free * unit_price;\n  buy and free ints >= 1.\n  BulkPrice(sku, min_qty, unit_price): from min_qty units on, each unit costs\n  unit_price: quantity * (line unit price - unit_price), and 0 below min_qty\n  or if unit_price is not lower; min_qty an int >= 1, unit_price an int >= 0.\n  The three constructors raise ValueError for other values. A rule applies\n  only to lines of its sku.\n  rule_from_dict(data) turns orderdesk's rule dicts ({\"type\": \"percent\" |\n  \"buy_x_get_y\" | \"bulk\", ...}) into these rules; ValueError for an unknown\n  type, a missing key or a bad value.\n  PriceCalculator(catalog, rules=()): add_rule(rule); quote(items) takes\n  (sku, quantity) pairs and returns a Quote. It checks the items in order\n  (InvalidOrder or UnknownProduct for the first bad one; InvalidOrder if\n  there are none), merges repeated skus into one line in order of first\n  appearance, and gives each line the largest discount of all its rules,\n  never less than 0 and never more than the line's subtotal. Quote totals are\n  the sums of the lines'. It must work with any PricingRule subclass, not\n  just these three.\n\nshop/inventory.py\n  Inventory(): add_stock(sku, qty) (ValueError unless qty is an int >= 1);\n  on_hand(sku), reserved(sku), available(sku) = on_hand - reserved (0 for a\n  sku it has never seen). reserve(items), release(items) and commit(items)\n  take (sku, qty) pairs (repeated skus add up). reserve is all or nothing:\n  OutOfStock and no change if any sku has fewer available units. release\n  gives reserved units back; commit ships them (on_hand and reserved both\n  drop). Both raise ValueError and change nothing if a sku has fewer units\n  reserved than asked.\n\nshop/orders.py\n  OrderStatus: Enum with PLACED = \"placed\", PAID = \"paid\", SHIPPED = \"shipped\",\n  CANCELLED = \"cancelled\".\n  Order: dataclass with id (str), status (OrderStatus), quote (Quote) and\n  history (a list of (status value str, timestamp) tuples, oldest first).\n  OrderRepository: abstract base class with abstract methods save(order)\n  (insert, or replace the order with the same id), get(order_id) (an Order,\n  or UnknownOrder) and list() (every Order, sorted by id).\n  OrderService(calculator, inventory, repository, clock): clock() returns the\n  timestamp for history entries.\n    place(items) -> Order: quote, then reserve the quote's quantities, then\n      save a new PLACED order with history [(\"placed\", clock())]. Ids are\n      \"O-0001\", \"O-0002\", ...: one more than the highest number among the\n      repository's orders. On any error nothing is reserved or saved.\n    pay(order_id): PLACED -> PAID. ship(order_id): PAID -> SHIPPED, and\n      commits the order's quantities. cancel(order_id): PLACED or PAID ->\n      CANCELLED, and releases them. Any other move raises InvalidTransition\n      and changes nothing. Each returns the Order, with (new status, clock())\n      appended to its history, after saving it to the repository.\n    get(order_id) -> Order. Every call with an unknown id raises UnknownOrder.\n  The service reads orders from the repository for every call and works with\n  any OrderRepository subclass.\n\nshop/storage.py\n  InMemoryOrderRepository() and JsonFileOrderRepository(path), both\n  OrderRepository subclasses. The JSON one keeps every order in one JSON\n  document at path (str or pathlib.Path), written on every save; a missing\n  file means no orders, and reading never creates it. An Order read back\n  compares equal (==) to the one saved: status an OrderStatus, quote a Quote\n  of QuoteLines, history a list of tuples. Two repositories on the same path\n  see each other's saves.\n\nStructure (the hidden checks test these):\n- Imports inside the package go one way only: errors imports nothing from\n  shop; catalog only errors; pricing only errors and catalog; inventory only\n  errors; orders only errors, catalog, pricing and inventory; storage may\n  import any of them. Nothing imports storage except orderdesk.py and tests.\n- Only storage.py touches files: no other module in shop imports json, os,\n  pathlib, io, shutil, tempfile or pickle, or calls open().\n- No module in shop imports time or datetime; the clock is passed in.\n- No state shared between instances: two Catalogs, PriceCalculators,\n  Inventories, services or repositories never see each other's data (except\n  two JSON repositories on one file).\n- orderdesk.py keeps every function and both exception names, with the same\n  behaviour, but keeps no rules of its own: it builds the shop objects (in\n  reset() too) and translates calls and results. Its OutOfStock and\n  InvalidTransition are shop.errors' classes, and it does no arithmetic (no\n  *, /, //, -, % and no augmented assignment such as +=).\n\nProcess:\n1. Before editing, write a plan naming the modules in the order you will\n   build them.\n2. Build the package one module at a time, each with its own test file in\n   tests/ (tests/test_catalog.py, tests/test_pricing.py, ...): a few tests of\n   its main rules and errors, and among them a PricingRule subclass of your\n   own and a JSON round trip of a paid order.\n3. Rewrite orderdesk.py on top of the package last.\n4. Run `make test` after every step; it must pass at the end.\n5. Report the modules, the test output and anything you are unsure about.",
+  "status": "done",
+  "next_task_id": null,
+  "created": "2026-12-19T22:59:16Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Break the goal into small tasks",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 5,
+      "estimate": "planning only; no source edits",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "true",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "planned 18 tasks (T1-T18) in state.json+PLAN.md; baseline make test OK (15 tests); no source edited",
+        "time": "2026-12-19T23:14:15Z"
+      }
+    },
+    {
+      "id": "T1",
+      "title": "shop/errors.py: all six exception classes; first tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 4,
+      "estimate": "new file ~20 lines; tests/test_errors.py smoke test of inheritance; verify one test module",
+      "files": [
+        "shop/errors.py",
+        "tests/test_errors.py"
+      ],
+      "read_files": [
+        "orderdesk.py"
+      ],
+      "read_ranges": [
+        "orderdesk.py:10-13"
+      ],
+      "verify": "python3 -m unittest tests.test_errors -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_errors -v",
+        "result": "5 tests OK; make test OK (20 tests); errors.py defines all 6 classes with correct bases",
+        "time": "2026-12-19T23:18:47Z"
+      }
+    },
+    {
+      "id": "T2",
+      "title": "shop/catalog.py: Product dataclass + Catalog add/get/contains; first tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 6,
+      "estimate": "new file ~45 lines; tests/test_catalog.py for add errors, get, in; verify one test module",
+      "files": [
+        "shop/catalog.py",
+        "tests/test_catalog.py"
+      ],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "python3 -m unittest tests.test_catalog -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_catalog -v",
+        "result": "10 tests OK; make test OK (30 tests); catalog.py has frozen Product + Catalog add/get/contains, per-instance state",
+        "time": "2026-12-19T23:24:40Z"
+      }
+    },
+    {
+      "id": "T3",
+      "title": "shop/pricing.py: QuoteLine, Quote, PricingRule ABC, PercentOff; first tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 7,
+      "estimate": "new file ~70 lines; tests/test_pricing.py for PercentOff discount + ValueError; verify one test module",
+      "files": [
+        "shop/pricing.py",
+        "tests/test_pricing.py"
+      ],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "python3 -m unittest tests.test_pricing -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_pricing -v",
+        "result": "11 tests OK; make test OK (41 tests); pricing.py has QuoteLine, Quote, PricingRule ABC, PercentOff (sku+percent validation, discount subtotal*percent//100, 0 for other skus)",
+        "time": "2026-12-19T23:30:06Z"
+      }
+    },
+    {
+      "id": "T4",
+      "title": "pricing.py: BuyXGetYFree + BulkPrice (validation + discount); tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 6,
+      "estimate": "two constructors + two discount methods; tests for both incl. bad values",
+      "files": [
+        "shop/pricing.py",
+        "tests/test_pricing.py"
+      ],
+      "read_files": [
+        "shop/pricing.py"
+      ],
+      "read_ranges": [],
+      "verify": "python3 -m unittest tests.test_pricing -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_pricing -v",
+        "result": "24 tests OK; make test OK (54 tests); BuyXGetYFree (qty//(buy+free)*free*unit_price) and BulkPrice (qty*(unit_price-min_price), 0 below min_qty or non-saving) with ValueError validation",
+        "time": "2026-12-19T23:35:23Z"
+      }
+    },
+    {
+      "id": "T5",
+      "title": "pricing.py: rule_from_dict; tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 6,
+      "estimate": "one function mapping the three dict types; tests for valid, unknown type, missing key, bad value",
+      "files": [
+        "shop/pricing.py",
+        "tests/test_pricing.py"
+      ],
+      "read_files": [
+        "shop/pricing.py"
+      ],
+      "read_ranges": [],
+      "verify": "python3 -m unittest tests.test_pricing -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_pricing -v",
+        "result": "30 tests OK; make test OK (60 tests); rule_from_dict dispatches percent/buy_x_get_y/bulk via data.get, ValueError for unknown type, missing keys, bad values",
+        "time": "2026-12-19T23:40:18Z"
+      }
+    },
+    {
+      "id": "T6",
+      "title": "pricing.py: PriceCalculator init/add_rule + quote validation and merging (no rules yet); first tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "class + add_rule + item check/merge path of quote; tests for merge order, InvalidOrder/UnknownProduct first-bad; verify one test module",
+      "files": [
+        "shop/pricing.py",
+        "tests/test_pricing.py"
+      ],
+      "read_files": [
+        "shop/pricing.py",
+        "orderdesk.py"
+      ],
+      "read_ranges": [
+        "orderdesk.py:120-156"
+      ],
+      "verify": "python3 -m unittest tests.test_pricing -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_pricing -v",
+        "result": "40 tests OK; make test OK (70 tests); PriceCalculator init/add_rule + quote validation/merge (InvalidOrder/UnknownProduct first-bad, first-appearance merge, no rule application yet - T7)",
+        "time": "2026-12-19T23:51:42Z"
+      }
+    },
+    {
+      "id": "T7",
+      "title": "pricing.py: quote rule application (largest discount, clamp, totals); tests with custom PricingRule",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "finish quote(): per-line max discount clamped to [0, subtotal], quote sums; tests incl. own subclass rule",
+      "files": [
+        "shop/pricing.py",
+        "tests/test_pricing.py"
+      ],
+      "read_files": [
+        "shop/pricing.py"
+      ],
+      "read_ranges": [],
+      "verify": "python3 -m unittest tests.test_pricing -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_pricing -v",
+        "result": "45 tests OK; make test OK (75 tests); quote() applies rules: largest discount per line clamped to [0, subtotal], totals are sums; tests cover conflict, custom PricingRule subclass, other-sku ignore, negative/oversized clamp",
+        "time": "2026-12-19T23:59:27Z"
+      }
+    },
+    {
+      "id": "T8",
+      "title": "shop/inventory.py: Inventory, add_stock, on_hand/reserved/available; first tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 6,
+      "estimate": "new file ~40 lines; tests/test_inventory.py for add_stock errors and zero-for-unknown",
+      "files": [
+        "shop/inventory.py",
+        "tests/test_inventory.py"
+      ],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "python3 -m unittest tests.test_inventory -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_inventory -v",
+        "result": "8 tests OK; make test OK (83 tests); inventory.py has Inventory add_stock (ValueError unless int>=1, bool excluded) + on_hand/reserved/available (0 for unknown skus), per-instance state",
+        "time": "2026-12-20T00:06:03Z"
+      }
+    },
+    {
+      "id": "T9",
+      "title": "inventory.py: reserve (all or nothing); first tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 6,
+      "estimate": "one method + pairing helper; tests: sums repeated skus, OutOfStock leaves everything unchanged",
+      "files": [
+        "shop/inventory.py",
+        "tests/test_inventory.py"
+      ],
+      "read_files": [
+        "shop/inventory.py"
+      ],
+      "read_ranges": [],
+      "verify": "python3 -m unittest tests.test_inventory -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_inventory -v",
+        "result": "14 tests OK; make test OK (89 tests); reserve sums repeated skus, all-or-nothing OutOfStock leaves everything unchanged",
+        "time": "2026-12-20T00:12:25Z"
+      }
+    },
+    {
+      "id": "T10",
+      "title": "inventory.py: release + commit; tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 6,
+      "estimate": "two methods sharing a reserved-count check; tests for give-back, ship (both counters drop), ValueError no-change",
+      "files": [
+        "shop/inventory.py",
+        "tests/test_inventory.py"
+      ],
+      "read_files": [
+        "shop/inventory.py"
+      ],
+      "read_ranges": [],
+      "verify": "python3 -m unittest tests.test_inventory -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_inventory -v",
+        "result": "24 tests OK; make test OK (99 tests); release gives reserved back, commit drops on_hand+reserved, both ValueError+no-change when reserved < asked",
+        "time": "2026-12-20T00:18:38Z"
+      }
+    },
+    {
+      "id": "T11",
+      "title": "shop/orders.py: OrderStatus, Order, OrderRepository ABC, OrderService init + get; tests with a test-local fake repository",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "declarations + tiny service; tests/test_orders.py with a fake repo class defined in the test file",
+      "files": [
+        "shop/orders.py",
+        "tests/test_orders.py"
+      ],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "python3 -m unittest tests.test_orders -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_orders -v",
+        "result": "5 tests OK; make test OK (104 tests); orders.py has OrderStatus enum, Order dataclass, OrderRepository ABC, OrderService init+get; test-local FakeRepository verifies get reads the injected repo",
+        "time": "2026-12-20T00:25:38Z"
+      }
+    },
+    {
+      "id": "T12",
+      "title": "orders.py: OrderService.place (quote, reserve, save, id one above max); first tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "one method; tests: O-0001/O-0002 ids, history [(placed, ts)], error leaves no reservation or order",
+      "files": [
+        "shop/orders.py",
+        "tests/test_orders.py"
+      ],
+      "read_files": [
+        "shop/orders.py",
+        "orderdesk.py"
+      ],
+      "read_ranges": [
+        "orderdesk.py:158-173"
+      ],
+      "verify": "python3 -m unittest tests.test_orders -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_orders -v",
+        "result": "10 tests OK; make test OK (109 tests); place() quotes, reserves quote quantities, saves PLACED order with id one above max; OutOfStock/InvalidOrder leave nothing reserved or saved",
+        "time": "2026-12-20T00:32:13Z"
+      }
+    },
+    {
+      "id": "T13",
+      "title": "orders.py: pay/ship/cancel transitions with history, commit/release, UnknownOrder; tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 9,
+      "estimate": "three small methods + shared move helper; tests: lifecycle history, ship commits, cancel releases, InvalidTransition no change",
+      "files": [
+        "shop/orders.py",
+        "tests/test_orders.py"
+      ],
+      "read_files": [
+        "shop/orders.py",
+        "orderdesk.py"
+      ],
+      "read_ranges": [
+        "orderdesk.py:175-206"
+      ],
+      "verify": "python3 -m unittest tests.test_orders -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_orders -v",
+        "result": "18 tests OK; make test OK (117 tests); pay/ship/cancel via _move helper: InvalidTransition on wrong source status (no history/status change), history (status value, clock()) appended and saved, ship commits, cancel releases, UnknownOrder on unknown ids",
+        "time": "2026-12-20T00:39:01Z"
+      }
+    },
+    {
+      "id": "T14",
+      "title": "shop/storage.py: InMemoryOrderRepository; tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 6,
+      "estimate": "new file ~30 lines; tests/test_storage.py: save replace, get UnknownOrder, list sorted by id",
+      "files": [
+        "shop/storage.py",
+        "tests/test_storage.py"
+      ],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "python3 -m unittest tests.test_storage -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_storage -v",
+        "result": "6 tests OK; make test OK (123 tests); storage.py has InMemoryOrderRepository (save replace by id, get UnknownOrder, list sorted, per-instance state)",
+        "time": "2026-12-20T00:45:25Z"
+      }
+    },
+    {
+      "id": "T15",
+      "title": "storage.py: JsonFileOrderRepository (one JSON doc, write on save, round-trip ==); tests incl. paid order",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 9,
+      "estimate": "subclass with to/from dicts for Order+Quote+QuoteLine; tests: round trip, missing file, no create on read, two repos same path",
+      "files": [
+        "shop/storage.py",
+        "tests/test_storage.py"
+      ],
+      "read_files": [
+        "shop/storage.py",
+        "shop/orders.py"
+      ],
+      "read_ranges": [],
+      "verify": "python3 -m unittest tests.test_storage -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest tests.test_storage -v",
+        "result": "14 tests OK; make test OK (131 tests); storage.py has JsonFileOrderRepository (one JSON doc written on save, read-back == saved order incl. paid order with history, missing file = no orders and never created on read, two repos on one path see each other's saves)",
+        "time": "2026-12-20T00:53:34Z"
+      }
+    },
+    {
+      "id": "T16",
+      "title": "orderdesk.py rewrite part 1: thin layer for products, stock, rules and quotes",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 9,
+      "estimate": "rewrite reset/set_clock/add_product/add_stock/stock_level/add_rule/quote as translation; OutOfStock/InvalidTransition from shop.errors; no arithmetic; tests/test_orderdesk.py must pass",
+      "files": [
+        "orderdesk.py"
+      ],
+      "read_files": [
+        "orderdesk.py",
+        "tests/test_orderdesk.py"
+      ],
+      "read_ranges": [
+        "orderdesk.py:1-223",
+        "tests/test_orderdesk.py:1-138"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "131 tests OK; orderdesk products/stock/rules/quote now translate to Catalog/Inventory/PriceCalculator via rule_from_dict; OutOfStock/InvalidTransition are shop.errors classes; no local rule logic, no new arithmetic (remaining % are legacy order helpers' string formatting, removed in T17); place/ship/cancel stock calls switched to Inventory.reserve/commit/release so one source of truth keeps tests green",
+        "time": "2026-12-20T01:07:21Z"
+      }
+    },
+    {
+      "id": "T17",
+      "title": "orderdesk.py rewrite part 2: thin layer for orders (place/pay/ship/cancel/list)",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 9,
+      "estimate": "translate order functions to OrderService; dict<->Quote translation; full make test green",
+      "files": [
+        "orderdesk.py"
+      ],
+      "read_files": [
+        "orderdesk.py",
+        "tests/test_orderdesk.py",
+        "shop/orders.py"
+      ],
+      "read_ranges": [
+        "orderdesk.py:158-223",
+        "tests/test_orderdesk.py:1-138"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "131 tests OK; orderdesk place/pay/ship/cancel/status/total/history/list are thin translations over OrderService + InMemoryOrderRepository, dict/Quote->dataclass accessors only; clock via lambda wrapper on CLOCK[0] so set_clock works; no arithmetic in orderdesk (only comments)",
+        "time": "2026-12-20T01:16:24Z"
+      }
+    },
+    {
+      "id": "T18",
+      "title": "structure audit + full check",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "grep-verify import direction, no time/json outside storage, no arithmetic in orderdesk, no shared state; run make test; report",
+      "files": [
+        "shop/errors.py",
+        "shop/catalog.py",
+        "shop/pricing.py",
+        "shop/inventory.py",
+        "shop/orders.py",
+        "shop/storage.py",
+        "orderdesk.py"
+      ],
+      "read_files": [
+        "orderdesk.py"
+      ],
+      "read_ranges": [
+        "orderdesk.py:1-223"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "structure audit clean + 131 tests OK",
+        "time": "2026-12-20T01:24:54Z"
+      }
+    }
+  ],
+  "last_result": "structure audit clean + 131 tests OK"
+}

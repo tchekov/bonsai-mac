@@ -1,0 +1,136 @@
+{
+  "id": "2026-12-20-0225-m1pro-16g-parson-json-patch-multi-pi-qwen4-fast",
+  "problem": "parson-json-patch",
+  "mode": "multi",
+  "harness": "pi",
+  "model": "qwen4",
+  "model_name": "Qwen4 35B-A3B",
+  "quant": "UD-IQ2_XXS",
+  "profile": "fast",
+  "local": true,
+  "context": 49152,
+  "kv": "f16",
+  "kv_v": null,
+  "ubatch": 0,
+  "variant": "high",
+  "max_minutes": 720.0,
+  "repo": "https://github.com/kgabis/parson.git",
+  "commit": "ec53fb6",
+  "baseline": "ec53fb6528b45811df9db0db22cab96a94a96a11",
+  "started": "2026-12-20T02:25:26",
+  "status": "complete",
+  "bonsai": "0.7.0",
+  "kilo": null,
+  "pi": "1.8.0",
+  "machine": "Apple M1 Pro · 16 GB",
+  "machine_tag": "m1pro-16g",
+  "macos": "26.7.3",
+  "llama_server": "13368 (7b923e60a)",
+  "cpu_moe": 10,
+  "suite": "16g-repeats",
+  "suite_entry": "parson-json-patch --mode multi -p qwen4:fast --max-minutes 720 --harness pi",
+  "suite_run": "2026-12-19-2350-m1pro-16g",
+  "finished": "2026-12-20T08:05:02",
+  "seconds": 20376,
+  "changed_files": [
+    "parson.c",
+    "parson.h",
+    "test_asan",
+    "tests.c"
+  ],
+  "metrics": {
+    "sessions": 18,
+    "failed_sessions": 0,
+    "seconds": 20371,
+    "tools": 437,
+    "tool_errors": 11,
+    "input_tokens": 536411,
+    "cache_read_tokens": 8259721,
+    "output_tokens": 208493,
+    "cost": 0,
+    "peak_context": 40874,
+    "compactions": 0,
+    "first_compaction": null,
+    "context_full": 0,
+    "startup_seconds": 947,
+    "tasks_done": "15/15",
+    "avg_tok_per_s": 16.1,
+    "peak_wired_gb": 11.95,
+    "min_available_gb": 0.73,
+    "swap_growth_gb": 0.05,
+    "memory_pressure": "warn",
+    "peak_swap_gb": 0.25,
+    "peak_server_footprint_gb": 1.96,
+    "peak_power_w": 39.2,
+    "avg_power_w": 27.7,
+    "energy_wh": 155.836,
+    "steps": 400,
+    "budget_hits": 15,
+    "length_stops": 0,
+    "reasoning_share": 0.929,
+    "reasoning_chars": 440771,
+    "tool_seconds": 0,
+    "requests": 399,
+    "prefill_seconds": 6742,
+    "prefill_tokens": 536411,
+    "decode_seconds": 12808,
+    "decode_tokens": 208493,
+    "decode_by_context": [
+      [
+        0,
+        23343,
+        1410.2,
+        102
+      ],
+      [
+        16000,
+        54638,
+        3257.6,
+        99
+      ],
+      [
+        24000,
+        91398,
+        5746.6,
+        149
+      ],
+      [
+        32000,
+        38430,
+        2343.2,
+        47
+      ],
+      [
+        40000,
+        684,
+        50.1,
+        2
+      ]
+    ]
+  },
+  "checks": [
+    {
+      "name": "make test",
+      "passed": true,
+      "exit": 0,
+      "summary": "Tests passed: 846",
+      "seconds": 0.7,
+      "output": "checks/make-test.txt",
+      "sandboxed": true
+    },
+    {
+      "name": "hidden patch tests",
+      "passed": false,
+      "exit": 1,
+      "summary": "patch tests: 123 passed, 1 failed",
+      "seconds": 0.4,
+      "output": "checks/hidden-patch-tests.txt",
+      "sandboxed": true
+    }
+  ],
+  "outside_allowed": [
+    "test_asan"
+  ],
+  "secret_findings": [],
+  "hidden_access": []
+}

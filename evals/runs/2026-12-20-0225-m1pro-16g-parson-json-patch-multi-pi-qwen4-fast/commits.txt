@@ -1,0 +1,74 @@
+06096b9 02:50 bonsai: #02 T1 parson.h declarations + pointer token decoder + json_valu
+
+ parson.c | 74 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ parson.h | 12 +++++++++++
+ tests.c  | 17 +++++++++++++++
+ 3 files changed, 103 insertions(+)
+bdde2c7 02:56 bonsai: #03 T2 json_value_get_pointer: object traversal with ~0/~1 escap
+
+ parson.c | 35 +++++++++++++++++++++++++++++++----
+ tests.c  | 44 ++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 75 insertions(+), 4 deletions(-)
+322610d 03:05 bonsai: #04 T3 json_value_get_pointer: array indices (digits, no leading
+
+ parson.c | 54 ++++++++++++++++++++++++++++++++++++++++++++++++++----
+ tests.c  | 63 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 113 insertions(+), 4 deletions(-)
+aae930e 03:33 bonsai: #05 T4 patch skeleton: validation, deep copy, op loop, op-object
+
+ parson.c | 144 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ tests.c  |  98 +++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 242 insertions(+)
+a9197ea 04:05 bonsai: #06 T5 patch op 'add' into objects + empty path replaces root; f
+
+ parson.c  |  95 ++++++++++++++++++++++++++++++++++++++++++++++++++--------
+ test_asan | Bin 0 -> 427560 bytes
+ tests.c   | 101 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++----
+ 3 files changed, 178 insertions(+), 18 deletions(-)
+e5fd92f 04:22 bonsai: #07 T6 patch op 'add' into arrays: insert at index with shift (h
+
+ parson.c |  69 +++++++++++++++++++++++------
+ tests.c  | 151 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 206 insertions(+), 14 deletions(-)
+61a1863 04:34 bonsai: #08 T7 tests for 'add': out-of-range index, leading zero, non-nu
+
+ tests.c | 87 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 87 insertions(+)
+c9cfab8 04:51 bonsai: #09 T8 patch op 'remove': object member, array shift-left, '' an
+
+ parson.c |  66 ++++++++++++++++++++++++---
+ tests.c  | 153 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 212 insertions(+), 7 deletions(-)
+769e0e2 05:07 bonsai: #10 T9 patch op 'replace': object member/array element, '' repla
+
+ parson.c |  85 +++++++++++++++++++++++++++++++-
+ tests.c  | 168 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 251 insertions(+), 2 deletions(-)
+50d0276 05:23 bonsai: #11 T10 patch op 'test': existence + json_value_equals; tests
+
+ parson.c |  29 +++++++++++++-
+ tests.c  | 137 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 164 insertions(+), 2 deletions(-)
+32906f8 05:36 bonsai: #12 T11 patch op 'copy': deep copy of from added at path; tests
+
+ parson.c |  75 +++++++++++++++++++++--------
+ tests.c  | 165 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 219 insertions(+), 21 deletions(-)
+d07ddce 06:08 bonsai: #13 T12 patch op 'move': remove from + add; no-op when equal; pr
+
+ parson.c | 121 ++++++++++++++++++++++++++++++++++++-----
+ tests.c  | 186 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 294 insertions(+), 13 deletions(-)
+8c2e805 06:39 bonsai: #14 T12 patch op 'move': remove from + add; no-op when equal; pr
+
+ parson.c | 13 +++++++++++++
+ tests.c  | 11 +++++++++--
+ 2 files changed, 22 insertions(+), 2 deletions(-)
+db41dd0 07:20 bonsai: #15 T13 tests for op validation: missing/non-string op/path, mis
+
+ tests.c | 146 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 146 insertions(+)
+1c1485d 08:00 bonsai: #17 T13 tests for op validation: missing/non-string op/path, mis
+
+ tests.c | 1 +
+ 1 file changed, 1 insertion(+)
