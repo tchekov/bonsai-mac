@@ -1,0 +1,150 @@
+diff --git a/parson.c b/parson.c
+index d0bbee0..4787269 100644
+--- a/parson.c
++++ b/parson.c
+@@ -2022,6 +2022,24 @@ JSON_Status json_array_clear(JSON_Array *array) {
+     return JSONSuccess;
+ }
+ 
++int json_array_find(const JSON_Array *array, const JSON_Value *value, size_t *index) {
++    size_t count = 0;
++    size_t i = 0;
++    if (array == NULL || value == NULL) {
++        return 0;
++    }
++    count = json_array_get_count(array);
++    for (i = 0; i < count; i++) {
++        if (json_value_equals(json_array_get_value(array, i), value)) {
++            if (index != NULL) {
++                *index = i;
++            }
++            return 1;
++        }
++    }
++    return 0;
++}
++
+ JSON_Status json_array_append_value(JSON_Array *array, JSON_Value *value) {
+     if (array == NULL || value == NULL || value->parent != NULL) {
+         return JSONFailure;
+diff --git a/parson.h b/parson.h
+index ee92be0..95f3f18 100644
+--- a/parson.h
++++ b/parson.h
+@@ -210,6 +210,12 @@ int           json_array_get_boolean(const JSON_Array *array, size_t index); /*
+ size_t        json_array_get_count  (const JSON_Array *array);
+ JSON_Value  * json_array_get_wrapping_value(const JSON_Array *array);
+ 
++/* Searches for the first element equal to value according to json_value_equals.
++  Returns 1 if a matching element is found and writes its position to *index if
++  index is not NULL, otherwise returns 0 and leaves *index unchanged.
++  Returns 0 if array or value is NULL. Does not modify the array or the value. */
++int           json_array_find(const JSON_Array *array, const JSON_Value *value, size_t *index);
++
+ /* Frees and removes value at given index, does nothing and returns JSONFailure if index doesn't exist.
+  * Order of values in array may change during execution.  */
+ JSON_Status json_array_remove(JSON_Array *array, size_t i);
+diff --git a/tests.c b/tests.c
+index 2dcfc4c..927e3a1 100644
+--- a/tests.c
++++ b/tests.c
+@@ -70,6 +70,7 @@ void test_failing_allocations(void);
+ void test_custom_number_format(void);
+ void test_custom_number_serialization_function(void);
+ void test_object_clear(void);
++void test_json_array_find(void);
+ 
+ void print_commits_info(const char *username, const char *repo);
+ void persistence_example(void);
+@@ -142,6 +143,7 @@ int tests_main(int argc, char *argv[]) {
+     test_custom_number_format();
+     test_custom_number_serialization_function();
+     test_object_clear();
++    test_json_array_find();
+ 
+     printf("Tests failed: %d\n", g_tests_failed);
+     printf("Tests passed: %d\n", g_tests_passed);
+@@ -789,6 +791,83 @@ void test_object_clear(void) {
+     TEST(g_malloc_count == 0);
+ }
+ 
++void test_json_array_find(void) {
++    g_malloc_count = 0;
++    {
++        JSON_Value *val = json_parse_string("[\"a\", 2, 3, 2, 5]");
++        JSON_Array *array = json_value_get_array(val);
++        JSON_Value *missing = json_value_init_number(999);
++        JSON_Value *empty_val = json_value_init_array();
++        JSON_Array *empty = json_value_get_array(empty_val);
++        size_t index = 0;
++        /* match at the first position */
++        index = 0;
++        TEST(json_array_find(array, json_array_get_value(array, 0), &index) == 1);
++        TEST(index == 0);
++        /* match in the middle */
++        index = 0;
++        TEST(json_array_find(array, json_array_get_value(array, 2), &index) == 1);
++        TEST(index == 2);
++        /* first of several matches (2 occurs at index 1 and 3) */
++        index = 0;
++        TEST(json_array_find(array, json_array_get_value(array, 3), &index) == 1);
++        TEST(index == 1);
++        /* no match, index left unchanged */
++        index = 7;
++        TEST(json_array_find(array, missing, &index) == 0);
++        TEST(index == 7);
++        /* empty array */
++        index = 42;
++        TEST(json_array_find(empty, json_array_get_value(array, 0), &index) == 0);
++        TEST(index == 42);
++        /* NULL array */
++        index = 42;
++        TEST(json_array_find(NULL, json_array_get_value(array, 0), &index) == 0);
++        TEST(index == 42);
++        /* NULL value */
++        index = 42;
++        TEST(json_array_find(array, NULL, &index) == 0);
++        TEST(index == 42);
++        /* NULL index, both with and without a match */
++        TEST(json_array_find(array, json_array_get_value(array, 0), NULL) == 1);
++        TEST(json_array_find(array, missing, NULL) == 0);
++        /* equal nested objects */
++        {
++            JSON_Value *objs_val = json_parse_string("[{\"a\": 1}, {\"b\": [1, 2]}, {\"a\": 1}]");
++            JSON_Array *objs = json_value_get_array(objs_val);
++            JSON_Value *obj_needle = json_parse_string("{\"a\": 1}");
++            JSON_Value *obj_miss = json_parse_string("{\"a\": 2}");
++            index = 0;
++            TEST(json_array_find(objs, obj_needle, &index) == 1);
++            TEST(index == 0);
++            index = 0;
++            TEST(json_array_find(objs, json_array_get_value(objs, 1), &index) == 1);
++            TEST(index == 1);
++            index = 5;
++            TEST(json_array_find(objs, obj_miss, &index) == 0);
++            TEST(index == 5);
++            json_value_free(obj_miss);
++            json_value_free(obj_needle);
++            json_value_free(objs_val);
++        }
++        /* equal nested arrays (arrays of arrays, first of several matches) */
++        {
++            JSON_Value *arrays_val = json_parse_string("[[1, 2], [3, 4], [1, 2]]");
++            JSON_Array *arrays = json_value_get_array(arrays_val);
++            JSON_Value *array_needle = json_parse_string("[1, 2]");
++            index = 0;
++            TEST(json_array_find(arrays, array_needle, &index) == 1);
++            TEST(index == 0);
++            json_value_free(array_needle);
++            json_value_free(arrays_val);
++        }
++        json_value_free(empty_val);
++        json_value_free(missing);
++        json_value_free(val);
++    }
++    TEST(g_malloc_count == 0);
++}
++
+ void print_commits_info(const char *username, const char *repo) {
+     JSON_Value *root_value;
+     JSON_Array *commits;
