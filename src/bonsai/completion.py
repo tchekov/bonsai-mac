@@ -174,13 +174,13 @@ def _suites(words):
     from .evals import suites
     root = _evals_root(words)
     out = []
-    retired = suites.retired_names(root) if root else []
-    for name in (suites.names(root) + retired) if root else []:
+    # Retired suites (suites/legacy/) still work when typed, but Tab offers only the ones to run.
+    for name in suites.names(root) if root else []:
         try:
             about = suites._about(suites.suite_file(root, name).read_text().splitlines())
         except OSError:
             about = []
-        out.append((name, ("retired: " if name in retired else "") + (about[0] if about else "suite")))
+        out.append((name, about[0] if about else "suite"))
     return out
 
 

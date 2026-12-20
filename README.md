@@ -3,40 +3,41 @@
 </p>
 
 <h1 align="center">bonsai-mac</h1>
-<p align="center">A local coding agent on a 16 GB Mac: Ternary Bonsai 2.5 27B on llama.cpp,
+<p align="center">A local coding agent for a 16 GB Mac: Ternary Bonsai 2.5 27B on llama.cpp,
 driven by Pi or Kilo, with memory-safe profiles and a runner for long tasks.</p>
 
 > [!WARNING]
-> **AI-generated project.** Almost all code and docs were written by AI coding
-> agents, steered and tested by a human who did not review every line. It lets an
-> AI agent change files on your computer without asking. Read the
-> [security model](https://tchekov.github.io/bonsai-mac/security.html) before
-> long runs, and use it at your own risk.
+> **AI-generated project.** AI coding agents wrote almost all of the code and docs. A human
+> steered and tested them, but did not review every line. bonsai lets an AI agent change files
+> on your computer without asking, so read the
+> [security model](https://tchekov.github.io/bonsai-mac/security.html) before long runs, and use
+> it at your own risk.
 
 **bonsai-mac** runs [Ternary Bonsai 2.5 27B](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF),
-a 27B model trained to 2 bits, on an Apple Silicon Mac with 16 GB of memory, and drives it with a
-coding agent. Nothing leaves your machine. The command is `bonsai`.
+a 27B model trained to 2 bits, as a coding agent on an Apple Silicon Mac with 16 GB of memory.
+Everything stays on your machine. The command is `bonsai`.
 
 ## What it does
 
-- **A 27B model in 16 GB.** The model file is 6.0 GB (PrismML's PTQ1_0 packing). Four profiles,
-  from 48K to 192K of context, were measured on a 16 GB M1 Pro to fit next to macOS.
-- **Long tasks that don't overflow.** `bonsai task` plans a goal as small tasks and gives each one
-  a fresh session. The plan lives in files, so you can stop at any time and resume later.
-- **Steer and watch from any terminal.** `bonsai steer "the tests are in tests/"` reaches the agent
-  after its current tool call; `bonsai watch` follows the run.
-- **Your choice of agent.** [Pi](https://pi.dev) (recommended) or [Kilo](https://kilo.ai).
-- **Fenced in.** An agent that acts without asking runs only in a sandbox: writes stay in the
-  project, and the network is closed except for the local model.
-- **Other local models.** Qwen4 35B-A3B decodes about twice as fast (`bonsai model qwen4`);
-  Muse Glimmer 1.5 30B is a trial.
-- **Measures itself.** `bonsai bench` measures each profile on your Mac; `bonsai eval` runs real
-  problems unattended and scores them with hidden tests.
+- **A 27B model in 16 GB.** The model file is 6.0 GB (PrismML's PTQ1_0 format). Four profiles,
+  with 48K to 192K of context, were measured on a 16 GB M1 Pro to fit alongside macOS.
+- **Long tasks without running out of context.** `bonsai task` breaks a goal into small tasks and
+  gives each one a fresh session. The plan is kept in files, so you can stop at any point and
+  pick up later.
+- **Steer and watch from any terminal.** `bonsai steer "the tests are in tests/"` reaches the
+  agent after its current tool call, and `bonsai watch` follows the run.
+- **Your choice of agent:** [Pi](https://pi.dev) (recommended) or [Kilo](https://kilo.ai).
+- **Sandboxed.** When the agent works without asking, it runs in a sandbox: it can write only
+  inside the project, and the only thing it can reach on the network is the local model.
+- **Other local models.** Qwen4 35B-A3B decodes about twice as fast (`bonsai model qwen4`), and
+  Muse Glimmer 1.5 30B is available as a trial.
+- **Built-in benchmarks and evals.** `bonsai bench` measures each profile on your Mac, and
+  `bonsai eval` runs real coding problems unattended and scores them with hidden tests.
 
 ## Get started
 
-You need an Apple Silicon Mac with 16 GB or more, [Homebrew](https://brew.sh) and about 8 GB of
-free disk space.
+You need an Apple Silicon Mac with at least 16 GB of memory, [Homebrew](https://brew.sh) and
+about 8 GB of free disk space.
 
 ```sh
 brew install uv
@@ -44,11 +45,12 @@ uv tool install git+https://github.com/tchekov/bonsai-mac
 bonsai setup
 ```
 
-`bonsai setup` asks before it changes anything and is safe to rerun. It installs llama-swap and
-PrismML's build of llama.cpp, downloads the model from a pinned commit and checks its SHA-256, and
-installs the agent you choose. Models go to `~/.local/share/bonsai/models`, or to the folder
-`--model-dir` names; a file that is already there is checked, not downloaded again. Then, in a
-project:
+`bonsai setup` asks before it changes anything and is safe to run again. It installs llama-swap
+and PrismML's build of llama.cpp, downloads the model from a pinned commit, verifies its SHA-256,
+and installs the agent you pick. Models are stored in `~/.local/share/bonsai/models`, or wherever
+`--model-dir` points; a model that is already there is verified instead of downloaded again.
+
+Then, in a project:
 
 ```sh
 bonsai code                    # the agent on the local model, for quick changes
@@ -59,44 +61,46 @@ bonsai task "Add JSON Pointer (RFC 6901) get/set to parson.c with tests; make te
 
 <img src="docs/images/task.svg" alt="Example bonsai task output: one session finishes T2 and the next starts T3" width="820">
 
-The first session (T0) splits the goal into small tasks, each with its own check. Every later
-session does one task and ends; the next one starts fresh and reads the plan from `.bonsai/`. When
-a session's context is nearly full, bonsai ends it, and the next one continues from the task's
-newest checkpoint. The output shows the model's thinking (`∴`), its tool calls (`│`) and a summary
-of each session, and at the end a table of all of them. The
+The first session (T0) breaks the goal into small tasks, each with its own check. Every session
+after that does one task and exits, and the next one starts fresh by reading the plan from
+`.bonsai/`. If a session's context is nearly full, bonsai ends it, and the next session picks up
+from the task's latest checkpoint. The output shows the model's thinking (`∴`), its tool calls
+(`│`) and a summary of each session, and ends with a table of all sessions. The
 [user guide](https://tchekov.github.io/bonsai-mac/guide.html#tasks) explains the output, the
 limits and when a run stops.
 
 <img src="docs/images/task-end.svg" alt="The end of a bonsai task run: a table of its sessions, trends per session, and the plan-complete summary" width="820">
 
-<sub>An illustrative run: the numbers resemble overnight runs of the parson-json-pointer eval, and
-every line is bonsai's own output.</sub>
+<sub>An illustrative run: the numbers are close to those of overnight runs of the
+parson-json-pointer eval, and bonsai's own code prints every line.</sub>
 
 ## Why it works this way
 
-- **Fresh sessions, never compaction.** A summary written by a 2-bit model is lossy and slow, while
-  a plan in files is exact. bonsai ends a session before the agent would compact, and the next one
-  resumes from the checkpoint the agent wrote with `bonsai checkpoint`.
-- **Plans sized to the goal.** The model reads about 55 tokens per second and writes 10 to 15. A
-  task worth one session (10 to 40 minutes, one check) fits the window and fails cheaply: one
-  function with tests is 2 to 4 tasks, not 10.
-- **Pi by default.** Pi's prompt is about 4K tokens and Kilo's about 15K, which leaves about 39K
-  and 24K of a 48K window for the work. In the `harness-16g` eval Pi passed every hidden test in 3
-  of 3 runs and Kilo in 1 of 2, in overlapping times.
-- **Speed over window for tasks.** With Pi, `bonsai task` runs on `fast`: 48K on an f16 cache,
-  which decodes 1.5 to 2 times as fast as the 4-bit cache at the depths sessions reach, and wires
-  about 11.7 GB. A 64K window took 4.3 hours on a job that 48K did in 1.7.
+- **Fresh sessions instead of compaction.** A summary written by a 2-bit model loses detail and
+  takes a long time to write, while a plan in files stays exact. bonsai ends a session before the
+  agent would compact its context, and the next session resumes from the checkpoint the agent
+  saved with `bonsai checkpoint`.
+- **Tasks sized to one session.** The model reads about 55 tokens per second and writes 10 to
+  15. A task that takes one session (10 to 40 minutes, with one check) fits the context window
+  and is cheap to redo if it fails. One function with tests should be 2 to 4 tasks, not 10.
+- **Pi by default.** Pi's prompt is about 4K tokens and Kilo's about 15K, which leaves roughly
+  39K and 24K of a 48K window for the work. In the `harness-16g` eval, Pi passed every hidden test
+  in 3 of 3 runs and Kilo in 1 of 2, with overlapping run times.
+- **Speed over a bigger window.** With Pi, `bonsai task` uses the `fast` profile: a 48K window
+  with an f16 cache, which wires about 11.7 GB and decodes 1.5 to 2 times as fast as a 4-bit cache
+  at the depths sessions reach. A 64K window took 4.3 hours on a job that 48K finished in 1.7.
 - **One model in memory at a time.** [llama-swap](https://github.com/mostlygeek/llama-swap) loads
-  the profile a request asks for (about 6 seconds) and unloads it when idle. Model memory is wired,
-  so macOS can't swap it out, and two profiles wouldn't fit.
+  the profile a request asks for (in about 6 seconds) and unloads it when idle. Model memory is
+  wired, so macOS can't swap it out, and two profiles wouldn't fit.
 
 The numbers behind each choice are in [measurements](docs/measurements.md).
 
 ## What the model can do
 
-Every problem below ran unattended with `bonsai task` on `fast` on one 16 GB M1 Pro, scored by
-checks the agent never saw (December 2026; most cells are one run, so read them as examples, not
-rates; [details](evals/capabilities.md)).
+Each problem below ran unattended with `bonsai task` on the `fast` profile on a 16 GB M1 Pro,
+and was scored by tests the agent never saw. The runs are from December 2026, and most cells
+are a single run, so treat them as examples rather than success rates
+([details](evals/capabilities.md)).
 
 | problem | Bonsai 2.5 27B | Qwen4 35B-A3B |
 |---|---|---|
@@ -110,38 +114,40 @@ rates; [details](evals/capabilities.md)).
 | data analysis and a report (sales-report) | 25/25, 2.0-2.4 h (2 runs) | 25/25, 1.1 h |
 | a vague request (ledger-import-vague) | 13/20, 1.2 h | 17/20, 0.9 h |
 
-- **Both reached a full or near-full score on every precise spec**, at least once. Most misses
-  were a misread detail, such as a column name or an error message.
-- **Qwen4 is faster, not better at the work.** It decodes at about 21 tokens per second against
-  Bonsai's 11 to 14. In one session without a plan, Qwen4 passed sqlite-reports and
-  semver-tests; Bonsai filled its 48K context first and scored 0/32 and 24/50.
-- **Vague requests are the weak spot.** Neither did everything a user would expect without being
-  told: bad rows, a second import, tests, the README.
+- **Both models reached a full or near-full score on every precise spec**, at least once. Most
+  misses came from a misread detail, such as a column name or an error message.
+- **Qwen4 is faster, not better at the work.** It decodes at about 21 tokens per second, against
+  11 to 14 for Bonsai. In a single session without a plan, Qwen4 passed sqlite-reports and
+  semver-tests, while Bonsai filled its 48K context first and scored 0/32 and 24/50.
+- **Vague requests are the weak spot.** Neither model did everything a user would expect without
+  being told: handling bad rows and a second import, writing tests, updating the README.
 - **The full-precision model is much faster.** Qwen3.8 27B, the model Bonsai 2.5 is compressed
-  from, did the three parson problems in the cloud in one session each (15/15, 44/44, 124/124, 3 to
-  20 minutes). Bonsai reached the same scores in hours.
+  from, solved the three parson problems in the cloud in one session each (15/15, 44/44, 124/124)
+  in 3 to 20 minutes. Bonsai needed hours for similar scores.
 
 ## Tips and tricks
 
-- **Reboot before a long run and close other apps.** Model memory can't be swapped: past about
-  13.8 GB wired, macOS stalls or panics instead of slowing down. Swap and compressed memory carry
-  over between runs, so judge a profile only from a fresh boot.
-- **Browser open? Use `lite`.** It has `fast`'s 48K window on a q4_0 cache and wires about 9.6 GB,
-  2 GB less, but decodes more slowly as the context fills (7 tokens per second at 30K).
-- **Keep the desktop still.** The moving wallpaper and the Aerial screen saver decode video and
-  held 4.5 to 4.9 GB before the two runs that went past 14 GB wired. Choose a still wallpaper, or
-  keep the terminal in fullscreen. bonsai warns when the wallpaper holds 0.5 GB or more.
-- **Stay with `lite`, `fast` and `long` on 16 GB.** `max` (192K) fits, but decodes at 2 tokens per
-  second when full. `long` (128K) slows down as it fills too: 4.6 tokens per second at 60K.
-- **A sluggish Mac between runs: `bonsai stop`.** It frees the model server's memory, once 8.3 GB
-  of compressed memory and swap.
-- **Lid open, charger in.** bonsai keeps the Mac awake, but closing the lid still sleeps it. Don't
-  run another app with a model loaded next to bonsai: two copies don't fit.
+- **Reboot before a long run, and close other apps.** Model memory can't be swapped out: past
+  about 13.8 GB wired, macOS stalls or panics instead of slowing down. Swap and compressed memory
+  carry over from earlier runs, so only judge a profile after a fresh boot.
+- **Browser open? Use `lite`.** It has the same 48K window as `fast` on a q4_0 cache and wires
+  about 9.6 GB, 2 GB less, but slows down more as the context fills (7 tokens per second at 30K).
+- **Use a still wallpaper.** Moving wallpapers and the Aerial screen saver decode video, and they
+  held 4.5 to 4.9 GB before the two runs that went past 14 GB wired. Pick a still wallpaper or
+  keep the terminal in full screen. bonsai warns when the wallpaper uses 0.5 GB or more.
+- **On 16 GB, stick to `lite`, `fast` and `long`.** `max` (192K) fits, but decodes at 2 tokens per
+  second once full. `long` (128K) also slows down as it fills: 4.6 tokens per second at 60K.
+- **Mac sluggish between runs? Run `bonsai stop`.** It frees the model server's memory, which
+  once came to 8.3 GB of compressed memory and swap.
+- **Keep the lid open and the charger in.** bonsai keeps the Mac awake, but closing the lid still
+  puts it to sleep. Don't run another app with a model loaded alongside bonsai: two models won't
+  fit.
 - **One run is one sample.** Identical runs have differed by two hours and 35K output tokens.
-  Compare tests passed and tokens more than wall time, and repeat before trusting a difference.
-- **Qwen4 for speed.** `bonsai setup --model qwen4` downloads it (23.4 GB, half of it a table that
-  stays on the SSD) and makes it the model; `bonsai model bonsai` goes back, and `-m qwen4` uses it
-  for one command.
+  Compare tests passed and tokens rather than wall time, and repeat a run before trusting a
+  difference.
+- **Qwen4 for speed.** `bonsai setup --model qwen4` downloads it (23.4 GB, half of it a table
+  that stays on the SSD) and makes it the default. `bonsai model bonsai` switches back, and
+  `-m qwen4` uses it for a single command.
 
 ## Commands
 
@@ -151,51 +157,52 @@ rates; [details](evals/capabilities.md)).
 |---|---|
 | `bonsai setup` | install the runtime, the model and an agent |
 | `bonsai code [dir]` | open the agent on the local model (`-p fast`, `--harness kilo`) |
-| `bonsai task ["goal"]` | plan a big job and work through it; without a goal: resume |
-| `bonsai steer "…"` | tell the working agent something, without stopping it |
-| `bonsai watch` · `status` | follow the running task · the server, memory and the task here |
-| `bonsai model [name]` | list the models, or choose the one bonsai runs; `-m` for one command |
-| `bonsai profile` · `bench` | the profiles with memory and speed, `profile add` for your own · measure them on your Mac |
-| `bonsai eval list` · `run` · `report` · `share` | problems and suites · run them unattended · their report · send results as a pull request ([evals/](evals/README.md)) |
-| `bonsai start` · `stop` | start the model server (`code` and `task` do it themselves) · free its memory |
+| `bonsai task ["goal"]` | plan a big job and work through it; with no goal, resume |
+| `bonsai steer "…"` | tell the working agent something without stopping it |
+| `bonsai watch` · `status` | follow the running task · show the server, memory and the task in this folder |
+| `bonsai model [name]` | list the models or pick the one bonsai uses; `-m` for a single command |
+| `bonsai profile` · `bench` | list the profiles with their memory and speed (`profile add` for your own) · measure them on your Mac |
+| `bonsai eval list` · `run` · `report` · `share` | list problems and suites · run them unattended · write a report · share results as a pull request ([evals/](evals/README.md)) |
+| `bonsai start` · `stop` | start the model server (`code` and `task` do this themselves) · free its memory |
 
-Every command has `--help`, and `bonsai --help` lists the rest.
+Every command has `--help`, and `bonsai --help` also lists the ones not shown here.
 
 ## Contribute
 
-Results from other Macs help most: every number here so far comes from one 16 GB M1 Pro. The
-[runs summary](evals/runs/README.md) shows what exists, by machine.
+Results from other Macs help the most: so far, every number here comes from one 16 GB M1 Pro.
+The [runs summary](evals/runs/README.md) shows what exists for each machine.
 
-1. **Run the first suite.** In a clone (`git clone https://github.com/tchekov/bonsai-mac`),
-   install from it (`uv tool install --editable . --force`) and run `bonsai eval run 16g-defaults`:
-   one night of the defaults, comparable across Macs.
-2. **Make suites for your Mac.** With 24 or 32 GB, larger windows and f16 caches fit. Add profiles
-   with `bonsai profile add` (or `profile` lines in a suite), benchmark them, and copy a suite to
-   your size, say `16g-defaults.txt` to `32g-defaults.txt`. [evals/README.md](evals/README.md)
-   explains how, to you or your coding agent.
-3. **Analyse and share.** `bonsai eval report <suite>` writes a pass's report, `bonsai eval
-   analyze <run> -m <model>` has a stronger model interpret a run, and `bonsai eval share` checks
-   your runs for personal details and keys and opens a pull request.
+1. **Run the first suite.** Clone the repo (`git clone https://github.com/tchekov/bonsai-mac`),
+   install from the clone (`uv tool install --editable . --force`) and run
+   `bonsai eval run 16g-defaults`: one night with the defaults, comparable across Macs.
+2. **Make suites for your Mac.** With 24 or 32 GB, larger windows and f16 caches fit. Add
+   profiles with `bonsai profile add` (or `profile` lines in a suite), benchmark them, and copy a
+   suite for your memory size, for example `16g-defaults.txt` to `32g-defaults.txt`.
+   [evals/README.md](evals/README.md) explains how, for you or your coding agent.
+3. **Analyse and share.** `bonsai eval report <suite>` writes a pass's report,
+   `bonsai eval analyze <run> -m <model>` has a stronger model interpret a run, and
+   `bonsai eval share` checks your runs for personal details and keys, then opens a pull request.
 
 New eval problems (`bonsai eval new`, then [Adding a problem](evals/README.md#adding-a-problem)),
-harness support, fixes, docs, and reports of what worked or broke on your Mac are welcome too.
+support for other harnesses, fixes, docs, and reports of what worked or broke on your Mac are
+welcome too.
 
 ## Learn more
 
 - [User guide](https://tchekov.github.io/bonsai-mac/guide.html): long tasks, models and profiles,
-  harnesses, configuration, security in short, troubleshooting, uninstalling.
+  harnesses, configuration, security, troubleshooting and uninstalling.
 - [Security model](https://tchekov.github.io/bonsai-mac/security.html): what the agent can reach,
   and which code stops it.
-- [How it works](https://tchekov.github.io/bonsai-mac/): architecture, a guided task run, the
-  reference. Build it locally with `python3 tools/gendocs.py`.
+- [How it works](https://tchekov.github.io/bonsai-mac/): the architecture, a guided task run and
+  the reference. Build it locally with `python3 tools/gendocs.py`.
 - [Measurements](docs/measurements.md), [what the model can do](evals/capabilities.md) and the
   [changelog](CHANGELOG.md).
 
-Tests need only the standard library: `python3 -m unittest discover -s tests`.
+The tests need only the standard library: `python3 -m unittest discover -s tests`.
 
 ## License
 
-MIT. The model is made by [Prism ML](https://huggingface.co/prism-ml); this independent project only
-downloads and runs it, and is not affiliated with Prism ML, Pi, Kilo or Apple. The bundled
-`chat_template.jinja` comes from the model repository, with one change: it maps `high` reasoning
-effort to `xhigh`.
+MIT. The model is made by [Prism ML](https://huggingface.co/prism-ml). This independent project
+only downloads and runs it, and is not affiliated with Prism ML, Pi, Kilo or Apple. The bundled
+`chat_template.jinja` comes from the model's repository with one change: it maps `high`
+reasoning effort to `xhigh`.

@@ -22,6 +22,8 @@ class CompletionTests(IsolatedTest):
         (self.root / "problems" / "demo-one" / "problem.json").write_text(json.dumps({"description": "the first"}))
         (self.root / "suites").mkdir()
         (self.root / "suites" / "nightly.txt").write_text("# Every night\ndemo-one -p long\n")
+        (self.root / "suites" / "legacy").mkdir()
+        (self.root / "suites" / "legacy" / "weekly.txt").write_text("# Retired\ndemo-one -p lite\n")
         run = self.root / "runs" / "2026-01-02-0304-demo-one-single-long"
         run.mkdir(parents=True)
         (run / "run.json").write_text(json.dumps({"id": run.name, "problem": "demo-one", "status": "complete"}))
@@ -51,6 +53,7 @@ class CompletionTests(IsolatedTest):
         self.assertEqual(self.complete(*ev, "run", ""), [["nightly", "Every night"], ["demo-one", "the first"]])
         self.assertEqual(self.names(*ev, "list", ""), ["nightly", "demo-one"])   # suites and problems
         self.assertIn(["nightly", "Every night"], self.complete(*ev, "report", "n"))
+        self.assertNotIn("weekly", self.names(*ev, "report", ""))     # retired: works typed, not offered
         self.assertEqual(self.names(*ev, "report", "2026"), ["2026-01-02-0304-demo-one-single-long"])
         self.assertIn("long", self.names("start", ""))
         self.assertIn("max", self.names("task", "-p", ""))

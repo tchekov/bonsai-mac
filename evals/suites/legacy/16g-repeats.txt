@@ -1,3 +1,7 @@
+# Retired in 0.7.1, after the Bonsai and Qwen4 comparison: its two passes hold the
+# second samples (passes/16g-repeats/). Nothing replaced it: another pass of a main
+# suite is the repeat.
+#
 # Second samples for the showdown cells where one run decides the most. In
 # order: stop whenever you like, each finished run counts on its own. One run
 # is one sample (AGENTS.md); these turn the cells that look odd or that the

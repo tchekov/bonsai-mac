@@ -112,9 +112,9 @@ bonsai eval run 16g-defaults 16g-hard -y   # one after the other; Ctrl-C stops t
 
 **One pass per model.** Lines without `-m` run on the chosen model (`bonsai
 model`), so each model gets passes of its own, whose ids end in `-bonsai` or
-`-qwen4`. A line that names its model (`-m qwen4 -p fast`, as in `16g-repeats`)
-runs on it in every pass. A line without `--harness` runs on the harness its
-pass started with (Pi if installed); a cloud `-m` runs on Kilo.
+`-qwen4`. A line that names its model (`-m qwen4 -p fast`) runs on it in
+every pass. A line without `--harness` runs on the harness its pass started
+with (Pi if installed); a cloud `-m` runs on Kilo.
 
 Each suite answers one question, and a run line is in one suite only. One run
 is one sample, so a suite doesn't repeat its lines: another pass is the repeat.
@@ -127,9 +127,6 @@ is one sample, so a suite doesn't repeat its lines: another pass is the repeat.
 | `16g-single-session` | on jobs that fit one window, how far does one session get, and how much faster is it than the loop? | 5–6 h (20) |
 | `16g-vague-prompt` | how much of what a user expects does the agent do when the prompt doesn't say it? | at most 4 h |
 | `16g-hard` | how far does the loop carry a job larger than one window? JSON Patch and the Python architecture problem. | 10–11 h (20) |
-| `16g-repeats` | second samples for the Bonsai and Qwen4 comparison, most telling first; stop whenever you like. | about 11.5 h (35) |
-| `16g-profile-design` | what should each model's `lite`, `fast`, `long` and `max` be? Benchmarks, then task runs on the candidates. | 8.5 h, then 12–15 h (40) |
-| `16g-muse` | is Muse Glimmer 1.5 30B worth the comparison suites, and on what settings? | 3–3.5 h, then up to 3 h (3) |
 | `cloud-qwen3.8-27b` | what does the ternary compression cost? The full-precision model Bonsai 2.5 compresses, on the three parson problems. | under an hour |
 | `cloud-ternary-bonsai-2-27b` | what did Bonsai 2 → 2.5 improve? | |
 | `cloud-deepseek-v4.1-flash-1017` | how far does the same setup get with a much larger, inexpensive model? | |
@@ -143,7 +140,11 @@ prompts, code and command output to that provider.
 
 **Retired suites.** A suite that has runs is never renamed or deleted: it moves
 to `suites/legacy/`, whose first comment line says what replaced it. Its
-unfinished pass can still be finished, but no new pass starts.
+unfinished pass can still be finished, but no new pass starts. `bonsai eval
+list` and `report` still take its name; Tab no longer offers it. Retired in
+0.7.1: `16g-repeats` (the second samples are in), `16g-profile-design` (its
+cells became the built-in profiles), `16g-profile-design-debug` and `16g-muse`
+(the Muse trial's pass is complete).
 
 A suite can define profiles for its own runs, and the price of a cloud model
 for the cost estimate. A `bench` line measures a profile instead of running the

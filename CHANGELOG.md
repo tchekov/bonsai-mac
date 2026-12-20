@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.1 (2026-12-20)
 
 - **Muse Glimmer 1.5 30B, a trial** (`bonsai setup --download muse`, 10.7 GB;
   `bonsai model muse`, `-m muse`): Meta's dense 30B as Unsloth's UD-IQ2_XXS, on
@@ -26,6 +26,12 @@
   starts from the current defaults and keeps the Q2_0 findings as history, and
   the HTML docs follow Pi as the default harness. The HTML docs now share the
   figures' look: dark, in Catppuccin Mocha.
+- **README:** reworded to read more naturally, and the help picture shows
+  0.7.1.
+- **Suites:** `16g-repeats`, `16g-profile-design`, `16g-profile-design-debug`
+  and `16g-muse` are done and move to `suites/legacy/`. `bonsai eval list` and
+  `report` still take their names, but Tab completion now offers only the
+  suites to run.
 
 ## 0.7.0 (2026-12-19)
 

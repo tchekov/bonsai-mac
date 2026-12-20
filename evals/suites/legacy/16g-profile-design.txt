@@ -1,3 +1,6 @@
+# Retired in 0.7.1: answered. Its cells became each model's built-in lite, fast,
+# long and max (docs/measurements.md); 16g-profile-benchmarks measures them now.
+#
 # The four profiles a model would get (lite, fast, long, max) for Bonsai on
 # PQ2_0 and PTQ1_0 and for Qwen4, measured before they become built-in, then
 # the task runs that answer the open questions: is PQ2_0 as good as Q2_0 (the
