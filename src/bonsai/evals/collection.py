@@ -205,8 +205,11 @@ def scrub(text: str, repo: Path) -> str:
 
 def personal() -> list[tuple[str, re.Pattern, str]]:
     """(kind, pattern, replacement) for what names you or your Mac: the home folder,
-    and the user and computer names as whole words (`ls -l` output carries the user name)."""
-    out = [("home folder", re.compile(re.escape(str(Path.home()))), "~")]
+    the per-user temp folder under /var/folders (its name is unique to your account on
+    this Mac), and the user and computer names as whole words (`ls -l` output carries
+    the user name)."""
+    out = [("home folder", re.compile(re.escape(str(Path.home()))), "~"),
+           ("temp folder", re.compile(r"/var/folders/[\w+-]{2}/[\w+-]+"), "/var/folders/<tmp>")]
     host = socket.gethostname()
     hosts = {host, host.split(".")[0]}
     if cfg.is_mac():

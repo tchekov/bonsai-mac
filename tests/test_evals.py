@@ -484,6 +484,12 @@ class EvalTests(_EvalBase):
             self.assertEqual(evals.collection.scrub_personal([f]), 1)
             self.assertEqual(f.read_text(), "<user> staff ~/a malice <computer> <user>\n")
 
+    def test_personal_temp_folder(self):
+        f = self.tmp / "log.txt"
+        f.write_text("cc /private/var/folders/xy/_ab1_x0gn/T/kilo/a.c and /var/folders/ab/c+d-e/T\n")
+        self.assertEqual(evals.collection.scrub_personal([f]), 1)
+        self.assertEqual(f.read_text(), "cc /private/var/folders/<tmp>/T/kilo/a.c and /var/folders/<tmp>/T\n")
+
     def test_integrity_markers(self):
         markers = evals.checks.integrity_markers(self.root, "hello")
         self.assertIn("problems/hello", markers)

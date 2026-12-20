@@ -37,6 +37,8 @@ Docs, analyses, changelog entries and commit messages:
 - One run is one sample. Say so, and don't rank settings on it.
 - Plain words and full sentences.
 
+Commit messages end with no `Claude-Session:` trailer.
+
 Where things go: a pass's analysis in `evals/passes/<suite>/<pass>/analysis.md`
 (the tables are its `report.md`); numbers behind a default in
 docs/measurements.md; what the model can do in evals/capabilities.md; user-facing
