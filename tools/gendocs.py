@@ -937,6 +937,7 @@ def build(out: Path) -> None:
     (out / "style.css").write_text(CSS.lstrip())
     (out / "search.js").write_text(SEARCH_JS.lstrip())
     shutil.copytree(ROOT / "docs" / "images", out / "images")   # the guide shows bonsai's own output
+    shutil.copytree(ROOT / "docs" / "blog", out / "blog")       # the write-up, a static page of its own
     index = json.dumps(search_index(pages), ensure_ascii=False, separators=(",", ":"))
     (out / "search-index.js").write_text(f"window.SEARCH_INDEX = {index};\n")
     for p in pages:
