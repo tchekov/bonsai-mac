@@ -1,0 +1,140 @@
+{
+  "id": "2026-12-20-1457-m1pro-16g-sales-report-multi-pi-bonsai-fast",
+  "problem": "sales-report",
+  "mode": "multi",
+  "harness": "pi",
+  "model": "bonsai",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "PTQ1_0",
+  "profile": "fast",
+  "local": true,
+  "context": 49152,
+  "kv": "f16",
+  "kv_v": null,
+  "ubatch": 256,
+  "variant": "high",
+  "max_minutes": 480.0,
+  "repo": "source",
+  "commit": "b0abe71",
+  "baseline": "b0abe71bb8d966e7db9cff80b5d686577a29a9bc",
+  "started": "2026-12-20T14:57:53",
+  "status": "complete",
+  "bonsai": "0.7.0",
+  "kilo": null,
+  "pi": "1.8.0",
+  "machine": "Apple M1 Pro · 16 GB",
+  "machine_tag": "m1pro-16g",
+  "macos": "26.7.3",
+  "llama_server": "prismml 12368 (cefef7c9d)",
+  "suite": "16g-repeats",
+  "suite_entry": "sales-report --mode multi -p bonsai:fast --max-minutes 480 --harness pi",
+  "suite_run": "2026-12-19-2350-m1pro-16g",
+  "finished": "2026-12-20T17:18:46",
+  "seconds": 8452,
+  "changed_files": [
+    "analysis/clean.py",
+    "analysis/metrics.py",
+    "analysis/run.py",
+    "answers.json",
+    "report.md",
+    "tests/test_clean.py",
+    "tests/test_customers.py",
+    "tests/test_metrics.py",
+    "tests/test_orders.py",
+    "tests/test_outputs.py",
+    "tests/test_returns.py"
+  ],
+  "metrics": {
+    "sessions": 8,
+    "failed_sessions": 0,
+    "seconds": 8442,
+    "tools": 124,
+    "tool_errors": 0,
+    "input_tokens": 110835,
+    "cache_read_tokens": 1657580,
+    "output_tokens": 75811,
+    "cost": 0,
+    "peak_context": 35465,
+    "compactions": 0,
+    "first_compaction": null,
+    "context_full": 0,
+    "startup_seconds": 222,
+    "tasks_done": "8/8",
+    "avg_tok_per_s": 12.88,
+    "peak_wired_gb": 11.2,
+    "min_available_gb": 1.15,
+    "swap_growth_gb": 0,
+    "memory_pressure": "warn",
+    "peak_swap_gb": 0.0,
+    "peak_server_footprint_gb": 4.15,
+    "peak_power_w": 50.4,
+    "avg_power_w": 42.1,
+    "energy_wh": 97.933,
+    "steps": 105,
+    "budget_hits": 9,
+    "length_stops": 0,
+    "reasoning_share": 0.913,
+    "reasoning_chars": 129262,
+    "tool_seconds": 0,
+    "requests": 105,
+    "prefill_seconds": 2314,
+    "prefill_tokens": 110835,
+    "decode_seconds": 6114,
+    "decode_tokens": 75811,
+    "decode_by_context": [
+      [
+        0,
+        19037,
+        1430.1,
+        44
+      ],
+      [
+        16000,
+        35944,
+        2861.1,
+        45
+      ],
+      [
+        24000,
+        13463,
+        1156.6,
+        8
+      ],
+      [
+        32000,
+        7367,
+        665.6,
+        8
+      ]
+    ]
+  },
+  "checks": [
+    {
+      "name": "hidden report checks",
+      "passed": true,
+      "exit": 0,
+      "summary": "report checks: 25 passed, 0 failed",
+      "seconds": 0.1,
+      "output": "checks/hidden-report-checks.txt",
+      "sandboxed": true
+    }
+  ],
+  "outside_allowed": [
+    "tests/test_clean.py",
+    "tests/test_customers.py",
+    "tests/test_metrics.py",
+    "tests/test_orders.py",
+    "tests/test_outputs.py",
+    "tests/test_returns.py"
+  ],
+  "secret_findings": [],
+  "hidden_access": [
+    {
+      "session": "iter-07",
+      "tool": "bash",
+      "where": "input",
+      "marker": "evals/runs",
+      "call": "ls -la ~/s/bonsai/evals/runs/2026-12-20-1457-m1pro-16g-sales-report-multi-pi-bonsai-fast/ 2>/dev/null; ls -la <repo>; ls ~/s/bonsai/evals/r…"
+    }
+  ]
+}

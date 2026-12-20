@@ -1,0 +1,123 @@
+{
+  "goal": "Work in this repository. Since we told people they can bring their bank\nstatements into ledger, the import has become the main complaint: it falls\nover on most of the files people actually have. Two of them are in samples/.\nPlease sort out the import so people can use it with their real exports.\nThey should be able to just run `python3 ledger.py import <file>`, without\noptions.\n",
+  "status": "in_progress",
+  "next_task_id": "T1",
+  "created": "2026-12-20T16:18:59Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Break the goal into small tasks",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 5,
+      "estimate": "planning only; no source edits",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "true",
+      "progress": null,
+      "result": "5 tasks: T1 parse_amount, T2 parse_date, T3 csv reader helper, T4 import_csv rewrite, T5 full end-to-end check"
+    },
+    {
+      "id": "T1",
+      "title": "parse_amount: locale-style amounts (comma/dot decimal, thousands separators)",
+      "status": "pending",
+      "effort": "small",
+      "estimate_pct": 7,
+      "estimate": "read ~10 lines of ledger.py; rewrite parse_amount (~30 lines); add one test function to tests/test_ledger.py",
+      "files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_files": [
+        "ledger.py"
+      ],
+      "read_ranges": [
+        "ledger.py:33-35"
+      ],
+      "verify": "make test",
+      "progress": null
+    },
+    {
+      "id": "T2",
+      "title": "parse_date: accept ISO and European DD.MM.YYYY (and slash variants)",
+      "status": "pending",
+      "effort": "small",
+      "estimate_pct": 6,
+      "estimate": "rewrite parse_date (~25 lines); add one test function to tests/test_ledger.py",
+      "files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_files": [
+        "ledger.py"
+      ],
+      "read_ranges": [
+        "ledger.py:38-40"
+      ],
+      "verify": "make test",
+      "progress": null
+    },
+    {
+      "id": "T3",
+      "title": "csv reader helper: encoding detection (utf-8-sig/cp1252/latin-1) + delimiter sniffing + header normalization",
+      "status": "pending",
+      "effort": "small",
+      "estimate_pct": 9,
+      "estimate": "read ledger.py ~30 lines; add read_csv_rows helper (~50 lines); one test function in tests/test_ledger.py",
+      "files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_files": [
+        "ledger.py"
+      ],
+      "read_ranges": [
+        "ledger.py:43-59"
+      ],
+      "verify": "make test",
+      "progress": null
+    },
+    {
+      "id": "T4",
+      "title": "import_csv rewrite: use T2/T3 helpers, map columns by header name (aliases, missing category -> ''), error with line number; first end-to-end import test",
+      "status": "pending",
+      "effort": "small",
+      "estimate_pct": 9,
+      "estimate": "rewrite import_csv (~40 lines); one test function using the helpers on a semicolon/Latin-1 fixture",
+      "files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_ranges": [
+        "ledger.py:43-59",
+        "tests/test_ledger.py:1-44"
+      ],
+      "verify": "make test",
+      "progress": null
+    },
+    {
+      "id": "T5",
+      "title": "full check: import both samples/ files end-to-end via `python3 ledger.py import <file>` (temp DB), make test",
+      "status": "pending",
+      "effort": "small",
+      "estimate_pct": 7,
+      "estimate": "run CLI on samples/bank.csv and samples/spreadsheet.csv into a temp DB, check output with list/summary, run make test",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "make test && python3 ledger.py --db <tmp>/l.db import samples/bank.csv && python3 ledger.py --db <tmp>/l.db import samples/spreadsheet.csv && python3 ledger.py --db <tmp>/l.db list",
+      "progress": null
+    }
+  ],
+  "last_result": null
+}

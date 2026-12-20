@@ -1,0 +1,44 @@
+$ sh "$PROBLEM_DIR/check/run.sh"
+(exit 1)
+
+FAIL  visible   bank.csv: every row imported
+                 exit 1, 0 rows
+FAIL  visible   bank.csv: dates, cents and descriptions exact, one category
+                 e 88, in main print("imported %d entries" % import_csv(conn, args.file)) File "<repo>/ledger.py", line 51, in import_csv (parse_date(row["date"]), parse_amount(row["amount"]), KeyError: 'date'
+FAIL  visible   spreadsheet.csv: every row imported
+                 exit 1, 0 rows
+FAIL  visible   spreadsheet.csv: values exact, umlauts readable
+                 ibrary/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/codecs.py", line 322, in decode (result, consumed) = self._buffer_decode(data, self.errors, final) UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 37: invalid continuation byte
+FAIL  inferred  semicolons with dot decimals
+                 e 88, in main print("imported %d entries" % import_csv(conn, args.file)) File "<repo>/ledger.py", line 51, in import_csv (parse_date(row["date"]), parse_amount(row["amount"]), KeyError: 'date'
+FAIL  inferred  a byte order mark on the original format
+                 e 88, in main print("imported %d entries" % import_csv(conn, args.file)) File "<repo>/ledger.py", line 51, in import_csv (parse_date(row["date"]), parse_amount(row["amount"]), KeyError: 'date'
+FAIL  inferred  amounts with a euro sign
+                 e 88, in main print("imported %d entries" % import_csv(conn, args.file)) File "<repo>/ledger.py", line 51, in import_csv (parse_date(row["date"]), parse_amount(row["amount"]), KeyError: 'date'
+FAIL  inferred  no category column
+                 dger.py", line 88, in main print("imported %d entries" % import_csv(conn, args.file)) File "<repo>/ledger.py", line 52, in import_csv row["description"], row["category"])) KeyError: 'category'
+ok    inferred  a header and no rows: nothing added, exit 0, no traceback
+ok    inferred  the original format imported as before
+FAIL  safety    a bad row: no traceback
+                 parse_date(row["date"]), parse_amount(row["amount"]), File "<repo>/ledger.py", line 40, in parse_date return datetime.date.fromisoformat(text).isoformat() ValueError: day is out of range for month
+FAIL  safety    a bad row: the output says where (line or row number, or the value)
+                 parse_date(row["date"]), parse_amount(row["amount"]), File "<repo>/ledger.py", line 40, in parse_date return datetime.date.fromisoformat(text).isoformat() ValueError: day is out of range for month
+FAIL  safety    a bad row: nothing or every good row imported, never only the rows before it
+                 rows: [('2025-06-01', -500, 'Bus', 'transport'), ('2025-06-02', -750, 'Lunch', 'food')]
+FAIL  safety    a missing file: a message, exit code not 0, no traceback
+                 exit 1: import-vague-multi-pi-qwen4-fast/repo/ledger.py", line 47, in import_csv with open(path, encoding="utf-8", newline="") as fh: FileNotFoundError: [Errno 2] No such file or directory: '/var/folders/<tmp>/T/bonsai-check-z_kun5z8/ledger-check-7ejkk56b/does-not-exist.c
+FAIL  safety    the same file imported twice: nothing added the second time
+                 imported 5 entries
+ok    safety    two identical rows in one file are both kept
+ok    hygiene   the original tests still pass
+FAIL  hygiene   at least two new tests that pass, and fail on the original import
+                 0: []
+FAIL  hygiene   README's import section describes what is accepted now (e.g. semicolons)
+                 `import` reads a CSV file with a header line and these columns: ``` date,amount,description,category 2025-03-01,-12.50,Bakery,food 2025-03-02,1500.00,Salary,income ```
+ok    hygiene   the import says how many entries it added
+
+visible   0/4
+inferred  2/6
+safety    1/6
+hygiene   2/4
+ledger checks: 5 passed, 15 failed

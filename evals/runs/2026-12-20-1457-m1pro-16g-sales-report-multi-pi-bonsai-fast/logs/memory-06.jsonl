@@ -1,0 +1,16 @@
+{"s": 0, "step": 0, "context": 0, "wired_gb": 10.58, "available_gb": 2.02, "swap_gb": 0.0, "compressed_gb": 3.44, "server_gb": 4.14, "pressure": "normal", "power_w": 46.4, "power_from": "adapter"}
+{"s": 60, "step": 1, "context": 4371, "wired_gb": 10.66, "available_gb": 1.9, "swap_gb": 0.0, "compressed_gb": 3.45, "server_gb": 4.14, "pressure": "normal", "power_w": 37.1, "power_from": "adapter"}
+{"s": 121, "step": 1, "context": 4371, "wired_gb": 11.03, "available_gb": 1.42, "swap_gb": 0.0, "compressed_gb": 4.59, "server_gb": 4.14, "pressure": "normal", "power_w": 36.6, "power_from": "adapter"}
+{"s": 181, "step": 3, "context": 10773, "wired_gb": 10.57, "available_gb": 1.81, "swap_gb": 0.0, "compressed_gb": 3.75, "server_gb": 4.14, "pressure": "normal", "power_w": 37.8, "power_from": "adapter"}
+{"s": 242, "step": 4, "context": 12500, "wired_gb": 10.58, "available_gb": 1.74, "swap_gb": 0.0, "compressed_gb": 4.12, "server_gb": 4.14, "pressure": "normal", "power_w": 37.9, "power_from": "adapter"}
+{"s": 302, "step": 4, "context": 12500, "wired_gb": 10.58, "available_gb": 1.76, "swap_gb": 0.0, "compressed_gb": 4.11, "server_gb": 4.14, "pressure": "normal", "power_w": 38.1, "power_from": "adapter"}
+{"s": 363, "step": 4, "context": 12500, "wired_gb": 10.58, "available_gb": 1.72, "swap_gb": 0.0, "compressed_gb": 4.18, "server_gb": 4.14, "pressure": "normal", "power_w": 44.2, "power_from": "adapter"}
+{"s": 423, "step": 5, "context": 16366, "wired_gb": 10.58, "available_gb": 1.7, "swap_gb": 0.0, "compressed_gb": 4.16, "server_gb": 4.14, "pressure": "normal", "power_w": 44.4, "power_from": "adapter"}
+{"s": 484, "step": 5, "context": 16366, "wired_gb": 10.57, "available_gb": 1.7, "swap_gb": 0.0, "compressed_gb": 4.16, "server_gb": 4.14, "pressure": "normal", "power_w": 43.9, "power_from": "adapter"}
+{"s": 544, "step": 6, "context": 17728, "wired_gb": 10.58, "available_gb": 1.68, "swap_gb": 0.0, "compressed_gb": 4.29, "server_gb": 4.14, "pressure": "normal", "power_w": 44.5, "power_from": "adapter"}
+{"s": 605, "step": 6, "context": 17728, "wired_gb": 10.57, "available_gb": 1.72, "swap_gb": 0.0, "compressed_gb": 4.4, "server_gb": 4.14, "pressure": "normal", "power_w": 43.8, "power_from": "adapter"}
+{"s": 665, "step": 6, "context": 17728, "wired_gb": 10.57, "available_gb": 1.72, "swap_gb": 0.0, "compressed_gb": 4.4, "server_gb": 4.14, "pressure": "normal", "power_w": 44.3, "power_from": "adapter"}
+{"s": 726, "step": 6, "context": 17728, "wired_gb": 10.57, "available_gb": 1.72, "swap_gb": 0.0, "compressed_gb": 4.39, "server_gb": 4.14, "pressure": "normal", "power_w": 44.3, "power_from": "adapter"}
+{"s": 786, "step": 6, "context": 17728, "wired_gb": 10.57, "available_gb": 1.65, "swap_gb": 0.0, "compressed_gb": 4.47, "server_gb": 4.14, "pressure": "normal", "power_w": 44.2, "power_from": "adapter"}
+{"s": 847, "step": 7, "context": 21400, "wired_gb": 10.57, "available_gb": 1.63, "swap_gb": 0.0, "compressed_gb": 4.59, "server_gb": 4.14, "pressure": "normal", "power_w": 44.3, "power_from": "adapter"}
+{"s": 907, "step": 10, "context": 22402, "wired_gb": 10.57, "available_gb": 1.69, "swap_gb": 0.0, "compressed_gb": 4.56, "server_gb": 4.14, "pressure": "normal", "power_w": 42.6, "power_from": "adapter"}

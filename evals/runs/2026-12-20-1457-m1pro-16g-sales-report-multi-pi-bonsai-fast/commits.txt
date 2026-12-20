@@ -1,0 +1,32 @@
+bcbfb88 15:23 bonsai: #02 T1 clean the export: load_clean_rows in analysis/clean.py (d
+
+ analysis/clean.py   | 66 ++++++++++++++++++++++++++++++++++++++++++++++
+ tests/test_clean.py | 76 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 142 insertions(+)
+fedfa04 15:37 bonsai: #03 T2 line revenue and core aggregations: line_revenue + aggreg
+
+ analysis/metrics.py   |  67 ++++++++++++++++++
+ tests/test_metrics.py | 191 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 258 insertions(+)
+231aef1 15:54 bonsai: #04 T3 order-level figures: distinct orders, orders with revenue
+
+ analysis/metrics.py  |  72 +++++++++++++++++++++++
+ tests/test_orders.py | 162 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 234 insertions(+)
+02c0edf 16:04 bonsai: #05 T4 customer figures: customers with revenue orders, repeat_c
+
+ analysis/metrics.py     |  35 ++++++++++++++
+ tests/test_customers.py | 119 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 154 insertions(+)
+6473450 16:20 bonsai: #06 T5 returns and discounts: return_rate_pct, highest_return_ca
+
+ analysis/metrics.py   |  95 +++++++++++++++++++
+ tests/test_returns.py | 248 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 343 insertions(+)
+76a9a9c 17:15 bonsai: #07 T6 produce answers.json and report.md: analysis/run.py orche
+
+ analysis/run.py       | 265 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ answers.json          |  61 ++++++++++++
+ report.md             |  60 ++++++++++++
+ tests/test_outputs.py | 256 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 642 insertions(+)
