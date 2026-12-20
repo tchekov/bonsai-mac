@@ -27,14 +27,14 @@ saves it as SVG or PNG. `--images` writes all of them to `site/img/` at once, wi
 vega-cli through Node's `npx` (the first run downloads it and takes a minute or two).
 
 The look is dark, in Catppuccin Mocha, set once at the top of `figures.py`: Bonsai is
-always blue, Qwen4 peach, and Bonsai's older Q2_0 setup teal. Colours that share a
-figure were checked for red-green colour weakness (the comment above `PARTS` says
-which Catppuccin pairs look alike). One function per figure, `figNN_name(data) -> spec`.
+always blue, Qwen4 peach, Bonsai's older Q2_0 setup a deep teal and Muse yellow. Colours
+that share a figure were checked for red-green colour weakness (the comment above `PARTS`
+says which Catppuccin pairs look alike). One function per figure, `figNN_name(data) -> spec`.
 Figures of the final evaluation round (the suites in `FINAL_SUITES`) use every run of a
-cell, repeats included: each run is a ring, a model's geometric mean a dot. The energy
-figure counts runs since power logging began (17 Dec) as measured and fills in older ones
-from each model's measured average draw. Figure 15 sorts bash calls by the program they
-ran (`commands` in steps.csv, `BASH_KINDS` in figures.py).
+cell, repeats included: means are geometric over the runs. The energy figure counts runs
+since power logging began (17 Dec) as measured and fills in older ones from each model's
+measured average draw. Figure 14 splits bash calls by the programs they ran (`commands`
+in steps.csv; a call running several counts for each).
 
 Read results with the caveats in AGENTS.md: one run is one sample, and the dev runs span
 several bonsai versions, llama.cpp builds and weight files, so a change over time is

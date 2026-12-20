@@ -11,7 +11,8 @@ level, each row keyed by the run id (`run`):
   decode.csv         generation speed by context depth (run.json's decode_by_context)
   sessions.csv       one row per session (logs/iterations.jsonl)
   steps.csv          one row per model step (logs/iter-NN.jsonl): context, tokens, tools,
-                     and `commands`, the program each bash call ran (see program())
+                     and `commands`, the programs each bash call ran (`make+tail;grep`: two
+                     calls; see programs())
   memory.csv         the 60 s memory samples (logs/memory-NN.jsonl)
   benches.csv        one row per benchmark size (evals/benches)
   checks.csv         each result line of a hidden check (checks/*.txt): every FAIL, and
@@ -188,26 +189,69 @@ def _fresh() -> dict:
     return {"reasoning_chars": 0, "text_chars": 0, "tools": "", "tool_errors": 0, "commands": ""}
 
 
-SEGMENT = re.compile(r"&&|\|\||[|;\n]")
-PREFIX = {"cd", "export", "set", "source", "true", "echo", "printf", "sleep", ":", "time", "timeout", "env",
-          "(cd", "{", "if", "for", "while", "!"}
+SKIP = {    # builtins and syntax whose whole simple command runs no program: `cd src`, `for f in *.c`
+    "cd", "export", "set", "source", ".", "true", "false", ":", "echo", "printf", "exit", "return", "local",
+    "read", "unset", "shift", "wait", "trap", "alias", "for", "case", "in", "esac", "fi", "done", "}", "]", "]]",
+    "[", "[[", "test", "pushd", "popd", "declare", "break", "continue",
+}
+PREFIX = {"if", "then", "else", "elif", "do", "while", "until", "!", "time", "{", "exec", "eval"}   # then a command
+WRAPPERS = {"timeout", "xargs", "env", "nohup", "nice", "sudo", "stdbuf"}    # programs that run another
+HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
 
 
-def program(command: str) -> str:
-    """The program a bash call is about: the first one in its pipeline or list that isn't
-    cd, echo or the like (`cd src && make test` -> make; `python3 -m pytest` -> pytest)."""
-    first = ""
-    for seg in SEGMENT.split(command or ""):
-        words = [w for w in seg.split() if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", w)]
-        if not words:
+def _segments(command: str) -> list[str]:
+    """The simple commands of a bash call: split at unquoted |, ||, &&, ;, & and newlines,
+    with here-document bodies left out."""
+    lines, end = [], None
+    for line in (command or "").split("\n"):
+        if end is not None:
+            if line.strip() == end:
+                end = None
             continue
-        name = words[0].rsplit("/", 1)[-1]
-        if name.startswith("python") and len(words) > 2 and words[1] == "-m":
-            name = words[2]
-        first = first or name
-        if name not in PREFIX:
-            return name
-    return first or "?"
+        lines.append(line)
+        m = HEREDOC.search(line)
+        if m:
+            end = m.group(1)
+    out, cur, quote = [], [], ""
+    text = "\n".join(lines)
+    for ch in text:
+        if quote:
+            cur.append(ch)
+            if ch == quote:
+                quote = ""
+        elif ch in "'\"":
+            quote = ch
+            cur.append(ch)
+        elif ch in "|;&\n()`":
+            out.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+    out.append("".join(cur))
+    return [seg.strip() for seg in out if seg.strip()]
+
+
+def programs(command: str) -> list[str]:
+    """Every program a bash call ran, once each, in order: `cd src && make test | tail -5`
+    -> make, tail; `timeout 60 make` -> timeout, make. Shell builtins and syntax (cd, echo,
+    if, for ...) are not programs."""
+    found = []
+    for seg in _segments(command):
+        words = [w for w in seg.split() if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", w)]
+        while words:
+            while words and words[0] in PREFIX:
+                words = words[1:]
+            if not words or words[0] in SKIP or words[0][0] in "-<>$0123456789'\"*":
+                break
+            name = words[0].rsplit("/", 1)[-1]
+            if not re.fullmatch(r"[A-Za-z_][\w.+-]*", name):
+                break
+            if name not in found:
+                found.append(name)
+            if name not in WRAPPERS:
+                break
+            words = [w for w in words[1:] if not w.startswith("-") and not re.fullmatch(r"[\d.]+[smh]?", w)]
+    return found
 
 
 def step_rows(run_id: str, logs: Path):
@@ -258,8 +302,8 @@ def step_rows(run_id: str, logs: Path):
                 into["tools"] = ";".join(filter(None, [into["tools"], part.get("tool") or "?"]))
                 into["tool_errors"] += int(failed)
                 if part.get("tool") == "bash":
-                    cmd = program(str((state.get("input") or {}).get("command") or ""))
-                    into["commands"] = ";".join(filter(None, [into["commands"], cmd.replace(";", "")]))
+                    ran = "+".join(programs(str((state.get("input") or {}).get("command") or ""))) or "?"
+                    into["commands"] = ";".join(filter(None, [into["commands"], ran]))
         if step is not None:
             yield step
             step = None
