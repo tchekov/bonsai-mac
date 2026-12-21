@@ -91,7 +91,7 @@ CONFIG = {
 }
 
 MODEL_SCALE = {"domain": ["Bonsai", "Qwen4"], "range": [BONSAI, QWEN4]}
-ENGINE_SCALE = {"domain": ["Bonsai, Q2_0 on Homebrew's llama.cpp", "Bonsai, PrismML build", "Qwen4"],
+ENGINE_SCALE = {"domain": ["Bonsai, first setup", "Bonsai, PrismML build", "Qwen4"],
                 "range": [BONSAI_OLD, BONSAI, QWEN4]}
 ENGINE_MODELS = ("bonsai", "qwen4")     # the local models figures by setup (1-3, 16) show
 LOCAL_NAMES = {"bonsai": "Bonsai", "qwen4": "Qwen4"}
@@ -186,9 +186,12 @@ def engine(r: dict) -> str:
 
 
 def row_label(r: dict) -> str:
-    """The problem's short name; a profile other than the task default in brackets."""
+    """The problem's short name; what sets a profile other than the task default apart, in brackets."""
     name = SHORT_PROBLEM.get(r["problem"], r["problem"])
-    return name + (f" ({r['profile']})" if r["profile"] not in ("fast", "") else "")
+    if r["profile"] in ("fast", ""):
+        return name
+    what = {"long": "more context", "lite": "less memory"}.get(r["profile"], r["profile"])
+    return f"{name[:-1]}, {what})" if name.endswith(")") else f"{name} ({what})"
 
 
 def group(r: dict) -> str:
@@ -265,7 +268,7 @@ def base(title: str, subtitle: str | list[str], **kw) -> dict:
 
 # -- 1 story ------------------------------------------------------------------------
 MILESTONES = [   # (date, label, label row); figures 1 and 2 mark the same days
-    ("2026-12-06T00:00", "Pi harness", 0),
+    ("2026-12-06T00:00", "new agent (Pi)", 0),
     ("2026-12-08T00:00", "f16 cache", 0),
     ("2026-12-14T12:00", "Qwen4", 1),
     ("2026-12-15T09:00", "PrismML build", 0),
@@ -310,8 +313,8 @@ def fig01_reference_job(d: Data) -> dict:
              "tooltip": tip(("setup", "nominal"), ("harness", "nominal"), ("hours", "quantitative"),
                             ("hidden tests", "nominal"), ("bonsai", "nominal"), ("run", "nominal"))}
     return base(
-        "From 14 hours to under one",
-        "The same job, every finished run with at most 5 failed hidden tests. Hollow: some failed",
+        "How long the JSON Pointer job took",
+        "Every finished run in the task loop, except broken ones. Hollow dots failed 1 to 4 of 44 hidden tests.",
         width=620, height=320,
         layer=[*_milestones(),
                {"data": {"values": rows}, "mark": {"type": "point", "size": 90, "filled": False, "strokeWidth": 2},
@@ -325,10 +328,10 @@ def fig02_decode_over_time(d: Data) -> dict:
              "kv": f"{r['kv']} cache", "setup": r["setup"], "run": r["run"], "problem": r["problem"]}
             for r in d.runs if num(r["avg_tok_per_s"]) and r["model"] in ENGINE_MODELS and r["kv"] in ("f16", "q4_0")]
     return base(
-        "From 5 tokens per second to 18",
-        "Generation speed of each run, averaged over the run",
+        "Generation speed of every run",
+        "Averaged over the whole run. Dashed lines mark changes to the setup.",
         width=620, height=280,
-        layer=[*_milestones(skip=("Pi harness",)), {
+        layer=[*_milestones(skip=("new agent (Pi)",)), {
             "data": {"values": rows}, "mark": {"type": "point", "size": 60},
             "encoding": {
                 "x": {"field": "started", "type": "temporal", "title": None, "axis": DAY_AXIS},
@@ -366,8 +369,8 @@ def fig03_night_shift(d: Data) -> dict:
     y = {"field": "day", "type": "ordinal", "title": None, "sort": days,
          "axis": {"labelExpr": "timeFormat(toDate(datum.value + 'T12:00'), '%a %-d %b')"}}
     return base(
-        "The Mac's night shift",
-        f"Every eval run ({round(hours)} machine-hours), by day and hour",
+        "When the Mac was running evals",
+        f"{round(hours)} machine-hours in total, by day and hour.",
         width=620, height={"step": 22},
         layer=[
             {"data": {"values": bars}, "mark": {"type": "bar", "cornerRadius": 2, "height": 12},
@@ -421,8 +424,8 @@ def fig04_speed_by_context(d: Data) -> dict:
                 "tooltip": tip(("series", "nominal"), ("tokens", "quantitative"), ("tok_s", "quantitative"),
                                ("wired", "quantitative"), ("bench", "nominal")),
             }})
-    return base("Speed falls with context",
-                "Bonsai's decode speed after prompts of different sizes, by cache type (left) and by weights and build (right)",
+    return base("Bonsai's speed as the prompt gets longer",
+                "Left: three cache types. Right: different weight files and builds of llama.cpp.",
                 hconcat=charts, resolve={"scale": {"color": "independent"}})
 
 
@@ -440,7 +443,7 @@ def fig05_memory_budget(d: Data) -> dict:
         ("Qwen4 long (96K q4_0)", "qwen4", "2026-12-16-1913", "long", 98304, "q4_0", 14),
         ("Qwen4 max (192K q4_0)", "qwen4", "2026-12-16-0830", "max192-qwen4", 196608, "q4_0", 18),
     ]
-    parts = ["macOS (idle)", "weights", "KV cache", "compute buffers, other", "experts on the CPU (not wired)",
+    parts = ["macOS (idle)", "weights", "KV cache", "buffers, other", "experts on the CPU (not wired)",
              "free"]
     rows = []
     for label, model, prefix, profile, ctx, kv, cpu in profiles:
@@ -459,10 +462,9 @@ def fig05_memory_budget(d: Data) -> dict:
         for i, (part, v) in enumerate(zip(parts, values)):
             rows.append({"profile": label, "part": part, "order": i, "gb": round(v, 2), "wired": wired})
     return base(
-        "Fitting into 16 GB",
-        ["Peak wired memory per profile. Weights and cache estimated from their sizes, the rest measured. Qwen4",
-         "also needs memory that isn't wired: the experts it runs on the CPU, and the rows of its 11.5 GB",
-         "n-gram table it reads from the SSD"],
+        "Where the memory goes",
+        ["Peak use per profile. Weights and cache are calculated, the rest is measured.",
+         "Experts on the CPU don't count toward the 13.3 GB limit."],
         width=560, height={"step": 30},
         layer=[
             {"data": {"values": rows}, "mark": {"type": "bar", "cornerRadius": 0, "stroke": BASE,
@@ -479,7 +481,7 @@ def fig05_memory_budget(d: Data) -> dict:
              }},
             {"data": {"values": [{"x": 13.3}]}, "mark": {"type": "rule", "strokeDash": [6, 4], "strokeWidth": 1.5},
              "encoding": {"x": {"field": "x", "type": "quantitative"}}},
-            {"data": {"values": [{"x": 13.3, "t": "slows sharply past ~13.3 GB"}]},
+            {"data": {"values": [{"x": 13.3, "t": "very slow above ~13.3 GB"}]},
              "mark": {"type": "text", "align": "left", "dx": 4, "baseline": "bottom"},
              "encoding": {"x": {"field": "x", "type": "quantitative"}, "y": {"value": -4}, "text": {"field": "t"}}},
         ])
@@ -503,8 +505,8 @@ def fig06_where_time_goes(d: Data) -> dict:
         for i, (p, v) in enumerate(parts_.items()):
             rows.append({"model": m, "part": p, "order": i, "share": v / whole, "hours": round(v / 3600, 1)})
     return base(
-        "Where an hour goes",
-        "Share of wall time over every run of the final evaluation round",
+        "Where the time goes",
+        "Share of the total time of all runs in the final round.",
         width=560, height={"step": 34}, data={"values": rows},
         mark={"type": "bar", "cornerRadius": 0, "stroke": BASE, "strokeWidth": 2},
         encoding={"y": {"field": "model", "type": "nominal", "title": None},
@@ -567,14 +569,14 @@ def fig07_tricks(d: Data) -> dict:
             top = out.get(r[y], {}).get("tok_s", 0)
             out[r[y]] = {y: r[y], "tok_s": max(top, r["tok_s"]), "label": text(r)}
         return list(out.values())
-    left = panel("Drafting tokens ahead", drafts, "series", order,
+    left = panel("With and without draft tokens", drafts, "series", order,
                  {"field": "model", "type": "nominal", "scale": MODEL_SCALE, "legend": None},
                  labels(drafts, "series", lambda r: f"{r['tok_s']:.1f}"))
-    right = panel("Qwen4: layers whose experts stay on the CPU", cpu, "layers", cpu_order, {"value": QWEN4},
+    right = panel("Qwen4, by number of layers with experts on the CPU", cpu, "layers", cpu_order, {"value": QWEN4},
                   labels(cpu, "layers", lambda r: r["label"]))
-    return base("Tricks that didn't pay",
-                ["Decode speed at a 4K prompt (the mean of every benchmark). Drafts slowed both models down.",
-                 "For Qwen4, average speed was lower when more data had to be read back from the SSD"],
+    return base("Settings that didn't make it faster",
+                ["Speed after a 4K prompt, averaged over all benchmarks. The labels in the lower chart",
+                 "show how much data Qwen4 had to read back from the SSD."],
                 vconcat=[left, right], spacing=28, resolve={"scale": {"color": "independent"}})
 
 
@@ -690,9 +692,9 @@ def fig08_time_and_tokens(d: Data) -> dict:
     tips = tip(("problem", "nominal"), ("model", "nominal"), ("hours", "quantitative"), ("tokens", "quantitative"))
     width = 560
     return base(
-        "Time and tokens for each problem",
-        f"The geometric mean of each model's runs. On this scale an hour lines up with "
-        f"{TOKENS_PER_HOUR // 1000}K tokens",
+        "Time and tokens for each job",
+        f"Averages over each model's runs. The scales are lined up so that one hour matches "
+        f"{TOKENS_PER_HOUR // 1000}K tokens.",
         width=width, height={"step": 40},
         layer=[
             *row_bands(domain, width, 40),
@@ -731,7 +733,7 @@ def fig09_speed_or_tokens(d: Data) -> dict:
                           "times": round(v, 2), "runs": runs})
             at += math.log2(v)
         totals.append({"row": rid(key), "problem": key[1], "log2": math.log2(time), "times": round(time, 2), "runs": runs,
-                       "label": f"{time:.1f}×", "what": "overall: how much sooner"})
+                       "label": f"{time:.1f}×", "what": "overall"})
     domain = rows_domain(keys, sort=lambda k: -keys[k])
     y = y_rows(domain)
     ticks = [-2, -1, 0, 1, 2, 3]
@@ -740,9 +742,9 @@ def fig09_speed_or_tokens(d: Data) -> dict:
                   "labelExpr": "datum.value >= 0 ? pow(2, datum.value) + '×' : '1/' + pow(2, -datum.value)"}}
     width = 500
     return base(
-        "Why Qwen4 finishes sooner",
-        ["Qwen4 generates about a third faster everywhere; Bonsai sometimes made up part of that by needing",
-         "fewer tokens. A factor above 1 means Qwen4 was faster"],
+        "Where Qwen4's lead comes from",
+        ["Each bar starts where the one above it ends. Bars going right helped Qwen4,",
+         "bars going left helped Bonsai."],
         width=width, height={"step": 30},
         layer=[
             *header_rule(domain, width),
@@ -761,14 +763,14 @@ def fig09_speed_or_tokens(d: Data) -> dict:
             {"data": {"values": totals}, "mark": {"type": "point", "size": 110, "filled": True, "strokeWidth": 1.5},
              "encoding": {"y": y, "x": {"field": "log2", "type": "quantitative"},
                           "shape": {"field": "what", "type": "nominal", "title": None,
-                                    "scale": {"domain": ["overall: how much sooner"], "range": ["diamond"]},
+                                    "scale": {"domain": ["overall"], "range": ["diamond"]},
                                     "legend": {"symbolFillColor": TEXT, "symbolStrokeColor": TEXT}},
                           "color": {"value": TEXT},
                           "tooltip": tip(("problem", "nominal"), ({"field": "times", "type": "quantitative",
-                                                               "title": "times sooner"}, None), ("runs", "nominal"))}},
+                                                               "title": "times faster"}, None), ("runs", "nominal"))}},
             {"data": {"values": totals}, "mark": {"type": "text", "align": "right", "color": TEXT, "fontWeight": 600},
              "encoding": {"y": y, "x": {"value": width}, "text": {"field": "label"}}},
-            {"data": {"values": [{"t": "sooner"}]}, "mark": {"type": "text", "align": "right", "baseline": "bottom",
+            {"data": {"values": [{"t": "faster"}]}, "mark": {"type": "text", "align": "right", "baseline": "bottom",
                                                              "color": SUBTEXT0},
              "encoding": {"x": {"value": width}, "y": {"value": -6}, "text": {"field": "t"}}},
         ])
@@ -780,7 +782,7 @@ ONE_SESSION, TASK_LOOP = "one session", "task loop"
 def fig10_single_or_loop(d: Data) -> dict:
     """Problems with a one-session run, ordered by how many hidden tests that session passed;
     problems only one model ran in one session at the bottom."""
-    best = {}      # of several runs, the one that passed the most hidden checks
+    best = {}      # of several runs, the one that passed the most hidden tests, then the fastest
     for r in d.samples():
         if r["mode"] == "single" and r["profile"] in ("fast", "long"):    # 48K, or more room
             mode = ONE_SESSION
@@ -789,8 +791,8 @@ def fig10_single_or_loop(d: Data) -> dict:
         else:
             continue
         key = (r["problem"], mode, r["model"])
-        if key not in best or (num(r["score_passed"], 0), r["started"]) > (
-                num(best[key]["score_passed"], 0), best[key]["started"]):
+        if key not in best or (num(r["score_passed"], 0), -num(r["hours"])) > (
+                num(best[key]["score_passed"], 0), -num(best[key]["hours"])):
             best[key] = r
     rows = []
     for (_, mode, _), r in best.items():
@@ -809,10 +811,9 @@ def fig10_single_or_loop(d: Data) -> dict:
     x = {"field": "hours", "type": "quantitative", "title": "hours (log scale)", "scale": HOURS_AXIS,
          "axis": {"values": HOURS_TICKS, "format": "~g", "grid": True}}
     return base(
-        "One session or the task loop",
-        ["The task loop adds overhead, but one session can run out of room before the job is done. Labels:",
-         "hidden checks passed; one session: the best run, at 48K or with more room (Qwen4 96K, Bonsai 128K).",
-         "Task loop: 48K per task. Hollow: some checks failed"],
+        "Time in one session and in the task loop",
+        ["The best run of each, with hidden tests passed. Hollow marks missed at least one.",
+         "Some single sessions had more than 48K of context."],
         data={"values": rows},
         facet={"column": {"field": "model", "type": "nominal", "title": None}},
         spec={"width": 300, "height": {"step": 40}, "layer": [
@@ -846,13 +847,19 @@ def _timeline(d: Data, run_id: str):
     return {int(s["n"]): (datetime.fromisoformat(s["started"]) - t0).total_seconds() / 3600 for s in sess}
 
 
-def _anatomy(d: Data, picks: list[dict], title: str, subtitle: str) -> dict:
+# A task session ends this many tokens before its window is full (2K each for the reasoning
+# budget, the answer and a margin), and bonsai's message comes at 80% of what is left
+SESSION_RESERVE = 6144
+
+
+def _anatomy(d: Data, picks: list[dict], title: str, subtitle: str | list[str]) -> dict:
     """Each session's context as it grows, per run; task labels where a new task starts;
-    marks where bonsai nudged the agent at 80% and where a session ran out of room."""
+    marks where bonsai asked the agent to wrap up and where a session ran out of room."""
     window = 49152
+    wrap_up = 0.8 * (window - SESSION_RESERVE)
     rows, labels, events = [], [], []
     for r in sorted(picks, key=lambda r: r["model"]):
-        name = f"{MODEL_NAMES[r['model']]}: {r['score_passed']}/{r['score_total']} in {float(r['hours']):.1f} h"
+        name = f"{MODEL_NAMES[r['model']]}: {r['score_passed']}/{r['score_total']} tests in {float(r['hours']):.1f} h"
         starts = _timeline(d, r["run"])
         steps = [st for st in d.steps if st["run"] == r["run"] and num(st["context"]) and int(st["session"]) in starts]
         last_task = None
@@ -864,10 +871,10 @@ def _anatomy(d: Data, picks: list[dict], title: str, subtitle: str) -> dict:
             last_task = s["task"]
             mine = [st for st in steps if int(st["session"]) == n]
             if s["nudged"] == "True":
-                hit = next((st for st in mine if num(st["context"]) >= 0.8 * window), None)
+                hit = next((st for st in mine if num(st["context"]) >= wrap_up), None)
                 if hit:
-                    events.append({"run": name, "h": starts[n] + num(hit["t"], 0) / 3600, "context": 0.8 * window,
-                                   "event": "nudged to wrap up", "task": s["task"]})
+                    events.append({"run": name, "h": starts[n] + num(hit["t"], 0) / 3600, "context": wrap_up,
+                                   "event": "asked to wrap up", "task": s["task"]})
             if s["context_full"] == "True" and mine:
                 events.append({"run": name, "h": starts[n] + num(mine[-1]["t"], 0) / 3600,
                                "context": num(mine[-1]["context"]), "event": "context full", "task": s["task"]})
@@ -877,7 +884,7 @@ def _anatomy(d: Data, picks: list[dict], title: str, subtitle: str) -> dict:
                          "model": MODEL_NAMES[r["model"]]})
     order = sorted({x["run"] for x in rows})
     x = {"field": "h", "type": "quantitative", "title": "hours since the run started"}
-    ev_scale = {"domain": ["nudged to wrap up", "context full"], "range": ["triangle-down", "cross"]}
+    ev_scale = {"domain": ["asked to wrap up", "context full"], "range": ["triangle-down", "cross"]}
     return base(
         title, subtitle,
         facet={"row": {"field": "run", "type": "nominal", "title": None, "sort": order}},
@@ -889,11 +896,12 @@ def _anatomy(d: Data, picks: list[dict], title: str, subtitle: str) -> dict:
              "encoding": {"x": x,
                           "y": {"field": "context", "type": "quantitative", "title": "context tokens",
                                 "scale": {"domain": [0, window]},
-                                "axis": {"format": "~s", "values": [0, 16384, 32768, 49152]}},
+                                "axis": {"values": [0, 16384, 32768, 49152],
+                                         "labelExpr": "datum.value / 1024 + 'K'"}},
                           "color": {"field": "model", "type": "nominal", "scale": MODEL_SCALE, "legend": None},
                           "detail": {"field": "session"}}},
             {"mark": {"type": "rule", "strokeDash": [6, 4], "strokeWidth": 1.5},
-             "encoding": {"y": {"datum": 0.8 * window}}},
+             "encoding": {"y": {"datum": wrap_up}}},
             {"transform": [{"filter": "datum.kind == 'event'"}],
              "mark": {"type": "point", "size": 70, "filled": True, "color": TEXT, "stroke": BASE, "strokeWidth": 1},
              "encoding": {"x": x, "y": {"field": "context", "type": "quantitative"},
@@ -907,12 +915,14 @@ def _anatomy(d: Data, picks: list[dict], title: str, subtitle: str) -> dict:
         ]})
 
 
+ANATOMY_SUBTITLE = "Each drop to the bottom is a new session. T0 is the planning, the others are the tasks."
+
+
 def fig11_anatomy(d: Data) -> dict:
     picks = [r for r in d.final() if r["problem"] == "parson-json-pointer" and r["mode"] == "multi"
              and r["profile"] == "fast"]
-    return _anatomy(d, picks, "Anatomy of a task run",
-                    "The medium problem: each session's context as it grows, a fresh session per task. "
-                    "Dashed: 80% full")
+    return _anatomy(d, picks, "Context use during the JSON Pointer job",
+                    [ANATOMY_SUBTITLE, "At the dashed line, bonsai asks the model to wrap up."])
 
 
 def fig12_anatomy_hard(d: Data) -> dict:
@@ -922,8 +932,7 @@ def fig12_anatomy_hard(d: Data) -> dict:
                 and r["profile"] == "fast" and r["model"] == model and r["status"] == "complete"]
         if runs:
             picks.append(max(runs, key=lambda r: r["started"]))
-    return _anatomy(d, picks, "Anatomy of the hard problem",
-                    "json-patch, each model's latest run. A task that runs out of room carries on in a fresh session")
+    return _anatomy(d, picks, "Context use during the JSON Patch job", ANATOMY_SUBTITLE)
 
 
 def fig13_plans(d: Data) -> dict:
@@ -947,8 +956,8 @@ def fig13_plans(d: Data) -> dict:
     x = {"type": "quantitative", "title": "tasks planned", "scale": {"domain": [0, 18]},
          "axis": {"grid": True}}
     return base(
-        "Qwen4 plans more tasks for most problems",
-        "Tasks the planning session wrote for each problem. Each run a ring, each model's mean a dot",
+        "How many tasks each model planned",
+        "Rings are single runs, dots are averages.",
         width=420, height={"step": ROW_STEP},
         layer=row_bands(domain, 420, ROW_STEP) + _dumbbell(domain, samples, means, conns, x, "tasks", 420))
 
@@ -1007,9 +1016,8 @@ def fig14_tools(d: Data) -> dict:
     x = {"field": "from", "type": "quantitative", "title": None, "scale": {"domain": [0, 1]},
          "axis": {"format": "%"}}
     return base(
-        "What the agent does with its tools",
-        ["Tool calls in the final round. The bash block is split by the programs each call ran",
-         "(a call running several counts for each)"],
+        "Which tools the models used",
+        "All tool calls in the final round. Bash is split by the programs it ran.",
         width=width, height={"step": 40},
         layer=[
             {"data": {"values": rows}, "mark": {"type": "bar", "cornerRadius": 0},
@@ -1061,8 +1069,8 @@ def fig15_vague(d: Data) -> dict:
     final = [r for r in d.samples() if r["problem"] == "ledger-import-vague" and r["status"] == "complete"]
     runs = [r for m in MODEL_NAMES for r in _two_runs([r for r in final if r["model"] == m])]
     runs.sort(key=lambda r: (r["model"], r["started"]))
-    names = {r["run"]: f"{MODEL_NAMES.get(r['model'], r['model'])}|{datetime.fromisoformat(r['started']):%-d %b}"
-                       f" · {r['score_passed']}/{r['score_total']}|{'one session' if r['mode'] == 'single' else 'task loop'}"
+    names = {r["run"]: f"{MODEL_NAMES.get(r['model'], r['model'])}|{r['score_passed']}/{r['score_total']}|"
+                       f"{'one session' if r['mode'] == 'single' else 'task loop'}|{r['run']}"   # the axis shows three
              for r in runs}
     rows, order, groups = [], [], []
     for c in d.checks:
@@ -1078,16 +1086,16 @@ def fig15_vague(d: Data) -> dict:
                          "result": "passed" if c["result"] == "ok" else "failed"})
     test = f"indexof({json.dumps(groups)}, datum.value) >= 0"
     return base(
-        "What a vague request gets",
-        ["The prompt only asks to make two bank exports import. 4 checks test that,",
-         "16 what a careful developer would also do. Two runs per model, the weaker where there was a choice"],
+        "What each run did with the vague request",
+        ["The first four checks are what the prompt asks for. The rest is what a careful",
+         "developer would probably also do."],
         data={"values": rows}, width={"step": 96}, height={"step": 18},
         encoding={"y": {"field": "check", "type": "nominal", "title": None, "scale": {"domain": order},
                         "axis": {"labelLimit": 260,
                                  "labelFontWeight": {"condition": {"test": test, "value": 600}, "value": 400},
                                  "labelColor": {"condition": {"test": test, "value": TEXT}, "value": SUBTEXT0}}},
                   "x": {"field": "run", "type": "nominal", "title": None, "sort": list(names.values()),
-                        "axis": {"orient": "top", "labelAngle": 0, "labelExpr": "split(datum.value, '|')",
+                        "axis": {"orient": "top", "labelAngle": 0, "labelExpr": "slice(split(datum.value, '|'), 0, 3)",
                                  "labelLineHeight": 15, "labelPadding": 23}}},
         layer=[
             {"mark": {"type": "rect", "cornerRadius": 3, "stroke": BASE, "strokeWidth": 2},
@@ -1128,8 +1136,8 @@ def fig16_project_energy(d: Data) -> dict:
     total = sum(r["kwh"] for r in rows)
     w = ", ".join(f"{LOCAL_NAMES[m]} {v:.0f} W" for m, v in sorted(watts.items()))
     return base(
-        f"The whole project: about {total:.0f} kWh",
-        f"Every eval run and benchmark, per day. Before 17 Dec estimated from each model's measured draw ({w})",
+        "Energy use per day",
+        f"About {total:.0f} kWh in total. Before 17 Dec estimated from each model's average draw ({w}).",
         width=620, height=260,
         layer=[
             {"data": {"values": rows}, "mark": {"type": "bar", "cornerRadiusEnd": 3, "stroke": BASE, "strokeWidth": 1},
@@ -1190,9 +1198,9 @@ def fig17_compression(d: Data) -> dict:
     took = f"{min(cloud_min)} to {max(cloud_min)} minutes" if cloud_min else "minutes"
     width = 560
     return base(
-        "Bonsai next to its full-precision original",
-        ["Qwen3.8 27B is the full-precision model Bonsai is compressed from. In the cloud it solved",
-         f"each problem in one session, in {took}. Geometric mean of each model's runs"],
+        "Tokens used on the three C jobs",
+        ["Qwen3.8 27B is the uncompressed model behind Bonsai. It ran in the cloud,",
+         f"in one session per job, and took {took}."],
         width=width, height={"step": 24},
         layer=[
             *row_bands(domain, width, 24),
@@ -1210,7 +1218,7 @@ def fig17_compression(d: Data) -> dict:
 
 
 
-PASS_FILL = {"domain": ["all hidden tests passed", "90% or more passed", "fewer passed", "not run"],
+PASS_FILL = {"domain": ["all passed", "90% or more", "less than 90%", "not run"],
              "range": ["#4c6155", "#323c3f", MANTLE, SURFACE1]}   # green at 35% and 15% on the base, then darker than
                                                         # the base: steps of lightness, apart for any eye
 
@@ -1224,7 +1232,7 @@ def fig18_scoreboard(d: Data) -> dict:
     the cell's fill by how many passed (a range of scores and the geometric mean of the
     time when a cell has several runs); n/a in grey where a model didn't run the cell, and a
     red edge where a run stopped at a full context."""
-    cells = _cells(d)
+    cells = {k: v for k, v in _cells(d).items() if "less memory" not in k[1]}
     rows = []
     for (g, row), by_model in cells.items():
         for m, runs in by_model.items():
@@ -1240,7 +1248,7 @@ def fig18_scoreboard(d: Data) -> dict:
                          "scores": ", ".join(f"{x}/{total}" for x in scores),
                          "hours": ", ".join(f"{num(r['hours']):.2f}" for r in runs),
                          "stopped": ", ".join(r["stop_reason"] for r in full) or None,
-                         "edge": "context full" if full else None})
+                         "edge": "ran out of context" if full else None})
         for m in MODEL_NAMES:
             if m not in by_model:
                 rows.append({"row": rid((g, row)), "problem": row, "mode": g, "model": MODEL_NAMES[m], "text": "n/a",
@@ -1256,9 +1264,9 @@ def fig18_scoreboard(d: Data) -> dict:
          "axis": {"orient": "top", "labelAngle": 0, "labelColor": TEXT, "labelFontSize": 12, "labelFontWeight": 600,
                   "domain": False, "ticks": False}}
     return base(
-        "The scoreboard",
-        ["Hidden tests passed and time taken, for every problem of the final round.",
-         "Several runs: the range of scores and the geometric mean of the time"],
+        "Results for all nine jobs",
+        ["Hidden tests passed and time. With several runs: the range of scores and the average time.",
+         "The color shows the average score."],
         width=width, height={"step": 26},
         layer=[
             *header_rule(domain, width),
@@ -1273,7 +1281,7 @@ def fig18_scoreboard(d: Data) -> dict:
              "mark": {"type": "rect", "cornerRadius": 4, "fill": "transparent", "strokeWidth": 2},
              "encoding": {"y": y, "x": x,
                           "stroke": {"field": "edge", "type": "nominal", "title": None,
-                                     "scale": {"domain": ["context full"], "range": [RED]},
+                                     "scale": {"domain": ["ran out of context"], "range": [RED]},
                                      "legend": {"symbolType": "square", "symbolSize": 160,
                                                 "symbolStrokeWidth": 2, "orient": "top"}},
                           "tooltip": tips}},

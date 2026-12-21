@@ -39,6 +39,10 @@ the full-precision model Bonsai is compressed from, next to the Mac's models: it
 in the cloud (`cloud-qwen3.8-27b`), with the Kilo harness instead of Pi, in one session. Figure 18 is the
 scoreboard: hidden tests passed and time taken for every cell of the final round.
 
+Titles say what is plotted, not the conclusion. Subtitles say how to read the chart, in a
+sentence or two; how the data was picked or averaged belongs here or in the tooltips.
+"Average" in a subtitle means the geometric mean for times and tokens.
+
 Read results with the caveats in AGENTS.md: one run is one sample, and the dev runs span
 several bonsai versions, llama.cpp builds and weight files, so a change over time is
 seldom one cause. Each row names its bonsai version, `llama_server`, `quant` and `profile`.
@@ -52,25 +56,30 @@ and in the code, not by accident.
 - **The final round** is every run of a suite in `FINAL_SUITES` that isn't a dev run, on
   the new weights (`NEW_QUANTS`), by Bonsai or Qwen4. A new suite counts only once it is
   added there. A cell is a problem, mode, profile and model; a profile other than `fast`
-  gets its own row, named in brackets: "orderdesk (long)".
+  gets its own row, named in brackets: "orderdesk (more context)" for `long`, "array-find
+  (less memory)" for `lite`.
 - **1, from 14 hours to under one:** the reference job's runs before `REFERENCE_UNTIL`
   (17 Dec), on an axis that ends there. The second samples and anything later stay out:
-  the figure tells the story up to the final round.
+  the figure tells the story up to the final round. Runs that failed more than 5 hidden
+  tests, or whose tests crashed, are left out as broken.
 - **8, time and tokens:** only problems both models ran in that mode.
-- **10, one session or the task loop:** per model and problem the single session that
-  passed the most checks, at 48K (`fast`) or with more room (`long`: Qwen4 96K, Bonsai
-  128K), one symbol for both; the context is in the tooltip. Next to it the best task-loop
-  run, shown only where the model has a single session. Rows sort by the single sessions'
-  score, and problems only one model ran in one session go to the bottom, so the other
+- **10, one session and the task loop:** per model and problem the single session that
+  passed the most tests (the fastest of them if several did), at 48K (`fast`) or with more
+  room (`long`: Qwen4 96K, Bonsai 128K), one symbol for both; the context is in the
+  tooltip. Next to it the best task-loop run, picked the same way and shown only where the
+  model has a single session. Rows sort by the single sessions' score, and problems only one model ran in one session go to the bottom, so the other
   model's rows have no gaps.
+- **11 and 12, context use:** the dashed line and the markers sit where bonsai sends its
+  message, at 80% of a session's limit (43.0K, not the 48K window), so at 34.4K. T0 plans the
+  job and isn't one of its tasks.
 - **15, the vague request:** two runs of the final round per model, the weaker where there
   is a choice (`_two_runs`): the worst of each mode it ran, else its two worst. Each
   column says its mode.
 - **17, compression:** in one session, only the profile with the most context a model ran,
   as the cloud model had all it needed.
 - **18, the scoreboard:** every run of a cell: the range of scores and the geometric mean
-  of the time. A red edge marks a cell where a run stopped at a full context. No run
-  counts. A model that didn't run a cell gets a grey n/a.
+  of the time, the colour by the mean score, without `lite`. A red edge marks a cell where a
+  run stopped at a full context. No run counts. A model that didn't run a cell gets a grey n/a.
 
 ## The write-up
 
@@ -87,9 +96,15 @@ The post quotes numbers that come from the figures. After copying new figures, c
 these against them, and keep the post about as long as it is (it grows by replacing
 sentences, not by adding paragraphs):
 
-- 3: the machine-hours in its subtitle ("All of this took … machine-hours").
-- 9: Qwen4 "1.1 to 2.8 times faster", "roughly 17 against 13 tokens per second".
-- 10: "up to six times faster", the single sessions' scores and hours.
-- 15: the vague request's scores ("15 to 18 against Bonsai's 13 and 14").
-- 16: the total kWh, each model's watts and the JSON Patch Wh.
-- 17 and 18: which cells Bonsai or Qwen4 lost, and by how much.
+- 1: "almost 14 hours", "about an hour and a half", "a bit less than one", "a little over 4
+  hours", and the tokens of the first run and a recent one (184,000 and 45,000, `runs.csv`).
+- 2: tokens per second (5, about 8, 13) and "about 17 tokens per second to Bonsai's 13".
+- 3: the machine-hours in its subtitle ("286 hours of test runs").
+- 9: Qwen4 "1.1 to 2.8 times faster".
+- 10: "up to six times faster", the single sessions' scores.
+- 12: how many tasks each model planned and how often it filled its context.
+- 15: which checks no run passed, and which only Qwen4 did.
+- 16: the total kWh.
+- 18: the scores quoted for the refactoring and the SQL reports.
+- `sessions.csv`: the sessions Bonsai was asked to wrap up (46), those that finished their
+  task (28); the two that saved a checkpoint are counted from the logs.
