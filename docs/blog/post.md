@@ -1,5 +1,5 @@
 # From 14 Hours to Under an Hour: Running a Coding Agent on a 16 GB Mac
-<!-- published: 2026-12-20 -->
+<!-- published: 2026-12-20 | updated: 2026-12-21 -->
 
 It started with a model LM Studio wouldn't load. Ternary Bonsai 2.5 is a 27B model squeezed down to 1.58 bits per weight, small enough for my 16 GB M1 Pro, at least on paper. LM Studio disagreed, so I asked DeepSeek for help. I expected a quick configuration job. Three weeks and 235 commits later, I have a harness, an eval suite and a laptop that works night shifts.
 
@@ -39,17 +39,17 @@ The counterintuitive part: the full-size f16 cache is the fastest. The quantized
 
 [Figure 03: The Mac's night shift]
 
-All of this took 276 machine-hours of eval runs, mostly while I slept, and every morning brought a fresh batch of data.
+All of this took 286 machine-hours of eval runs, mostly while I slept, and every morning brought a fresh batch of data.
 
 The eval has nine jobs, each scored by hidden tests the agent never sees, and they cover different kinds of work: adding features to a C library; refactoring a Python module into a package; writing tests for an untested module; twelve SQL reports; making a web form accessible; analysing a messy sales export; and one deliberately vague request. The appendix has a short description of each.
 
-Both models got the same Mac, the same harness and 48K of context. Every problem ran in the task loop, and five of them also in a single session. Most problem/mode combinations have only one run, so treat these as examples rather than reliable averages. Qwen4's three runs on the same refactoring job scored 53, 71 and 71 out of 71.
+Both models got the same Mac, the same harness and 48K of context. Every problem ran in the task loop, and five of them also in a single session. Most problem/mode combinations have only one or two runs, so treat these as examples rather than reliable averages. Qwen4's three runs on the same refactoring job scored 53, 71 and 71 out of 71.
 
 ## Results
 
 [Figure 18: The scoreboard]
 
-Qwen4 matched or beat Bonsai on 12 of 14 problem/mode pairs, and was 1.1 to 2.8 times faster on every problem. In the task loop, both solve nearly everything; the difference is time. Bonsai's two wins are narrow: a single check on JSON Patch, and the sales report in one session, where Qwen4 stumbled.
+Qwen4 was 1.1 to 2.8 times faster on every problem. In the task loop, both solve nearly everything; the difference is time. Most score gaps are a check or two, and second runs flipped some: Qwen4's one-session stumble on the sales report didn't repeat, and Bonsai's second json-pointer run passed all 44.
 
 [Figure 09: Why Qwen4 finishes sooner]
 
@@ -57,7 +57,7 @@ Raw speed gives Qwen4 a lead of about a third on every problem, roughly 17 again
 
 [Figure 10: One session or the task loop]
 
-When a job fits, one session is three to six times faster than the loop. When it doesn't, it fails hard. On sqlite-reports, Bonsai's single session read the whole 51K-character seed file in its second step and ran out before writing a single report: 0 of 32. On semver-tests it filled up at 24 of 50. In the task loop, the same model scored 30 and 47, partly because task sessions are told to search first and read in small pieces.
+When a job fits, one session is three to six times faster than the loop. When it doesn't, it fails hard. On sqlite-reports, Bonsai's single session read the whole 51K-character seed file in its second step and ran out before writing a single report: 0 of 32. On semver-tests it filled up at 24 of 50. In the task loop, the same model scored 30 and 47, partly because task sessions are told to search first and read in small pieces. With more room, one session can work: at 96K, Qwen4 did the refactoring job in 43 minutes instead of about two hours, and at 128K, Bonsai passed all 32 checks on sqlite-reports (one run each).
 
 [Figure 12: Anatomy of the hard problem]
 
@@ -67,19 +67,19 @@ On the hard problem, Bonsai planned seven big tasks that kept hitting the wrap-u
 
 [Figure 15: What a vague request gets]
 
-The prompt simply asks to "sort out the import so people can use it with their real exports", and provides two sample bank files. Four checks test exactly that, and sixteen test what a careful developer would do too, so the bare minimum scores 11 of 20. Both models made the files import. Only Qwen4 also handled bad rows and updated the README, for 17 against Bonsai's 13. Neither handled a missing file, a duplicate import or a euro sign in the amounts—the sort of edge cases a human developer would think about before writing code.
+The prompt simply asks to "sort out the import so people can use it with their real exports", and provides two sample bank files. Four checks test exactly that, and sixteen test what a careful developer would do too, so the bare minimum scores 11 of 20. Both models made the files import. Only Qwen4 also handled bad rows, for 15 to 17 against Bonsai's 13 to 14 in the task loop. No run handled a missing file or a duplicate import—the sort of edge cases a human developer would think about before writing code.
 
 ## What compression costs
 
 [Figure 17: Bonsai next to its full-precision original]
 
-Bonsai is compressed from Qwen3.8 27B, so I ran the original in the cloud on the three C problems, and it got full marks on each in 3 to 21 minutes. On the problems all three models ran in one session, Bonsai used no more tokens than the full-precision original and matched its scores apart from one check on json-pointer. So the ternary weights seem to cost little in capability. Running them on my Mac only cost time: JSON Patch took 20 minutes in the cloud and 6.5 hours locally.
+Bonsai is compressed from Qwen3.8 27B, so I ran the original in the cloud on the three C problems, and it got full marks on each in 3 to 21 minutes. On the problems all three models ran in one session, Bonsai used no more tokens than the full-precision original and matched its scores; only its first json-pointer run missed one check. So the ternary weights seem to cost little in capability. Running them on my Mac only cost time: JSON Patch took 20 minutes in the cloud and 6.5 hours locally.
 
 ## The electricity bill
 
 [Figure 16: The whole project, about 12 kWh]
 
-The whole project used about 12 kWh. An old 80 W light bulb burns through that in about six days, so three weeks of coding around the clock cost less than a week of leaving the hallway light on. Qwen4 draws 26 W for the whole Mac, compared with Bonsai's 41 W. With its lower power draw and higher speed, JSON Patch took about 100 Wh instead of 270.
+The whole project used about 12 kWh. An old 80 W light bulb burns through that in about six days, so three weeks of coding around the clock cost less than a week of leaving the hallway light on. Qwen4 draws 27 W for the whole Mac, compared with Bonsai's 40 W. With its lower power draw and higher speed, JSON Patch took about 100 Wh instead of 270.
 
 ## Next up
 

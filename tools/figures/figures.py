@@ -1033,7 +1033,8 @@ def fig15_vague(d: Data) -> dict:
     runs = [r for r in d.runs if r["problem"] == "ledger-import-vague" and r["status"] == "complete"]
     runs.sort(key=lambda r: (r["model"], r["started"]))
     names = {r["run"]: f"{MODEL_NAMES.get(r['model'], r['model'])}|{datetime.fromisoformat(r['started']):%-d %b}"
-                       f" · {r['score_passed']}/{r['score_total']}" for r in runs}
+                       f" · {r['score_passed']}/{r['score_total']}|{'one session' if r['mode'] == 'single' else 'task loop'}"
+             for r in runs}
     rows, order, groups = [], [], []
     for c in d.checks:
         if c["run"] in names and c["group"]:
@@ -1058,7 +1059,7 @@ def fig15_vague(d: Data) -> dict:
                                  "labelColor": {"condition": {"test": test, "value": TEXT}, "value": SUBTEXT0}}},
                   "x": {"field": "run", "type": "nominal", "title": None, "sort": list(names.values()),
                         "axis": {"orient": "top", "labelAngle": 0, "labelExpr": "split(datum.value, '|')",
-                                 "labelLineHeight": 15, "labelPadding": 8}}},
+                                 "labelLineHeight": 15, "labelPadding": 23}}},
         layer=[
             {"mark": {"type": "rect", "cornerRadius": 3, "stroke": BASE, "strokeWidth": 2},
              "encoding": {"color": {"field": "result", "type": "nominal", "title": None,

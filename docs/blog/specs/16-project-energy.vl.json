@@ -2,7 +2,7 @@
  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
  "title": {
   "text": "The whole project: about 12 kWh",
-  "subtitle": "Every eval run and benchmark, per day. Before 17 Dec estimated from each model's measured draw (Bonsai 41 W, Qwen4 26 W)"
+  "subtitle": "Every eval run and benchmark, per day. Before 17 Dec estimated from each model's measured draw (Bonsai 40 W, Qwen4 27 W)"
  },
  "config": {
   "font": "Inter, system-ui, -apple-system, \"Segoe UI\", sans-serif",
@@ -138,51 +138,51 @@
      {
       "day": "2026-12-14",
       "engine": "Qwen4",
-      "kwh": 0.03,
+      "kwh": 0.031,
       "measured kWh": 0.0,
-      "estimated kWh": 0.03
+      "estimated kWh": 0.031
      },
      {
       "day": "2026-12-15",
       "engine": "Qwen4",
-      "kwh": 0.073,
+      "kwh": 0.075,
       "measured kWh": 0.0,
-      "estimated kWh": 0.073
+      "estimated kWh": 0.075
      },
      {
       "day": "2026-12-15",
       "engine": "Bonsai, PrismML build",
-      "kwh": 0.244,
+      "kwh": 0.238,
       "measured kWh": 0.0,
-      "estimated kWh": 0.244
+      "estimated kWh": 0.238
      },
      {
       "day": "2026-12-16",
       "engine": "Bonsai, PrismML build",
-      "kwh": 0.647,
+      "kwh": 0.63,
       "measured kWh": 0.0,
-      "estimated kWh": 0.647
+      "estimated kWh": 0.63
      },
      {
       "day": "2026-12-16",
       "engine": "Qwen4",
-      "kwh": 0.145,
+      "kwh": 0.149,
       "measured kWh": 0.0,
-      "estimated kWh": 0.145
+      "estimated kWh": 0.149
      },
      {
       "day": "2026-12-17",
       "engine": "Bonsai, PrismML build",
-      "kwh": 0.551,
+      "kwh": 0.536,
       "measured kWh": 0.0,
-      "estimated kWh": 0.551
+      "estimated kWh": 0.536
      },
      {
       "day": "2026-12-17",
       "engine": "Qwen4",
-      "kwh": 0.213,
+      "kwh": 0.215,
       "measured kWh": 0.133,
-      "estimated kWh": 0.08
+      "estimated kWh": 0.081
      },
      {
       "day": "2026-12-18",
@@ -227,95 +227,109 @@
       "estimated kWh": 0.0
      },
      {
+      "day": "2026-12-21",
+      "engine": "Qwen4",
+      "kwh": 0.144,
+      "measured kWh": 0.144,
+      "estimated kWh": 0.0
+     },
+     {
+      "day": "2026-12-21",
+      "engine": "Bonsai, PrismML build",
+      "kwh": 0.166,
+      "measured kWh": 0.166,
+      "estimated kWh": 0.0
+     },
+     {
       "day": "2026-12-02",
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
-      "kwh": 0.689,
+      "kwh": 0.67,
       "measured kWh": 0.0,
-      "estimated kWh": 0.689
+      "estimated kWh": 0.67
      },
      {
       "day": "2026-12-03",
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
-      "kwh": 0.506,
+      "kwh": 0.492,
       "measured kWh": 0.0,
-      "estimated kWh": 0.506
+      "estimated kWh": 0.492
      },
      {
       "day": "2026-12-04",
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
-      "kwh": 0.843,
+      "kwh": 0.82,
       "measured kWh": 0.0,
-      "estimated kWh": 0.843
+      "estimated kWh": 0.82
      },
      {
       "day": "2026-12-05",
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
-      "kwh": 0.992,
+      "kwh": 0.964,
       "measured kWh": 0.0,
-      "estimated kWh": 0.992
+      "estimated kWh": 0.964
      },
      {
       "day": "2026-12-06",
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
-      "kwh": 0.776,
+      "kwh": 0.755,
       "measured kWh": 0.0,
-      "estimated kWh": 0.776
+      "estimated kWh": 0.755
      },
      {
       "day": "2026-12-07",
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
-      "kwh": 0.662,
+      "kwh": 0.644,
       "measured kWh": 0.0,
-      "estimated kWh": 0.662
+      "estimated kWh": 0.644
      },
      {
       "day": "2026-12-08",
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
-      "kwh": 0.909,
+      "kwh": 0.884,
       "measured kWh": 0.0,
-      "estimated kWh": 0.909
+      "estimated kWh": 0.884
      },
      {
       "day": "2026-12-09",
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
-      "kwh": 0.591,
+      "kwh": 0.575,
       "measured kWh": 0.0,
-      "estimated kWh": 0.591
+      "estimated kWh": 0.575
      },
      {
       "day": "2026-12-10",
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
-      "kwh": 0.604,
+      "kwh": 0.587,
       "measured kWh": 0.0,
-      "estimated kWh": 0.604
+      "estimated kWh": 0.587
      },
      {
       "day": "2026-12-11",
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
-      "kwh": 0.685,
+      "kwh": 0.666,
       "measured kWh": 0.0,
-      "estimated kWh": 0.685
+      "estimated kWh": 0.666
      },
      {
       "day": "2026-12-12",
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
-      "kwh": 0.387,
+      "kwh": 0.377,
       "measured kWh": 0.0,
-      "estimated kWh": 0.387
+      "estimated kWh": 0.377
      },
      {
       "day": "2026-12-13",
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
-      "kwh": 0.465,
+      "kwh": 0.452,
       "measured kWh": 0.0,
-      "estimated kWh": 0.465
+      "estimated kWh": 0.452
      },
      {
       "day": "2026-12-14",
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
-      "kwh": 0.135,
+      "kwh": 0.131,
       "measured kWh": 0.0,
-      "estimated kWh": 0.135
+      "estimated kWh": 0.131
      },
      {
       "day": "2026-12-14",

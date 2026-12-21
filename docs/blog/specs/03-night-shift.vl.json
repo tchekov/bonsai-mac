@@ -2,7 +2,7 @@
  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
  "title": {
   "text": "The Mac's night shift",
-  "subtitle": "Every eval run (276 machine-hours), by day and hour"
+  "subtitle": "Every eval run (286 machine-hours), by day and hour"
  },
  "config": {
   "font": "Inter, system-ui, -apple-system, \"Segoe UI\", sans-serif",
@@ -658,6 +658,86 @@
       "status": "interrupted"
      },
      {
+      "day": "2026-12-21",
+      "from": 0.0,
+      "to": 0.5705555555555556,
+      "engine": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "status": "complete"
+     },
+     {
+      "day": "2026-12-21",
+      "from": 0.5666666666666667,
+      "to": 1.5456666666666665,
+      "engine": "Bonsai, PrismML build",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "status": "complete"
+     },
+     {
+      "day": "2026-12-21",
+      "from": 1.5333333333333332,
+      "to": 1.886111111111111,
+      "engine": "Qwen4",
+      "run": "2026-12-21-0132-m1pro-16g-sales-report-single-pi-qwen4-fast",
+      "status": "stopped"
+     },
+     {
+      "day": "2026-12-21",
+      "from": 1.8833333333333333,
+      "to": 3.4519444444444445,
+      "engine": "Bonsai, PrismML build",
+      "run": "2026-12-21-0153-m1pro-16g-parson-json-pointer-multi-pi-bonsai-fast",
+      "status": "complete"
+     },
+     {
+      "day": "2026-12-21",
+      "from": 3.45,
+      "to": 4.182055555555555,
+      "engine": "Qwen4",
+      "run": "2026-12-21-0327-m1pro-16g-parson-json-pointer-multi-pi-qwen4-fast",
+      "status": "complete"
+     },
+     {
+      "day": "2026-12-21",
+      "from": 4.183333333333334,
+      "to": 5.089333333333333,
+      "engine": "Qwen4",
+      "run": "2026-12-21-0410-m1pro-16g-parson-json-pointer-single-pi-qwen4-long",
+      "status": "complete"
+     },
+     {
+      "day": "2026-12-21",
+      "from": 5.083333333333333,
+      "to": 5.804444444444444,
+      "engine": "Qwen4",
+      "run": "2026-12-21-0505-m1pro-16g-orderdesk-refactor-single-pi-qwen4-long",
+      "status": "complete"
+     },
+     {
+      "day": "2026-12-21",
+      "from": 5.8,
+      "to": 6.907,
+      "engine": "Qwen4",
+      "run": "2026-12-21-0548-m1pro-16g-parson-json-patch-single-pi-qwen4-long",
+      "status": "stopped"
+     },
+     {
+      "day": "2026-12-21",
+      "from": 6.9,
+      "to": 9.053055555555556,
+      "engine": "Bonsai, PrismML build",
+      "run": "2026-12-21-0654-m1pro-16g-sqlite-reports-single-pi-bonsai-long",
+      "status": "complete"
+     },
+     {
+      "day": "2026-12-21",
+      "from": 9.05,
+      "to": 9.449333333333334,
+      "engine": "Qwen4",
+      "run": "2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
+      "status": "complete"
+     },
+     {
       "day": "2026-12-02",
       "from": 13.4,
       "to": 13.898666666666665,
@@ -1248,7 +1328,8 @@
       "2026-12-17",
       "2026-12-18",
       "2026-12-19",
-      "2026-12-20"
+      "2026-12-20",
+      "2026-12-21"
      ],
      "axis": {
       "labelExpr": "timeFormat(toDate(datum.value + 'T12:00'), '%a %-d %b')"

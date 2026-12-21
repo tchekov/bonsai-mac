@@ -776,6 +776,96 @@
       "problem": "ledger-import-vague"
      },
      {
+      "started": "2026-12-21T00:00:02",
+      "tok_s": 19.56,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "problem": "ledger-import-vague"
+     },
+     {
+      "started": "2026-12-21T00:34:18",
+      "tok_s": 13.36,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "problem": "ledger-import-vague"
+     },
+     {
+      "started": "2026-12-21T01:32:46",
+      "tok_s": 19.05,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-21-0132-m1pro-16g-sales-report-single-pi-qwen4-fast",
+      "problem": "sales-report"
+     },
+     {
+      "started": "2026-12-21T01:53:13",
+      "tok_s": 13.03,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-21-0153-m1pro-16g-parson-json-pointer-multi-pi-bonsai-fast",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-21T03:27:11",
+      "tok_s": 19.18,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-21-0327-m1pro-16g-parson-json-pointer-multi-pi-qwen4-fast",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-21T04:11:00",
+      "tok_s": 18.06,
+      "engine": "Qwen4",
+      "kv": "q4_0 cache",
+      "setup": "qwen4 UD-IQ2_XXS · long",
+      "run": "2026-12-21-0410-m1pro-16g-parson-json-pointer-single-pi-qwen4-long",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-21T05:05:22",
+      "tok_s": 19.16,
+      "engine": "Qwen4",
+      "kv": "q4_0 cache",
+      "setup": "qwen4 UD-IQ2_XXS · long",
+      "run": "2026-12-21-0505-m1pro-16g-orderdesk-refactor-single-pi-qwen4-long",
+      "problem": "orderdesk-refactor"
+     },
+     {
+      "started": "2026-12-21T05:48:18",
+      "tok_s": 18.03,
+      "engine": "Qwen4",
+      "kv": "q4_0 cache",
+      "setup": "qwen4 UD-IQ2_XXS · long",
+      "run": "2026-12-21-0548-m1pro-16g-parson-json-patch-single-pi-qwen4-long",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-21T06:54:29",
+      "tok_s": 4.9,
+      "engine": "Bonsai, PrismML build",
+      "kv": "q4_0 cache",
+      "setup": "bonsai PTQ1_0 · long",
+      "run": "2026-12-21-0654-m1pro-16g-sqlite-reports-single-pi-bonsai-long",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-21T09:03:12",
+      "tok_s": 18.41,
+      "engine": "Qwen4",
+      "kv": "q4_0 cache",
+      "setup": "qwen4 UD-IQ2_XXS · long",
+      "run": "2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
+      "problem": "ledger-import-vague"
+     },
+     {
       "started": "2026-12-02T14:11:53",
       "tok_s": 5.83,
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",

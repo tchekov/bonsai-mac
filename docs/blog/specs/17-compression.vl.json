@@ -354,12 +354,12 @@
       "problem": "json-pointer",
       "model": "Bonsai",
       "mode": "Task loop",
-      "runs": 1,
-      "tokens": 45049,
+      "runs": 2,
+      "tokens": 48352,
       "profile": "fast",
-      "hours": 1.39,
-      "hidden tests": "43/44",
-      "× the cloud model": 1.9
+      "hours": 1.47,
+      "hidden tests": "43/44, 44/44",
+      "× the cloud model": 2.1
      },
      {
       "row": "One session|array-find",
@@ -390,11 +390,11 @@
       "problem": "json-pointer",
       "model": "Qwen4",
       "mode": "Task loop",
-      "runs": 1,
-      "tokens": 35363,
+      "runs": 2,
+      "tokens": 35176,
       "profile": "fast",
-      "hours": 0.88,
-      "hidden tests": "43/44",
+      "hours": 0.8,
+      "hidden tests": "43/44, 43/44",
       "× the cloud model": 1.5
      },
      {
@@ -420,6 +420,18 @@
       "hours": 3.9,
       "hidden tests": "124/124, 123/124, 123/124",
       "× the cloud model": 1.7
+     },
+     {
+      "row": "One session|json-pointer",
+      "problem": "json-pointer",
+      "model": "Qwen4",
+      "mode": "One session",
+      "runs": 1,
+      "tokens": 53345,
+      "profile": "long",
+      "hours": 0.91,
+      "hidden tests": "44/44",
+      "× the cloud model": 2.3
      },
      {
       "row": "One session|array-find",

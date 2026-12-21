@@ -248,11 +248,11 @@
     "problem": "sales-report",
     "model": "Qwen4",
     "mode": "one session",
-    "hours": 0.347,
-    "score": 0.56,
-    "text": "14/25",
-    "status": "complete",
-    "run": "2026-12-17-0642-m1pro-16g-sales-report-single-pi-qwen4-fast"
+    "hours": 0.34,
+    "score": 1,
+    "text": "25/25",
+    "status": "stopped",
+    "run": "2026-12-21-0132-m1pro-16g-sales-report-single-pi-qwen4-fast"
    },
    {
     "problem": "sqlite-reports",
@@ -362,8 +362,8 @@
       "title": null,
       "sort": [
        "array-find",
-       "signup-a11y",
        "sales-report",
+       "signup-a11y",
        "semver-tests",
        "sqlite-reports"
       ]
@@ -410,8 +410,8 @@
       "title": null,
       "sort": [
        "array-find",
-       "signup-a11y",
        "sales-report",
+       "signup-a11y",
        "semver-tests",
        "sqlite-reports"
       ]
@@ -545,8 +545,8 @@
       "title": null,
       "sort": [
        "array-find",
-       "signup-a11y",
        "sales-report",
+       "signup-a11y",
        "semver-tests",
        "sqlite-reports"
       ]
@@ -601,8 +601,8 @@
       "title": null,
       "sort": [
        "array-find",
-       "signup-a11y",
        "sales-report",
+       "signup-a11y",
        "semver-tests",
        "sqlite-reports"
       ]

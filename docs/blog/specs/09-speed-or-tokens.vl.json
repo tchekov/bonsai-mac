@@ -163,10 +163,10 @@
        "One session|sales-report",
        "Task loop|sqlite-reports",
        "Task loop|sales-report",
+       "Task loop|json-pointer",
        "Task loop|array-find",
        "Task loop|signup-a11y",
        "Task loop|json-patch",
-       "Task loop|json-pointer",
        "Task loop|ledger (vague)",
        "Task loop|orderdesk",
        "Task loop|semver-tests"
@@ -217,10 +217,10 @@
        "One session|sales-report",
        "Task loop|sqlite-reports",
        "Task loop|sales-report",
+       "Task loop|json-pointer",
        "Task loop|array-find",
        "Task loop|signup-a11y",
        "Task loop|json-patch",
-       "Task loop|json-pointer",
        "Task loop|ledger (vague)",
        "Task loop|orderdesk",
        "Task loop|semver-tests"
@@ -244,7 +244,7 @@
    "data": {
     "values": [
      {
-      "row": "Task loop|json-patch",
+      "row": "Task loop|signup-a11y",
       "label": "Task loop",
       "at": 0.5
      }
@@ -271,10 +271,10 @@
        "One session|sales-report",
        "Task loop|sqlite-reports",
        "Task loop|sales-report",
+       "Task loop|json-pointer",
        "Task loop|array-find",
        "Task loop|signup-a11y",
        "Task loop|json-patch",
-       "Task loop|json-pointer",
        "Task loop|ledger (vague)",
        "Task loop|orderdesk",
        "Task loop|semver-tests"
@@ -382,29 +382,29 @@
       "part": "generates faster",
       "order": 0,
       "from": 0.0,
-      "to": 0.34237660285131105,
-      "times": 1.27,
-      "runs": "Bonsai 1, Qwen4 1"
+      "to": 0.4500711196506536,
+      "times": 1.37,
+      "runs": "Bonsai 2, Qwen4 2"
      },
      {
       "row": "Task loop|json-pointer",
       "problem": "json-pointer",
       "part": "needs fewer tokens",
       "order": 1,
-      "from": 0.34237660285131105,
-      "to": 0.6916310140927886,
-      "times": 1.27,
-      "runs": "Bonsai 1, Qwen4 1"
+      "from": 0.4500711196506536,
+      "to": 0.9090731807944714,
+      "times": 1.37,
+      "runs": "Bonsai 2, Qwen4 2"
      },
      {
       "row": "Task loop|json-pointer",
       "problem": "json-pointer",
       "part": "the rest: reading prompts, tools",
       "order": 2,
-      "from": 0.6916310140927886,
-      "to": 0.6529666082194383,
-      "times": 0.97,
-      "runs": "Bonsai 1, Qwen4 1"
+      "from": 0.9090731807944714,
+      "to": 0.8775692728562408,
+      "times": 0.98,
+      "runs": "Bonsai 2, Qwen4 2"
      },
      {
       "row": "Task loop|ledger (vague)",
@@ -412,29 +412,29 @@
       "part": "generates faster",
       "order": 0,
       "from": 0.0,
-      "to": 0.3826346937456196,
-      "times": 1.3,
-      "runs": "Bonsai 1, Qwen4 1"
+      "to": 0.4663105281119004,
+      "times": 1.38,
+      "runs": "Bonsai 2, Qwen4 2"
      },
      {
       "row": "Task loop|ledger (vague)",
       "problem": "ledger (vague)",
       "part": "needs fewer tokens",
       "order": 1,
-      "from": 0.3826346937456196,
-      "to": 0.7138714329907712,
-      "times": 1.26,
-      "runs": "Bonsai 1, Qwen4 1"
+      "from": 0.4663105281119004,
+      "to": 0.8317597240772678,
+      "times": 1.29,
+      "runs": "Bonsai 2, Qwen4 2"
      },
      {
       "row": "Task loop|ledger (vague)",
       "problem": "ledger (vague)",
       "part": "the rest: reading prompts, tools",
       "order": 2,
-      "from": 0.7138714329907712,
-      "to": 0.4197291946035658,
-      "times": 0.82,
-      "runs": "Bonsai 1, Qwen4 1"
+      "from": 0.8317597240772678,
+      "to": 0.5963445238169018,
+      "times": 0.85,
+      "runs": "Bonsai 2, Qwen4 2"
      },
      {
       "row": "One session|array-find",
@@ -725,10 +725,10 @@
        "One session|sales-report",
        "Task loop|sqlite-reports",
        "Task loop|sales-report",
+       "Task loop|json-pointer",
        "Task loop|array-find",
        "Task loop|signup-a11y",
        "Task loop|json-patch",
-       "Task loop|json-pointer",
        "Task loop|ledger (vague)",
        "Task loop|orderdesk",
        "Task loop|semver-tests"
@@ -838,19 +838,19 @@
      {
       "row": "Task loop|json-pointer",
       "problem": "json-pointer",
-      "log2": 0.6529666082194382,
-      "times": 1.57,
-      "runs": "Bonsai 1, Qwen4 1",
-      "label": "1.6×",
+      "log2": 0.8775692728562409,
+      "times": 1.84,
+      "runs": "Bonsai 2, Qwen4 2",
+      "label": "1.8×",
       "what": "overall: how much sooner"
      },
      {
       "row": "Task loop|ledger (vague)",
       "problem": "ledger (vague)",
-      "log2": 0.4197291946035657,
-      "times": 1.34,
-      "runs": "Bonsai 1, Qwen4 1",
-      "label": "1.3×",
+      "log2": 0.5963445238169018,
+      "times": 1.51,
+      "runs": "Bonsai 2, Qwen4 2",
+      "label": "1.5×",
       "what": "overall: how much sooner"
      },
      {
@@ -955,10 +955,10 @@
        "One session|sales-report",
        "Task loop|sqlite-reports",
        "Task loop|sales-report",
+       "Task loop|json-pointer",
        "Task loop|array-find",
        "Task loop|signup-a11y",
        "Task loop|json-patch",
-       "Task loop|json-pointer",
        "Task loop|ledger (vague)",
        "Task loop|orderdesk",
        "Task loop|semver-tests"
@@ -1034,19 +1034,19 @@
      {
       "row": "Task loop|json-pointer",
       "problem": "json-pointer",
-      "log2": 0.6529666082194382,
-      "times": 1.57,
-      "runs": "Bonsai 1, Qwen4 1",
-      "label": "1.6×",
+      "log2": 0.8775692728562409,
+      "times": 1.84,
+      "runs": "Bonsai 2, Qwen4 2",
+      "label": "1.8×",
       "what": "overall: how much sooner"
      },
      {
       "row": "Task loop|ledger (vague)",
       "problem": "ledger (vague)",
-      "log2": 0.4197291946035657,
-      "times": 1.34,
-      "runs": "Bonsai 1, Qwen4 1",
-      "label": "1.3×",
+      "log2": 0.5963445238169018,
+      "times": 1.51,
+      "runs": "Bonsai 2, Qwen4 2",
+      "label": "1.5×",
       "what": "overall: how much sooner"
      },
      {
@@ -1151,10 +1151,10 @@
        "One session|sales-report",
        "Task loop|sqlite-reports",
        "Task loop|sales-report",
+       "Task loop|json-pointer",
        "Task loop|array-find",
        "Task loop|signup-a11y",
        "Task loop|json-patch",
-       "Task loop|json-pointer",
        "Task loop|ledger (vague)",
        "Task loop|orderdesk",
        "Task loop|semver-tests"

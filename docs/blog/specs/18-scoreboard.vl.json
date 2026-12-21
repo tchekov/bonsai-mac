@@ -159,10 +159,15 @@
       "domain": [
        "One session|array-find",
        "One session|array-find (lite)",
+       "One session|json-patch (long)",
+       "One session|json-pointer (long)",
+       "One session|ledger (vague) (long)",
+       "One session|orderdesk (long)",
        "One session|sales-report",
        "One session|semver-tests",
        "One session|signup-a11y",
        "One session|sqlite-reports",
+       "One session|sqlite-reports (long)",
        "Task loop|array-find",
        "Task loop|json-patch",
        "Task loop|json-pointer",
@@ -192,9 +197,9 @@
    "data": {
     "values": [
      {
-      "row": "One session|semver-tests",
+      "row": "One session|orderdesk (long)",
       "label": "One session",
-      "at": 0.0
+      "at": 0.5
      }
     ]
    },
@@ -215,10 +220,15 @@
       "domain": [
        "One session|array-find",
        "One session|array-find (lite)",
+       "One session|json-patch (long)",
+       "One session|json-pointer (long)",
+       "One session|ledger (vague) (long)",
+       "One session|orderdesk (long)",
        "One session|sales-report",
        "One session|semver-tests",
        "One session|signup-a11y",
        "One session|sqlite-reports",
+       "One session|sqlite-reports (long)",
        "Task loop|array-find",
        "Task loop|json-patch",
        "Task loop|json-pointer",
@@ -234,7 +244,7 @@
       "labelLimit": 200,
       "labelExpr": "split(datum.value, '|')[1]"
      },
-     "bandPosition": 0.0
+     "bandPosition": 0.5
     },
     "x": {
      "value": 314
@@ -271,10 +281,15 @@
       "domain": [
        "One session|array-find",
        "One session|array-find (lite)",
+       "One session|json-patch (long)",
+       "One session|json-pointer (long)",
+       "One session|ledger (vague) (long)",
+       "One session|orderdesk (long)",
        "One session|sales-report",
        "One session|semver-tests",
        "One session|signup-a11y",
        "One session|sqlite-reports",
+       "One session|sqlite-reports (long)",
        "Task loop|array-find",
        "Task loop|json-patch",
        "Task loop|json-pointer",
@@ -352,10 +367,10 @@
       "problem": "json-pointer",
       "mode": "Task loop",
       "model": "Bonsai",
-      "text": "43/44 · 1.4 h",
+      "text": "43–44/44 · 1.5 h · 2 runs",
       "result": "90% or more passed",
-      "scores": "43/44",
-      "hours": "1.39",
+      "scores": "43/44, 44/44",
+      "hours": "1.39, 1.56",
       "stopped": null
      },
      {
@@ -363,10 +378,10 @@
       "problem": "json-pointer",
       "mode": "Task loop",
       "model": "Qwen4",
-      "text": "43/44 · 53 min",
+      "text": "43/44 · 48 min · 2 runs",
       "result": "90% or more passed",
-      "scores": "43/44",
-      "hours": "0.88",
+      "scores": "43/44, 43/44",
+      "hours": "0.88, 0.73",
       "stopped": null
      },
      {
@@ -374,10 +389,10 @@
       "problem": "ledger (vague)",
       "mode": "Task loop",
       "model": "Bonsai",
-      "text": "13/20 · 1.2 h",
+      "text": "13–14/20 · 1.1 h · 2 runs",
       "result": "fewer passed",
-      "scores": "13/20",
-      "hours": "1.23",
+      "scores": "13/20, 14/20",
+      "hours": "1.23, 0.97",
       "stopped": null
      },
      {
@@ -385,10 +400,10 @@
       "problem": "ledger (vague)",
       "mode": "Task loop",
       "model": "Qwen4",
-      "text": "17/20 · 55 min",
+      "text": "15–17/20 · 43 min · 2 runs",
       "result": "fewer passed",
-      "scores": "17/20",
-      "hours": "0.92",
+      "scores": "17/20, 15/20",
+      "hours": "0.92, 0.57",
       "stopped": null
      },
      {
@@ -495,11 +510,11 @@
       "problem": "sales-report",
       "mode": "One session",
       "model": "Qwen4",
-      "text": "14/25 · 21 min",
+      "text": "14–25/25 · context full · 2 runs",
       "result": "fewer passed",
-      "scores": "14/25",
-      "hours": "0.35",
-      "stopped": null
+      "scores": "14/25, 25/25",
+      "hours": "0.35, 0.34",
+      "stopped": "the context is nearly full (43.5K)"
      },
      {
       "row": "Task loop|sqlite-reports",
@@ -632,6 +647,61 @@
       "scores": "53/71, 71/71, 71/71",
       "hours": "2.74, 1.74, 2.44",
       "stopped": null
+     },
+     {
+      "row": "One session|json-pointer (long)",
+      "problem": "json-pointer (long)",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "44/44 · 54 min",
+      "result": "all hidden tests passed",
+      "scores": "44/44",
+      "hours": "0.91",
+      "stopped": null
+     },
+     {
+      "row": "One session|orderdesk (long)",
+      "problem": "orderdesk (long)",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "71/71 · 43 min",
+      "result": "all hidden tests passed",
+      "scores": "71/71",
+      "hours": "0.71",
+      "stopped": null
+     },
+     {
+      "row": "One session|json-patch (long)",
+      "problem": "json-patch (long)",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "123/124 · context full",
+      "result": "90% or more passed",
+      "scores": "123/124",
+      "hours": "1.10",
+      "stopped": "the context is nearly full (93.3K)"
+     },
+     {
+      "row": "One session|sqlite-reports (long)",
+      "problem": "sqlite-reports (long)",
+      "mode": "One session",
+      "model": "Bonsai",
+      "text": "32/32 · 2.1 h",
+      "result": "all hidden tests passed",
+      "scores": "32/32",
+      "hours": "2.15",
+      "stopped": null
+     },
+     {
+      "row": "One session|ledger (vague) (long)",
+      "problem": "ledger (vague) (long)",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "18/20 · 24 min",
+      "result": "90% or more passed",
+      "scores": "18/20",
+      "hours": "0.40",
+      "stopped": null
      }
     ]
    },
@@ -650,10 +720,15 @@
       "domain": [
        "One session|array-find",
        "One session|array-find (lite)",
+       "One session|json-patch (long)",
+       "One session|json-pointer (long)",
+       "One session|ledger (vague) (long)",
+       "One session|orderdesk (long)",
        "One session|sales-report",
        "One session|semver-tests",
        "One session|signup-a11y",
        "One session|sqlite-reports",
+       "One session|sqlite-reports (long)",
        "Task loop|array-find",
        "Task loop|json-patch",
        "Task loop|json-pointer",
@@ -793,10 +868,10 @@
       "problem": "json-pointer",
       "mode": "Task loop",
       "model": "Bonsai",
-      "text": "43/44 · 1.4 h",
+      "text": "43–44/44 · 1.5 h · 2 runs",
       "result": "90% or more passed",
-      "scores": "43/44",
-      "hours": "1.39",
+      "scores": "43/44, 44/44",
+      "hours": "1.39, 1.56",
       "stopped": null
      },
      {
@@ -804,10 +879,10 @@
       "problem": "json-pointer",
       "mode": "Task loop",
       "model": "Qwen4",
-      "text": "43/44 · 53 min",
+      "text": "43/44 · 48 min · 2 runs",
       "result": "90% or more passed",
-      "scores": "43/44",
-      "hours": "0.88",
+      "scores": "43/44, 43/44",
+      "hours": "0.88, 0.73",
       "stopped": null
      },
      {
@@ -815,10 +890,10 @@
       "problem": "ledger (vague)",
       "mode": "Task loop",
       "model": "Bonsai",
-      "text": "13/20 · 1.2 h",
+      "text": "13–14/20 · 1.1 h · 2 runs",
       "result": "fewer passed",
-      "scores": "13/20",
-      "hours": "1.23",
+      "scores": "13/20, 14/20",
+      "hours": "1.23, 0.97",
       "stopped": null
      },
      {
@@ -826,10 +901,10 @@
       "problem": "ledger (vague)",
       "mode": "Task loop",
       "model": "Qwen4",
-      "text": "17/20 · 55 min",
+      "text": "15–17/20 · 43 min · 2 runs",
       "result": "fewer passed",
-      "scores": "17/20",
-      "hours": "0.92",
+      "scores": "17/20, 15/20",
+      "hours": "0.92, 0.57",
       "stopped": null
      },
      {
@@ -936,11 +1011,11 @@
       "problem": "sales-report",
       "mode": "One session",
       "model": "Qwen4",
-      "text": "14/25 · 21 min",
+      "text": "14–25/25 · context full · 2 runs",
       "result": "fewer passed",
-      "scores": "14/25",
-      "hours": "0.35",
-      "stopped": null
+      "scores": "14/25, 25/25",
+      "hours": "0.35, 0.34",
+      "stopped": "the context is nearly full (43.5K)"
      },
      {
       "row": "Task loop|sqlite-reports",
@@ -1073,6 +1148,61 @@
       "scores": "53/71, 71/71, 71/71",
       "hours": "2.74, 1.74, 2.44",
       "stopped": null
+     },
+     {
+      "row": "One session|json-pointer (long)",
+      "problem": "json-pointer (long)",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "44/44 · 54 min",
+      "result": "all hidden tests passed",
+      "scores": "44/44",
+      "hours": "0.91",
+      "stopped": null
+     },
+     {
+      "row": "One session|orderdesk (long)",
+      "problem": "orderdesk (long)",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "71/71 · 43 min",
+      "result": "all hidden tests passed",
+      "scores": "71/71",
+      "hours": "0.71",
+      "stopped": null
+     },
+     {
+      "row": "One session|json-patch (long)",
+      "problem": "json-patch (long)",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "123/124 · context full",
+      "result": "90% or more passed",
+      "scores": "123/124",
+      "hours": "1.10",
+      "stopped": "the context is nearly full (93.3K)"
+     },
+     {
+      "row": "One session|sqlite-reports (long)",
+      "problem": "sqlite-reports (long)",
+      "mode": "One session",
+      "model": "Bonsai",
+      "text": "32/32 · 2.1 h",
+      "result": "all hidden tests passed",
+      "scores": "32/32",
+      "hours": "2.15",
+      "stopped": null
+     },
+     {
+      "row": "One session|ledger (vague) (long)",
+      "problem": "ledger (vague) (long)",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "18/20 · 24 min",
+      "result": "90% or more passed",
+      "scores": "18/20",
+      "hours": "0.40",
+      "stopped": null
      }
     ]
    },
@@ -1090,10 +1220,15 @@
       "domain": [
        "One session|array-find",
        "One session|array-find (lite)",
+       "One session|json-patch (long)",
+       "One session|json-pointer (long)",
+       "One session|ledger (vague) (long)",
+       "One session|orderdesk (long)",
        "One session|sales-report",
        "One session|semver-tests",
        "One session|signup-a11y",
        "One session|sqlite-reports",
+       "One session|sqlite-reports (long)",
        "Task loop|array-find",
        "Task loop|json-patch",
        "Task loop|json-pointer",
