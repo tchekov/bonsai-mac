@@ -37,6 +37,9 @@ Docs, analyses, changelog entries and commit messages:
 - One run is one sample. Say so, and don't rank settings on it.
 - Plain words and full sentences.
 
+In the blog, bonsai is the tool and Bonsai the model. Figure colours must stay
+apart for red-green colour weakness. Figure texts are short: a blog, not a paper.
+
 Commit messages end with no `Claude-Session:` trailer.
 
 Where things go: a pass's analysis in `evals/passes/<suite>/<pass>/analysis.md`
@@ -48,18 +51,29 @@ tools/figures/README.md. The HTML docs and
 the figures share one look, dark Catppuccin Mocha: the CSS in tools/gendocs.py and
 the colours at the top of tools/figures/figures.py.
 
-## Before the clean runs
+## Models and profiles
 
-The maintainer plans clean runs of every suite on their Mac before others contribute. Before
-that pass, and only then (earlier would break comparison with the experiment
-runs):
+`-m` picks the model, `-p` one of its profiles: lite, fast, long, max (max is
+experimental). Profile names never contain the model. Run ids and tables use the
+short id (`qwen4 · fast`), banners and reports the long name and quant. Set
+profiles from benches on the Mac, not estimates.
 
-- Remove the "Process" sections from the three parson prompts
-  (`evals/problems/parson-*/PROMPT.md`): written for single sessions, they list
-  the tests to write and so hand T0 its plan. Every behaviour a hidden test
-  checks must stay in the prompt.
-- Done already: every result from before is in `runs/dev/`, `passes/dev/` and
-  `benches/dev/`, so each suite's next pass starts fresh and `runs/README.md`
-  shows only the clean runs.
+## Comparing models
 
-Then don't change problems between passes.
+The final round is five suites per model: 16g-defaults, 16g-vague-prompt,
+16g-single-session, 16g-variety and 16g-hard (`bonsai eval run <suites> -m <model>
+-y`). While a model's round is open, don't change these problems, their prompts or
+the lite/fast profiles; if a change can't wait, say in CHANGELOG.md which runs had it.
+
+## Changing code
+
+- No aliases or compatibility shims. A suite with passes moves to
+  evals/suites/legacy/; one without is deleted.
+- Before changing the loop or prompts after a failed run, look for the pattern in
+  older runs and prefer a general rule. What a prompt can't fix goes under known
+  limitations.
+- Console output goes through `ui.wrap`, with tests at 60 and 80 columns.
+- Tests pass on CI's macOS runner (long temp paths, no Kilo) and in a real Mac
+  checkout (.DS_Store files, Kilo on PATH).
+- The repo is public and anonymous: no personal names, user names, emails or home
+  paths in files, commit messages or commit identities. Write "the maintainer".
