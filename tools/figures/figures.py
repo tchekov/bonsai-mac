@@ -1319,6 +1319,7 @@ the ⋯ menu of each figure saves it as SVG or PNG.</p>
 for (const el of document.querySelectorAll("figure[data-n]")) {{
   const spec = JSON.parse(document.getElementById("spec-" + el.dataset.n).textContent);
   vegaEmbed(el.querySelector("div"), spec, {{actions: {{export: true, source: true, compiled: false, editor: true}},
+    scaleFactor: {{png: 2}},   // a saved PNG at 2x, like the files --images writes
     renderer: "svg", theme: undefined}}).catch(err => {{
       el.querySelector("div").innerHTML = '<p class="error">' + err + '</p>'; }});
 }}

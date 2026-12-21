@@ -259,7 +259,7 @@ addEventListener("DOMContentLoaded", () => {
     if (box.clientWidth < +fig.dataset.w) return;
     const spec = JSON.parse(document.getElementById(fig.dataset.spec).textContent);
     const live = document.createElement("div");
-    vegaEmbed(live, spec, {renderer: "svg", tooltip: {theme: "dark"},
+    vegaEmbed(live, spec, {renderer: "svg", tooltip: {theme: "dark"}, scaleFactor: {png: 2},
                           actions: {export: true, source: false, compiled: false, editor: true}})
       .then(() => {
         const w = Math.ceil(+live.querySelector("svg").getAttribute("width"));
