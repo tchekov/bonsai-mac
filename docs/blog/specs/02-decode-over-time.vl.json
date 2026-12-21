@@ -1,0 +1,1396 @@
+{
+ "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+ "title": {
+  "text": "From 5 tokens per second to 18",
+  "subtitle": "Generation speed of each run, averaged over the run"
+ },
+ "config": {
+  "font": "Inter, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+  "background": "#1e1e2e",
+  "padding": 16,
+  "view": {
+   "stroke": null,
+   "continuousWidth": 560,
+   "continuousHeight": 300
+  },
+  "title": {
+   "anchor": "start",
+   "color": "#cdd6f4",
+   "fontSize": 17,
+   "fontWeight": 600,
+   "subtitleColor": "#a6adc8",
+   "subtitleFontSize": 12,
+   "subtitlePadding": 8,
+   "offset": 18
+  },
+  "axis": {
+   "gridColor": "#313244",
+   "gridOpacity": 0.8,
+   "domainColor": "#45475a",
+   "tickColor": "#45475a",
+   "labelColor": "#a6adc8",
+   "titleColor": "#a6adc8",
+   "labelFontSize": 11,
+   "titleFontSize": 11,
+   "titleFontWeight": "normal",
+   "labelFlush": false,
+   "labelPadding": 6,
+   "titlePadding": 10
+  },
+  "axisX": {
+   "grid": false
+  },
+  "axisBand": {
+   "domain": false,
+   "ticks": false
+  },
+  "legend": {
+   "labelColor": "#bac2de",
+   "titleColor": "#a6adc8",
+   "labelFontSize": 11,
+   "titleFontSize": 11,
+   "titleFontWeight": "normal",
+   "orient": "top",
+   "direction": "horizontal",
+   "symbolStrokeWidth": 2,
+   "labelLimit": 0,
+   "columnPadding": 16,
+   "layout": {
+    "top": {
+     "anchor": "start",
+     "direction": "vertical",
+     "margin": 6
+    }
+   }
+  },
+  "header": {
+   "labelColor": "#cdd6f4",
+   "labelFontSize": 12,
+   "labelFontWeight": 600,
+   "titleColor": "#a6adc8",
+   "labelAngle": 0,
+   "labelOrient": "top",
+   "labelAnchor": "start",
+   "labelAlign": "left"
+  },
+  "line": {
+   "strokeWidth": 2,
+   "strokeCap": "round",
+   "strokeJoin": "round"
+  },
+  "point": {
+   "size": 70,
+   "filled": true,
+   "stroke": "#1e1e2e",
+   "strokeWidth": 2,
+   "opacity": 1
+  },
+  "circle": {
+   "stroke": "#1e1e2e",
+   "strokeWidth": 2,
+   "opacity": 1
+  },
+  "bar": {
+   "cornerRadiusEnd": 4,
+   "maxBandSize": 24
+  },
+  "rect": {
+   "stroke": "#1e1e2e"
+  },
+  "area": {
+   "line": {
+    "strokeWidth": 1.5
+   }
+  },
+  "rule": {
+   "color": "#6c7086"
+  },
+  "text": {
+   "color": "#a6adc8",
+   "fontSize": 11
+  },
+  "range": {
+   "category": [
+    "#89b4fa",
+    "#fab387",
+    "#cba6f7",
+    "#f9e2af",
+    "#eba0ac",
+    "#7da87e"
+   ]
+  },
+  "concat": {
+   "spacing": 32
+  },
+  "facet": {
+   "spacing": 20
+  },
+  "tooltip": {
+   "content": "data"
+  }
+ },
+ "width": 620,
+ "height": 280,
+ "layer": [
+  {
+   "data": {
+    "values": [
+     {
+      "date": "2026-12-08T00:00",
+      "label": "f16 cache",
+      "row": 0
+     },
+     {
+      "date": "2026-12-14T12:00",
+      "label": "Qwen4",
+      "row": 1
+     },
+     {
+      "date": "2026-12-15T09:00",
+      "label": "PrismML build",
+      "row": 0
+     }
+    ]
+   },
+   "mark": {
+    "type": "rule",
+    "strokeDash": [
+     6,
+     4
+    ],
+    "strokeWidth": 1.5
+   },
+   "encoding": {
+    "x": {
+     "field": "date",
+     "type": "temporal"
+    }
+   }
+  },
+  {
+   "data": {
+    "values": [
+     {
+      "date": "2026-12-08T00:00",
+      "label": "f16 cache",
+      "row": 0
+     },
+     {
+      "date": "2026-12-15T09:00",
+      "label": "PrismML build",
+      "row": 0
+     }
+    ]
+   },
+   "mark": {
+    "type": "text",
+    "align": "left",
+    "dx": 4,
+    "baseline": "top",
+    "color": "#a6adc8"
+   },
+   "encoding": {
+    "x": {
+     "field": "date",
+     "type": "temporal"
+    },
+    "y": {
+     "value": 4
+    },
+    "text": {
+     "field": "label"
+    }
+   }
+  },
+  {
+   "data": {
+    "values": [
+     {
+      "date": "2026-12-14T12:00",
+      "label": "Qwen4",
+      "row": 1
+     }
+    ]
+   },
+   "mark": {
+    "type": "text",
+    "align": "left",
+    "dx": 4,
+    "baseline": "top",
+    "color": "#a6adc8"
+   },
+   "encoding": {
+    "x": {
+     "field": "date",
+     "type": "temporal"
+    },
+    "y": {
+     "value": 20
+    },
+    "text": {
+     "field": "label"
+    }
+   }
+  },
+  {
+   "data": {
+    "values": [
+     {
+      "started": "2026-12-14T22:44:56",
+      "tok_s": 19.44,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · qwen4",
+      "run": "2026-12-14-2244-m1pro-16g-parson-json-pointer-multi-pi-qwen4",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-14T23:35:34",
+      "tok_s": 17.79,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · lite",
+      "run": "2026-12-14-2335-m1pro-16g-parson-array-find-single-pi-qwen4-lite",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-14T23:48:33",
+      "tok_s": 18.74,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · qwen4",
+      "run": "2026-12-14-2348-m1pro-16g-parson-array-find-multi-pi-qwen4",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-15T00:01:29",
+      "tok_s": 17.38,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · qwen4",
+      "run": "2026-12-15-0001-m1pro-16g-parson-json-pointer-multi-pi-qwen4",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-15T00:59:20",
+      "tok_s": 16.64,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · qwen4",
+      "run": "2026-12-15-0059-m1pro-16g-parson-json-patch-multi-pi-qwen4",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-15T09:49:06",
+      "tok_s": 13.81,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast-ptq1",
+      "run": "2026-12-15-0949-m1pro-16g-parson-json-pointer-multi-pi-fast-ptq1",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-15T10:10:46",
+      "tok_s": 14.06,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast-ptq1",
+      "run": "2026-12-15-1010-m1pro-16g-parson-json-pointer-multi-pi-fast-ptq1",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-15T19:09:47",
+      "tok_s": 12.97,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast-ptq1",
+      "run": "2026-12-15-1909-m1pro-16g-parson-json-pointer-multi-pi-fast-ptq1",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-16T04:35:31",
+      "tok_s": 13.33,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PQ2_0 · fast-pq2",
+      "run": "2026-12-16-0435-m1pro-16g-parson-json-pointer-multi-pi-fast-pq2",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-16T06:29:42",
+      "tok_s": 18.4,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast-qwen4",
+      "run": "2026-12-16-0629-m1pro-16g-parson-json-patch-multi-pi-fast-qwen4",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-16T06:47:53",
+      "tok_s": 17.96,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast-qwen4",
+      "run": "2026-12-16-0647-m1pro-16g-parson-json-patch-multi-pi-fast-qwen4",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-16T08:54:32",
+      "tok_s": 12.1,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast64-ptq1",
+      "run": "2026-12-16-0854-m1pro-16g-parson-json-pointer-multi-pi-fast64-ptq1",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-16T13:09:37",
+      "tok_s": 12.78,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · lite48-ptq1",
+      "run": "2026-12-16-1309-m1pro-16g-parson-json-pointer-multi-pi-lite48-ptq1",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-16T14:52:14",
+      "tok_s": 16.17,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · lite",
+      "run": "2026-12-16-1452-m1pro-16g-parson-json-pointer-multi-pi-qwen4-lite",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-16T16:05:52",
+      "tok_s": 13.56,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast64-ptq1",
+      "run": "2026-12-16-1605-m1pro-16g-parson-json-patch-multi-pi-fast64-ptq1",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-16T19:23:14",
+      "tok_s": 15.74,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · mtp-qwen4",
+      "run": "2026-12-16-1923-m1pro-16g-parson-array-find-multi-pi-mtp-qwen4",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-16T21:10:57",
+      "tok_s": 10.14,
+      "engine": "Bonsai, PrismML build",
+      "kv": "q4_0 cache",
+      "setup": "bonsai PTQ1_0 · lite",
+      "run": "2026-12-16-2110-m1pro-16g-parson-array-find-single-pi-bonsai-lite",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-16T21:26:36",
+      "tok_s": 13.41,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-16-2126-m1pro-16g-parson-array-find-multi-pi-bonsai-fast",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-16T21:56:25",
+      "tok_s": 13.03,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-16-2156-m1pro-16g-parson-json-pointer-multi-pi-bonsai-fast",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-16T23:25:13",
+      "tok_s": 15.77,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · lite",
+      "run": "2026-12-16-2325-m1pro-16g-parson-array-find-single-pi-qwen4-lite",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-16T23:36:57",
+      "tok_s": 17.25,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-16-2336-m1pro-16g-parson-array-find-multi-pi-qwen4-fast",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-16T23:53:43",
+      "tok_s": 16.52,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-16-2353-m1pro-16g-parson-json-pointer-multi-pi-qwen4-fast",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-17T00:46:49",
+      "tok_s": 13.17,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "problem": "ledger-import-vague"
+     },
+     {
+      "started": "2026-12-17T02:00:48",
+      "tok_s": 17.17,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "problem": "ledger-import-vague"
+     },
+     {
+      "started": "2026-12-17T02:56:07",
+      "tok_s": 12.2,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-17-0256-m1pro-16g-parson-array-find-single-pi-bonsai-fast",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-17T03:17:18",
+      "tok_s": 12.32,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-17-0317-m1pro-16g-sqlite-reports-single-pi-bonsai-fast",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-17T03:38:50",
+      "tok_s": 12.72,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-17-0338-m1pro-16g-signup-a11y-single-pi-bonsai-fast",
+      "problem": "signup-a11y"
+     },
+     {
+      "started": "2026-12-17T04:07:39",
+      "tok_s": 12.21,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-17-0407-m1pro-16g-semver-tests-single-pi-bonsai-fast",
+      "problem": "semver-tests"
+     },
+     {
+      "started": "2026-12-17T05:00:26",
+      "tok_s": 13.01,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-17-0500-m1pro-16g-sales-report-single-pi-bonsai-fast",
+      "problem": "sales-report"
+     },
+     {
+      "started": "2026-12-17T05:26:01",
+      "tok_s": 16.17,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-17-0526-m1pro-16g-parson-array-find-single-pi-qwen4-fast",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-17T05:33:34",
+      "tok_s": 17.14,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-17-0533-m1pro-16g-sqlite-reports-single-pi-qwen4-fast",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-17T05:45:24",
+      "tok_s": 16.4,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-17-0545-m1pro-16g-signup-a11y-single-pi-qwen4-fast",
+      "problem": "signup-a11y"
+     },
+     {
+      "started": "2026-12-17T06:06:51",
+      "tok_s": 15.98,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-17-0606-m1pro-16g-semver-tests-single-pi-qwen4-fast",
+      "problem": "semver-tests"
+     },
+     {
+      "started": "2026-12-17T06:42:43",
+      "tok_s": 17.09,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-17-0642-m1pro-16g-sales-report-single-pi-qwen4-fast",
+      "problem": "sales-report"
+     },
+     {
+      "started": "2026-12-17T07:03:35",
+      "tok_s": 12.85,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-17-0703-m1pro-16g-sqlite-reports-multi-pi-bonsai-fast",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-17T09:41:04",
+      "tok_s": 12.76,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-17-0941-m1pro-16g-signup-a11y-multi-pi-bonsai-fast",
+      "problem": "signup-a11y"
+     },
+     {
+      "started": "2026-12-17T12:38:35",
+      "tok_s": 12.98,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-17-1238-m1pro-16g-semver-tests-multi-pi-bonsai-fast",
+      "problem": "semver-tests"
+     },
+     {
+      "started": "2026-12-17T15:04:45",
+      "tok_s": 12.76,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-17-1504-m1pro-16g-sales-report-multi-pi-bonsai-fast",
+      "problem": "sales-report"
+     },
+     {
+      "started": "2026-12-17T17:03:49",
+      "tok_s": 16.44,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-17-1703-m1pro-16g-sqlite-reports-multi-pi-qwen4-fast",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-17T18:55:02",
+      "tok_s": 14.2,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-17-1855-m1pro-16g-sqlite-reports-multi-pi-qwen4-fast",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-17T18:59:35",
+      "tok_s": 12.43,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-17-1859-m1pro-16g-sqlite-reports-multi-pi-qwen4-fast",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-17T19:45:37",
+      "tok_s": 18.16,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-17-1945-m1pro-16g-sqlite-reports-multi-pi-qwen4-fast",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-17T20:36:47",
+      "tok_s": 16.82,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-17-2036-m1pro-16g-sqlite-reports-multi-pi-qwen4-fast",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-17T21:44:30",
+      "tok_s": 17.41,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-17-2144-m1pro-16g-signup-a11y-multi-pi-qwen4-fast",
+      "problem": "signup-a11y"
+     },
+     {
+      "started": "2026-12-17T23:19:42",
+      "tok_s": 16.95,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-17-2319-m1pro-16g-semver-tests-multi-pi-qwen4-fast",
+      "problem": "semver-tests"
+     },
+     {
+      "started": "2026-12-18T01:27:26",
+      "tok_s": 16.33,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-18-0127-m1pro-16g-sales-report-multi-pi-qwen4-fast",
+      "problem": "sales-report"
+     },
+     {
+      "started": "2026-12-18T02:34:41",
+      "tok_s": 11.99,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-18-0234-m1pro-16g-parson-json-patch-multi-pi-bonsai-fast",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-18T18:10:25",
+      "tok_s": 12.09,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-18-1810-m1pro-16g-parson-json-patch-multi-pi-bonsai-fast",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-19T00:39:41",
+      "tok_s": 12.52,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-19-0039-m1pro-16g-orderdesk-refactor-multi-pi-bonsai-fast",
+      "problem": "orderdesk-refactor"
+     },
+     {
+      "started": "2026-12-19T03:25:42",
+      "tok_s": 16.88,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-19-0325-m1pro-16g-parson-json-patch-multi-pi-qwen4-fast",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-19T07:33:43",
+      "tok_s": 16.88,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-19-0733-m1pro-16g-orderdesk-refactor-multi-pi-qwen4-fast",
+      "problem": "orderdesk-refactor"
+     },
+     {
+      "started": "2026-12-19T11:00:15",
+      "tok_s": 18.52,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-19-1100-m1pro-16g-orderdesk-refactor-multi-pi-qwen4-fast",
+      "problem": "orderdesk-refactor"
+     },
+     {
+      "started": "2026-12-19T12:44:45",
+      "tok_s": 18.07,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-19-1244-m1pro-16g-parson-json-patch-multi-pi-qwen4-fast",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-19T15:16:49",
+      "tok_s": 18.36,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-19-1516-m1pro-16g-sqlite-reports-multi-pi-qwen4-fast",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-19T23:59:16",
+      "tok_s": 17.08,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-19-2359-m1pro-16g-orderdesk-refactor-multi-pi-qwen4-fast",
+      "problem": "orderdesk-refactor"
+     },
+     {
+      "started": "2026-12-20T02:25:26",
+      "tok_s": 16.1,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-20-0225-m1pro-16g-parson-json-patch-multi-pi-qwen4-fast",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-20T08:05:04",
+      "tok_s": 15.66,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-20-0805-m1pro-16g-sqlite-reports-multi-pi-qwen4-fast",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-20T09:45:25",
+      "tok_s": 12.29,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-20-0945-m1pro-16g-sales-report-multi-pi-bonsai-fast",
+      "problem": "sales-report"
+     },
+     {
+      "started": "2026-12-20T14:57:53",
+      "tok_s": 12.88,
+      "engine": "Bonsai, PrismML build",
+      "kv": "f16 cache",
+      "setup": "bonsai PTQ1_0 · fast",
+      "run": "2026-12-20-1457-m1pro-16g-sales-report-multi-pi-bonsai-fast",
+      "problem": "sales-report"
+     },
+     {
+      "started": "2026-12-20T17:18:47",
+      "tok_s": 16.76,
+      "engine": "Qwen4",
+      "kv": "f16 cache",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "run": "2026-12-20-1718-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "problem": "ledger-import-vague"
+     },
+     {
+      "started": "2026-12-02T14:11:53",
+      "tok_s": 5.83,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-02-1411-parson-array-find-multi-long",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-02T20:19:45",
+      "tok_s": 5.14,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-02-2019-parson-json-pointer-multi-long",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-03T10:14:05",
+      "tok_s": 4.85,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · max",
+      "run": "2026-12-03-1014-parson-json-pointer-single-max",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-03T17:57:30",
+      "tok_s": 6.32,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · max",
+      "run": "2026-12-03-1757-m1pro-16g-parson-json-pointer-single-max",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-03T22:52:18",
+      "tok_s": 5.53,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-03-2252-m1pro-16g-parson-json-pointer-multi-long",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-04T03:07:58",
+      "tok_s": 5.36,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · max",
+      "run": "2026-12-04-0307-m1pro-16g-parson-json-pointer-multi-max",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-04T08:24:10",
+      "tok_s": 7.7,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-04-0824-m1pro-16g-parson-json-pointer-multi-fast",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-04T11:02:44",
+      "tok_s": 6,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-04-1102-m1pro-16g-parson-json-pointer-multi-long",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-04T11:10:51",
+      "tok_s": 6.12,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-04-1110-m1pro-16g-parson-json-pointer-multi-long",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-04T11:22:41",
+      "tok_s": 5.57,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-04-1122-m1pro-16g-parson-json-pointer-multi-long",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-04T15:40:17",
+      "tok_s": 5.52,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-04-1540-m1pro-16g-parson-json-pointer-multi-long",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-04T20:06:39",
+      "tok_s": 7.64,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-04-2006-m1pro-16g-parson-json-pointer-multi-fast",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-05T00:21:06",
+      "tok_s": 5.48,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · lite",
+      "run": "2026-12-05-0021-m1pro-16g-parson-json-pointer-multi-lite",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-05T06:39:59",
+      "tok_s": 3.45,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · max",
+      "run": "2026-12-05-0639-m1pro-16g-parson-json-pointer-single-max",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-05T22:27:32",
+      "tok_s": 5.31,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-05-2227-m1pro-16g-parson-json-pointer-multi-long",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-06T14:05:43",
+      "tok_s": 8.24,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast48b",
+      "run": "2026-12-06-1405-m1pro-16g-parson-json-pointer-multi-pi-fast48b-2",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-06T18:02:18",
+      "tok_s": 8.3,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-06-1802-m1pro-16g-parson-json-pointer-multi-pi-long",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-06T20:12:14",
+      "tok_s": 6.6,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-06-2012-m1pro-16g-parson-json-pointer-multi-pi-long",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-07T04:40:57",
+      "tok_s": 5.4,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-07-0440-m1pro-16g-parson-json-pointer-multi-long",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-07T11:32:23",
+      "tok_s": 5.82,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-07-1132-m1pro-16g-parson-array-find-multi-long",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-07T13:48:12",
+      "tok_s": 7.67,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-07-1348-m1pro-16g-parson-array-find-multi-pi-long",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-07T14:44:22",
+      "tok_s": 8.09,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-07-1444-m1pro-16g-parson-array-find-multi-pi-long",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-07T14:47:49",
+      "tok_s": 4.76,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-07-1447-m1pro-16g-parson-array-find-single-long",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-07T15:35:36",
+      "tok_s": 7.27,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-07-1535-m1pro-16g-parson-array-find-multi-pi-long",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-07T17:11:09",
+      "tok_s": 5.85,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-07-1711-m1pro-16g-parson-array-find-single-pi-long",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-07T21:45:32",
+      "tok_s": 6.73,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · lite",
+      "run": "2026-12-07-2145-m1pro-16g-parson-json-pointer-multi-pi-lite",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-08T01:03:25",
+      "tok_s": 8.12,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast-b1k",
+      "run": "2026-12-08-0103-m1pro-16g-parson-json-pointer-multi-pi-fast-b1k",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-08T05:04:22",
+      "tok_s": 8.16,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-08-0504-m1pro-16g-parson-json-pointer-multi-pi-fast",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-08T09:50:55",
+      "tok_s": 7.06,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast64",
+      "run": "2026-12-08-0950-m1pro-16g-parson-json-pointer-multi-pi-fast64",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-08T13:21:37",
+      "tok_s": 5.92,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · lite",
+      "run": "2026-12-08-1321-m1pro-16g-parson-array-find-single-pi-lite",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-08T14:21:40",
+      "tok_s": 8.62,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-08-1421-m1pro-16g-parson-array-find-multi-pi-fast",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-08T15:01:25",
+      "tok_s": 8.65,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-08-1501-m1pro-16g-parson-json-pointer-multi-pi-fast",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-08T15:13:20",
+      "tok_s": 7.22,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · lite",
+      "run": "2026-12-08-1513-m1pro-16g-parson-array-find-multi-pi-lite",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-08T18:47:51",
+      "tok_s": 8.4,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-08-1847-m1pro-16g-parson-json-pointer-multi-pi-fast",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-08T21:22:21",
+      "tok_s": 8.08,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-08-2122-m1pro-16g-parson-json-patch-multi-pi-fast",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-09T02:47:19",
+      "tok_s": 5.9,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-09-0247-m1pro-16g-parson-json-patch-multi-pi-long",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-09T16:47:28",
+      "tok_s": 8.1,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-09-1647-m1pro-16g-parson-array-find-multi-fast",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-09T21:36:02",
+      "tok_s": 8.38,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-09-2136-m1pro-16g-sqlite-reports-multi-pi-fast",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-10T00:23:29",
+      "tok_s": 8.29,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-10-0023-m1pro-16g-signup-a11y-multi-pi-fast",
+      "problem": "signup-a11y"
+     },
+     {
+      "started": "2026-12-10T03:41:52",
+      "tok_s": 8.36,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-10-0341-m1pro-16g-semver-tests-multi-pi-fast",
+      "problem": "semver-tests"
+     },
+     {
+      "started": "2026-12-10T06:46:38",
+      "tok_s": 8.44,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-10-0646-m1pro-16g-sales-report-multi-pi-fast",
+      "problem": "sales-report"
+     },
+     {
+      "started": "2026-12-10T08:26:18",
+      "tok_s": 8.02,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-10-0826-m1pro-16g-sqlite-reports-single-pi-fast",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-10T08:47:21",
+      "tok_s": 7.75,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-10-0847-m1pro-16g-signup-a11y-single-pi-fast",
+      "problem": "signup-a11y"
+     },
+     {
+      "started": "2026-12-10T09:59:48",
+      "tok_s": 8.35,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-10-0959-m1pro-16g-semver-tests-single-pi-fast",
+      "problem": "semver-tests"
+     },
+     {
+      "started": "2026-12-10T22:41:26",
+      "tok_s": 8.51,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-10-2241-m1pro-16g-parson-array-find-multi-pi-fast",
+      "problem": "parson-array-find"
+     },
+     {
+      "started": "2026-12-10T23:33:35",
+      "tok_s": 8.32,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-10-2333-m1pro-16g-parson-json-pointer-multi-pi-fast",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-11T03:09:01",
+      "tok_s": 8,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-11-0309-m1pro-16g-parson-json-patch-multi-pi-fast",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-11T19:19:04",
+      "tok_s": 8.05,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-11-1919-m1pro-16g-parson-json-patch-multi-pi-fast",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-12T02:30:26",
+      "tok_s": 8.19,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-12-0230-m1pro-16g-orderdesk-refactor-multi-pi-fast",
+      "problem": "orderdesk-refactor"
+     },
+     {
+      "started": "2026-12-12T06:17:28",
+      "tok_s": 8.45,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-12-0617-m1pro-16g-sqlite-reports-multi-pi-fast",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-12T08:23:28",
+      "tok_s": 8.33,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-12-0823-m1pro-16g-signup-a11y-multi-pi-fast",
+      "problem": "signup-a11y"
+     },
+     {
+      "started": "2026-12-13T18:09:22",
+      "tok_s": 8.38,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-13-1809-m1pro-16g-parson-json-pointer-multi-pi-fast",
+      "problem": "parson-json-pointer"
+     },
+     {
+      "started": "2026-12-13T19:59:10",
+      "tok_s": 8.24,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-13-1959-m1pro-16g-signup-a11y-multi-pi-fast",
+      "problem": "signup-a11y"
+     },
+     {
+      "started": "2026-12-13T23:27:17",
+      "tok_s": 7.97,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-13-2327-m1pro-16g-parson-json-patch-multi-pi-fast",
+      "problem": "parson-json-patch"
+     },
+     {
+      "started": "2026-12-14T05:29:04",
+      "tok_s": 8.53,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-14-0529-m1pro-16g-ledger-import-vague-multi-pi-fast",
+      "problem": "ledger-import-vague"
+     },
+     {
+      "started": "2026-12-14T06:55:19",
+      "tok_s": 8.06,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "f16 cache",
+      "setup": "bonsai Q2_0 · fast",
+      "run": "2026-12-14-0655-m1pro-16g-sqlite-reports-single-pi-fast",
+      "problem": "sqlite-reports"
+     },
+     {
+      "started": "2026-12-14T07:45:54",
+      "tok_s": 6.77,
+      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "kv": "q4_0 cache",
+      "setup": "bonsai Q2_0 · long",
+      "run": "2026-12-14-0745-m1pro-16g-parson-array-find-multi-long",
+      "problem": "parson-array-find"
+     }
+    ]
+   },
+   "mark": {
+    "type": "point",
+    "size": 60
+   },
+   "encoding": {
+    "x": {
+     "field": "started",
+     "type": "temporal",
+     "title": null,
+     "axis": {
+      "format": "%-d %b",
+      "tickCount": "day",
+      "labelAngle": 0
+     }
+    },
+    "y": {
+     "field": "tok_s",
+     "type": "quantitative",
+     "title": "tokens per second",
+     "scale": {
+      "domain": [
+       0,
+       24
+      ]
+     },
+     "axis": {
+      "values": [
+       0,
+       4,
+       8,
+       12,
+       16,
+       20
+      ]
+     }
+    },
+    "color": {
+     "field": "engine",
+     "type": "nominal",
+     "scale": {
+      "domain": [
+       "Bonsai, Q2_0 on Homebrew's llama.cpp",
+       "Bonsai, PrismML build",
+       "Qwen4"
+      ],
+      "range": [
+       "#2fa79a",
+       "#89b4fa",
+       "#fab387"
+      ]
+     },
+     "title": null
+    },
+    "shape": {
+     "field": "kv",
+     "type": "nominal",
+     "title": null,
+     "scale": {
+      "domain": [
+       "f16 cache",
+       "q4_0 cache"
+      ],
+      "range": [
+       "circle",
+       "triangle-up"
+      ]
+     },
+     "legend": {
+      "symbolFillColor": "#bac2de",
+      "symbolStrokeColor": "#bac2de"
+     }
+    },
+    "tooltip": [
+     {
+      "field": "setup",
+      "type": "nominal"
+     },
+     {
+      "field": "tok_s",
+      "type": "quantitative"
+     },
+     {
+      "field": "kv",
+      "type": "nominal"
+     },
+     {
+      "field": "problem",
+      "type": "nominal"
+     },
+     {
+      "field": "run",
+      "type": "nominal"
+     }
+    ]
+   }
+  }
+ ],
+ "resolve": {
+  "legend": {
+   "color": "independent",
+   "shape": "independent"
+  }
+ }
+}

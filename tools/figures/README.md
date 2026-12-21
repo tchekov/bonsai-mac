@@ -42,3 +42,9 @@ scoreboard: hidden tests passed and time taken for every cell of the final round
 Read results with the caveats in AGENTS.md: one run is one sample, and the dev runs span
 several bonsai versions, llama.cpp builds and weight files, so a change over time is
 seldom one cause. Each row names its bonsai version, `llama_server`, `quant` and `profile`.
+
+The write-up's page is built from `docs/blog/post.md` on every push to main (the Pages
+workflow runs `tools/gendocs.py`, which calls `tools/blog.py`). `docs/blog/` keeps a copy of
+the figures the post shows. After new runs: `python3 tools/figures/figures.py --images`,
+then `python3 tools/blog.py --figures` copies them over and builds a preview in
+`build/blog/index.html`.

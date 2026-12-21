@@ -15,6 +15,8 @@ Two kinds of pages:
   cli.build_parser(), settings and profiles from config.py, environment
   variables from every os.environ lookup, and the API of every module from its
   syntax tree (signatures, docstrings, constants, who calls what).
+
+The write-up at /blog/ is built from docs/blog/post.md by tools/blog.py.
 """
 from __future__ import annotations
 
@@ -29,6 +31,9 @@ import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import blog  # noqa: E402  (tools/blog.py)
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "bonsai"
@@ -937,7 +942,7 @@ def build(out: Path) -> None:
     (out / "style.css").write_text(CSS.lstrip())
     (out / "search.js").write_text(SEARCH_JS.lstrip())
     shutil.copytree(ROOT / "docs" / "images", out / "images")   # the guide shows bonsai's own output
-    shutil.copytree(ROOT / "docs" / "blog", out / "blog")       # the write-up, a static page of its own
+    blog.build(out / "blog")       # the write-up, a page of its own, from docs/blog/post.md
     index = json.dumps(search_index(pages), ensure_ascii=False, separators=(",", ":"))
     (out / "search-index.js").write_text(f"window.SEARCH_INDEX = {index};\n")
     for p in pages:

@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -40,6 +41,38 @@ class DocsTests(unittest.TestCase):
         self.assertEqual(leftovers, [])                                  # plain text, no HTML
         js = (self.out / "search.js").read_text()
         self.assertIn('t.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")', js)   # regex escaping survived
+
+    def test_blog_built_from_post_md(self):
+        """The write-up is built from docs/blog/post.md, with every figure it places."""
+        page = (self.out / "blog" / "index.html").read_text()
+        post = (ROOT / "docs" / "blog" / "post.md").read_text()
+        figures = [ln for ln in post.splitlines() if ln.startswith("[Figure ")]
+        self.assertTrue(figures)
+        self.assertEqual(page.count("<figure "), len(figures))
+        for src in re.findall(r'src="(img/[^"]+)"', page):
+            self.assertTrue((self.out / "blog" / src).is_file(), src)
+
+
+class BlogMarkdownTests(unittest.TestCase):
+    """tools/blog.py reads the part of Markdown the post uses, without dependencies."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROOT / "tools"))
+        import blog
+        cls.blog = blog
+
+    def test_inline(self):
+        self.assertEqual(self.blog.inline('Qwen4\'s "fast" profile & `a<b` **wins**, *mostly*'),
+                         "Qwen4’s “fast” profile &amp; <code>a&lt;b</code> <strong>wins</strong>, <em>mostly</em>")
+        self.assertEqual(self.blog.inline("[the repo](https://example.org/a_b's)"),
+                         '<a href="https://example.org/a_b&#x27;s">the repo</a>')
+
+    def test_blocks(self):
+        out = self.blog.markdown("## What it's for\n\nOne\nparagraph.\n\n- a\n- b\n  more\n\n[Figure 07: x]",
+                                 lambda n: f"<figure {n}>")
+        self.assertEqual(out, '<h2 id="what-it-s-for">What it’s for</h2>\n<p>One paragraph.</p>\n'
+                              "<ul>\n<li>a</li>\n<li>b more</li>\n</ul>\n<figure 07>")
 
 
 if __name__ == "__main__":

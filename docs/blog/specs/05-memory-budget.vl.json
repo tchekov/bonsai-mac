@@ -1,0 +1,618 @@
+{
+ "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+ "title": {
+  "text": "Fitting into 16 GB",
+  "subtitle": [
+   "Peak wired memory per profile. Weights and cache estimated from their sizes, the rest measured. Qwen4",
+   "also needs memory that isn't wired: the experts it runs on the CPU, and the rows of its 11.5 GB",
+   "n-gram table it reads from the SSD"
+  ]
+ },
+ "config": {
+  "font": "Inter, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+  "background": "#1e1e2e",
+  "padding": 16,
+  "view": {
+   "stroke": null,
+   "continuousWidth": 560,
+   "continuousHeight": 300
+  },
+  "title": {
+   "anchor": "start",
+   "color": "#cdd6f4",
+   "fontSize": 17,
+   "fontWeight": 600,
+   "subtitleColor": "#a6adc8",
+   "subtitleFontSize": 12,
+   "subtitlePadding": 8,
+   "offset": 18
+  },
+  "axis": {
+   "gridColor": "#313244",
+   "gridOpacity": 0.8,
+   "domainColor": "#45475a",
+   "tickColor": "#45475a",
+   "labelColor": "#a6adc8",
+   "titleColor": "#a6adc8",
+   "labelFontSize": 11,
+   "titleFontSize": 11,
+   "titleFontWeight": "normal",
+   "labelFlush": false,
+   "labelPadding": 6,
+   "titlePadding": 10
+  },
+  "axisX": {
+   "grid": false
+  },
+  "axisBand": {
+   "domain": false,
+   "ticks": false
+  },
+  "legend": {
+   "labelColor": "#bac2de",
+   "titleColor": "#a6adc8",
+   "labelFontSize": 11,
+   "titleFontSize": 11,
+   "titleFontWeight": "normal",
+   "orient": "top",
+   "direction": "horizontal",
+   "symbolStrokeWidth": 2,
+   "labelLimit": 0,
+   "columnPadding": 16,
+   "layout": {
+    "top": {
+     "anchor": "start",
+     "direction": "vertical",
+     "margin": 6
+    }
+   }
+  },
+  "header": {
+   "labelColor": "#cdd6f4",
+   "labelFontSize": 12,
+   "labelFontWeight": 600,
+   "titleColor": "#a6adc8",
+   "labelAngle": 0,
+   "labelOrient": "top",
+   "labelAnchor": "start",
+   "labelAlign": "left"
+  },
+  "line": {
+   "strokeWidth": 2,
+   "strokeCap": "round",
+   "strokeJoin": "round"
+  },
+  "point": {
+   "size": 70,
+   "filled": true,
+   "stroke": "#1e1e2e",
+   "strokeWidth": 2,
+   "opacity": 1
+  },
+  "circle": {
+   "stroke": "#1e1e2e",
+   "strokeWidth": 2,
+   "opacity": 1
+  },
+  "bar": {
+   "cornerRadiusEnd": 4,
+   "maxBandSize": 24
+  },
+  "rect": {
+   "stroke": "#1e1e2e"
+  },
+  "area": {
+   "line": {
+    "strokeWidth": 1.5
+   }
+  },
+  "rule": {
+   "color": "#6c7086"
+  },
+  "text": {
+   "color": "#a6adc8",
+   "fontSize": 11
+  },
+  "range": {
+   "category": [
+    "#89b4fa",
+    "#fab387",
+    "#cba6f7",
+    "#f9e2af",
+    "#eba0ac",
+    "#7da87e"
+   ]
+  },
+  "concat": {
+   "spacing": 32
+  },
+  "facet": {
+   "spacing": 20
+  },
+  "tooltip": {
+   "content": "data"
+  }
+ },
+ "width": 560,
+ "height": {
+  "step": 30
+ },
+ "layer": [
+  {
+   "data": {
+    "values": [
+     {
+      "profile": "Bonsai lite (48K q4_0)",
+      "part": "macOS (idle)",
+      "order": 0,
+      "gb": 1.99,
+      "wired": 9.09
+     },
+     {
+      "profile": "Bonsai lite (48K q4_0)",
+      "part": "weights",
+      "order": 1,
+      "gb": 5.58,
+      "wired": 9.09
+     },
+     {
+      "profile": "Bonsai lite (48K q4_0)",
+      "part": "KV cache",
+      "order": 2,
+      "gb": 0.75,
+      "wired": 9.09
+     },
+     {
+      "profile": "Bonsai lite (48K q4_0)",
+      "part": "compute buffers, other",
+      "order": 3,
+      "gb": 0.77,
+      "wired": 9.09
+     },
+     {
+      "profile": "Bonsai lite (48K q4_0)",
+      "part": "experts on the CPU (not wired)",
+      "order": 4,
+      "gb": 0.0,
+      "wired": 9.09
+     },
+     {
+      "profile": "Bonsai lite (48K q4_0)",
+      "part": "free",
+      "order": 5,
+      "gb": 6.91,
+      "wired": 9.09
+     },
+     {
+      "profile": "Bonsai fast (48K f16)",
+      "part": "macOS (idle)",
+      "order": 0,
+      "gb": 2,
+      "wired": 11.77
+     },
+     {
+      "profile": "Bonsai fast (48K f16)",
+      "part": "weights",
+      "order": 1,
+      "gb": 5.58,
+      "wired": 11.77
+     },
+     {
+      "profile": "Bonsai fast (48K f16)",
+      "part": "KV cache",
+      "order": 2,
+      "gb": 3.0,
+      "wired": 11.77
+     },
+     {
+      "profile": "Bonsai fast (48K f16)",
+      "part": "compute buffers, other",
+      "order": 3,
+      "gb": 1.19,
+      "wired": 11.77
+     },
+     {
+      "profile": "Bonsai fast (48K f16)",
+      "part": "experts on the CPU (not wired)",
+      "order": 4,
+      "gb": 0.0,
+      "wired": 11.77
+     },
+     {
+      "profile": "Bonsai fast (48K f16)",
+      "part": "free",
+      "order": 5,
+      "gb": 4.23,
+      "wired": 11.77
+     },
+     {
+      "profile": "Bonsai long (128K q4_0)",
+      "part": "macOS (idle)",
+      "order": 0,
+      "gb": 1.8,
+      "wired": 10.65
+     },
+     {
+      "profile": "Bonsai long (128K q4_0)",
+      "part": "weights",
+      "order": 1,
+      "gb": 5.58,
+      "wired": 10.65
+     },
+     {
+      "profile": "Bonsai long (128K q4_0)",
+      "part": "KV cache",
+      "order": 2,
+      "gb": 2.0,
+      "wired": 10.65
+     },
+     {
+      "profile": "Bonsai long (128K q4_0)",
+      "part": "compute buffers, other",
+      "order": 3,
+      "gb": 1.27,
+      "wired": 10.65
+     },
+     {
+      "profile": "Bonsai long (128K q4_0)",
+      "part": "experts on the CPU (not wired)",
+      "order": 4,
+      "gb": 0.0,
+      "wired": 10.65
+     },
+     {
+      "profile": "Bonsai long (128K q4_0)",
+      "part": "free",
+      "order": 5,
+      "gb": 5.35,
+      "wired": 10.65
+     },
+     {
+      "profile": "Bonsai max (192K q4_0)",
+      "part": "macOS (idle)",
+      "order": 0,
+      "gb": 1.96,
+      "wired": 12.63
+     },
+     {
+      "profile": "Bonsai max (192K q4_0)",
+      "part": "weights",
+      "order": 1,
+      "gb": 5.58,
+      "wired": 12.63
+     },
+     {
+      "profile": "Bonsai max (192K q4_0)",
+      "part": "KV cache",
+      "order": 2,
+      "gb": 3.0,
+      "wired": 12.63
+     },
+     {
+      "profile": "Bonsai max (192K q4_0)",
+      "part": "compute buffers, other",
+      "order": 3,
+      "gb": 2.09,
+      "wired": 12.63
+     },
+     {
+      "profile": "Bonsai max (192K q4_0)",
+      "part": "experts on the CPU (not wired)",
+      "order": 4,
+      "gb": 0.0,
+      "wired": 12.63
+     },
+     {
+      "profile": "Bonsai max (192K q4_0)",
+      "part": "free",
+      "order": 5,
+      "gb": 3.37,
+      "wired": 12.63
+     },
+     {
+      "profile": "Qwen4 lite (48K f16)",
+      "part": "macOS (idle)",
+      "order": 0,
+      "gb": 2.0,
+      "wired": 10.52
+     },
+     {
+      "profile": "Qwen4 lite (48K f16)",
+      "part": "weights",
+      "order": 1,
+      "gb": 6.92,
+      "wired": 10.52
+     },
+     {
+      "profile": "Qwen4 lite (48K f16)",
+      "part": "KV cache",
+      "order": 2,
+      "gb": 0.94,
+      "wired": 10.52
+     },
+     {
+      "profile": "Qwen4 lite (48K f16)",
+      "part": "compute buffers, other",
+      "order": 3,
+      "gb": 0.66,
+      "wired": 10.52
+     },
+     {
+      "profile": "Qwen4 lite (48K f16)",
+      "part": "experts on the CPU (not wired)",
+      "order": 4,
+      "gb": 4.14,
+      "wired": 10.52
+     },
+     {
+      "profile": "Qwen4 lite (48K f16)",
+      "part": "free",
+      "order": 5,
+      "gb": 1.34,
+      "wired": 10.52
+     },
+     {
+      "profile": "Qwen4 fast (48K f16)",
+      "part": "macOS (idle)",
+      "order": 0,
+      "gb": 2,
+      "wired": 12.1
+     },
+     {
+      "profile": "Qwen4 fast (48K f16)",
+      "part": "weights",
+      "order": 1,
+      "gb": 8.76,
+      "wired": 12.1
+     },
+     {
+      "profile": "Qwen4 fast (48K f16)",
+      "part": "KV cache",
+      "order": 2,
+      "gb": 0.94,
+      "wired": 12.1
+     },
+     {
+      "profile": "Qwen4 fast (48K f16)",
+      "part": "compute buffers, other",
+      "order": 3,
+      "gb": 0.4,
+      "wired": 12.1
+     },
+     {
+      "profile": "Qwen4 fast (48K f16)",
+      "part": "experts on the CPU (not wired)",
+      "order": 4,
+      "gb": 2.3,
+      "wired": 12.1
+     },
+     {
+      "profile": "Qwen4 fast (48K f16)",
+      "part": "free",
+      "order": 5,
+      "gb": 1.6,
+      "wired": 12.1
+     },
+     {
+      "profile": "Qwen4 long (96K q4_0)",
+      "part": "macOS (idle)",
+      "order": 0,
+      "gb": 2.05,
+      "wired": 10.97
+     },
+     {
+      "profile": "Qwen4 long (96K q4_0)",
+      "part": "weights",
+      "order": 1,
+      "gb": 7.84,
+      "wired": 10.97
+     },
+     {
+      "profile": "Qwen4 long (96K q4_0)",
+      "part": "KV cache",
+      "order": 2,
+      "gb": 0.47,
+      "wired": 10.97
+     },
+     {
+      "profile": "Qwen4 long (96K q4_0)",
+      "part": "compute buffers, other",
+      "order": 3,
+      "gb": 0.61,
+      "wired": 10.97
+     },
+     {
+      "profile": "Qwen4 long (96K q4_0)",
+      "part": "experts on the CPU (not wired)",
+      "order": 4,
+      "gb": 3.22,
+      "wired": 10.97
+     },
+     {
+      "profile": "Qwen4 long (96K q4_0)",
+      "part": "free",
+      "order": 5,
+      "gb": 1.81,
+      "wired": 10.97
+     },
+     {
+      "profile": "Qwen4 max (192K q4_0)",
+      "part": "macOS (idle)",
+      "order": 0,
+      "gb": 1.75,
+      "wired": 11.23
+     },
+     {
+      "profile": "Qwen4 max (192K q4_0)",
+      "part": "weights",
+      "order": 1,
+      "gb": 6.92,
+      "wired": 11.23
+     },
+     {
+      "profile": "Qwen4 max (192K q4_0)",
+      "part": "KV cache",
+      "order": 2,
+      "gb": 0.94,
+      "wired": 11.23
+     },
+     {
+      "profile": "Qwen4 max (192K q4_0)",
+      "part": "compute buffers, other",
+      "order": 3,
+      "gb": 1.62,
+      "wired": 11.23
+     },
+     {
+      "profile": "Qwen4 max (192K q4_0)",
+      "part": "experts on the CPU (not wired)",
+      "order": 4,
+      "gb": 4.14,
+      "wired": 11.23
+     },
+     {
+      "profile": "Qwen4 max (192K q4_0)",
+      "part": "free",
+      "order": 5,
+      "gb": 0.63,
+      "wired": 11.23
+     }
+    ]
+   },
+   "mark": {
+    "type": "bar",
+    "cornerRadius": 0,
+    "stroke": "#1e1e2e",
+    "strokeWidth": 2
+   },
+   "encoding": {
+    "y": {
+     "field": "profile",
+     "type": "nominal",
+     "title": null,
+     "sort": null
+    },
+    "x": {
+     "field": "gb",
+     "type": "quantitative",
+     "stack": "zero",
+     "title": "GB",
+     "scale": {
+      "domain": [
+       0,
+       16
+      ]
+     },
+     "axis": {
+      "values": [
+       0,
+       2,
+       4,
+       6,
+       8,
+       10,
+       12,
+       14,
+       16
+      ]
+     }
+    },
+    "color": {
+     "field": "part",
+     "type": "nominal",
+     "title": null,
+     "scale": {
+      "domain": [
+       "macOS (idle)",
+       "weights",
+       "KV cache",
+       "compute buffers, other",
+       "experts on the CPU (not wired)",
+       "free"
+      ],
+      "range": [
+       "#7f849c",
+       "#cba6f7",
+       "#f9e2af",
+       "#7da87e",
+       "#8c695b",
+       "#45475a"
+      ]
+     }
+    },
+    "order": {
+     "field": "order"
+    },
+    "tooltip": [
+     {
+      "field": "profile",
+      "type": "nominal"
+     },
+     {
+      "field": "part",
+      "type": "nominal"
+     },
+     {
+      "field": "gb",
+      "type": "quantitative"
+     },
+     {
+      "field": "wired",
+      "type": "quantitative"
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "values": [
+     {
+      "x": 13.3
+     }
+    ]
+   },
+   "mark": {
+    "type": "rule",
+    "strokeDash": [
+     6,
+     4
+    ],
+    "strokeWidth": 1.5
+   },
+   "encoding": {
+    "x": {
+     "field": "x",
+     "type": "quantitative"
+    }
+   }
+  },
+  {
+   "data": {
+    "values": [
+     {
+      "x": 13.3,
+      "t": "slows sharply past ~13.3 GB"
+     }
+    ]
+   },
+   "mark": {
+    "type": "text",
+    "align": "left",
+    "dx": 4,
+    "baseline": "bottom"
+   },
+   "encoding": {
+    "x": {
+     "field": "x",
+     "type": "quantitative"
+    },
+    "y": {
+     "value": -4
+    },
+    "text": {
+     "field": "t"
+    }
+   }
+  }
+ ]
+}
