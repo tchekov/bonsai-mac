@@ -1,4 +1,4 @@
-# From 14 Hours to Under an Hour: Running a Coding Agent on a 16 GB Mac
+# Running a Coding Agent on a 16 GB Mac
 <!-- published: 2026-12-20 | updated: 2026-12-21 -->
 
 I had already tried to run a coding agent on a local model this summer, without success. Most of the tool calls failed. In December I tried again with Ternary Bonsai 2.5, a 27B model compressed to 1.58 bits per weight, which should just fit on my 16 GB M1 Pro. LM Studio wouldn't load it, so I asked DeepSeek for help and expected a quick configuration job.
