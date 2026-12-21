@@ -54,20 +54,23 @@ and in the code, not by accident.
   added there. A cell is a problem, mode, profile and model; a profile other than `fast`
   gets its own row, named in brackets: "orderdesk (long)".
 - **1, from 14 hours to under one:** the reference job's runs before `REFERENCE_UNTIL`
-  (18 Dec), on an axis that ends there. The second samples and anything later stay out:
+  (17 Dec), on an axis that ends there. The second samples and anything later stay out:
   the figure tells the story up to the final round.
-- **10, one session or the task loop:** per cell the run that passed the most checks.
-  `SESSION_MODES` names the three marks: one session at 48K (`fast`), one session with
-  more room (`long`: Qwen4 96K, Bonsai 128K) and the task loop. A model's loop run shows
-  only next to a single session of its own.
+- **8, time and tokens:** only problems both models ran in that mode.
+- **10, one session or the task loop:** per model and problem the single session that
+  passed the most checks, at 48K (`fast`) or with more room (`long`: Qwen4 96K, Bonsai
+  128K), one symbol for both; the context is in the tooltip. Next to it the best task-loop
+  run, shown only where the model has a single session. Rows sort by the single sessions'
+  score, and problems only one model ran in one session go to the bottom, so the other
+  model's rows have no gaps.
 - **15, the vague request:** two runs of the final round per model, the weaker where there
   is a choice (`_two_runs`): the worst of each mode it ran, else its two worst. Each
   column says its mode.
 - **17, compression:** in one session, only the profile with the most context a model ran,
   as the cloud model had all it needed.
-- **18, the scoreboard:** every run of a cell: the range of scores, the geometric mean of
-  the time, "context full" if any run stopped there. No run counts. A model that didn't
-  run a cell gets a grey n/a.
+- **18, the scoreboard:** every run of a cell: the range of scores and the geometric mean
+  of the time. A red edge marks a cell where a run stopped at a full context. No run
+  counts. A model that didn't run a cell gets a grey n/a.
 
 ## The write-up
 

@@ -327,7 +327,8 @@
       "result": "all hidden tests passed",
       "scores": "15/15",
       "hours": "0.26",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|array-find (lite)",
@@ -338,7 +339,8 @@
       "result": "all hidden tests passed",
       "scores": "15/15",
       "hours": "0.20",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|array-find",
@@ -349,7 +351,8 @@
       "result": "all hidden tests passed",
       "scores": "15/15",
       "hours": "0.50",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|array-find",
@@ -360,7 +363,8 @@
       "result": "all hidden tests passed",
       "scores": "15/15",
       "hours": "0.28",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|json-pointer",
@@ -371,7 +375,8 @@
       "result": "90% or more passed",
       "scores": "43/44, 44/44",
       "hours": "1.39, 1.56",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|json-pointer",
@@ -382,7 +387,8 @@
       "result": "90% or more passed",
       "scores": "43/44, 43/44",
       "hours": "0.88, 0.73",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|ledger (vague)",
@@ -393,7 +399,8 @@
       "result": "fewer passed",
       "scores": "13/20, 14/20",
       "hours": "1.23, 0.97",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|ledger (vague)",
@@ -404,7 +411,8 @@
       "result": "fewer passed",
       "scores": "17/20, 15/20",
       "hours": "0.92, 0.57",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|array-find",
@@ -415,7 +423,8 @@
       "result": "all hidden tests passed",
       "scores": "15/15",
       "hours": "0.35",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|array-find",
@@ -426,18 +435,20 @@
       "result": "all hidden tests passed",
       "scores": "15/15",
       "hours": "0.12",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|sqlite-reports",
       "problem": "sqlite-reports",
       "mode": "One session",
       "model": "Bonsai",
-      "text": "0/32 · context full",
+      "text": "0/32 · 22 min",
       "result": "fewer passed",
       "scores": "0/32",
       "hours": "0.36",
-      "stopped": "the context is nearly full (47.9K)"
+      "stopped": "the context is nearly full (47.9K)",
+      "edge": "context full"
      },
      {
       "row": "One session|sqlite-reports",
@@ -448,7 +459,8 @@
       "result": "all hidden tests passed",
       "scores": "32/32",
       "hours": "0.20",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|signup-a11y",
@@ -459,7 +471,8 @@
       "result": "all hidden tests passed",
       "scores": "35/35",
       "hours": "0.48",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|signup-a11y",
@@ -470,29 +483,32 @@
       "result": "all hidden tests passed",
       "scores": "35/35",
       "hours": "0.36",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|semver-tests",
       "problem": "semver-tests",
       "mode": "One session",
       "model": "Bonsai",
-      "text": "24/50 · context full",
+      "text": "24/50 · 53 min",
       "result": "fewer passed",
       "scores": "24/50",
       "hours": "0.88",
-      "stopped": "the context is nearly full (44.0K)"
+      "stopped": "the context is nearly full (44.0K)",
+      "edge": "context full"
      },
      {
       "row": "One session|semver-tests",
       "problem": "semver-tests",
       "mode": "One session",
       "model": "Qwen4",
-      "text": "50/50 · context full",
+      "text": "50/50 · 36 min",
       "result": "all hidden tests passed",
       "scores": "50/50",
       "hours": "0.60",
-      "stopped": "the context is nearly full (43.7K)"
+      "stopped": "the context is nearly full (43.7K)",
+      "edge": "context full"
      },
      {
       "row": "One session|sales-report",
@@ -503,18 +519,20 @@
       "result": "all hidden tests passed",
       "scores": "25/25",
       "hours": "0.43",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|sales-report",
       "problem": "sales-report",
       "mode": "One session",
       "model": "Qwen4",
-      "text": "14–25/25 · context full",
+      "text": "14–25/25 · 21 min",
       "result": "fewer passed",
       "scores": "14/25, 25/25",
       "hours": "0.35, 0.34",
-      "stopped": "the context is nearly full (43.5K)"
+      "stopped": "the context is nearly full (43.5K)",
+      "edge": "context full"
      },
      {
       "row": "Task loop|sqlite-reports",
@@ -525,7 +543,8 @@
       "result": "90% or more passed",
       "scores": "30/32",
       "hours": "2.62",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|sqlite-reports",
@@ -536,7 +555,8 @@
       "result": "all hidden tests passed",
       "scores": "32/32, 32/32, 32/32",
       "hours": "1.13, 1.30, 1.67",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|signup-a11y",
@@ -547,7 +567,8 @@
       "result": "all hidden tests passed",
       "scores": "35/35",
       "hours": "2.65",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|signup-a11y",
@@ -558,7 +579,8 @@
       "result": "all hidden tests passed",
       "scores": "35/35",
       "hours": "1.59",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|semver-tests",
@@ -569,7 +591,8 @@
       "result": "90% or more passed",
       "scores": "47/50",
       "hours": "2.43",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|semver-tests",
@@ -580,7 +603,8 @@
       "result": "90% or more passed",
       "scores": "48/50",
       "hours": "2.13",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|sales-report",
@@ -591,7 +615,8 @@
       "result": "all hidden tests passed",
       "scores": "25/25, 25/25",
       "hours": "1.98, 2.35",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|sales-report",
@@ -602,7 +627,8 @@
       "result": "all hidden tests passed",
       "scores": "25/25",
       "hours": "1.12",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|json-patch",
@@ -613,7 +639,8 @@
       "result": "all hidden tests passed",
       "scores": "124/124",
       "hours": "6.49",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|json-patch",
@@ -624,7 +651,8 @@
       "result": "90% or more passed",
       "scores": "124/124, 123/124, 123/124",
       "hours": "4.13, 2.53, 5.66",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|orderdesk",
@@ -635,7 +663,8 @@
       "result": "all hidden tests passed",
       "scores": "71/71",
       "hours": "2.77",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|orderdesk",
@@ -646,7 +675,8 @@
       "result": "90% or more passed",
       "scores": "53/71, 71/71, 71/71",
       "hours": "2.74, 1.74, 2.44",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|json-pointer (long)",
@@ -657,7 +687,8 @@
       "result": "all hidden tests passed",
       "scores": "44/44",
       "hours": "0.91",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|json-pointer (long)",
@@ -668,7 +699,8 @@
       "result": "not run",
       "scores": "not run",
       "hours": null,
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|orderdesk (long)",
@@ -679,7 +711,8 @@
       "result": "all hidden tests passed",
       "scores": "71/71",
       "hours": "0.71",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|orderdesk (long)",
@@ -690,18 +723,20 @@
       "result": "not run",
       "scores": "not run",
       "hours": null,
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|json-patch (long)",
       "problem": "json-patch (long)",
       "mode": "One session",
       "model": "Qwen4",
-      "text": "123/124 · context full",
+      "text": "123/124 · 1.1 h",
       "result": "90% or more passed",
       "scores": "123/124",
       "hours": "1.10",
-      "stopped": "the context is nearly full (93.3K)"
+      "stopped": "the context is nearly full (93.3K)",
+      "edge": "context full"
      },
      {
       "row": "One session|json-patch (long)",
@@ -712,7 +747,8 @@
       "result": "not run",
       "scores": "not run",
       "hours": null,
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|sqlite-reports (long)",
@@ -723,7 +759,8 @@
       "result": "all hidden tests passed",
       "scores": "32/32",
       "hours": "2.15",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|sqlite-reports (long)",
@@ -734,7 +771,8 @@
       "result": "not run",
       "scores": "not run",
       "hours": null,
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|ledger (vague) (long)",
@@ -745,7 +783,8 @@
       "result": "90% or more passed",
       "scores": "18/20",
       "hours": "0.40",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|ledger (vague) (long)",
@@ -756,7 +795,8 @@
       "result": "not run",
       "scores": "not run",
       "hours": null,
-      "stopped": null
+      "stopped": null,
+      "edge": null
      }
     ]
    },
@@ -842,7 +882,8 @@
       "symbolType": "square",
       "symbolStrokeColor": "#585b70",
       "symbolStrokeWidth": 1,
-      "symbolSize": 160
+      "symbolSize": 160,
+      "orient": "top"
      }
     },
     "tooltip": [
@@ -885,7 +926,8 @@
       "result": "all hidden tests passed",
       "scores": "15/15",
       "hours": "0.26",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|array-find (lite)",
@@ -896,7 +938,8 @@
       "result": "all hidden tests passed",
       "scores": "15/15",
       "hours": "0.20",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|array-find",
@@ -907,7 +950,8 @@
       "result": "all hidden tests passed",
       "scores": "15/15",
       "hours": "0.50",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|array-find",
@@ -918,7 +962,8 @@
       "result": "all hidden tests passed",
       "scores": "15/15",
       "hours": "0.28",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|json-pointer",
@@ -929,7 +974,8 @@
       "result": "90% or more passed",
       "scores": "43/44, 44/44",
       "hours": "1.39, 1.56",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|json-pointer",
@@ -940,7 +986,8 @@
       "result": "90% or more passed",
       "scores": "43/44, 43/44",
       "hours": "0.88, 0.73",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|ledger (vague)",
@@ -951,7 +998,8 @@
       "result": "fewer passed",
       "scores": "13/20, 14/20",
       "hours": "1.23, 0.97",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|ledger (vague)",
@@ -962,7 +1010,8 @@
       "result": "fewer passed",
       "scores": "17/20, 15/20",
       "hours": "0.92, 0.57",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|array-find",
@@ -973,7 +1022,8 @@
       "result": "all hidden tests passed",
       "scores": "15/15",
       "hours": "0.35",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|array-find",
@@ -984,18 +1034,20 @@
       "result": "all hidden tests passed",
       "scores": "15/15",
       "hours": "0.12",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|sqlite-reports",
       "problem": "sqlite-reports",
       "mode": "One session",
       "model": "Bonsai",
-      "text": "0/32 · context full",
+      "text": "0/32 · 22 min",
       "result": "fewer passed",
       "scores": "0/32",
       "hours": "0.36",
-      "stopped": "the context is nearly full (47.9K)"
+      "stopped": "the context is nearly full (47.9K)",
+      "edge": "context full"
      },
      {
       "row": "One session|sqlite-reports",
@@ -1006,7 +1058,8 @@
       "result": "all hidden tests passed",
       "scores": "32/32",
       "hours": "0.20",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|signup-a11y",
@@ -1017,7 +1070,8 @@
       "result": "all hidden tests passed",
       "scores": "35/35",
       "hours": "0.48",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|signup-a11y",
@@ -1028,29 +1082,32 @@
       "result": "all hidden tests passed",
       "scores": "35/35",
       "hours": "0.36",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|semver-tests",
       "problem": "semver-tests",
       "mode": "One session",
       "model": "Bonsai",
-      "text": "24/50 · context full",
+      "text": "24/50 · 53 min",
       "result": "fewer passed",
       "scores": "24/50",
       "hours": "0.88",
-      "stopped": "the context is nearly full (44.0K)"
+      "stopped": "the context is nearly full (44.0K)",
+      "edge": "context full"
      },
      {
       "row": "One session|semver-tests",
       "problem": "semver-tests",
       "mode": "One session",
       "model": "Qwen4",
-      "text": "50/50 · context full",
+      "text": "50/50 · 36 min",
       "result": "all hidden tests passed",
       "scores": "50/50",
       "hours": "0.60",
-      "stopped": "the context is nearly full (43.7K)"
+      "stopped": "the context is nearly full (43.7K)",
+      "edge": "context full"
      },
      {
       "row": "One session|sales-report",
@@ -1061,18 +1118,20 @@
       "result": "all hidden tests passed",
       "scores": "25/25",
       "hours": "0.43",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|sales-report",
       "problem": "sales-report",
       "mode": "One session",
       "model": "Qwen4",
-      "text": "14–25/25 · context full",
+      "text": "14–25/25 · 21 min",
       "result": "fewer passed",
       "scores": "14/25, 25/25",
       "hours": "0.35, 0.34",
-      "stopped": "the context is nearly full (43.5K)"
+      "stopped": "the context is nearly full (43.5K)",
+      "edge": "context full"
      },
      {
       "row": "Task loop|sqlite-reports",
@@ -1083,7 +1142,8 @@
       "result": "90% or more passed",
       "scores": "30/32",
       "hours": "2.62",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|sqlite-reports",
@@ -1094,7 +1154,8 @@
       "result": "all hidden tests passed",
       "scores": "32/32, 32/32, 32/32",
       "hours": "1.13, 1.30, 1.67",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|signup-a11y",
@@ -1105,7 +1166,8 @@
       "result": "all hidden tests passed",
       "scores": "35/35",
       "hours": "2.65",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|signup-a11y",
@@ -1116,7 +1178,8 @@
       "result": "all hidden tests passed",
       "scores": "35/35",
       "hours": "1.59",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|semver-tests",
@@ -1127,7 +1190,8 @@
       "result": "90% or more passed",
       "scores": "47/50",
       "hours": "2.43",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|semver-tests",
@@ -1138,7 +1202,8 @@
       "result": "90% or more passed",
       "scores": "48/50",
       "hours": "2.13",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|sales-report",
@@ -1149,7 +1214,8 @@
       "result": "all hidden tests passed",
       "scores": "25/25, 25/25",
       "hours": "1.98, 2.35",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|sales-report",
@@ -1160,7 +1226,8 @@
       "result": "all hidden tests passed",
       "scores": "25/25",
       "hours": "1.12",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|json-patch",
@@ -1171,7 +1238,8 @@
       "result": "all hidden tests passed",
       "scores": "124/124",
       "hours": "6.49",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|json-patch",
@@ -1182,7 +1250,8 @@
       "result": "90% or more passed",
       "scores": "124/124, 123/124, 123/124",
       "hours": "4.13, 2.53, 5.66",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|orderdesk",
@@ -1193,7 +1262,8 @@
       "result": "all hidden tests passed",
       "scores": "71/71",
       "hours": "2.77",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "Task loop|orderdesk",
@@ -1204,7 +1274,8 @@
       "result": "90% or more passed",
       "scores": "53/71, 71/71, 71/71",
       "hours": "2.74, 1.74, 2.44",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|json-pointer (long)",
@@ -1215,7 +1286,8 @@
       "result": "all hidden tests passed",
       "scores": "44/44",
       "hours": "0.91",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|json-pointer (long)",
@@ -1226,7 +1298,8 @@
       "result": "not run",
       "scores": "not run",
       "hours": null,
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|orderdesk (long)",
@@ -1237,7 +1310,8 @@
       "result": "all hidden tests passed",
       "scores": "71/71",
       "hours": "0.71",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|orderdesk (long)",
@@ -1248,18 +1322,20 @@
       "result": "not run",
       "scores": "not run",
       "hours": null,
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|json-patch (long)",
       "problem": "json-patch (long)",
       "mode": "One session",
       "model": "Qwen4",
-      "text": "123/124 · context full",
+      "text": "123/124 · 1.1 h",
       "result": "90% or more passed",
       "scores": "123/124",
       "hours": "1.10",
-      "stopped": "the context is nearly full (93.3K)"
+      "stopped": "the context is nearly full (93.3K)",
+      "edge": "context full"
      },
      {
       "row": "One session|json-patch (long)",
@@ -1270,7 +1346,8 @@
       "result": "not run",
       "scores": "not run",
       "hours": null,
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|sqlite-reports (long)",
@@ -1281,7 +1358,8 @@
       "result": "all hidden tests passed",
       "scores": "32/32",
       "hours": "2.15",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|sqlite-reports (long)",
@@ -1292,7 +1370,8 @@
       "result": "not run",
       "scores": "not run",
       "hours": null,
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|ledger (vague) (long)",
@@ -1303,7 +1382,8 @@
       "result": "90% or more passed",
       "scores": "18/20",
       "hours": "0.40",
-      "stopped": null
+      "stopped": null,
+      "edge": null
      },
      {
       "row": "One session|ledger (vague) (long)",
@@ -1314,7 +1394,605 @@
       "result": "not run",
       "scores": "not run",
       "hours": null,
-      "stopped": null
+      "stopped": null,
+      "edge": null
+     }
+    ]
+   },
+   "transform": [
+    {
+     "filter": "datum.edge != null"
+    }
+   ],
+   "mark": {
+    "type": "rect",
+    "cornerRadius": 4,
+    "fill": "transparent",
+    "strokeWidth": 2
+   },
+   "encoding": {
+    "y": {
+     "field": "row",
+     "type": "nominal",
+     "title": null,
+     "scale": {
+      "domain": [
+       "One session|array-find",
+       "One session|array-find (lite)",
+       "One session|json-patch (long)",
+       "One session|json-pointer (long)",
+       "One session|ledger (vague) (long)",
+       "One session|orderdesk (long)",
+       "One session|sales-report",
+       "One session|semver-tests",
+       "One session|signup-a11y",
+       "One session|sqlite-reports",
+       "One session|sqlite-reports (long)",
+       "Task loop|array-find",
+       "Task loop|json-patch",
+       "Task loop|json-pointer",
+       "Task loop|ledger (vague)",
+       "Task loop|orderdesk",
+       "Task loop|sales-report",
+       "Task loop|semver-tests",
+       "Task loop|signup-a11y",
+       "Task loop|sqlite-reports"
+      ]
+     },
+     "axis": {
+      "labelLimit": 200,
+      "labelExpr": "split(datum.value, '|')[1]"
+     }
+    },
+    "x": {
+     "field": "model",
+     "type": "nominal",
+     "title": null,
+     "scale": {
+      "domain": [
+       "Bonsai",
+       "Qwen4"
+      ]
+     },
+     "axis": {
+      "orient": "top",
+      "labelAngle": 0,
+      "labelColor": "#cdd6f4",
+      "labelFontSize": 12,
+      "labelFontWeight": 600,
+      "domain": false,
+      "ticks": false
+     }
+    },
+    "stroke": {
+     "field": "edge",
+     "type": "nominal",
+     "title": null,
+     "scale": {
+      "domain": [
+       "context full"
+      ],
+      "range": [
+       "#f38ba8"
+      ]
+     },
+     "legend": {
+      "symbolType": "square",
+      "symbolSize": 160,
+      "symbolStrokeWidth": 2,
+      "orient": "top"
+     }
+    },
+    "tooltip": [
+     {
+      "field": "problem",
+      "type": "nominal"
+     },
+     {
+      "field": "mode",
+      "type": "nominal"
+     },
+     {
+      "field": "model",
+      "type": "nominal"
+     },
+     {
+      "field": "scores",
+      "type": "nominal"
+     },
+     {
+      "field": "hours",
+      "type": "nominal"
+     },
+     {
+      "field": "stopped",
+      "type": "nominal"
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "values": [
+     {
+      "row": "One session|array-find (lite)",
+      "problem": "array-find (lite)",
+      "mode": "One session",
+      "model": "Bonsai",
+      "text": "15/15 · 16 min",
+      "result": "all hidden tests passed",
+      "scores": "15/15",
+      "hours": "0.26",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|array-find (lite)",
+      "problem": "array-find (lite)",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "15/15 · 12 min",
+      "result": "all hidden tests passed",
+      "scores": "15/15",
+      "hours": "0.20",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|array-find",
+      "problem": "array-find",
+      "mode": "Task loop",
+      "model": "Bonsai",
+      "text": "15/15 · 30 min",
+      "result": "all hidden tests passed",
+      "scores": "15/15",
+      "hours": "0.50",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|array-find",
+      "problem": "array-find",
+      "mode": "Task loop",
+      "model": "Qwen4",
+      "text": "15/15 · 17 min",
+      "result": "all hidden tests passed",
+      "scores": "15/15",
+      "hours": "0.28",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|json-pointer",
+      "problem": "json-pointer",
+      "mode": "Task loop",
+      "model": "Bonsai",
+      "text": "43–44/44 · 1.5 h",
+      "result": "90% or more passed",
+      "scores": "43/44, 44/44",
+      "hours": "1.39, 1.56",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|json-pointer",
+      "problem": "json-pointer",
+      "mode": "Task loop",
+      "model": "Qwen4",
+      "text": "43/44 · 48 min",
+      "result": "90% or more passed",
+      "scores": "43/44, 43/44",
+      "hours": "0.88, 0.73",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|ledger (vague)",
+      "problem": "ledger (vague)",
+      "mode": "Task loop",
+      "model": "Bonsai",
+      "text": "13–14/20 · 1.1 h",
+      "result": "fewer passed",
+      "scores": "13/20, 14/20",
+      "hours": "1.23, 0.97",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|ledger (vague)",
+      "problem": "ledger (vague)",
+      "mode": "Task loop",
+      "model": "Qwen4",
+      "text": "15–17/20 · 43 min",
+      "result": "fewer passed",
+      "scores": "17/20, 15/20",
+      "hours": "0.92, 0.57",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|array-find",
+      "problem": "array-find",
+      "mode": "One session",
+      "model": "Bonsai",
+      "text": "15/15 · 21 min",
+      "result": "all hidden tests passed",
+      "scores": "15/15",
+      "hours": "0.35",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|array-find",
+      "problem": "array-find",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "15/15 · 8 min",
+      "result": "all hidden tests passed",
+      "scores": "15/15",
+      "hours": "0.12",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|sqlite-reports",
+      "problem": "sqlite-reports",
+      "mode": "One session",
+      "model": "Bonsai",
+      "text": "0/32 · 22 min",
+      "result": "fewer passed",
+      "scores": "0/32",
+      "hours": "0.36",
+      "stopped": "the context is nearly full (47.9K)",
+      "edge": "context full"
+     },
+     {
+      "row": "One session|sqlite-reports",
+      "problem": "sqlite-reports",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "32/32 · 12 min",
+      "result": "all hidden tests passed",
+      "scores": "32/32",
+      "hours": "0.20",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|signup-a11y",
+      "problem": "signup-a11y",
+      "mode": "One session",
+      "model": "Bonsai",
+      "text": "35/35 · 29 min",
+      "result": "all hidden tests passed",
+      "scores": "35/35",
+      "hours": "0.48",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|signup-a11y",
+      "problem": "signup-a11y",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "35/35 · 21 min",
+      "result": "all hidden tests passed",
+      "scores": "35/35",
+      "hours": "0.36",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|semver-tests",
+      "problem": "semver-tests",
+      "mode": "One session",
+      "model": "Bonsai",
+      "text": "24/50 · 53 min",
+      "result": "fewer passed",
+      "scores": "24/50",
+      "hours": "0.88",
+      "stopped": "the context is nearly full (44.0K)",
+      "edge": "context full"
+     },
+     {
+      "row": "One session|semver-tests",
+      "problem": "semver-tests",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "50/50 · 36 min",
+      "result": "all hidden tests passed",
+      "scores": "50/50",
+      "hours": "0.60",
+      "stopped": "the context is nearly full (43.7K)",
+      "edge": "context full"
+     },
+     {
+      "row": "One session|sales-report",
+      "problem": "sales-report",
+      "mode": "One session",
+      "model": "Bonsai",
+      "text": "25/25 · 26 min",
+      "result": "all hidden tests passed",
+      "scores": "25/25",
+      "hours": "0.43",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|sales-report",
+      "problem": "sales-report",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "14–25/25 · 21 min",
+      "result": "fewer passed",
+      "scores": "14/25, 25/25",
+      "hours": "0.35, 0.34",
+      "stopped": "the context is nearly full (43.5K)",
+      "edge": "context full"
+     },
+     {
+      "row": "Task loop|sqlite-reports",
+      "problem": "sqlite-reports",
+      "mode": "Task loop",
+      "model": "Bonsai",
+      "text": "30/32 · 2.6 h",
+      "result": "90% or more passed",
+      "scores": "30/32",
+      "hours": "2.62",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|sqlite-reports",
+      "problem": "sqlite-reports",
+      "mode": "Task loop",
+      "model": "Qwen4",
+      "text": "32/32 · 1.3 h",
+      "result": "all hidden tests passed",
+      "scores": "32/32, 32/32, 32/32",
+      "hours": "1.13, 1.30, 1.67",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|signup-a11y",
+      "problem": "signup-a11y",
+      "mode": "Task loop",
+      "model": "Bonsai",
+      "text": "35/35 · 2.6 h",
+      "result": "all hidden tests passed",
+      "scores": "35/35",
+      "hours": "2.65",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|signup-a11y",
+      "problem": "signup-a11y",
+      "mode": "Task loop",
+      "model": "Qwen4",
+      "text": "35/35 · 1.6 h",
+      "result": "all hidden tests passed",
+      "scores": "35/35",
+      "hours": "1.59",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|semver-tests",
+      "problem": "semver-tests",
+      "mode": "Task loop",
+      "model": "Bonsai",
+      "text": "47/50 · 2.4 h",
+      "result": "90% or more passed",
+      "scores": "47/50",
+      "hours": "2.43",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|semver-tests",
+      "problem": "semver-tests",
+      "mode": "Task loop",
+      "model": "Qwen4",
+      "text": "48/50 · 2.1 h",
+      "result": "90% or more passed",
+      "scores": "48/50",
+      "hours": "2.13",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|sales-report",
+      "problem": "sales-report",
+      "mode": "Task loop",
+      "model": "Bonsai",
+      "text": "25/25 · 2.2 h",
+      "result": "all hidden tests passed",
+      "scores": "25/25, 25/25",
+      "hours": "1.98, 2.35",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|sales-report",
+      "problem": "sales-report",
+      "mode": "Task loop",
+      "model": "Qwen4",
+      "text": "25/25 · 1.1 h",
+      "result": "all hidden tests passed",
+      "scores": "25/25",
+      "hours": "1.12",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|json-patch",
+      "problem": "json-patch",
+      "mode": "Task loop",
+      "model": "Bonsai",
+      "text": "124/124 · 6.5 h",
+      "result": "all hidden tests passed",
+      "scores": "124/124",
+      "hours": "6.49",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|json-patch",
+      "problem": "json-patch",
+      "mode": "Task loop",
+      "model": "Qwen4",
+      "text": "123–124/124 · 3.9 h",
+      "result": "90% or more passed",
+      "scores": "124/124, 123/124, 123/124",
+      "hours": "4.13, 2.53, 5.66",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|orderdesk",
+      "problem": "orderdesk",
+      "mode": "Task loop",
+      "model": "Bonsai",
+      "text": "71/71 · 2.8 h",
+      "result": "all hidden tests passed",
+      "scores": "71/71",
+      "hours": "2.77",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "Task loop|orderdesk",
+      "problem": "orderdesk",
+      "mode": "Task loop",
+      "model": "Qwen4",
+      "text": "53–71/71 · 2.3 h",
+      "result": "90% or more passed",
+      "scores": "53/71, 71/71, 71/71",
+      "hours": "2.74, 1.74, 2.44",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|json-pointer (long)",
+      "problem": "json-pointer (long)",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "44/44 · 54 min",
+      "result": "all hidden tests passed",
+      "scores": "44/44",
+      "hours": "0.91",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|json-pointer (long)",
+      "problem": "json-pointer (long)",
+      "mode": "One session",
+      "model": "Bonsai",
+      "text": "n/a",
+      "result": "not run",
+      "scores": "not run",
+      "hours": null,
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|orderdesk (long)",
+      "problem": "orderdesk (long)",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "71/71 · 43 min",
+      "result": "all hidden tests passed",
+      "scores": "71/71",
+      "hours": "0.71",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|orderdesk (long)",
+      "problem": "orderdesk (long)",
+      "mode": "One session",
+      "model": "Bonsai",
+      "text": "n/a",
+      "result": "not run",
+      "scores": "not run",
+      "hours": null,
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|json-patch (long)",
+      "problem": "json-patch (long)",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "123/124 · 1.1 h",
+      "result": "90% or more passed",
+      "scores": "123/124",
+      "hours": "1.10",
+      "stopped": "the context is nearly full (93.3K)",
+      "edge": "context full"
+     },
+     {
+      "row": "One session|json-patch (long)",
+      "problem": "json-patch (long)",
+      "mode": "One session",
+      "model": "Bonsai",
+      "text": "n/a",
+      "result": "not run",
+      "scores": "not run",
+      "hours": null,
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|sqlite-reports (long)",
+      "problem": "sqlite-reports (long)",
+      "mode": "One session",
+      "model": "Bonsai",
+      "text": "32/32 · 2.1 h",
+      "result": "all hidden tests passed",
+      "scores": "32/32",
+      "hours": "2.15",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|sqlite-reports (long)",
+      "problem": "sqlite-reports (long)",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "n/a",
+      "result": "not run",
+      "scores": "not run",
+      "hours": null,
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|ledger (vague) (long)",
+      "problem": "ledger (vague) (long)",
+      "mode": "One session",
+      "model": "Qwen4",
+      "text": "18/20 · 24 min",
+      "result": "90% or more passed",
+      "scores": "18/20",
+      "hours": "0.40",
+      "stopped": null,
+      "edge": null
+     },
+     {
+      "row": "One session|ledger (vague) (long)",
+      "problem": "ledger (vague) (long)",
+      "mode": "One session",
+      "model": "Bonsai",
+      "text": "n/a",
+      "result": "not run",
+      "scores": "not run",
+      "hours": null,
+      "stopped": null,
+      "edge": null
      }
     ]
    },
@@ -1385,7 +2063,33 @@
       "value": "#a6adc8"
      },
      "value": "#cdd6f4"
-    }
+    },
+    "tooltip": [
+     {
+      "field": "problem",
+      "type": "nominal"
+     },
+     {
+      "field": "mode",
+      "type": "nominal"
+     },
+     {
+      "field": "model",
+      "type": "nominal"
+     },
+     {
+      "field": "scores",
+      "type": "nominal"
+     },
+     {
+      "field": "hours",
+      "type": "nominal"
+     },
+     {
+      "field": "stopped",
+      "type": "nominal"
+     }
+    ]
    }
   }
  ]

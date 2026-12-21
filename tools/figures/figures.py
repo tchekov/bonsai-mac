@@ -287,7 +287,7 @@ def _milestones(skip: tuple = ()) -> list[dict]:
 DAY_AXIS = {"format": "%-d %b", "tickCount": "day", "labelAngle": 0}
 
 
-REFERENCE_UNTIL = "2026-12-18"     # figure 1 ends with the final round's own runs, before the second samples
+REFERENCE_UNTIL = "2026-12-17"     # figure 1 ends with the final round's own runs, before the second samples
 
 
 def fig01_reference_job(d: Data) -> dict:
@@ -305,7 +305,7 @@ def fig01_reference_job(d: Data) -> dict:
     y = {"field": "hours", "type": "quantitative", "scale": {"type": "log", "domain": [0.5, 16]},
          "title": "hours (log scale)", "axis": {"values": [0.5, 1, 2, 4, 8, 16]}}
     point = {"x": {"field": "started", "type": "temporal", "title": None, "axis": DAY_AXIS,
-                   "scale": {"domainMax": {"year": 2026, "month": 12, "date": 18}}}, "y": y,
+                   "scale": {"domainMax": {"year": 2026, "month": 12, "date": 17}}}, "y": y,
              "color": {"field": "engine", "type": "nominal", "scale": ENGINE_SCALE, "title": None},
              "tooltip": tip(("setup", "nominal"), ("harness", "nominal"), ("hours", "quantitative"),
                             ("hidden tests", "nominal"), ("bonsai", "nominal"), ("run", "nominal"))}
@@ -666,6 +666,9 @@ def fig08_time_and_tokens(d: Data) -> dict:
     """Per problem a line of hours (circles, bottom axis) and one of tokens (squares, top
     axis), on one log scale where 1 hour sits at 30K tokens; each model's mean only."""
     _, means, conns, domain = _time_tokens(d)
+    both = {c["row"] for c in conns}            # only problems both models ran
+    means = [m for m in means if m["row"] in both]
+    domain = [r for r in domain if r in both]
     measures = ["hours (bottom axis)", "tokens (top axis)"]
     long_m, long_c = [], []
     for r in means:
@@ -771,18 +774,19 @@ def fig09_speed_or_tokens(d: Data) -> dict:
         ])
 
 
-# (mode, profile) -> how figure 10 shows it: one session at 48K or with more room, or the task loop
-SESSION_MODES = {("single", "fast"): "one session, 48K", ("single", "long"): "one session, more room",
-                 ("multi", "fast"): "task loop, 48K per task"}
-LOOP_MODE = SESSION_MODES[("multi", "fast")]
+ONE_SESSION, TASK_LOOP = "one session", "task loop"
 
 
 def fig10_single_or_loop(d: Data) -> dict:
-    """Problems with a one-session run, ordered by how many hidden tests that session passed."""
+    """Problems with a one-session run, ordered by how many hidden tests that session passed;
+    problems only one model ran in one session at the bottom."""
     best = {}      # of several runs, the one that passed the most hidden checks
     for r in d.samples():
-        mode = SESSION_MODES.get((r["mode"], r["profile"]))
-        if not mode:
+        if r["mode"] == "single" and r["profile"] in ("fast", "long"):    # 48K, or more room
+            mode = ONE_SESSION
+        elif r["mode"] == "multi" and r["profile"] == "fast":
+            mode = TASK_LOOP
+        else:
             continue
         key = (r["problem"], mode, r["model"])
         if key not in best or (num(r["score_passed"], 0), r["started"]) > (
@@ -796,18 +800,19 @@ def fig10_single_or_loop(d: Data) -> dict:
                      "text": f"{r['score_passed']}/{r['score_total']}", "status": r["status"], "run": r["run"]})
     single = defaultdict(list)
     for r in rows:
-        if r["mode"] != LOOP_MODE:
+        if r["mode"] == ONE_SESSION:
             single[r["problem"]].append(r["score"])
-    ran = {(r["problem"], r["model"]) for r in rows if r["mode"] != LOOP_MODE}
+    ran = {(r["problem"], r["model"]) for r in rows if r["mode"] == ONE_SESSION}
     rows = [r for r in rows if (r["problem"], r["model"]) in ran]     # the loop only next to a session
-    order = sorted(single, key=lambda p: (-sum(single[p]) / len(single[p]), p))
+    order = sorted(single, key=lambda p: (len(single[p]) < len(MODEL_NAMES), -sum(single[p]) / len(single[p]), p))
     y = {"field": "problem", "type": "nominal", "title": None, "sort": order}
     x = {"field": "hours", "type": "quantitative", "title": "hours (log scale)", "scale": HOURS_AXIS,
          "axis": {"values": HOURS_TICKS, "format": "~g", "grid": True}}
     return base(
         "One session or the task loop",
         ["The task loop adds overhead, but one session can run out of room before the job is done. Labels:",
-         "hidden checks passed. More room: Qwen4 96K, Bonsai 128K. Hollow: some checks failed"],
+         "hidden checks passed; one session: the best run, at 48K or with more room (Qwen4 96K, Bonsai 128K).",
+         "Task loop: 48K per task. Hollow: some checks failed"],
         data={"values": rows},
         facet={"column": {"field": "model", "type": "nominal", "title": None}},
         spec={"width": 300, "height": {"step": 40}, "layer": [
@@ -817,15 +822,14 @@ def fig10_single_or_loop(d: Data) -> dict:
              "encoding": {"y": y, "x": x,
                           "color": {"field": "model", "type": "nominal", "scale": MODEL_SCALE, "legend": None},
                           "shape": {"field": "mode", "type": "nominal", "title": None,
-                                    "scale": {"domain": list(SESSION_MODES.values()),
-                                              "range": ["circle", "diamond", "square"]},
+                                    "scale": {"domain": [ONE_SESSION, TASK_LOOP], "range": ["circle", "square"]},
                                     "legend": {"symbolFillColor": SUBTEXT1, "symbolStrokeColor": SUBTEXT1}},
                           "fillOpacity": {"condition": {"test": "datum.score == 1", "value": 1}, "value": 0},
                           "stroke": {"field": "model", "type": "nominal", "scale": MODEL_SCALE, "legend": None},
                           "tooltip": tip(("problem", "nominal"), ("mode", "nominal"), ("context", "nominal"),
                                          ("hours", "quantitative"),
                                          ("text", "nominal"), ("status", "nominal"), ("run", "nominal"))}},
-            *({"transform": [{"filter": f"datum.mode {op} '{LOOP_MODE}'"}],
+            *({"transform": [{"filter": f"datum.mode {op} '{TASK_LOOP}'"}],
                "mark": {"type": "text", "fontSize": 10, "baseline": "middle", "dy": dy, "color": INK2},
                "encoding": {"y": y, "x": x, "text": {"field": "text"}}}
               for op, dy in (("!=", -13), ("==", 13))),
@@ -1218,7 +1222,8 @@ def _hours_text(h: float) -> str:
 def fig18_scoreboard(d: Data) -> dict:
     """Every problem of the final round, both models: hidden tests passed and time taken,
     the cell's fill by how many passed (a range of scores and the geometric mean of the
-    time when a cell has several runs); n/a in grey where a model didn't run the cell."""
+    time when a cell has several runs); n/a in grey where a model didn't run the cell, and a
+    red edge where a run stopped at a full context."""
     cells = _cells(d)
     rows = []
     for (g, row), by_model in cells.items():
@@ -1228,18 +1233,22 @@ def fig18_scoreboard(d: Data) -> dict:
             share = sum(scores) / (total * len(scores)) if total else 0
             lo, hi = min(scores), max(scores)
             text = f"{lo}/{total}" if lo == hi else f"{lo}–{hi}/{total}"
-            full = [r for r in runs if r["status"] == "stopped"]
-            text += " · context full" if full else f" · {_hours_text(gmean([num(r['hours']) for r in runs]))}"
+            full = [r for r in runs if r["status"] == "stopped"]       # a run that stopped at a full context
+            text += f" · {_hours_text(gmean([num(r['hours']) for r in runs]))}"
             rows.append({"row": rid((g, row)), "problem": row, "mode": g, "model": MODEL_NAMES[m], "text": text,
                          "result": PASS_FILL["domain"][0 if share == 1 else 1 if share >= 0.9 else 2],
                          "scores": ", ".join(f"{x}/{total}" for x in scores),
                          "hours": ", ".join(f"{num(r['hours']):.2f}" for r in runs),
-                         "stopped": ", ".join(r["stop_reason"] for r in full) or None})
+                         "stopped": ", ".join(r["stop_reason"] for r in full) or None,
+                         "edge": "context full" if full else None})
         for m in MODEL_NAMES:
             if m not in by_model:
                 rows.append({"row": rid((g, row)), "problem": row, "mode": g, "model": MODEL_NAMES[m], "text": "n/a",
-                             "result": PASS_FILL["domain"][3], "scores": "not run", "hours": None, "stopped": None})
+                             "result": PASS_FILL["domain"][3], "scores": "not run", "hours": None, "stopped": None,
+                             "edge": None})
     domain = rows_domain(cells.keys())
+    tips = tip(("problem", "nominal"), ("mode", "nominal"), ("model", "nominal"),
+               ("scores", "nominal"), ("hours", "nominal"), ("stopped", "nominal"))
     col = 150
     width = col * len(MODEL_NAMES)
     y = y_rows(domain)
@@ -1258,13 +1267,21 @@ def fig18_scoreboard(d: Data) -> dict:
              "encoding": {"y": y, "x": x,
                           "color": {"field": "result", "type": "nominal", "title": None, "scale": PASS_FILL,
                                     "legend": {"symbolType": "square", "symbolStrokeColor": SURFACE2,
-                                               "symbolStrokeWidth": 1, "symbolSize": 160}},
-                          "tooltip": tip(("problem", "nominal"), ("mode", "nominal"), ("model", "nominal"),
-                                         ("scores", "nominal"), ("hours", "nominal"), ("stopped", "nominal"))}},
+                                               "symbolStrokeWidth": 1, "symbolSize": 160, "orient": "top"}},
+                          "tooltip": tips}},
+            {"data": {"values": rows}, "transform": [{"filter": "datum.edge != null"}],
+             "mark": {"type": "rect", "cornerRadius": 4, "fill": "transparent", "strokeWidth": 2},
+             "encoding": {"y": y, "x": x,
+                          "stroke": {"field": "edge", "type": "nominal", "title": None,
+                                     "scale": {"domain": ["context full"], "range": [RED]},
+                                     "legend": {"symbolType": "square", "symbolSize": 160,
+                                                "symbolStrokeWidth": 2, "orient": "top"}},
+                          "tooltip": tips}},
             {"data": {"values": rows}, "mark": {"type": "text", "fontSize": 11},
              "encoding": {"y": y, "x": x, "text": {"field": "text"},
                           "color": {"condition": {"test": "datum.text == 'n/a'", "value": SUBTEXT0},
-                                    "value": TEXT}}},
+                                    "value": TEXT},
+                          "tooltip": tips}},
         ])
 
 FIGURES = [fig01_reference_job, fig02_decode_over_time, fig03_night_shift, fig04_speed_by_context,

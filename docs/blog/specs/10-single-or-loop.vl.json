@@ -4,7 +4,8 @@
   "text": "One session or the task loop",
   "subtitle": [
    "The task loop adds overhead, but one session can run out of room before the job is done. Labels:",
-   "hidden checks passed. More room: Qwen4 96K, Bonsai 128K. Hollow: some checks failed"
+   "hidden checks passed; one session: the best run, at 48K or with more room (Qwen4 96K, Bonsai 128K).",
+   "Task loop: 48K per task. Hollow: some checks failed"
   ]
  },
  "config": {
@@ -137,7 +138,7 @@
    {
     "problem": "array-find",
     "model": "Bonsai",
-    "mode": "task loop, 48K per task",
+    "mode": "task loop",
     "context": "48K",
     "hours": 0.496,
     "score": 1,
@@ -148,7 +149,7 @@
    {
     "problem": "array-find",
     "model": "Qwen4",
-    "mode": "task loop, 48K per task",
+    "mode": "task loop",
     "context": "48K",
     "hours": 0.279,
     "score": 1,
@@ -159,7 +160,7 @@
    {
     "problem": "json-pointer",
     "model": "Qwen4",
-    "mode": "task loop, 48K per task",
+    "mode": "task loop",
     "context": "48K",
     "hours": 0.729,
     "score": 0.9773,
@@ -170,7 +171,7 @@
    {
     "problem": "ledger (vague)",
     "model": "Qwen4",
-    "mode": "task loop, 48K per task",
+    "mode": "task loop",
     "context": "48K",
     "hours": 0.921,
     "score": 0.85,
@@ -181,7 +182,7 @@
    {
     "problem": "array-find",
     "model": "Bonsai",
-    "mode": "one session, 48K",
+    "mode": "one session",
     "context": "48K",
     "hours": 0.352,
     "score": 1,
@@ -192,18 +193,18 @@
    {
     "problem": "sqlite-reports",
     "model": "Bonsai",
-    "mode": "one session, 48K",
-    "context": "48K",
-    "hours": 0.359,
-    "score": 0,
-    "text": "0/32",
-    "status": "stopped",
-    "run": "2026-12-17-0317-m1pro-16g-sqlite-reports-single-pi-bonsai-fast"
+    "mode": "one session",
+    "context": "128K",
+    "hours": 2.145,
+    "score": 1,
+    "text": "32/32",
+    "status": "complete",
+    "run": "2026-12-21-0654-m1pro-16g-sqlite-reports-single-pi-bonsai-long"
    },
    {
     "problem": "signup-a11y",
     "model": "Bonsai",
-    "mode": "one session, 48K",
+    "mode": "one session",
     "context": "48K",
     "hours": 0.48,
     "score": 1,
@@ -214,7 +215,7 @@
    {
     "problem": "semver-tests",
     "model": "Bonsai",
-    "mode": "one session, 48K",
+    "mode": "one session",
     "context": "48K",
     "hours": 0.878,
     "score": 0.48,
@@ -225,7 +226,7 @@
    {
     "problem": "sales-report",
     "model": "Bonsai",
-    "mode": "one session, 48K",
+    "mode": "one session",
     "context": "48K",
     "hours": 0.426,
     "score": 1,
@@ -236,7 +237,7 @@
    {
     "problem": "array-find",
     "model": "Qwen4",
-    "mode": "one session, 48K",
+    "mode": "one session",
     "context": "48K",
     "hours": 0.125,
     "score": 1,
@@ -247,7 +248,7 @@
    {
     "problem": "sqlite-reports",
     "model": "Qwen4",
-    "mode": "one session, 48K",
+    "mode": "one session",
     "context": "48K",
     "hours": 0.197,
     "score": 1,
@@ -258,7 +259,7 @@
    {
     "problem": "signup-a11y",
     "model": "Qwen4",
-    "mode": "one session, 48K",
+    "mode": "one session",
     "context": "48K",
     "hours": 0.357,
     "score": 1,
@@ -269,7 +270,7 @@
    {
     "problem": "semver-tests",
     "model": "Qwen4",
-    "mode": "one session, 48K",
+    "mode": "one session",
     "context": "48K",
     "hours": 0.596,
     "score": 1,
@@ -280,7 +281,7 @@
    {
     "problem": "sales-report",
     "model": "Qwen4",
-    "mode": "one session, 48K",
+    "mode": "one session",
     "context": "48K",
     "hours": 0.34,
     "score": 1,
@@ -291,7 +292,7 @@
    {
     "problem": "sqlite-reports",
     "model": "Bonsai",
-    "mode": "task loop, 48K per task",
+    "mode": "task loop",
     "context": "48K",
     "hours": 2.624,
     "score": 0.9375,
@@ -302,7 +303,7 @@
    {
     "problem": "signup-a11y",
     "model": "Bonsai",
-    "mode": "task loop, 48K per task",
+    "mode": "task loop",
     "context": "48K",
     "hours": 2.647,
     "score": 1,
@@ -313,7 +314,7 @@
    {
     "problem": "semver-tests",
     "model": "Bonsai",
-    "mode": "task loop, 48K per task",
+    "mode": "task loop",
     "context": "48K",
     "hours": 2.434,
     "score": 0.94,
@@ -324,7 +325,7 @@
    {
     "problem": "sales-report",
     "model": "Bonsai",
-    "mode": "task loop, 48K per task",
+    "mode": "task loop",
     "context": "48K",
     "hours": 2.348,
     "score": 1,
@@ -335,7 +336,7 @@
    {
     "problem": "sqlite-reports",
     "model": "Qwen4",
-    "mode": "task loop, 48K per task",
+    "mode": "task loop",
     "context": "48K",
     "hours": 1.672,
     "score": 1,
@@ -346,7 +347,7 @@
    {
     "problem": "signup-a11y",
     "model": "Qwen4",
-    "mode": "task loop, 48K per task",
+    "mode": "task loop",
     "context": "48K",
     "hours": 1.586,
     "score": 1,
@@ -357,7 +358,7 @@
    {
     "problem": "semver-tests",
     "model": "Qwen4",
-    "mode": "task loop, 48K per task",
+    "mode": "task loop",
     "context": "48K",
     "hours": 2.127,
     "score": 0.96,
@@ -368,7 +369,7 @@
    {
     "problem": "sales-report",
     "model": "Qwen4",
-    "mode": "task loop, 48K per task",
+    "mode": "task loop",
     "context": "48K",
     "hours": 1.12,
     "score": 1,
@@ -379,7 +380,7 @@
    {
     "problem": "json-patch",
     "model": "Qwen4",
-    "mode": "task loop, 48K per task",
+    "mode": "task loop",
     "context": "48K",
     "hours": 4.133,
     "score": 1,
@@ -390,7 +391,7 @@
    {
     "problem": "orderdesk",
     "model": "Qwen4",
-    "mode": "task loop, 48K per task",
+    "mode": "task loop",
     "context": "48K",
     "hours": 2.435,
     "score": 1,
@@ -401,7 +402,7 @@
    {
     "problem": "json-pointer",
     "model": "Qwen4",
-    "mode": "one session, more room",
+    "mode": "one session",
     "context": "96K",
     "hours": 0.906,
     "score": 1,
@@ -412,7 +413,7 @@
    {
     "problem": "orderdesk",
     "model": "Qwen4",
-    "mode": "one session, more room",
+    "mode": "one session",
     "context": "96K",
     "hours": 0.715,
     "score": 1,
@@ -423,7 +424,7 @@
    {
     "problem": "json-patch",
     "model": "Qwen4",
-    "mode": "one session, more room",
+    "mode": "one session",
     "context": "96K",
     "hours": 1.102,
     "score": 0.9919,
@@ -432,20 +433,9 @@
     "run": "2026-12-21-0548-m1pro-16g-parson-json-patch-single-pi-qwen4-long"
    },
    {
-    "problem": "sqlite-reports",
-    "model": "Bonsai",
-    "mode": "one session, more room",
-    "context": "128K",
-    "hours": 2.145,
-    "score": 1,
-    "text": "32/32",
-    "status": "complete",
-    "run": "2026-12-21-0654-m1pro-16g-sqlite-reports-single-pi-bonsai-long"
-   },
-   {
     "problem": "ledger (vague)",
     "model": "Qwen4",
-    "mode": "one session, more room",
+    "mode": "one session",
     "context": "96K",
     "hours": 0.396,
     "score": 0.9,
@@ -481,14 +471,14 @@
       "title": null,
       "sort": [
        "array-find",
-       "json-pointer",
-       "orderdesk",
        "sales-report",
        "signup-a11y",
-       "json-patch",
-       "ledger (vague)",
+       "sqlite-reports",
        "semver-tests",
-       "sqlite-reports"
+       "json-pointer",
+       "orderdesk",
+       "json-patch",
+       "ledger (vague)"
       ]
      },
      "x": {
@@ -533,14 +523,14 @@
       "title": null,
       "sort": [
        "array-find",
-       "json-pointer",
-       "orderdesk",
        "sales-report",
        "signup-a11y",
-       "json-patch",
-       "ledger (vague)",
+       "sqlite-reports",
        "semver-tests",
-       "sqlite-reports"
+       "json-pointer",
+       "orderdesk",
+       "json-patch",
+       "ledger (vague)"
       ]
      },
      "x": {
@@ -589,13 +579,11 @@
       "title": null,
       "scale": {
        "domain": [
-        "one session, 48K",
-        "one session, more room",
-        "task loop, 48K per task"
+        "one session",
+        "task loop"
        ],
        "range": [
         "circle",
-        "diamond",
         "square"
        ]
       },
@@ -661,7 +649,7 @@
    {
     "transform": [
      {
-      "filter": "datum.mode != 'task loop, 48K per task'"
+      "filter": "datum.mode != 'task loop'"
      }
     ],
     "mark": {
@@ -678,14 +666,14 @@
       "title": null,
       "sort": [
        "array-find",
-       "json-pointer",
-       "orderdesk",
        "sales-report",
        "signup-a11y",
-       "json-patch",
-       "ledger (vague)",
+       "sqlite-reports",
        "semver-tests",
-       "sqlite-reports"
+       "json-pointer",
+       "orderdesk",
+       "json-patch",
+       "ledger (vague)"
       ]
      },
      "x": {
@@ -721,7 +709,7 @@
    {
     "transform": [
      {
-      "filter": "datum.mode == 'task loop, 48K per task'"
+      "filter": "datum.mode == 'task loop'"
      }
     ],
     "mark": {
@@ -738,14 +726,14 @@
       "title": null,
       "sort": [
        "array-find",
-       "json-pointer",
-       "orderdesk",
        "sales-report",
        "signup-a11y",
-       "json-patch",
-       "ledger (vague)",
+       "sqlite-reports",
        "semver-tests",
-       "sqlite-reports"
+       "json-pointer",
+       "orderdesk",
+       "json-patch",
+       "ledger (vague)"
       ]
      },
      "x": {
