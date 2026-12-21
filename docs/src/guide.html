@@ -108,7 +108,7 @@ of Qwen4 on Meta's benchmarks at full precision, but every token reads the whole
 <tr><td><code>lite</code></td><td>48K</td><td>q4_0</td><td>~11.9 GB</td><td>6.5 → 5.6 tok/s</td><td>the lightest</td></tr>
 <tr><td><code>fast</code></td><td>48K</td><td>f16</td><td>~12.7 GB, 13.8 in a task run</td><td>6.7 → 6.1 tok/s</td><td>the task default</td></tr>
 <tr><td><code>long</code></td><td>128K</td><td>q4_0</td><td>~12.7 GB</td><td>6.5 → 4.4 tok/s</td><td>the task default with Kilo</td></tr>
-<tr><td><code>max</code></td><td>256K</td><td>q4_0</td><td>14.1 GB</td><td>failed past 4K</td><td>don't use on 16 GB</td></tr>
+<tr><td><code>max</code></td><td>192K</td><td>q4_0</td><td>~13.0 GB (estimate)</td><td>not measured</td><td>experimental; 256K failed on 16 GB</td></tr>
 </tbody></table>
 <p>Wired memory is the higher of a benchmark's and a task run's peak on a 16 GB M1 Pro; decode is from a 4K
 prompt to the deepest one measured. Every profile lets a step generate 8K tokens with at most 2K of reasoning.</p>

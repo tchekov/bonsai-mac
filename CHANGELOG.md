@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Muse's profiles from `16g-muse`:** lite 11.9 GB and 6.5 → 5.6 tok/s, fast
+  12.7 GB and 6.7 → 6.1, long 12.7 GB and 6.5 → 4.4 at 113K (were estimates).
+  `max` is 192K instead of 256K, which failed on a 16 GB Mac; experimental and
+  not measured yet.
+
 ## 0.7.1 (2026-12-20)
 
 - **Muse Glimmer 1.5 30B, a trial** (`bonsai setup --download muse`, 10.7 GB;

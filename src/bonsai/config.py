@@ -467,24 +467,29 @@ PROFILES: dict[str, dict[str, Profile]] = _by_model(
     Profile("max", 196608, "q4_0", 8192, 2048, 11.2, "12.3 → 11.0 tok/s",
             "192K; experts of 18 layers on the CPU", experimental=True, model="qwen4", cpu_moe=18,
             min_p=0.01),
-    # Muse Glimmer 1.5 30B (MODELS["muse"]), estimates until 16g-muse measures them. Dense, so
-    # the weights (~10 GB on the GPU) are most of the memory and every profile wires about
-    # the same: its cache is small (48K at f16 0.6 GiB, 128K at q4_0 0.5 GiB). Estimate: weights
-    # + cache + 2.5 GB, what `fast` wires beyond its weights and cache; a GPU batch of 256 for
-    # the smaller compute buffers. lite saves only the cache. Sampling: Meta's (top_k 64),
-    # with min_p 0.01 as for Qwen4's 2-bit file. max is experimental, like the others' max.
-    Profile("lite", 49152, "q4_0", 8192, 2048, 12.8, "–",
-            "48K on a q4_0 cache; barely lighter than fast", ubatch=256,
+    # Muse Glimmer 1.5 30B (MODELS["muse"]), from 16g-muse (19 December 2026). Dense, so the
+    # weights (~10 GB on the GPU) are most of the memory: its cache is small (13 KiB a token at
+    # f16, a quarter of that at q4_0), and lite saves only the cache, 0.8 GB. A q8_0 cache
+    # decoded no faster than q4_0 at 43K (5.6 tok/s both), and a GPU batch of 512 read prompts
+    # no faster (57 against 58 tok/s) for ~1 GB more, so q4_0 and 256 stay. fast's task run
+    # peaked at 13.8 GB in its first session, right after the benchmarks had left ~1.5 GB more
+    # wired at idle; its other five sessions stayed at 12.6-12.7. long read 17 GB back from the
+    # SSD at 113K, at "warn" pressure, and still decoded 4.4 tok/s. 256K wired 14.1 GB at 4K and
+    # its 240K prompt failed with a server error, so max is 192K like the others' max: an
+    # estimate, long's 12.7 plus the larger cache. Sampling: Meta's (top_k 64), with min_p 0.01
+    # as for Qwen4's 2-bit file.
+    Profile("lite", 49152, "q4_0", 8192, 2048, 11.9, "6.5 → 5.6 tok/s",
+            "48K on a q4_0 cache; only 0.8 GB lighter than fast", ubatch=256,
             model="muse", top_k=64, min_p=0.01),
-    Profile("fast", 49152, "f16", 8192, 2048, 13.3, "–",
-            "the task default: 48K at f16", ubatch=256, model="muse",
+    Profile("fast", 49152, "f16", 8192, 2048, 12.7, "6.7 → 6.1 tok/s",
+            "the task default: 48K at f16; close browsers and big apps", ubatch=256, model="muse",
             top_k=64, min_p=0.01),
-    Profile("long", 131072, "q4_0", 8192, 2048, 13.1, "–",
-            "128K on a q4_0 cache, Kilo's task default", ubatch=256,
+    Profile("long", 131072, "q4_0", 8192, 2048, 12.7, "6.5 → 4.4 tok/s",
+            "128K on a q4_0 cache, Kilo's task default; tight when full", ubatch=256,
             model="muse", top_k=64, min_p=0.01),
-    Profile("max", 262144, "q4_0", 8192, 2048, 13.6, "–",
-            "256K on a q4_0 cache", experimental=True, ubatch=256, model="muse",
-            top_k=64, min_p=0.01),
+    Profile("max", 196608, "q4_0", 8192, 2048, 13.0, "not measured",
+            "192K on a q4_0 cache; 256K failed on 16 GB", experimental=True, ubatch=256,
+            model="muse", top_k=64, min_p=0.01),
 )
 
 SAMPLING_KEYS = ("temp", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty")

@@ -263,9 +263,19 @@ against 21.2). bonsai pins [Unsloth's UD-IQ2_XXS](https://huggingface.co/unsloth
 
 Every token reads the whole file, so it decodes at half Bonsai's speed, and the
 weights alone take most of what a 16 GB Mac can wire. On `fast` it did the
-medium problem in 1h34m (44/44, 6.9 tok/s), with wired memory at 13.8 GB at the
-peak, at the edge where a Mac stalled. Its profiles in bonsai still carry the
-estimates from before these benchmarks.
+medium problem in 1h34m (44/44, 6.9 tok/s, 25K output tokens). Wired memory
+peaked at 13.8 GB in its first session, right after the benchmarks, and stayed
+at 12.6-12.7 in the other five. The benchmarks after `long` started with 1.3-1.8
+GB more wired at idle (3.0-3.5 against 1.7-1.9 GB), so the q8_0, GPU batch 512
+and 256K rows overstate their own memory by about that much.
+
+What the profiles took from it: q8_0 decodes no faster than q4_0 and a GPU batch
+of 512 reads prompts no faster (57 against 58 tok/s), so `lite` and `long` keep
+q4_0 and every profile a batch of 256. `long` works when nearly full, at 4.4
+tok/s, but at "warn" pressure and with 17 GB read back from the SSD during its
+113K prompt. 256K's 240K prompt failed with a server error (HTTP 500) about 15
+minutes in, likely out of GPU memory as Qwen4's 256K was; `max` is 192K, an
+estimate of ~13.0 GB until a benchmark measures it.
 
 ## KV cache quality (q4_0)
 
