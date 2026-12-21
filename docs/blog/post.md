@@ -110,3 +110,5 @@ The code is at [github.com/tchekov/bonsai-mac](https://github.com/tchekov/bonsai
 **sales-report** (data analysis, easy to medium). Clean a year's worth of messy sales data and calculate key figures, from monthly revenue to repeat customers, then write the report. There's no code to deliver, only answers.json and report.md. 25 checks.
 
 **ledger** (Python, vague). Make a small expense book's CSV import work with people's real bank exports, from a prompt that gives almost no details. 4 checks test the request itself and 16 what a careful developer would also do. 20 checks.
+
+[All figures](../figures/), including those not in this post, with the numbers behind each one.

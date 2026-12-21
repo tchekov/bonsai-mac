@@ -16,7 +16,8 @@ Two kinds of pages:
   variables from every os.environ lookup, and the API of every module from its
   syntax tree (signatures, docstrings, constants, who calls what).
 
-The write-up at /blog/ is built from docs/blog/post.md by tools/blog.py.
+The write-up at /blog/ is built from docs/blog/post.md by tools/blog.py; with
+--figures (as the Pages workflow runs it) the figure gallery goes to /figures/.
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass, field
@@ -924,7 +926,7 @@ SEARCH_JS = r"""// Search for the bonsai-mac docs: plain JS over window.SEARCH_I
 """
 
 
-def build(out: Path) -> None:
+def build(out: Path, figures: bool = False) -> None:
     from bonsai import __version__
     mods = read_package()
     targets = ref_targets(mods)
@@ -943,6 +945,9 @@ def build(out: Path) -> None:
     (out / "search.js").write_text(SEARCH_JS.lstrip())
     shutil.copytree(ROOT / "docs" / "images", out / "images")   # the guide shows bonsai's own output
     blog.build(out / "blog")       # the write-up, a page of its own, from docs/blog/post.md
+    if figures:                    # every figure, drawn from evals/ as it is now; the write-up links it
+        subprocess.run([sys.executable, str(ROOT / "tools" / "figures" / "figures.py")], check=True)
+        shutil.copytree(ROOT / "build" / "figures" / "site", out / "figures")
     index = json.dumps(search_index(pages), ensure_ascii=False, separators=(",", ":"))
     (out / "search-index.js").write_text(f"window.SEARCH_INDEX = {index};\n")
     for p in pages:
@@ -954,6 +959,8 @@ def main(argv=None) -> int:
     ap.add_argument("--check", action="store_true",
                     help="build in a temporary folder and only report problems (used by the tests)")
     ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--figures", action="store_true",
+                    help="also draw the figure gallery (tools/figures/figures.py) and publish it at figures/")
     a = ap.parse_args(argv)
     if a.check:
         with tempfile.TemporaryDirectory() as tmp:
@@ -961,7 +968,7 @@ def main(argv=None) -> int:
         print("the docs build: every reference and link resolves")
         return 0
     out = a.out.resolve()
-    build(out)
+    build(out, figures=a.figures)
     shown = out.relative_to(ROOT) if out.is_relative_to(ROOT) else out
     print(f"wrote {shown}; open {shown}/index.html")
     return 0

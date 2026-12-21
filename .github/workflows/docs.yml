@@ -1,6 +1,7 @@
 name: docs
 
-# Builds the HTML docs from docs/src and the code, and publishes them with GitHub Pages.
+# Builds the HTML docs from docs/src and the code, the write-up from docs/blog/post.md and the
+# figure gallery from evals/, and publishes them with GitHub Pages.
 # One-time setup: Settings → Pages → Build and deployment → Source: GitHub Actions.
 
 on:
@@ -25,7 +26,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
-      - run: python3 tools/gendocs.py --out _site
+      - run: python3 tools/gendocs.py --figures --out _site
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
