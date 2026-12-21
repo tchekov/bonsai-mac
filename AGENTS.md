@@ -42,7 +42,9 @@ Commit messages end with no `Claude-Session:` trailer.
 Where things go: a pass's analysis in `evals/passes/<suite>/<pass>/analysis.md`
 (the tables are its `report.md`); numbers behind a default in
 docs/measurements.md; what the model can do in evals/capabilities.md; user-facing
-changes in CHANGELOG.md under the version's existing subsections. The HTML docs and
+changes in CHANGELOG.md under the version's existing subsections; which runs each
+figure shows, and the write-up's numbers to recheck after new runs, in
+tools/figures/README.md. The HTML docs and
 the figures share one look, dark Catppuccin Mocha: the CSS in tools/gendocs.py and
 the colours at the top of tools/figures/figures.py.
 

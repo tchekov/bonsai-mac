@@ -57,7 +57,7 @@ Raw speed gives Qwen4 a lead of about a third on every problem, roughly 17 again
 
 [Figure 10: One session or the task loop]
 
-When a job fits, one session is three to six times faster than the loop. When it doesn't, it fails hard. On sqlite-reports, Bonsai's single session read the whole 51K-character seed file in its second step and ran out before writing a single report: 0 of 32. On semver-tests it filled up at 24 of 50. In the task loop, the same model scored 30 and 47, partly because task sessions are told to search first and read in small pieces. With more room, one session can work: at 96K, Qwen4 did the refactoring job in 43 minutes instead of about two hours, and at 128K, Bonsai passed all 32 checks on sqlite-reports (one run each).
+When a job fits, one session is up to six times faster than the loop. When it doesn't, it fails hard. On sqlite-reports, Bonsai's single session read the whole 51K-character seed file in its second step and ran out before writing a single report: 0 of 32. On semver-tests it filled up at 24 of 50. In the task loop, the same model scored 30 and 47, partly because task sessions are told to search first and read in small pieces. With more room, one session can work: at 96K, Qwen4 did the refactoring job in 43 minutes instead of about two hours, and at 128K, Bonsai passed all 32 checks on sqlite-reports (one run each).
 
 [Figure 12: Anatomy of the hard problem]
 
@@ -67,7 +67,7 @@ On the hard problem, Bonsai planned seven big tasks that kept hitting the wrap-u
 
 [Figure 15: What a vague request gets]
 
-The prompt simply asks to "sort out the import so people can use it with their real exports", and provides two sample bank files. Four checks test exactly that, and sixteen test what a careful developer would do too, so the bare minimum scores 11 of 20. Both models made the files import. Only Qwen4 also handled bad rows, for 15 to 17 against Bonsai's 13 to 14 in the task loop. No run handled a missing file or a duplicate import—the sort of edge cases a human developer would think about before writing code.
+The prompt simply asks to "sort out the import so people can use it with their real exports", and provides two sample bank files. Four checks test exactly that, and sixteen test what a careful developer would do too, so the bare minimum scores 11 of 20. Both models made the files import. Only Qwen4 also handled bad rows, for 15 to 18 against Bonsai's 13 and 14. No run handled a missing file or a duplicate import—the sort of edge cases a human developer would think about before writing code.
 
 ## What compression costs
 

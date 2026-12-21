@@ -43,8 +43,50 @@ Read results with the caveats in AGENTS.md: one run is one sample, and the dev r
 several bonsai versions, llama.cpp builds and weight files, so a change over time is
 seldom one cause. Each row names its bonsai version, `llama_server`, `quant` and `profile`.
 
-The write-up's page is built from `docs/blog/post.md` on every push to main (the Pages
-workflow runs `tools/gendocs.py`, which calls `tools/blog.py`). `docs/blog/` keeps a copy of
-the figures the post shows. After new runs: `python3 tools/figures/figures.py --images`,
-then `python3 tools/blog.py --figures` copies them over and builds a preview in
-`build/blog/index.html`.
+## Choices to keep when new runs come in
+
+figures.py decides which runs each figure shows; new runs land in the figures by these
+rules, so a figure changes without anyone touching it. Change a rule on purpose, here
+and in the code, not by accident.
+
+- **The final round** is every run of a suite in `FINAL_SUITES` that isn't a dev run, on
+  the new weights (`NEW_QUANTS`), by Bonsai or Qwen4. A new suite counts only once it is
+  added there. A cell is a problem, mode, profile and model; a profile other than `fast`
+  gets its own row, named in brackets: "orderdesk (long)".
+- **1, from 14 hours to under one:** the reference job's runs before `REFERENCE_UNTIL`
+  (18 Dec), on an axis that ends there. The second samples and anything later stay out:
+  the figure tells the story up to the final round.
+- **10, one session or the task loop:** per cell the run that passed the most checks.
+  `SESSION_MODES` names the three marks: one session at 48K (`fast`), one session with
+  more room (`long`: Qwen4 96K, Bonsai 128K) and the task loop. A model's loop run shows
+  only next to a single session of its own.
+- **15, the vague request:** two runs of the final round per model, the weaker where there
+  is a choice (`_two_runs`): the worst of each mode it ran, else its two worst. Each
+  column says its mode.
+- **17, compression:** in one session, only the profile with the most context a model ran,
+  as the cloud model had all it needed.
+- **18, the scoreboard:** every run of a cell: the range of scores, the geometric mean of
+  the time, "context full" if any run stopped there. No run counts. A model that didn't
+  run a cell gets a grey n/a.
+
+## The write-up
+
+The page is built from `docs/blog/post.md` on every push to main (the Pages workflow runs
+`tools/gendocs.py`, which calls `tools/blog.py`). `docs/blog/` keeps a copy of the figures
+the post shows, so the post changes only when someone copies new ones over:
+
+```sh
+python3 tools/figures/figures.py --images   # redraw every figure from evals/
+python3 tools/blog.py --figures             # copy the post's figures over, preview in build/blog/
+```
+
+The post quotes numbers that come from the figures. After copying new figures, check
+these against them, and keep the post about as long as it is (it grows by replacing
+sentences, not by adding paragraphs):
+
+- 3: the machine-hours in its subtitle ("All of this took … machine-hours").
+- 9: Qwen4 "1.1 to 2.8 times faster", "roughly 17 against 13 tokens per second".
+- 10: "up to six times faster", the single sessions' scores and hours.
+- 15: the vague request's scores ("15 to 18 against Bonsai's 13 and 14").
+- 16: the total kWh, each model's watts and the JSON Patch Wh.
+- 17 and 18: which cells Bonsai or Qwen4 lost, and by how much.

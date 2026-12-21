@@ -312,28 +312,6 @@
       "run": "2026-12-16-2353-m1pro-16g-parson-json-pointer-multi-pi-qwen4-fast"
      },
      {
-      "started": "2026-12-21T01:53:13",
-      "hours": 1.565,
-      "engine": "Bonsai, PrismML build",
-      "passed": true,
-      "hidden tests": "44/44",
-      "setup": "bonsai PTQ1_0 · fast",
-      "harness": "pi",
-      "bonsai": "0.7.1",
-      "run": "2026-12-21-0153-m1pro-16g-parson-json-pointer-multi-pi-bonsai-fast"
-     },
-     {
-      "started": "2026-12-21T03:27:11",
-      "hours": 0.729,
-      "engine": "Qwen4",
-      "passed": false,
-      "hidden tests": "43/44",
-      "setup": "qwen4 UD-IQ2_XXS · fast",
-      "harness": "pi",
-      "bonsai": "0.7.1",
-      "run": "2026-12-21-0327-m1pro-16g-parson-json-pointer-multi-pi-qwen4-fast"
-     },
-     {
       "started": "2026-12-02T20:19:45",
       "hours": 13.894,
       "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
@@ -548,6 +526,13 @@
       "format": "%-d %b",
       "tickCount": "day",
       "labelAngle": 0
+     },
+     "scale": {
+      "domainMax": {
+       "year": 2026,
+       "month": 12,
+       "date": 18
+      }
      }
     },
     "y": {
@@ -685,28 +670,6 @@
       "harness": "pi",
       "bonsai": "0.6.0",
       "run": "2026-12-16-2353-m1pro-16g-parson-json-pointer-multi-pi-qwen4-fast"
-     },
-     {
-      "started": "2026-12-21T01:53:13",
-      "hours": 1.565,
-      "engine": "Bonsai, PrismML build",
-      "passed": true,
-      "hidden tests": "44/44",
-      "setup": "bonsai PTQ1_0 · fast",
-      "harness": "pi",
-      "bonsai": "0.7.1",
-      "run": "2026-12-21-0153-m1pro-16g-parson-json-pointer-multi-pi-bonsai-fast"
-     },
-     {
-      "started": "2026-12-21T03:27:11",
-      "hours": 0.729,
-      "engine": "Qwen4",
-      "passed": false,
-      "hidden tests": "43/44",
-      "setup": "qwen4 UD-IQ2_XXS · fast",
-      "harness": "pi",
-      "bonsai": "0.7.1",
-      "run": "2026-12-21-0327-m1pro-16g-parson-json-pointer-multi-pi-qwen4-fast"
      },
      {
       "started": "2026-12-02T20:19:45",
@@ -928,6 +891,13 @@
       "format": "%-d %b",
       "tickCount": "day",
       "labelAngle": 0
+     },
+     "scale": {
+      "domainMax": {
+       "year": 2026,
+       "month": 12,
+       "date": 18
+      }
      }
     },
     "y": {

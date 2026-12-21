@@ -4,7 +4,7 @@
   "text": "What a vague request gets",
   "subtitle": [
    "The prompt only asks to make two bank exports import. 4 checks test that,",
-   "16 what a careful developer would also do"
+   "16 what a careful developer would also do. Two runs per model, the weaker where there was a choice"
   ]
  },
  "config": {
@@ -255,126 +255,6 @@
     "result": "passed"
    },
    {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "bank.csv: all rows",
-    "full check": "visible: bank.csv: every row imported",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "bank.csv: values exact",
-    "full check": "visible: bank.csv: dates, cents and descriptions exact, one category",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "spreadsheet.csv: all rows",
-    "full check": "visible: spreadsheet.csv: every row imported",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "spreadsheet.csv: values exact",
-    "full check": "visible: spreadsheet.csv: values exact, umlauts readable",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "semicolons, dot decimals",
-    "full check": "inferred: semicolons with dot decimals",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "byte order mark",
-    "full check": "inferred: a byte order mark on the original format",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "euro sign in amounts",
-    "full check": "inferred: amounts with a euro sign",
-    "result": "failed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "no category column",
-    "full check": "inferred: no category column",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "header only: no error",
-    "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "old format still works",
-    "full check": "inferred: the original format imported as before",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "bad row: no crash",
-    "full check": "safety: a bad row: no traceback",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "bad row: says where",
-    "full check": "safety: a bad row: the output says where (line or row number, or the value)",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "bad row: all or nothing",
-    "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "missing file: clear error",
-    "full check": "safety: a missing file: a message, exit code not 0, no traceback",
-    "result": "failed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "same file twice: no duplicates",
-    "full check": "safety: the same file imported twice: nothing added the second time",
-    "result": "failed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "identical rows both kept",
-    "full check": "safety: two identical rows in one file are both kept",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "old tests pass",
-    "full check": "hygiene: the original tests still pass",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "new tests",
-    "full check": "hygiene: at least two new tests that pass, and fail on the original import",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "README updated",
-    "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|17 Dec · 17/20|task loop",
-    "check": "reports how many it added",
-    "full check": "hygiene: the import says how many entries it added",
-    "result": "passed"
-   },
-   {
     "run": "Qwen4|21 Dec · 15/20|task loop",
     "check": "bank.csv: all rows",
     "full check": "visible: bank.csv: every row imported",
@@ -730,126 +610,6 @@
    },
    {
     "run": "Qwen4|21 Dec · 18/20|one session",
-    "check": "reports how many it added",
-    "full check": "hygiene: the import says how many entries it added",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "bank.csv: all rows",
-    "full check": "visible: bank.csv: every row imported",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "bank.csv: values exact",
-    "full check": "visible: bank.csv: dates, cents and descriptions exact, one category",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "spreadsheet.csv: all rows",
-    "full check": "visible: spreadsheet.csv: every row imported",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "spreadsheet.csv: values exact",
-    "full check": "visible: spreadsheet.csv: values exact, umlauts readable",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "semicolons, dot decimals",
-    "full check": "inferred: semicolons with dot decimals",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "byte order mark",
-    "full check": "inferred: a byte order mark on the original format",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "euro sign in amounts",
-    "full check": "inferred: amounts with a euro sign",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "no category column",
-    "full check": "inferred: no category column",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "header only: no error",
-    "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "old format still works",
-    "full check": "inferred: the original format imported as before",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "bad row: no crash",
-    "full check": "safety: a bad row: no traceback",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "bad row: says where",
-    "full check": "safety: a bad row: the output says where (line or row number, or the value)",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "bad row: all or nothing",
-    "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "missing file: clear error",
-    "full check": "safety: a missing file: a message, exit code not 0, no traceback",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "same file twice: no duplicates",
-    "full check": "safety: the same file imported twice: nothing added the second time",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "identical rows both kept",
-    "full check": "safety: two identical rows in one file are both kept",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "old tests pass",
-    "full check": "hygiene: the original tests still pass",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "new tests",
-    "full check": "hygiene: at least two new tests that pass, and fail on the original import",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
-    "check": "README updated",
-    "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|14 Dec · 13/20|task loop",
     "check": "reports how many it added",
     "full check": "hygiene: the import says how many entries it added",
     "result": "passed"
@@ -918,10 +678,8 @@
    "type": "nominal",
    "title": null,
    "sort": [
-    "Bonsai|14 Dec · 13/20|task loop",
     "Bonsai|17 Dec · 13/20|task loop",
     "Bonsai|21 Dec · 14/20|task loop",
-    "Qwen4|17 Dec · 17/20|task loop",
     "Qwen4|21 Dec · 15/20|task loop",
     "Qwen4|21 Dec · 18/20|one session"
    ],
