@@ -1,0 +1,8 @@
+84c617d 06:54 eval: final working tree
+
+ parson-51f61143.o.tmp |   0
+ parson-f0f60eec.o.tmp |   0
+ parson.c              | 672 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ parson.h              |  14 ++
+ tests.c               | 372 ++++++++++++++++++++++++++++
+ 5 files changed, 1058 insertions(+)

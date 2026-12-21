@@ -1,0 +1,25 @@
+dac81f5 00:14 bonsai: #02 T1 parse_amount: handle US and European number formats (-8.7
+
+ ledger.py            | 24 ++++++++++++++++++++++--
+ tests/test_ledger.py | 16 ++++++++++++++++
+ 2 files changed, 38 insertions(+), 2 deletions(-)
+df3edab 00:18 bonsai: #03 T2 parse_date: accept DD.MM.YYYY next to ISO; first tests
+
+ ledger.py            |  9 +++++++--
+ tests/test_ledger.py | 15 +++++++++++++++
+ 2 files changed, 22 insertions(+), 2 deletions(-)
+71e9e75 00:22 bonsai: #04 T3 normalize_headers: map arbitrary/synonym column names (Da
+
+ ledger.py            | 26 ++++++++++++++++++++++++++
+ tests/test_ledger.py | 20 ++++++++++++++++++++
+ 2 files changed, 46 insertions(+)
+42bb142 00:27 bonsai: #05 T4 read_csv_rows: encoding fallback (utf-8-sig then latin-1)
+
+ ledger.py            | 25 +++++++++++++++++++++++++
+ tests/test_ledger.py | 21 +++++++++++++++++++++
+ 2 files changed, 46 insertions(+)
+a0cf472 00:31 bonsai: #06 T5 import_csv: use the new helpers, default missing category
+
+ ledger.py            | 33 +++++++++++++++++++++++----------
+ tests/test_ledger.py | 36 ++++++++++++++++++++++++++++++++++++
+ 2 files changed, 59 insertions(+), 10 deletions(-)

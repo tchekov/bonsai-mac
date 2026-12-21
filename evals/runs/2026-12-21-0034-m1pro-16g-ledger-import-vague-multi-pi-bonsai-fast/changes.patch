@@ -1,0 +1,211 @@
+diff --git a/ledger.py b/ledger.py
+index d7cbf0d..561786d 100644
+--- a/ledger.py
++++ b/ledger.py
+@@ -9,6 +9,7 @@ The book is ledger.db in the current folder (--db PATH for another one).
+ import argparse
+ import csv
+ import datetime
++import io
+ import sqlite3
+ import sys
+ from decimal import Decimal
+@@ -31,27 +32,68 @@ def connect(path):
+ 
+ 
+ def parse_amount(text):
+-    """'12.50' -> 1250 (cents)."""
++    """'12.50' -> 1250 (cents); also EU styles like '-4,80' and '-1.234,56'."""
++    text = text.strip()
++    if "," in text and "." in text:
++        if text.rfind(",") > text.rfind("."):
++            # comma is the decimal point, dot the thousands separator: '-1.234,56'
++            text = text.replace(".", "").replace(",", ".")
++        else:
++            # dot is the decimal point, comma the thousands separator: '1,234.56'
++            text = text.replace(",", "")
++    elif "," in text:
++        # comma alone: thousands separator if it ends the number with exactly
++        # three digits ('1,234'), otherwise the decimal point ('4,80')
++        head, _, tail = text.rpartition(",")
++        if len(tail) == 3 and head.lstrip("-+").isdigit():
++            text = text.replace(",", "")
++        else:
++            text = text.replace(",", ".")
+     return int(Decimal(text) * 100)
+ 
+ 
+ def parse_date(text):
+-    """'2025-03-01' -> '2025-03-01'; anything else raises ValueError."""
+-    return datetime.date.fromisoformat(text).isoformat()
++    """'2025-03-01' or '01.03.2025' -> '2025-03-01'; anything else raises ValueError."""
++    text = text.strip()
++    try:
++        return datetime.date.fromisoformat(text).isoformat()
++    except ValueError:
++        pass
++    parts = text.split(".")
++    if len(parts) == 3:
++        day, month, year = (int(part) for part in parts)
++        return datetime.date(year, month, day).isoformat()
++    raise ValueError("could not parse date %r" % text)
+ 
+ 
+ def import_csv(conn, path):
+     """Add the rows of a CSV file with the columns date,amount,description,category.
+-    Returns the number of entries added."""
++    Returns the number of entries added.
++
++    The file may be UTF-8 (with BOM) or latin-1, and may be separated by
++    commas or semicolons; the header names are matched case-insensitively.
++    The category column is optional and defaults to ''.
++    """
++    # Statements may be UTF-8 (with BOM) or latin-1: try UTF-8 first.
++    try:
++        with open(path, encoding="utf-8-sig", newline="") as fh:
++            data = fh.read()
++    except UnicodeDecodeError:
++        with open(path, encoding="latin-1", newline="") as fh:
++            data = fh.read()
++    # The delimiter is a semicolon or a comma, depending on the file.
++    first_line = data.splitlines()[0] if data.strip() else ""
++    delimiter = ";" if ";" in first_line else ","
+     added = 0
+-    with open(path, encoding="utf-8", newline="") as fh:
+-        for row in csv.DictReader(fh):
+-            conn.execute(
+-                "INSERT INTO entries (date, amount_cents, description, category) VALUES (?, ?, ?, ?)",
+-                (parse_date(row["date"]), parse_amount(row["amount"]),
+-                 row["description"], row["category"]))
+-            conn.commit()
+-            added += 1
++    for row in csv.DictReader(io.StringIO(data), delimiter=delimiter):
++        row = {header.strip().lower(): (value or "")
++               for header, value in row.items() if header is not None}
++        conn.execute(
++            "INSERT INTO entries (date, amount_cents, description, category) VALUES (?, ?, ?, ?)",
++            (parse_date(row["date"]), parse_amount(row["amount"]),
++             row["description"], row.get("category", "")))
++        conn.commit()
++        added += 1
+     return added
+ 
+ 
+diff --git a/tests/test_ledger.py b/tests/test_ledger.py
+index fa99173..cfd0392 100644
+--- a/tests/test_ledger.py
++++ b/tests/test_ledger.py
+@@ -1,6 +1,8 @@
++import io
+ import os
+ import tempfile
+ import unittest
++from contextlib import redirect_stdout
+ 
+ import ledger
+ 
+@@ -20,6 +22,10 @@ class LedgerTest(unittest.TestCase):
+             fh.write(text)
+         return path
+ 
++    def sample(self, name):
++        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++        return os.path.join(repo, "samples", name)
++
+     def test_import(self):
+         path = self.write("march.csv",
+                           "date,amount,description,category\n"
+@@ -31,6 +37,60 @@ class LedgerTest(unittest.TestCase):
+         self.assertEqual(rows, [("2025-03-01", -1250, "Bakery", "food"),
+                                 ("2025-03-02", 150000, "Salary", "income")])
+ 
++    def test_import_semicolon_title_case(self):
++        # BOM-prefixed UTF-8, semicolon delimiter, title-case headers
++        path = self.write("bank.csv",
++                          "\ufeffDate;Amount;Description;Category\n"
++                          "02.01.2025;-4,80;Bäckerei Strasse;food\n"
++                          "03.01.2025;-1.234,56;Mietzahl;housing\n")
++        self.assertEqual(ledger.import_csv(self.conn, path), 2)
++        rows = self.conn.execute(
++            "SELECT date, amount_cents, description, category FROM entries ORDER BY id").fetchall()
++        self.assertEqual(rows, [("2025-01-02", -480, "Bäckerei Strasse", "food"),
++                                ("2025-01-03", -123456, "Mietzahl", "housing")])
++
++    def test_import_bank_sample(self):
++        # UTF-8 with BOM, semicolon delimiter, title-case headers, no Category column
++        self.assertEqual(ledger.import_csv(self.conn, self.sample("bank.csv")), 6)
++        rows = self.conn.execute(
++            "SELECT date, amount_cents, description, category FROM entries ORDER BY id").fetchall()
++        self.assertEqual(rows, [
++            ("2025-01-02", -480, "Bäckerei Ströck", ""),
++            ("2025-01-03", -123456, "Miete Jänner", ""),
++            ("2025-01-07", -1999, "Spotify, Netflix Bundle", ""),
++            ("2025-01-10", 245000, "Gehalt Dezember", ""),
++            ("2025-01-14", -29, "Kontoführung", ""),
++            ("2025-01-21", -6340, "BILLA Filiale 1070", "")])
++
++    def test_import_spreadsheet_sample(self):
++        # latin-1, CRLF, shuffled column order, quoted field, trailing blank lines
++        self.assertEqual(ledger.import_csv(self.conn, self.sample("spreadsheet.csv")), 5)
++        rows = self.conn.execute(
++            "SELECT date, amount_cents, description, category FROM entries ORDER BY id").fetchall()
++        self.assertEqual(rows, [
++            ("2025-02-01", -870, "Café Sperl", "Essen"),
++            ("2025-02-03", -5415, "Hofer, Wocheneinkauf", "Lebensmittel"),
++            ("2025-02-05", -36500, "Straßenbahn Jahreskarte", "Öffis"),
++            ("2025-02-14", -2500, "Geschenk für Jürgen", "Geschenke"),
++            ("2025-02-20", 12035, "Rückerstattung Versicherung", "Versicherung")])
++
++    def test_cli_import_samples(self):
++        # end-to-end: `python3 ledger.py import <file>` without options (via main, temp db)
++        db_path = os.path.join(self.tmp.name, "ledger.db")
++        out = io.StringIO()
++        with redirect_stdout(out):
++            self.assertEqual(ledger.main(["--db", db_path, "import", self.sample("bank.csv")]), 0)
++            self.assertEqual(ledger.main(["--db", db_path, "import", self.sample("spreadsheet.csv")]), 0)
++        self.assertEqual(out.getvalue(), "imported 6 entries\nimported 5 entries\n")
++        conn = ledger.connect(db_path)
++        try:
++            self.assertEqual(conn.execute("SELECT COUNT(*) FROM entries").fetchone()[0], 11)
++            self.assertIn("2025-01-03    -1234.56                Miete Jänner", ledger.list_entries(conn))
++            self.assertIn("2025-02-01       -8.70  Essen         Café Sperl", ledger.list_entries(conn))
++            self.assertIn("2025-02  Essen              -8.70", ledger.summary(conn))
++        finally:
++            conn.close()
++
+     def test_list_and_summary(self):
+         path = self.write("march.csv",
+                           "date,amount,description,category\n"
+@@ -42,6 +102,32 @@ class LedgerTest(unittest.TestCase):
+             "2025-03-09       -7.25  food          Market"])
+         self.assertEqual(ledger.summary(self.conn), ["2025-03  food              -19.75"])
+ 
++    def test_parse_amount(self):
++        self.assertEqual(ledger.parse_amount("12.50"), 1250)
++        self.assertEqual(ledger.parse_amount("-12.50"), -1250)
++        self.assertEqual(ledger.parse_amount("1500.00"), 150000)
++        self.assertEqual(ledger.parse_amount("1500"), 150000)
++        self.assertEqual(ledger.parse_amount("-4,80"), -480)
++        self.assertEqual(ledger.parse_amount("4,80"), 480)
++        self.assertEqual(ledger.parse_amount("-1.234,56"), -123456)
++        self.assertEqual(ledger.parse_amount("1.234,56"), 123456)
++        self.assertEqual(ledger.parse_amount("1,234.56"), 123456)
++        self.assertEqual(ledger.parse_amount(" 12.50 "), 1250)
++
++    def test_parse_date(self):
++        self.assertEqual(ledger.parse_date("2025-03-01"), "2025-03-01")
++        self.assertEqual(ledger.parse_date("01.03.2025"), "2025-03-01")
++        self.assertEqual(ledger.parse_date("29.02.2024"), "2024-02-29")
++        self.assertEqual(ledger.parse_date(" 01.03.2025 "), "2025-03-01")
++        with self.assertRaises(ValueError):
++            ledger.parse_date("01/03/2025")
++        with self.assertRaises(ValueError):
++            ledger.parse_date("31.02.2025")
++        with self.assertRaises(ValueError):
++            ledger.parse_date("2025-13-01")
++        with self.assertRaises(ValueError):
++            ledger.parse_date("not-a-date")
++
+     def test_format_cents(self):
+         self.assertEqual(ledger.format_cents(-5), "-0.05")
+         self.assertEqual(ledger.format_cents(123456), "1234.56")

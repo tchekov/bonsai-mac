@@ -1,0 +1,17 @@
+6baae8c 05:48 eval: final working tree
+
+ orderdesk.py            | 195 +++++++++++++-----------------------------------
+ shop/__init__.py        |   1 +
+ shop/catalog.py         |  40 ++++++++++
+ shop/errors.py          |  25 +++++++
+ shop/inventory.py       |  71 ++++++++++++++++++
+ shop/orders.py          | 107 ++++++++++++++++++++++++++
+ shop/pricing.py         | 162 ++++++++++++++++++++++++++++++++++++++++
+ shop/storage.py         |  94 +++++++++++++++++++++++
+ tests/test_catalog.py   |  53 +++++++++++++
+ tests/test_errors.py    |  29 +++++++
+ tests/test_inventory.py |  72 ++++++++++++++++++
+ tests/test_orders.py    | 132 ++++++++++++++++++++++++++++++++
+ tests/test_pricing.py   | 140 ++++++++++++++++++++++++++++++++++
+ tests/test_storage.py   |  89 ++++++++++++++++++++++
+ 14 files changed, 1067 insertions(+), 143 deletions(-)

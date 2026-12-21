@@ -1,0 +1,156 @@
+{
+  "goal": "Work in this repository. Modify only parson.c, parson.h, and tests.c. Do not\nchange the build system or add dependencies.\n\nImplement RFC 6901 JSON Pointer support and add it to the public API:\n\n  JSON_Value *json_value_get_pointer(const JSON_Value *root, const char *pointer);\n  int json_value_set_pointer(JSON_Value *root, const char *pointer, JSON_Value *new_value);\n\nRequired semantics:\n- The empty pointer \"\" resolves to root. Every non-empty pointer starts with '/'.\n- Tokens are separated by '/'. In a token, ~1 decodes to '/' and ~0 to '~'. Any\n  other '~' escape is invalid.\n- Object traversal is by exact key; the empty token addresses the empty key.\n- Array traversal accepts decimal indices only, with no leading zeros except \"0\";\n  \"-\" is invalid for get and set.\n- get returns a borrowed pointer into root, or NULL if the path is missing,\n  malformed, or traversal reaches a scalar.\n- set replaces the existing value at the path and frees the old value. It must not\n  create missing containers. It returns 1 on success and 0 for root \"\", malformed\n  pointers, missing paths, or a non-container parent. On success new_value becomes\n  owned by the tree; on failure the caller still owns it.\n- Keep C89/pedantic compatibility. Do not change existing behavior.\n\nProcess:\n1. Before editing, write a plan of at most 10 lines naming the functions/files you\n   will change.\n2. Implement, then add tests to tests.c covering: root, nested object, empty key,\n   ~0, ~1, invalid ~ escape, array index, leading zero, \"-\", out of range, scalar\n   traversal, set success, set missing parent, set root, and ownership on failure.\n3. Run `make test`. If it fails, fix and rerun. Only change the test runner to\n   register new tests.\n4. Report the plan, changed files, test output, and any edge case you are unsure\n   about. ",
+  "status": "done",
+  "next_task_id": null,
+  "created": "2026-12-21T00:53:21Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Break the goal into small tasks",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 5,
+      "estimate": "planning only; no source edits",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "true",
+      "progress": null
+    },
+    {
+      "id": "T1",
+      "title": "prototypes in parson.h; implement json_value_get_pointer (token decode: ~1->/, ~0->~, invalid ~ escape; object traversal incl. empty key; array traversal: digits, no leading zeros, \"-\" invalid, out of range); first smoke tests (root \"\", nested object, array index)",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 10,
+      "estimate": "read parson.c:1418-1460, 1717-1760, 2378-2494; parson.h:240-260; ~120 lines new in parson.c, ~3 lines in parson.h, ~30 lines test suite",
+      "files": [
+        "parson.c",
+        "parson.h",
+        "tests.c"
+      ],
+      "read_files": [
+        "parson.c",
+        "parson.h",
+        "tests.c"
+      ],
+      "read_ranges": [
+        "parson.c:1418-1460",
+        "parson.c:1717-1760",
+        "parson.c:2378-2494",
+        "parson.h:240-260",
+        "tests.c:41-66",
+        "tests.c:107-152",
+        "tests.c:630-660"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "367 passed, 0 failed; smoke tests for get_pointer (root '', nested object, array index) pass",
+        "time": "2026-12-21T01:25:28Z"
+      }
+    },
+    {
+      "id": "T2",
+      "title": "tests for get: nested object, empty key, ~0, ~1, invalid ~ escape, array index, leading zero, \"-\", out of range, scalar traversal",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "extend test_suite_13 in tests.c, ~60 lines of TEST cases",
+      "files": [
+        "tests.c"
+      ],
+      "read_files": [
+        "tests.c"
+      ],
+      "read_ranges": [
+        "tests.c:630-660"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "381 passed, 0 failed; get tests cover nested object, empty key '/', ~0, ~1, invalid ~ escapes, array index, leading zero, '-', out of range, scalar traversal",
+        "time": "2026-12-21T01:38:45Z"
+      }
+    },
+    {
+      "id": "T3",
+      "title": "implement json_value_set_pointer: replace value at path, free old value, never create missing containers; ownership rules (new_value owned by tree on success, caller keeps it on failure); first smoke tests (set success nested path, set root \"\")",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 10,
+      "estimate": "read parson.c:512-540, 648-720, 760-800; ~100 lines new in parson.c; ~30 lines tests",
+      "files": [
+        "parson.c",
+        "tests.c"
+      ],
+      "read_files": [
+        "parson.c",
+        "tests.c"
+      ],
+      "read_ranges": [
+        "parson.c:512-540",
+        "parson.c:648-720",
+        "parson.c:760-800",
+        "parson.c:2378-2494"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "387 passed, 0 failed; set smoke tests pass (nested array + object path replace, root '' returns 0, caller keeps new_value)",
+        "time": "2026-12-21T01:55:33Z"
+      }
+    },
+    {
+      "id": "T4",
+      "title": "tests for set: success, missing parent, root \"\", non-container parent, ownership on failure (caller still owns value)",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "extend test_suite_13 in tests.c, ~50 lines of TEST cases",
+      "files": [
+        "tests.c"
+      ],
+      "read_files": [
+        "tests.c"
+      ],
+      "read_ranges": [
+        "tests.c:630-680"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "413 passed, 0 failed; set tests cover success (old value freed via malloc-count delta, new value owned by tree), missing key/intermediate container not created, out-of-range index not extending array, root '' leaves root untouched, non-container parent fails, caller keeps ownership on all failures",
+        "time": "2026-12-21T02:22:36Z"
+      }
+    },
+    {
+      "id": "T5",
+      "title": "full check: run all build/test targets (make: test, testcpp, test_hash_collisions); confirm C89/pedantic build is clean and nothing else changed",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "run make, inspect output, fix build issues only if present",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "make",
+      "progress": null,
+      "evidence": {
+        "command": "make",
+        "result": "make: test/testcpp/test_hash_collisions all pass, 413 passed 0 failed each; C89 pedantic-errors build clean (no warnings); git diff shows only .bonsai bookkeeping changed, source tree clean",
+        "time": "2026-12-21T02:26:47Z"
+      }
+    }
+  ],
+  "last_result": "make: test/testcpp/test_hash_collisions all pass, 413 passed 0 failed each; C89 pedantic-errors build clean (no warnings); git diff shows only .bonsai bookkeeping changed, source tree clean"
+}

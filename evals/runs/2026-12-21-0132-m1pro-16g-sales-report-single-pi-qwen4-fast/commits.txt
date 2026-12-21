@@ -1,0 +1,6 @@
+e6e11e9 01:53 eval: final working tree
+
+ analysis/report.py | 253 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ answers.json       |  61 +++++++++++++
+ report.md          |  64 ++++++++++++++
+ 3 files changed, 378 insertions(+)

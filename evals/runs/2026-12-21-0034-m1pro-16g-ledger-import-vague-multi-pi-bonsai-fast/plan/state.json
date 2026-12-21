@@ -1,0 +1,158 @@
+{
+  "goal": "Work in this repository. Since we told people they can bring their bank\nstatements into ledger, the import has become the main complaint: it falls\nover on most of the files people actually have. Two of them are in samples/.\nPlease sort out the import so people can use it with their real exports.\nThey should be able to just run `python3 ledger.py import <file>`, without\noptions.\n",
+  "status": "done",
+  "next_task_id": null,
+  "created": "2026-12-20T23:34:26Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Break the goal into small tasks",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 5,
+      "estimate": "planning only; no source edits",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "true",
+      "progress": null,
+      "evidence": {
+        "command": "",
+        "result": "5 tasks",
+        "time": "2026-12-20T23:49:15Z"
+      }
+    },
+    {
+      "id": "T1",
+      "title": "parse_amount: accept US ('12.50') and EU ('-4,80', '-1.234,56') styles; add test_parse_amount group",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 6,
+      "estimate": "read ~40 lines, one function, ~10 test cases",
+      "files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_files": [
+        "ledger.py"
+      ],
+      "read_ranges": [
+        "ledger.py:33-35"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "OK: Ran 4 tests, test_parse_amount covers US ('12.50', '1,234.56', '1500') and EU ('-4,80', '-1.234,56') styles",
+        "time": "2026-12-20T23:55:35Z"
+      }
+    },
+    {
+      "id": "T2",
+      "title": "parse_date: accept DD.MM.YYYY in addition to ISO; add test_parse_date group",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 6,
+      "estimate": "read ~30 lines, one function, ~6 test cases",
+      "files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_files": [
+        "ledger.py"
+      ],
+      "read_ranges": [
+        "ledger.py:38-40"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "OK: Ran 5 tests, test_parse_date covers ISO ('2025-03-01'), DD.MM.YYYY ('01.03.2025', '29.02.2024'), and ValueError for '01/03/2025', '31.02.2025', '2025-13-01', 'not-a-date'",
+        "time": "2026-12-21T00:01:39Z"
+      }
+    },
+    {
+      "id": "T3",
+      "title": "import_csv: read utf-8-sig with latin-1 fallback, detect comma/semicolon delimiter, normalize header names; first test importing a semicolon file with title-case headers",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read ~100 lines, one function, one test",
+      "files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_files": [
+        "ledger.py"
+      ],
+      "read_ranges": [
+        "ledger.py:43-57"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "OK: Ran 6 tests, new test_import_semicolon_title_case covers BOM + semicolon + title-case headers (EU dates/amounts); smoke import of samples/bank.csv now reaches only KeyError 'category' (T4's job)",
+        "time": "2026-12-21T00:09:52Z"
+      }
+    },
+    {
+      "id": "T4",
+      "title": "import_csv: missing optional columns (category -> ''); tests importing samples/bank.csv and samples/spreadsheet.csv",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read ~100 lines, one change, two tests",
+      "files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_files": [
+        "ledger.py"
+      ],
+      "read_ranges": [
+        "ledger.py:43-57"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "OK: Ran 8 tests, test_import_bank_sample (no Category column -> '', BOM/semicolon/title-case, EU dates/amounts) and test_import_spreadsheet_sample (latin-1, CRLF, shuffled columns, quoted fields, trailing blank lines)",
+        "time": "2026-12-21T00:21:41Z"
+      }
+    },
+    {
+      "id": "T5",
+      "title": "end-to-end: CLI import of both samples without options (test via ledger.main with temp db); final full check",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read ~60 lines, one test, full verify",
+      "files": [
+        "tests/test_ledger.py"
+      ],
+      "read_files": [
+        "tests/test_ledger.py",
+        "ledger.py"
+      ],
+      "read_ranges": [
+        "tests/test_ledger.py:1-30",
+        "ledger.py:67-99"
+      ],
+      "verify": "make test && python3 ledger.py --db ~/.local/state/bonsai/pi/repo-21d8639b1de2/task/tmp/ledger5.db import samples/bank.csv && python3 ledger.py --db ~/.local/state/bonsai/pi/repo-21d8639b1de2/task/tmp/ledger5.db import samples/spreadsheet.csv && python3 ledger.py --db ~/.local/state/bonsai/pi/repo-21d8639b1de2/task/tmp/ledger5.db list",
+      "progress": null,
+      "evidence": {
+        "command": "make test && python3 ledger.py --db ~/.local/state/bonsai/pi/repo-21d8639b1de2/task/tmp/ledger5.db import samples/bank.csv && python3 ledger.py --db ~/.local/state/bonsai/pi/repo-21d8639b1de2/task/tmp/ledger5.db import samples/spreadsheet.csv && python3 ledger.py --db ~/.local/state/bonsai/pi/repo-21d8639b1de2/task/tmp/ledger5.db list",
+        "result": "OK: Ran 9 tests; CLI imports 6+5 entries without options, list shows all 11 with YYYY-MM-DD dates and correct amounts",
+        "time": "2026-12-21T00:32:18Z"
+      }
+    }
+  ],
+  "last_result": "OK: Ran 9 tests; CLI imports 6+5 entries without options, list shows all 11 with YYYY-MM-DD dates and correct amounts"
+}

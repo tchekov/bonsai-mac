@@ -1,0 +1,16 @@
+77290ac 09:03 eval: final working tree
+
+ migrations/002_member_names.sql        | 18 ++++++++++++++++++
+ reports/01_stations_by_district.sql    |  5 +++++
+ reports/02_open_rentals.sql            | 11 +++++++++++
+ reports/03_revenue_by_month.sql        | 32 ++++++++++++++++++++++++++++++++
+ reports/04_top_members.sql             | 13 +++++++++++++
+ reports/05_duration_by_kind.sql        | 11 +++++++++++
+ reports/06_station_balance.sql         | 22 ++++++++++++++++++++++
+ reports/07_members_without_rentals.sql |  9 +++++++++
+ reports/08_busiest_hours.sql           | 19 +++++++++++++++++++
+ reports/09_daily_revenue.sql           | 14 ++++++++++++++
+ reports/10_frequent_routes.sql         | 14 ++++++++++++++
+ reports/11_bike_usage.sql              | 19 +++++++++++++++++++
+ reports/12_retention.sql               | 19 +++++++++++++++++++
+ 13 files changed, 206 insertions(+)

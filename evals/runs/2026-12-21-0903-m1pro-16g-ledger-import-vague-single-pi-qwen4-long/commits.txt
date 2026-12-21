@@ -1,0 +1,6 @@
+3a162d3 09:26 eval: final working tree
+
+ README.md            |  24 ++++++-
+ ledger.py            | 194 +++++++++++++++++++++++++++++++++++++++++++++++----
+ tests/test_ledger.py |  58 +++++++++++++++
+ 3 files changed, 261 insertions(+), 15 deletions(-)

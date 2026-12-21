@@ -1,0 +1,24 @@
+1543a4a 00:55 bonsai: #02 T1 parse_amount: accept US ('12.50') and EU ('-4,80', '-1.23
+
+ ledger.py            | 18 +++++++++++++++++-
+ tests/test_ledger.py | 12 ++++++++++++
+ 2 files changed, 29 insertions(+), 1 deletion(-)
+ca42fbc 01:01 bonsai: #03 T2 parse_date: accept DD.MM.YYYY in addition to ISO; add tes
+
+ ledger.py            | 13 +++++++++++--
+ tests/test_ledger.py | 14 ++++++++++++++
+ 2 files changed, 25 insertions(+), 2 deletions(-)
+6e8ba24 01:10 bonsai: #04 T3 import_csv: read utf-8-sig with latin-1 fallback, detect
+
+ ledger.py            | 34 +++++++++++++++++++++++++---------
+ tests/test_ledger.py | 12 ++++++++++++
+ 2 files changed, 37 insertions(+), 9 deletions(-)
+f427b39 01:22 bonsai: #05 T4 import_csv: missing optional columns (category -> ''); te
+
+ ledger.py            |  3 ++-
+ tests/test_ledger.py | 29 +++++++++++++++++++++++++++++
+ 2 files changed, 31 insertions(+), 1 deletion(-)
+e3bc0a5 01:32 bonsai: #06 T5 end-to-end: CLI import of both samples without options (t
+
+ tests/test_ledger.py | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)

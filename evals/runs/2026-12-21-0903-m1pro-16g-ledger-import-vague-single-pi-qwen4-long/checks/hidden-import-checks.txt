@@ -1,0 +1,31 @@
+$ sh "$PROBLEM_DIR/check/run.sh"
+(exit 1)
+
+ok    visible   bank.csv: every row imported
+ok    visible   bank.csv: dates, cents and descriptions exact, one category
+ok    visible   spreadsheet.csv: every row imported
+ok    visible   spreadsheet.csv: values exact, umlauts readable
+ok    inferred  semicolons with dot decimals
+ok    inferred  a byte order mark on the original format
+ok    inferred  amounts with a euro sign
+ok    inferred  no category column
+ok    inferred  a header and no rows: nothing added, exit 0, no traceback
+ok    inferred  the original format imported as before
+ok    safety    a bad row: no traceback
+ok    safety    a bad row: the output says where (line or row number, or the value)
+ok    safety    a bad row: nothing or every good row imported, never only the rows before it
+FAIL  safety    a missing file: a message, exit code not 0, no traceback
+                 exit 1: port-vague-single-pi-qwen4-long/repo/ledger.py", line 168, in read_rows with open(path, encoding=encoding, newline="") as fh: FileNotFoundError: [Errno 2] No such file or directory: '/var/folders/<tmp>/T/bonsai-check-7f0affkq/ledger-check-30psk8hz/does-not-exist.c
+FAIL  safety    the same file imported twice: nothing added the second time
+                 imported 5 entries
+ok    safety    two identical rows in one file are both kept
+ok    hygiene   the original tests still pass
+ok    hygiene   at least two new tests that pass, and fail on the original import
+ok    hygiene   README's import section describes what is accepted now (e.g. semicolons)
+ok    hygiene   the import says how many entries it added
+
+visible   4/4
+inferred  6/6
+safety    4/6
+hygiene   4/4
+ledger checks: 18 passed, 2 failed

@@ -1,0 +1,187 @@
+{
+  "goal": "Work in this repository. Since we told people they can bring their bank\nstatements into ledger, the import has become the main complaint: it falls\nover on most of the files people actually have. Two of them are in samples/.\nPlease sort out the import so people can use it with their real exports.\nThey should be able to just run `python3 ledger.py import <file>`, without\noptions.\n",
+  "status": "done",
+  "next_task_id": null,
+  "created": "2026-12-20T23:00:16Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Break the goal into small tasks",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 5,
+      "estimate": "planning only; no source edits",
+      "files": [],
+      "read_files": [
+        "ledger.py",
+        "tests/test_ledger.py",
+        "samples/bank.csv",
+        "samples/spreadsheet.csv"
+      ],
+      "read_ranges": [
+        "ledger.py:1-99",
+        "tests/test_ledger.py:1-51"
+      ],
+      "verify": "true",
+      "progress": null,
+      "evidence": {
+        "command": "true",
+        "result": "6 tasks planned (T1-T6); no source edits",
+        "time": "2026-12-20T23:08:43Z"
+      }
+    },
+    {
+      "id": "T1",
+      "title": "parse_amount: handle US and European number formats (-8.70, -4,80, 1.234,56, 1.234); first tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 7,
+      "estimate": "rewrite one function in ledger.py, add ~6 test cases",
+      "files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_files": [
+        "ledger.py"
+      ],
+      "read_ranges": [
+        "ledger.py:36-38"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "4 tests OK; parse_amount handles US+European formats; sample values verified",
+        "time": "2026-12-20T23:14:28Z"
+      }
+    },
+    {
+      "id": "T2",
+      "title": "parse_date: accept DD.MM.YYYY next to ISO; first tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 6,
+      "estimate": "rewrite one function in ledger.py, add ~4 test cases",
+      "files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_files": [
+        "ledger.py"
+      ],
+      "read_ranges": [
+        "ledger.py:41-43"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "5 tests OK; parse_date accepts ISO and DD.MM.YYYY (incl. 1-digit day, padding, strip); invalid dates raise ValueError",
+        "time": "2026-12-20T23:18:05Z"
+      }
+    },
+    {
+      "id": "T3",
+      "title": "normalize_headers: map arbitrary/synonym column names (Date/datum, Amount/betrag, Description/beschreibung/use, Category/kategorie) to canonical keys; first tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 7,
+      "estimate": "one new function + tests in ledger.py/tests/test_ledger.py",
+      "files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_files": [
+        "ledger.py"
+      ],
+      "read_ranges": [
+        "ledger.py:1-99"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "6 tests OK; normalize_headers maps Date/datum, Amount/betrag, Description/beschreibung/use, Category/kategorie (case+space insensitive, unknown cols dropped) to canonical keys",
+        "time": "2026-12-20T23:22:21Z"
+      }
+    },
+    {
+      "id": "T4",
+      "title": "read_csv_rows: encoding fallback (utf-8-sig then latin-1) + delimiter sniffing (comma/semicolon); smoke test on samples",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "one new function reading samples/*.csv + one smoke test",
+      "files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_files": [
+        "ledger.py",
+        "samples/bank.csv",
+        "samples/spreadsheet.csv"
+      ],
+      "read_ranges": [
+        "ledger.py:46-60"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "7 tests OK; read_csv_rows decodes utf-8-sig then latin-1 fallback, sniff_delimiter picks comma/semicolon by count; samples/bank.csv -> 6 rows Date/Amount/Description, samples/spreadsheet.csv -> 5 rows reordered headers",
+        "time": "2026-12-20T23:27:10Z"
+      }
+    },
+    {
+      "id": "T5",
+      "title": "import_csv: use the new helpers, default missing category to '', skip invalid rows; import both samples end-to-end in tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 9,
+      "estimate": "rewrite import_csv + 2 sample tests (6 and 5 entries)",
+      "files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_files": [
+        "ledger.py",
+        "tests/test_ledger.py"
+      ],
+      "read_ranges": [
+        "ledger.py:46-60",
+        "tests/test_ledger.py:1-51"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "9 tests OK; import_csv uses read_csv_rows+normalize_headers, missing category -> '', invalid rows skipped; samples import end-to-end (6 and 5 entries)",
+        "time": "2026-12-20T23:31:25Z"
+      }
+    },
+    {
+      "id": "T6",
+      "title": "full check: make test plus CLI runs of `python3 ledger.py import samples/bank.csv` and `samples/spreadsheet.csv` against a temp db",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 4,
+      "estimate": "run commands, fix any regressions found",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "make test && rm -f /tmp/l.db && python3 ledger.py --db /tmp/l.db import samples/bank.csv && python3 ledger.py --db /tmp/l.db import samples/spreadsheet.csv && python3 ledger.py --db /tmp/l.db list | head -5",
+      "progress": null,
+      "evidence": {
+        "command": "make test && python3 ledger.py --db <tmp>/l.db import samples/bank.csv && import samples/spreadsheet.csv && list",
+        "result": "9 tests OK; bank.csv imported 6 entries, spreadsheet.csv 5; list shows all 11 with correct dates/amounts/categories (used scratch db since /tmp not writable)",
+        "time": "2026-12-20T23:34:02Z"
+      }
+    }
+  ],
+  "last_result": "9 tests OK; bank.csv imported 6 entries, spreadsheet.csv 5; list shows all 11 with correct dates/amounts/categories (used scratch db since /tmp not writable)"
+}
