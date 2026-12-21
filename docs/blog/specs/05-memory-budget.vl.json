@@ -1,11 +1,10 @@
 {
  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
  "title": {
-  "text": "Fitting into 16 GB",
+  "text": "Where the memory goes",
   "subtitle": [
-   "Peak wired memory per profile. Weights and cache estimated from their sizes, the rest measured. Qwen4",
-   "also needs memory that isn't wired: the experts it runs on the CPU, and the rows of its 11.5 GB",
-   "n-gram table it reads from the SSD"
+   "Peak use per profile. Weights and cache are calculated, the rest is measured.",
+   "Experts on the CPU don't count toward the 13.3 GB limit."
   ]
  },
  "config": {
@@ -164,7 +163,7 @@
      },
      {
       "profile": "Bonsai lite (48K q4_0)",
-      "part": "compute buffers, other",
+      "part": "buffers, other",
       "order": 3,
       "gb": 0.77,
       "wired": 9.09
@@ -206,7 +205,7 @@
      },
      {
       "profile": "Bonsai fast (48K f16)",
-      "part": "compute buffers, other",
+      "part": "buffers, other",
       "order": 3,
       "gb": 1.19,
       "wired": 11.77
@@ -248,7 +247,7 @@
      },
      {
       "profile": "Bonsai long (128K q4_0)",
-      "part": "compute buffers, other",
+      "part": "buffers, other",
       "order": 3,
       "gb": 1.27,
       "wired": 10.65
@@ -290,7 +289,7 @@
      },
      {
       "profile": "Bonsai max (192K q4_0)",
-      "part": "compute buffers, other",
+      "part": "buffers, other",
       "order": 3,
       "gb": 2.09,
       "wired": 12.63
@@ -332,7 +331,7 @@
      },
      {
       "profile": "Qwen4 lite (48K f16)",
-      "part": "compute buffers, other",
+      "part": "buffers, other",
       "order": 3,
       "gb": 0.66,
       "wired": 10.52
@@ -374,7 +373,7 @@
      },
      {
       "profile": "Qwen4 fast (48K f16)",
-      "part": "compute buffers, other",
+      "part": "buffers, other",
       "order": 3,
       "gb": 0.4,
       "wired": 12.1
@@ -416,7 +415,7 @@
      },
      {
       "profile": "Qwen4 long (96K q4_0)",
-      "part": "compute buffers, other",
+      "part": "buffers, other",
       "order": 3,
       "gb": 0.61,
       "wired": 10.97
@@ -458,7 +457,7 @@
      },
      {
       "profile": "Qwen4 max (192K q4_0)",
-      "part": "compute buffers, other",
+      "part": "buffers, other",
       "order": 3,
       "gb": 1.62,
       "wired": 11.23
@@ -526,7 +525,7 @@
        "macOS (idle)",
        "weights",
        "KV cache",
-       "compute buffers, other",
+       "buffers, other",
        "experts on the CPU (not wired)",
        "free"
       ],
@@ -591,7 +590,7 @@
     "values": [
      {
       "x": 13.3,
-      "t": "slows sharply past ~13.3 GB"
+      "t": "very slow above ~13.3 GB"
      }
     ]
    },

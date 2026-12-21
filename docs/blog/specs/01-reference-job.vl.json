@@ -1,8 +1,8 @@
 {
  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
  "title": {
-  "text": "From 14 hours to under one",
-  "subtitle": "The same job, every finished run with at most 5 failed hidden tests. Hollow: some failed"
+  "text": "How long the JSON Pointer job took",
+  "subtitle": "Every finished run in the task loop, except broken ones. Hollow dots failed 1 to 4 of 44 hidden tests."
  },
  "config": {
   "font": "Inter, system-ui, -apple-system, \"Segoe UI\", sans-serif",
@@ -137,7 +137,7 @@
     "values": [
      {
       "date": "2026-12-06T00:00",
-      "label": "Pi harness",
+      "label": "new agent (Pi)",
       "row": 0
      },
      {
@@ -177,7 +177,7 @@
     "values": [
      {
       "date": "2026-12-06T00:00",
-      "label": "Pi harness",
+      "label": "new agent (Pi)",
       "row": 0
      },
      {
@@ -314,7 +314,7 @@
      {
       "started": "2026-12-02T20:19:45",
       "hours": 13.894,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · long",
@@ -325,7 +325,7 @@
      {
       "started": "2026-12-03T22:52:18",
       "hours": 4.252,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": false,
       "hidden tests": "43/44",
       "setup": "bonsai Q2_0 · long",
@@ -336,7 +336,7 @@
      {
       "started": "2026-12-04T03:07:58",
       "hours": 5.262,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · max",
@@ -347,7 +347,7 @@
      {
       "started": "2026-12-04T11:22:41",
       "hours": 4.286,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · long",
@@ -358,7 +358,7 @@
      {
       "started": "2026-12-04T15:40:17",
       "hours": 4.431,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · long",
@@ -369,7 +369,7 @@
      {
       "started": "2026-12-04T20:06:39",
       "hours": 4.231,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": false,
       "hidden tests": "42/44",
       "setup": "bonsai Q2_0 · fast",
@@ -380,7 +380,7 @@
      {
       "started": "2026-12-05T22:27:32",
       "hours": 8.85,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": false,
       "hidden tests": "42/44",
       "setup": "bonsai Q2_0 · long",
@@ -391,7 +391,7 @@
      {
       "started": "2026-12-06T07:19:00",
       "hours": 5.864,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · long",
@@ -402,7 +402,7 @@
      {
       "started": "2026-12-06T14:05:43",
       "hours": 3.938,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · fast48b",
@@ -413,7 +413,7 @@
      {
       "started": "2026-12-06T20:12:14",
       "hours": 8.471,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · long",
@@ -424,7 +424,7 @@
      {
       "started": "2026-12-07T04:40:57",
       "hours": 6.851,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · long",
@@ -435,7 +435,7 @@
      {
       "started": "2026-12-07T21:45:32",
       "hours": 3.297,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": false,
       "hidden tests": "43/44",
       "setup": "bonsai Q2_0 · lite",
@@ -446,7 +446,7 @@
      {
       "started": "2026-12-08T01:03:25",
       "hours": 4.015,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": false,
       "hidden tests": "43/44",
       "setup": "bonsai Q2_0 · fast-b1k",
@@ -457,7 +457,7 @@
      {
       "started": "2026-12-08T05:04:22",
       "hours": 4.686,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": false,
       "hidden tests": "43/44",
       "setup": "bonsai Q2_0 · fast",
@@ -468,7 +468,7 @@
      {
       "started": "2026-12-08T09:50:55",
       "hours": 2.882,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": false,
       "hidden tests": "40/44",
       "setup": "bonsai Q2_0 · fast64",
@@ -479,7 +479,7 @@
      {
       "started": "2026-12-08T18:47:51",
       "hours": 2.178,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · fast",
@@ -490,7 +490,7 @@
      {
       "started": "2026-12-10T23:33:35",
       "hours": 3.59,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · fast",
@@ -501,7 +501,7 @@
      {
       "started": "2026-12-13T18:09:22",
       "hours": 1.829,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · fast",
@@ -562,7 +562,7 @@
      "type": "nominal",
      "scale": {
       "domain": [
-       "Bonsai, Q2_0 on Homebrew's llama.cpp",
+       "Bonsai, first setup",
        "Bonsai, PrismML build",
        "Qwen4"
       ],
@@ -674,7 +674,7 @@
      {
       "started": "2026-12-02T20:19:45",
       "hours": 13.894,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · long",
@@ -685,7 +685,7 @@
      {
       "started": "2026-12-03T22:52:18",
       "hours": 4.252,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": false,
       "hidden tests": "43/44",
       "setup": "bonsai Q2_0 · long",
@@ -696,7 +696,7 @@
      {
       "started": "2026-12-04T03:07:58",
       "hours": 5.262,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · max",
@@ -707,7 +707,7 @@
      {
       "started": "2026-12-04T11:22:41",
       "hours": 4.286,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · long",
@@ -718,7 +718,7 @@
      {
       "started": "2026-12-04T15:40:17",
       "hours": 4.431,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · long",
@@ -729,7 +729,7 @@
      {
       "started": "2026-12-04T20:06:39",
       "hours": 4.231,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": false,
       "hidden tests": "42/44",
       "setup": "bonsai Q2_0 · fast",
@@ -740,7 +740,7 @@
      {
       "started": "2026-12-05T22:27:32",
       "hours": 8.85,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": false,
       "hidden tests": "42/44",
       "setup": "bonsai Q2_0 · long",
@@ -751,7 +751,7 @@
      {
       "started": "2026-12-06T07:19:00",
       "hours": 5.864,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · long",
@@ -762,7 +762,7 @@
      {
       "started": "2026-12-06T14:05:43",
       "hours": 3.938,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · fast48b",
@@ -773,7 +773,7 @@
      {
       "started": "2026-12-06T20:12:14",
       "hours": 8.471,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · long",
@@ -784,7 +784,7 @@
      {
       "started": "2026-12-07T04:40:57",
       "hours": 6.851,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · long",
@@ -795,7 +795,7 @@
      {
       "started": "2026-12-07T21:45:32",
       "hours": 3.297,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": false,
       "hidden tests": "43/44",
       "setup": "bonsai Q2_0 · lite",
@@ -806,7 +806,7 @@
      {
       "started": "2026-12-08T01:03:25",
       "hours": 4.015,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": false,
       "hidden tests": "43/44",
       "setup": "bonsai Q2_0 · fast-b1k",
@@ -817,7 +817,7 @@
      {
       "started": "2026-12-08T05:04:22",
       "hours": 4.686,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": false,
       "hidden tests": "43/44",
       "setup": "bonsai Q2_0 · fast",
@@ -828,7 +828,7 @@
      {
       "started": "2026-12-08T09:50:55",
       "hours": 2.882,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": false,
       "hidden tests": "40/44",
       "setup": "bonsai Q2_0 · fast64",
@@ -839,7 +839,7 @@
      {
       "started": "2026-12-08T18:47:51",
       "hours": 2.178,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · fast",
@@ -850,7 +850,7 @@
      {
       "started": "2026-12-10T23:33:35",
       "hours": 3.59,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · fast",
@@ -861,7 +861,7 @@
      {
       "started": "2026-12-13T18:09:22",
       "hours": 1.829,
-      "engine": "Bonsai, Q2_0 on Homebrew's llama.cpp",
+      "engine": "Bonsai, first setup",
       "passed": true,
       "hidden tests": "44/44",
       "setup": "bonsai Q2_0 · fast",
@@ -927,7 +927,7 @@
      "type": "nominal",
      "scale": {
       "domain": [
-       "Bonsai, Q2_0 on Homebrew's llama.cpp",
+       "Bonsai, first setup",
        "Bonsai, PrismML build",
        "Qwen4"
       ],

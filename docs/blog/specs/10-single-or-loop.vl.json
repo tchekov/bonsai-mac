@@ -1,11 +1,10 @@
 {
  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
  "title": {
-  "text": "One session or the task loop",
+  "text": "Time in one session and in the task loop",
   "subtitle": [
-   "The task loop adds overhead, but one session can run out of room before the job is done. Labels:",
-   "hidden checks passed; one session: the best run, at 48K or with more room (Qwen4 96K, Bonsai 128K).",
-   "Task loop: 48K per task. Hollow: some checks failed"
+   "The best run of each, with hidden tests passed. Hollow marks missed at least one.",
+   "Some single sessions had more than 48K of context."
   ]
  },
  "config": {
@@ -327,22 +326,22 @@
     "model": "Bonsai",
     "mode": "task loop",
     "context": "48K",
-    "hours": 2.348,
+    "hours": 1.984,
     "score": 1,
     "text": "25/25",
     "status": "complete",
-    "run": "2026-12-20-1457-m1pro-16g-sales-report-multi-pi-bonsai-fast"
+    "run": "2026-12-17-1504-m1pro-16g-sales-report-multi-pi-bonsai-fast"
    },
    {
     "problem": "sqlite-reports",
     "model": "Qwen4",
     "mode": "task loop",
     "context": "48K",
-    "hours": 1.672,
+    "hours": 1.128,
     "score": 1,
     "text": "32/32",
     "status": "complete",
-    "run": "2026-12-20-0805-m1pro-16g-sqlite-reports-multi-pi-qwen4-fast"
+    "run": "2026-12-17-2036-m1pro-16g-sqlite-reports-multi-pi-qwen4-fast"
    },
    {
     "problem": "signup-a11y",
@@ -393,11 +392,11 @@
     "model": "Qwen4",
     "mode": "task loop",
     "context": "48K",
-    "hours": 2.435,
+    "hours": 1.74,
     "score": 1,
     "text": "71/71",
     "status": "complete",
-    "run": "2026-12-19-2359-m1pro-16g-orderdesk-refactor-multi-pi-qwen4-fast"
+    "run": "2026-12-19-1100-m1pro-16g-orderdesk-refactor-multi-pi-qwen4-fast"
    },
    {
     "problem": "json-pointer",

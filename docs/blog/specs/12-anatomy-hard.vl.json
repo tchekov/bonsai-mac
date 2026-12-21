@@ -1,8 +1,8 @@
 {
  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
  "title": {
-  "text": "Anatomy of the hard problem",
-  "subtitle": "json-patch, each model's latest run. A task that runs out of room carries on in a fresh session"
+  "text": "Context use during the JSON Patch job",
+  "subtitle": "Each drop to the bottom is a new session. T0 is the planning, the others are the tasks."
  },
  "config": {
   "font": "Inter, system-ui, -apple-system, \"Segoe UI\", sans-serif",
@@ -135,4397 +135,4397 @@
    "type": "nominal",
    "title": null,
    "sort": [
-    "Bonsai: 124/124 in 6.5 h",
-    "Qwen4: 123/124 in 5.7 h"
+    "Bonsai: 124/124 tests in 6.5 h",
+    "Qwen4: 123/124 tests in 5.7 h"
    ]
   }
  },
  "data": {
   "values": [
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.0002,
     "context": 4247,
     "session": 1,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.0239,
     "context": 6528,
     "session": 1,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.038,
     "context": 6914,
     "session": 1,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.0445,
     "context": 11890,
     "session": 1,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.0751,
     "context": 14456,
     "session": 1,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.0931,
     "context": 18212,
     "session": 1,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.1508,
     "context": 20632,
     "session": 1,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.1977,
     "context": 25462,
     "session": 1,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.2886,
     "context": 26433,
     "session": 1,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.3113,
     "context": 26571,
     "session": 1,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.3142,
     "context": 26762,
     "session": 1,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.3177,
     "context": 27258,
     "session": 1,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.3276,
     "context": 4397,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.3346,
     "context": 9742,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.371,
     "context": 11108,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.3829,
     "context": 13362,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.404,
     "context": 16068,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.4269,
     "context": 18000,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.4449,
     "context": 18900,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.4546,
     "context": 19357,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.4604,
     "context": 21764,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.5127,
     "context": 24636,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.5722,
     "context": 26041,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.6041,
     "context": 28294,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.657,
     "context": 29955,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.6954,
     "context": 31664,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.7349,
     "context": 31927,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.7404,
     "context": 32746,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.7569,
     "context": 33781,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.782,
     "context": 34111,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.7894,
     "context": 35246,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.8167,
     "context": 25122,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.9433,
     "context": 26012,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.9554,
     "context": 26338,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.9627,
     "context": 26939,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.9761,
     "context": 29647,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.034,
     "context": 31693,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.0767,
     "context": 33930,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.1321,
     "context": 34307,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.1552,
     "context": 35543,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.1854,
     "context": 35761,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.19,
     "context": 36166,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.1969,
     "context": 38811,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.2339,
     "context": 39001,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.2378,
     "context": 39319,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.2447,
     "context": 39923,
     "session": 2,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.2601,
     "context": 4255,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.2641,
     "context": 9283,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.2966,
     "context": 9509,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.2998,
     "context": 11888,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.3157,
     "context": 13896,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.333,
     "context": 16915,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.3552,
     "context": 17666,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.3615,
     "context": 21125,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.4181,
     "context": 22426,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.4411,
     "context": 22641,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.4445,
     "context": 22911,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.4484,
     "context": 25995,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.5044,
     "context": 28612,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.5639,
     "context": 30724,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.6155,
     "context": 35044,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.7241,
     "context": 26352,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.8582,
     "context": 26548,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.8627,
     "context": 26802,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.8656,
     "context": 27256,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.8759,
     "context": 27395,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.8792,
     "context": 28053,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.8885,
     "context": 28219,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.8921,
     "context": 28651,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.898,
     "context": 28845,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.9026,
     "context": 29946,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.9122,
     "context": 32005,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.9569,
     "context": 32226,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.9618,
     "context": 32564,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.9692,
     "context": 33130,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.9803,
     "context": 33793,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.9965,
     "context": 33953,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.9999,
     "context": 34670,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.0137,
     "context": 38163,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.0755,
     "context": 38374,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.0806,
     "context": 39420,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.0942,
     "context": 40233,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.1156,
     "context": 40520,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.1232,
     "context": 40859,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.1312,
     "context": 41107,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.1355,
     "context": 41592,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.1452,
     "context": 41683,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.1478,
     "context": 43854,
     "session": 3,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.2068,
     "context": 4325,
     "session": 4,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.2113,
     "context": 9551,
     "session": 4,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.2434,
     "context": 10110,
     "session": 4,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.2526,
     "context": 12934,
     "session": 4,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.2756,
     "context": 14850,
     "session": 4,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.3004,
     "context": 17703,
     "session": 4,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.3203,
     "context": 20337,
     "session": 4,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.3433,
     "context": 23686,
     "session": 4,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.4026,
     "context": 24189,
     "session": 4,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.4092,
     "context": 24283,
     "session": 4,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.4112,
     "context": 24720,
     "session": 4,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.4201,
     "context": 25080,
     "session": 4,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.4266,
     "context": 25531,
     "session": 4,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.4327,
     "context": 25883,
     "session": 4,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.4407,
     "context": 4200,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.4442,
     "context": 9514,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.4759,
     "context": 9708,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.4786,
     "context": 11751,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.4914,
     "context": 15925,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.5503,
     "context": 17299,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.5614,
     "context": 17539,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.5651,
     "context": 18442,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.575,
     "context": 19422,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.5846,
     "context": 19698,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.5883,
     "context": 24849,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.6588,
     "context": 27647,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.7191,
     "context": 33289,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.8584,
     "context": 33397,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.8609,
     "context": 34371,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.8782,
     "context": 34702,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.8863,
     "context": 28364,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.0316,
     "context": 29497,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.0555,
     "context": 29725,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.061,
     "context": 30161,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.0701,
     "context": 32975,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.1202,
     "context": 33189,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.1252,
     "context": 34006,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.1449,
     "context": 34467,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.1529,
     "context": 35645,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.1759,
     "context": 35781,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.1793,
     "context": 37947,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.2347,
     "context": 38781,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.2544,
     "context": 39056,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.2615,
     "context": 40356,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.2954,
     "context": 41083,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.3083,
     "context": 41355,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.3155,
     "context": 41613,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.3219,
     "context": 41862,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.3274,
     "context": 42371,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.3389,
     "context": 42780,
     "session": 5,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.3496,
     "context": 4222,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.3533,
     "context": 9805,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.3859,
     "context": 9929,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.3877,
     "context": 10130,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.3913,
     "context": 11234,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.3993,
     "context": 13735,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.4151,
     "context": 17312,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.4702,
     "context": 18444,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.4915,
     "context": 21380,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.5122,
     "context": 23227,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.5261,
     "context": 24759,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.5382,
     "context": 27752,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.5946,
     "context": 28236,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.6133,
     "context": 29313,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.6274,
     "context": 35332,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.7116,
     "context": 32307,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.9329,
     "context": 34493,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.9875,
     "context": 38600,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.0905,
     "context": 43584,
     "session": 6,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.2246,
     "context": 4269,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.2286,
     "context": 10345,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.2646,
     "context": 11582,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.2756,
     "context": 13547,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.2905,
     "context": 19259,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.3602,
     "context": 23537,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.4232,
     "context": 26683,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.481,
     "context": 28417,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.5109,
     "context": 32487,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.5975,
     "context": 32610,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.6002,
     "context": 35063,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.6593,
     "context": 35252,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.6791,
     "context": 23816,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.796,
     "context": 26586,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.8511,
     "context": 26708,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.867,
     "context": 27008,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.8731,
     "context": 30177,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.9461,
     "context": 32345,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.9997,
     "context": 34720,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.0569,
     "context": 34852,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.0592,
     "context": 37233,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.1191,
     "context": 37544,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.1267,
     "context": 37634,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.1293,
     "context": 38083,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.1354,
     "context": 40443,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.1859,
     "context": 40653,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.1897,
     "context": 41148,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.1992,
     "context": 41622,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.2103,
     "context": 42018,
     "session": 7,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.2204,
     "context": 4202,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.2238,
     "context": 8637,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.25,
     "context": 10851,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.2636,
     "context": 13759,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.2819,
     "context": 16876,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.3068,
     "context": 18376,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.3177,
     "context": 20219,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.3313,
     "context": 21984,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.3444,
     "context": 24622,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.3771,
     "context": 26581,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.4008,
     "context": 27485,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.422,
     "context": 29778,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.4774,
     "context": 32691,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.5645,
     "context": 33121,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.575,
     "context": 34179,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.5981,
     "context": 35322,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.6229,
     "context": 29984,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.782,
     "context": 30554,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.7941,
     "context": 34966,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.9036,
     "context": 35282,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.9403,
     "context": 35491,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.944,
     "context": 37415,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.9892,
     "context": 38901,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.0218,
     "context": 39213,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.0294,
     "context": 40816,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.0712,
     "context": 42233,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.1056,
     "context": 43721,
     "session": 8,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.1326,
     "context": 4254,
     "session": 9,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.1362,
     "context": 10759,
     "session": 9,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.1781,
     "context": 13168,
     "session": 9,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.2017,
     "context": 29570,
     "session": 9,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.3176,
     "context": 31638,
     "session": 9,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.3584,
     "context": 34145,
     "session": 9,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.4008,
     "context": 34514,
     "session": 9,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.4098,
     "context": 4362,
     "session": 10,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.4164,
     "context": 10688,
     "session": 10,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.4537,
     "context": 11222,
     "session": 10,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.4609,
     "context": 11551,
     "session": 10,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.4679,
     "context": 12145,
     "session": 10,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.4758,
     "context": 12424,
     "session": 10,
     "model": "Bonsai"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.4805,
     "context": 12649,
     "session": 10,
     "model": "Bonsai"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.0001,
     "context": 4090,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.016,
     "context": 6356,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.0255,
     "context": 7162,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.0313,
     "context": 9468,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.0406,
     "context": 10949,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.0484,
     "context": 12143,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.055,
     "context": 13305,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.0627,
     "context": 15712,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.0992,
     "context": 17545,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.1263,
     "context": 19354,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.1594,
     "context": 20218,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.1735,
     "context": 20327,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.1752,
     "context": 21325,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.1913,
     "context": 21568,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.1959,
     "context": 21992,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.2033,
     "context": 22218,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.2071,
     "context": 22677,
     "session": 1,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.2157,
     "context": 4070,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.2312,
     "context": 9682,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.2528,
     "context": 9822,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.2549,
     "context": 13332,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.2686,
     "context": 15498,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.278,
     "context": 16565,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.2834,
     "context": 18033,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.2913,
     "context": 18654,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.2948,
     "context": 21275,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.3317,
     "context": 22170,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.3461,
     "context": 22591,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.3525,
     "context": 23008,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.3566,
     "context": 23848,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.3675,
     "context": 24031,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.3706,
     "context": 25788,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.395,
     "context": 26030,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.3987,
     "context": 26173,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.4015,
     "context": 26620,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.4075,
     "context": 27000,
     "session": 2,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.4135,
     "context": 4056,
     "session": 3,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.4283,
     "context": 8175,
     "session": 3,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.4433,
     "context": 8673,
     "session": 3,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.4462,
     "context": 10358,
     "session": 3,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.4535,
     "context": 12195,
     "session": 3,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.474,
     "context": 12329,
     "session": 3,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.4755,
     "context": 12664,
     "session": 3,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.4792,
     "context": 13193,
     "session": 3,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.4876,
     "context": 14087,
     "session": 3,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.5007,
     "context": 14284,
     "session": 3,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.5039,
     "context": 14521,
     "session": 3,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.5074,
     "context": 14753,
     "session": 3,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.511,
     "context": 4071,
     "session": 4,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.526,
     "context": 8498,
     "session": 4,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.543,
     "context": 9864,
     "session": 4,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.5498,
     "context": 11741,
     "session": 4,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.5645,
     "context": 12872,
     "session": 4,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.5711,
     "context": 13638,
     "session": 4,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.5759,
     "context": 14466,
     "session": 4,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.5889,
     "context": 15951,
     "session": 4,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.6089,
     "context": 17235,
     "session": 4,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.6282,
     "context": 18951,
     "session": 4,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.655,
     "context": 19024,
     "session": 4,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.6564,
     "context": 19242,
     "session": 4,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.6598,
     "context": 19512,
     "session": 4,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.664,
     "context": 4169,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.6807,
     "context": 10510,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.7047,
     "context": 12125,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.7132,
     "context": 15345,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.7257,
     "context": 15739,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.7288,
     "context": 17109,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.7359,
     "context": 18545,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.7433,
     "context": 22185,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.784,
     "context": 22542,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.7879,
     "context": 26570,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.8541,
     "context": 26847,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.8711,
     "context": 28568,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.9049,
     "context": 30253,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.9318,
     "context": 30554,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.9351,
     "context": 32127,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.9606,
     "context": 32443,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.9658,
     "context": 32936,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.9736,
     "context": 33256,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.9794,
     "context": 33825,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.9881,
     "context": 33996,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.9912,
     "context": 34373,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.9958,
     "context": 34485,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.9981,
     "context": 27463,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.0967,
     "context": 27604,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.0989,
     "context": 28764,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.1174,
     "context": 28922,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.1204,
     "context": 29199,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.1252,
     "context": 29579,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.1303,
     "context": 29865,
     "session": 5,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.1354,
     "context": 4068,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.1507,
     "context": 10882,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.1758,
     "context": 11346,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.1791,
     "context": 14220,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.2059,
     "context": 14872,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.2107,
     "context": 17891,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.2405,
     "context": 19691,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.2509,
     "context": 22603,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.291,
     "context": 24538,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.3213,
     "context": 24681,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.324,
     "context": 26135,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.3519,
     "context": 26431,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.3576,
     "context": 26983,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.3687,
     "context": 27068,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.3704,
     "context": 27434,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.3737,
     "context": 27752,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.3784,
     "context": 28039,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.3833,
     "context": 28184,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.3861,
     "context": 28376,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.3887,
     "context": 28687,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.3915,
     "context": 28920,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.3947,
     "context": 29019,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.3969,
     "context": 29447,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.4042,
     "context": 29976,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.4118,
     "context": 30910,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.4197,
     "context": 31044,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.4219,
     "context": 31875,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.428,
     "context": 34859,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.4664,
     "context": 26564,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.5574,
     "context": 26640,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.559,
     "context": 26940,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.5639,
     "context": 27066,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.5657,
     "context": 27406,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.5712,
     "context": 28771,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.5838,
     "context": 29742,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.5968,
     "context": 30307,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.6031,
     "context": 30457,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.6061,
     "context": 30608,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.6085,
     "context": 32372,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.6332,
     "context": 32929,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.6418,
     "context": 33450,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.6495,
     "context": 33594,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.6521,
     "context": 33725,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.655,
     "context": 33925,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.6593,
     "context": 34297,
     "session": 6,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.6665,
     "context": 4072,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.6822,
     "context": 11425,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.7094,
     "context": 11730,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.7118,
     "context": 14341,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.7275,
     "context": 15465,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.7351,
     "context": 17405,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.7601,
     "context": 20805,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.7741,
     "context": 24937,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.8444,
     "context": 27150,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.8863,
     "context": 27867,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.8991,
     "context": 28433,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.9091,
     "context": 28554,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.9114,
     "context": 29804,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.9311,
     "context": 29927,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.9336,
     "context": 30198,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.938,
     "context": 30542,
     "session": 7,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.9438,
     "context": 4104,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.9596,
     "context": 11822,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.9892,
     "context": 11988,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.9914,
     "context": 12352,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.9949,
     "context": 13543,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.0009,
     "context": 17345,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.0176,
     "context": 17701,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.0204,
     "context": 20302,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.0359,
     "context": 20929,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.0394,
     "context": 22963,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.0643,
     "context": 23411,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.0685,
     "context": 24855,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.0902,
     "context": 25760,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.0981,
     "context": 27084,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.1218,
     "context": 27388,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.127,
     "context": 28033,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.1382,
     "context": 28347,
     "session": 8,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.144,
     "context": 4032,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.1586,
     "context": 12074,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.1884,
     "context": 12497,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.1914,
     "context": 15023,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.2034,
     "context": 16806,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.2139,
     "context": 17860,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.2238,
     "context": 18125,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.2261,
     "context": 19439,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.2419,
     "context": 19748,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.2448,
     "context": 21748,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.2663,
     "context": 22037,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.2711,
     "context": 23270,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.2773,
     "context": 26574,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.3382,
     "context": 26789,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.3423,
     "context": 27710,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.3571,
     "context": 30458,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.395,
     "context": 32386,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.4187,
     "context": 32554,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.4218,
     "context": 32860,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.4266,
     "context": 33168,
     "session": 9,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.4315,
     "context": 4042,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.4464,
     "context": 10583,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.4703,
     "context": 11394,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.4752,
     "context": 14248,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.4898,
     "context": 15300,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.497,
     "context": 15861,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.5029,
     "context": 17177,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.5191,
     "context": 17625,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.5237,
     "context": 20335,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.5473,
     "context": 21698,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.5686,
     "context": 22315,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.5787,
     "context": 24873,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6252,
     "context": 25071,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6289,
     "context": 25251,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6313,
     "context": 25440,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6348,
     "context": 25627,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.638,
     "context": 25727,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6402,
     "context": 26010,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6446,
     "context": 26345,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6497,
     "context": 27001,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6544,
     "context": 27533,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6613,
     "context": 27969,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6684,
     "context": 28938,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6798,
     "context": 29429,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6881,
     "context": 29515,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6899,
     "context": 29708,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6935,
     "context": 30065,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.6989,
     "context": 30500,
     "session": 10,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.7065,
     "context": 4059,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.7216,
     "context": 12097,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.7508,
     "context": 12671,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.7542,
     "context": 14671,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.7632,
     "context": 17310,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.7762,
     "context": 18701,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.7838,
     "context": 19154,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.7882,
     "context": 20744,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.7955,
     "context": 21876,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.8085,
     "context": 22422,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.818,
     "context": 22635,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.8218,
     "context": 22832,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.8253,
     "context": 25163,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.8701,
     "context": 25768,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.8889,
     "context": 26035,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.8931,
     "context": 26117,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.8948,
     "context": 26426,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.8991,
     "context": 26758,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.9038,
     "context": 27536,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.913,
     "context": 27749,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.9167,
     "context": 29452,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.9297,
     "context": 29570,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.9318,
     "context": 30761,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.9446,
     "context": 30954,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.9481,
     "context": 31418,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.9551,
     "context": 31602,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.9583,
     "context": 31953,
     "session": 11,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.964,
     "context": 4050,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.9789,
     "context": 12824,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.0109,
     "context": 13277,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.014,
     "context": 14898,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.0241,
     "context": 16682,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.0404,
     "context": 17872,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.0485,
     "context": 20009,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.0575,
     "context": 21582,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.0787,
     "context": 21750,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.0814,
     "context": 21912,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.0841,
     "context": 22516,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.0922,
     "context": 22598,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.0936,
     "context": 26783,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.1659,
     "context": 27028,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.1701,
     "context": 27331,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.1748,
     "context": 27653,
     "session": 12,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.1799,
     "context": 4055,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.1947,
     "context": 13077,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.2279,
     "context": 13756,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.2312,
     "context": 15776,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.2401,
     "context": 19125,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.2666,
     "context": 19599,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.2706,
     "context": 22863,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.3062,
     "context": 24090,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.3125,
     "context": 29441,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.3718,
     "context": 29680,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.3755,
     "context": 30416,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.3819,
     "context": 30537,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.3843,
     "context": 31059,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.3913,
     "context": 34599,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.4508,
     "context": 29172,
     "session": 13,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.7173,
     "context": 4181,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.7203,
     "context": 13513,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.756,
     "context": 14929,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.7624,
     "context": 16374,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.7719,
     "context": 17247,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.778,
     "context": 18303,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.7875,
     "context": 18982,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.8034,
     "context": 19167,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.8061,
     "context": 21190,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.8202,
     "context": 21794,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.8296,
     "context": 26098,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.8691,
     "context": 27508,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.8938,
     "context": 29633,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.9206,
     "context": 29932,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.9257,
     "context": 30133,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.9299,
     "context": 30650,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.9396,
     "context": 31109,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.9482,
     "context": 31624,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.9579,
     "context": 32210,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.9648,
     "context": 33555,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.98,
     "context": 34759,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.9943,
     "context": 28642,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.0829,
     "context": 29849,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.0955,
     "context": 32591,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.1363,
     "context": 32909,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.1425,
     "context": 33764,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.1639,
     "context": 35036,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.1831,
     "context": 35917,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.1976,
     "context": 36138,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.2016,
     "context": 36444,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.2067,
     "context": 37381,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.2289,
     "context": 37710,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.2352,
     "context": 38112,
     "session": 14,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.2418,
     "context": 4084,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.2582,
     "context": 6900,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.2692,
     "context": 9838,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.2818,
     "context": 10226,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.2859,
     "context": 11278,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.2902,
     "context": 12559,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.2952,
     "context": 14025,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.3014,
     "context": 15579,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.3103,
     "context": 16013,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.3137,
     "context": 16454,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.3176,
     "context": 17281,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.3224,
     "context": 18060,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.3294,
     "context": 19022,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.3414,
     "context": 19267,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.3464,
     "context": 19782,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.3527,
     "context": 19971,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.3559,
     "context": 20210,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.3612,
     "context": 24386,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.4298,
     "context": 24579,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.4453,
     "context": 24740,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.4485,
     "context": 25503,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.4572,
     "context": 26786,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.4791,
     "context": 29266,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.5055,
     "context": 29667,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.5118,
     "context": 30693,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.5283,
     "context": 32861,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.561,
     "context": 33966,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.5797,
     "context": 34278,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.5849,
     "context": 35862,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.6035,
     "context": 27569,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.6979,
     "context": 28247,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.7099,
     "context": 28458,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.7139,
     "context": 29575,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.7308,
     "context": 31080,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.7422,
     "context": 31814,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.755,
     "context": 34242,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.7944,
     "context": 36895,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.8407,
     "context": 37530,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.8514,
     "context": 39988,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.8942,
     "context": 40262,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.9002,
     "context": 40874,
     "session": 15,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.9104,
     "context": 4041,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.9251,
     "context": 13812,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.9587,
     "context": 14032,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.9614,
     "context": 14598,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.9662,
     "context": 16778,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.9768,
     "context": 17061,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.98,
     "context": 17784,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.9857,
     "context": 18216,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.9889,
     "context": 18787,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.9963,
     "context": 19810,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.0144,
     "context": 20197,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.0204,
     "context": 22534,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.0607,
     "context": 22678,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.0633,
     "context": 24982,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.1001,
     "context": 25323,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.1037,
     "context": 26706,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.1118,
     "context": 28155,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.1181,
     "context": 28424,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.121,
     "context": 30868,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.1434,
     "context": 31619,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.1472,
     "context": 34092,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.1827,
     "context": 34448,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.1904,
     "context": 34778,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.196,
     "context": 29244,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.3099,
     "context": 32002,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.3435,
     "context": 32478,
     "session": 16,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.3504,
     "context": 4062,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.3641,
     "context": 12556,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.3948,
     "context": 12754,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.3972,
     "context": 12870,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.399,
     "context": 15607,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.4171,
     "context": 16455,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.422,
     "context": 19342,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.4431,
     "context": 20121,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.4492,
     "context": 22174,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.4743,
     "context": 23589,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.4976,
     "context": 24201,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.5051,
     "context": 25014,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.5194,
     "context": 27635,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.552,
     "context": 27903,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.5572,
     "context": 28876,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.5757,
     "context": 29054,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.5792,
     "context": 29389,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.5865,
     "context": 29656,
     "session": 17,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.5918,
     "context": 4064,
     "session": 18,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.6059,
     "context": 13698,
     "session": 18,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.6381,
     "context": 13777,
     "session": 18,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.6395,
     "context": 13989,
     "session": 18,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.6443,
     "context": 14298,
     "session": 18,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.651,
     "context": 14726,
     "session": 18,
     "model": "Qwen4"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.6559,
     "context": 14976,
     "session": 18,
     "model": "Qwen4"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.0,
     "task": "T0",
     "title": "Break the goal into small tasks",
@@ -4533,7 +4533,7 @@
     "kind": "label"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 0.3275,
     "task": "T1",
     "title": "declare both functions in parson.h; implement json_value_get_pointer (root, object keys, array indices, ~0/~1 escapes, malformed, scalar); first test group test_suite_13, registered in main",
@@ -4541,7 +4541,7 @@
     "kind": "label"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 1.26,
     "task": "T2",
     "title": "implement json_value_patch scaffold (deep-copy document, op validation) + add op (root replace, object set, array insert 0..len and '-' via new static json_array_insert; leading zero / out-of-range fail); first patch test group test_suite_14, registered in main",
@@ -4549,7 +4549,7 @@
     "kind": "label"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.4405555555555556,
     "task": "T3",
     "title": "implement remove and replace operations; their tests",
@@ -4557,7 +4557,7 @@
     "kind": "label"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 3.3491666666666666,
     "task": "T4",
     "title": "implement move and copy operations (from==path no-op, move into own child fails); their tests",
@@ -4565,7 +4565,7 @@
     "kind": "label"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 5.220277777777778,
     "task": "T5",
     "title": "implement test operation; error-case tests (NULL args, non-array patch, invalid ops, missing value/from) + document-unchanged test",
@@ -4573,7 +4573,7 @@
     "kind": "label"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.409722222222222,
     "task": "T6",
     "title": "full check: pedantic C89 build + make test, all suites pass",
@@ -4581,7 +4581,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.0,
     "task": "T0",
     "title": "Break the goal into small tasks",
@@ -4589,7 +4589,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.21555555555555556,
     "task": "T1",
     "title": "parson.h declarations + pointer token decoder + json_value_get_pointer root case; smoke test",
@@ -4597,7 +4597,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.41333333333333333,
     "task": "T2",
     "title": "json_value_get_pointer: object traversal with ~0/~1 escapes, empty key; tests",
@@ -4605,7 +4605,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.5108333333333334,
     "task": "T3",
     "title": "json_value_get_pointer: array indices (digits, no leading zeros, no '-'), scalar/NULL/malformed errors; tests",
@@ -4613,7 +4613,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.6638888888888889,
     "task": "T4",
     "title": "patch skeleton: validation, deep copy, op loop, op-object validation, target-parent helper; stub ops; smoke test",
@@ -4621,7 +4621,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.1352777777777778,
     "task": "T5",
     "title": "patch op 'add' into objects + empty path replaces root; first test",
@@ -4629,7 +4629,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.666388888888889,
     "task": "T6",
     "title": "patch op 'add' into arrays: insert at index with shift (helper) and '-' append; first test",
@@ -4637,7 +4637,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 1.9436111111111112,
     "task": "T7",
     "title": "tests for 'add': out-of-range index, leading zero, non-numeric token, missing parent/invalid op, document unchanged on failure",
@@ -4645,7 +4645,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.1438888888888887,
     "task": "T8",
     "title": "patch op 'remove': object member, array shift-left, '' and missing target fail; first test",
@@ -4653,7 +4653,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.431388888888889,
     "task": "T9",
     "title": "patch op 'replace': object member/array element, '' replaces whole document; tests",
@@ -4661,7 +4661,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.7063888888888887,
     "task": "T10",
     "title": "patch op 'test': existence + json_value_equals; tests",
@@ -4669,7 +4669,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 2.963888888888889,
     "task": "T11",
     "title": "patch op 'copy': deep copy of from added at path; tests",
@@ -4677,7 +4677,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 3.1797222222222223,
     "task": "T12",
     "title": "patch op 'move': remove from + add; no-op when equal; proper-prefix-into-own-child fails; tests",
@@ -4685,7 +4685,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 4.241666666666666,
     "task": "T13",
     "title": "tests for op validation: missing/non-string op/path, missing value/from, unknown op; memory-leak sanity",
@@ -4693,7 +4693,7 @@
     "kind": "label"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 5.591666666666667,
     "task": "T14",
     "title": "full check: make test (all suites), fix fallout, report",
@@ -4701,23 +4701,23 @@
     "kind": "label"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
-    "h": 1.2446944444444443,
-    "context": 39321.600000000006,
-    "event": "nudged to wrap up",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
+    "h": 0.7894444444444444,
+    "context": 34406.4,
+    "event": "asked to wrap up",
     "task": "T1",
     "kind": "event"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
-    "h": 2.080611111111111,
-    "context": 39321.600000000006,
-    "event": "nudged to wrap up",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
+    "h": 1.6154722222222222,
+    "context": 34406.4,
+    "event": "asked to wrap up",
     "task": "T2",
     "kind": "event"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 2.147777777777778,
     "context": 43854,
     "event": "context full",
@@ -4725,23 +4725,23 @@
     "kind": "event"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
-    "h": 3.261527777777778,
-    "context": 39321.600000000006,
-    "event": "nudged to wrap up",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
+    "h": 2.8781944444444445,
+    "context": 34406.4,
+    "event": "asked to wrap up",
     "task": "T3",
     "kind": "event"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
-    "h": 4.0905000000000005,
-    "context": 39321.600000000006,
-    "event": "nudged to wrap up",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
+    "h": 3.6274166666666665,
+    "context": 34406.4,
+    "event": "asked to wrap up",
     "task": "T4",
     "kind": "event"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 4.0905000000000005,
     "context": 43584,
     "event": "context full",
@@ -4749,23 +4749,23 @@
     "kind": "event"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
-    "h": 5.135388888888889,
-    "context": 39321.600000000006,
-    "event": "nudged to wrap up",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
+    "h": 4.6001666666666665,
+    "context": 34406.4,
+    "event": "asked to wrap up",
     "task": "T4",
     "kind": "event"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
-    "h": 6.029361111111111,
-    "context": 39321.600000000006,
-    "event": "nudged to wrap up",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
+    "h": 5.598055555555556,
+    "context": 34406.4,
+    "event": "asked to wrap up",
     "task": "T5",
     "kind": "event"
    },
    {
-    "run": "Bonsai: 124/124 in 6.5 h",
+    "run": "Bonsai: 124/124 tests in 6.5 h",
     "h": 6.105583333333334,
     "context": 43721,
     "event": "context full",
@@ -4773,10 +4773,50 @@
     "kind": "event"
    },
    {
-    "run": "Qwen4: 123/124 in 5.7 h",
-    "h": 4.85136111111111,
-    "context": 39321.600000000006,
-    "event": "nudged to wrap up",
+    "run": "Qwen4: 123/124 tests in 5.7 h",
+    "h": 0.9958333333333333,
+    "context": 34406.4,
+    "event": "asked to wrap up",
+    "task": "T4",
+    "kind": "event"
+   },
+   {
+    "run": "Qwen4: 123/124 tests in 5.7 h",
+    "h": 1.428027777777778,
+    "context": 34406.4,
+    "event": "asked to wrap up",
+    "task": "T5",
+    "kind": "event"
+   },
+   {
+    "run": "Qwen4: 123/124 tests in 5.7 h",
+    "h": 3.391277777777778,
+    "context": 34406.4,
+    "event": "asked to wrap up",
+    "task": "T12",
+    "kind": "event"
+   },
+   {
+    "run": "Qwen4: 123/124 tests in 5.7 h",
+    "h": 3.9799722222222225,
+    "context": 34406.4,
+    "event": "asked to wrap up",
+    "task": "T12",
+    "kind": "event"
+   },
+   {
+    "run": "Qwen4: 123/124 tests in 5.7 h",
+    "h": 4.584888888888888,
+    "context": 34406.4,
+    "event": "asked to wrap up",
+    "task": "T13",
+    "kind": "event"
+   },
+   {
+    "run": "Qwen4: 123/124 tests in 5.7 h",
+    "h": 5.1826944444444445,
+    "context": 34406.4,
+    "event": "asked to wrap up",
     "task": "T13",
     "kind": "event"
    }
@@ -4821,13 +4861,13 @@
        ]
       },
       "axis": {
-       "format": "~s",
        "values": [
         0,
         16384,
         32768,
         49152
-       ]
+       ],
+       "labelExpr": "datum.value / 1024 + 'K'"
       }
      },
      "color": {
@@ -4861,7 +4901,7 @@
     },
     "encoding": {
      "y": {
-      "datum": 39321.600000000006
+      "datum": 34406.4
      }
     }
    },
@@ -4895,7 +4935,7 @@
       "title": null,
       "scale": {
        "domain": [
-        "nudged to wrap up",
+        "asked to wrap up",
         "context full"
        ],
        "range": [

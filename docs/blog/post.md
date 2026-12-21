@@ -1,95 +1,69 @@
 # From 14 Hours to Under an Hour: Running a Coding Agent on a 16 GB Mac
 <!-- published: 2026-12-20 | updated: 2026-12-21 -->
 
-It started with a model LM Studio wouldn't load. Ternary Bonsai 2.5 is a 27B model squeezed down to 1.58 bits per weight, small enough for my 16 GB M1 Pro, at least on paper. LM Studio disagreed, so I asked DeepSeek for help. I expected a quick configuration job. Three weeks and 235 commits later, I have a harness, an eval suite and a laptop that works night shifts.
+I had already tried to run a coding agent on a local model this summer, without success. Most of the tool calls failed. In December I tried again with Ternary Bonsai 2.5, a 27B model compressed to 1.58 bits per weight, which should just fit on my 16 GB M1 Pro. LM Studio wouldn't load it, so I asked DeepSeek for help and expected a quick configuration job.
 
-[Figure 01: From 14 hours to under one]
+After some setup, it worked. The model read code, ran the tests and fixed some of its own mistakes, at about 5 tokens per second. A special moment, because it was the first time a model on my own laptop did something useful.
 
-The first finished run of my reference job, adding JSON Pointer to a small C library, took almost 14 hours. Today Bonsai does the same job in about an hour and a half, and Qwen4, which came out halfway through, does it in under one. This post is about how that happened, and what a 16 GB Mac can do as an unattended coding agent.
+Then the project grew. I switched from DeepSeek to Claude Opus 5.5, which wrote most of the code, about 15,700 lines of Python and 7,600 lines of tests. I steered and tested, and spent a lot of time polishing the command line and the readme, as if this were a proper software project with users. It's a vibecoded personal project and probably not very novel, but it was a lot of fun. Along the way I collected 286 hours of test runs, and this post is about what they show. Claude helped me write it.
 
-## Happy at 5 tokens per second
+## How it works
 
-At first, 5 tokens per second of actual useful agent work felt like magic. A model on my own laptop was reading code, running tests and fixing its own mistakes. Slowly, sure, but it worked. So I left the engine alone and tuned the task system instead, night after night.
+The tool is called bonsai, in lowercase, and it runs Bonsai or another local model behind an existing coding agent. `bonsai code` opens a normal session for small changes. `bonsai task` is for jobs that don't fit into one context window. It first plans the job as a list of small tasks, saves the plan to files, and then starts a fresh session for each task. Claude and I chose this over compaction because summarizing a long session is slow on this hardware, and details get lost.
 
-Somewhere along the way, I switched from DeepSeek to Opus 5.5, and the project got a lot more fun. It was my first real vibecoding project. Opus wrote most of the code: 15,700 lines of Python and another 7,600 lines of tests. So you could say that one AI built the lab while another was the test subject. My part was steering, testing, and cheering the agent on at 1 a.m. while it got stuck on the same task again and again.
+When a session has used 80% of its context, bonsai asks the model to finish or to save a checkpoint. Bonsai mostly ignores the second part. In 46 sessions that got this message, it saved a checkpoint twice and otherwise kept working on whatever it was checking. The message still helps a little, since older reasoning is dropped from the context at that point, and 28 of the 46 sessions went on to finish their task.
 
-[Figure 02: From 5 tokens per second to 18]
+## From 14 hours to one
 
-Looking back, the big jumps came from the engine. An f16 KV cache took Bonsai from 5 to about 8 tokens per second, and PrismML's llama.cpp fork, which I had skipped on day one as too much effort, took it to 13. Lesson learned: measure the engine before you tune the prompts.
+[Figure 01: How long the JSON Pointer job took]
 
-## What bonsai does
+The job I ran most often is adding JSON Pointer, a small standard for addressing values in JSON, to a C library. The first time the task loop completed it, it took almost 14 hours. Bonsai now needs about an hour and a half, and Qwen4, a newer model I added halfway through, needs a bit less than one.
 
-`bonsai code` is for quick changes in a single session. `bonsai task` is for jobs bigger than one context window: a planning session splits the goal into tasks and writes them to files, and each task gets a fresh session that reads the plan. Claude and I chose that over compaction on purpose. A summary written by a 2-bit model is lossy and slow, while a plan in a file is exact.
+Part of this is speed. Switching the KV cache to f16 took Bonsai from 5 to about 8 tokens per second. PrismML's fork of llama.cpp, which I had skipped on the first day because it seemed like too much effort, took it to 13.
 
-At 80% context, bonsai nudges the agent to wrap up and save a checkpoint. In 23 nudged sessions, it never once did: it always wanted to finish one more check first. Annoying, until I noticed that in at least four of them, that check found a real bug. And the nudge pays off anyway: dropping old thinking traces freed enough room for five tasks to finish.
+The other part is how much the model writes before it is done. The 14-hour run generated 184,000 tokens, and a recent one 45,000. I'd like to credit my improvements for that, but the 14 hours were also bad luck. The next run, a day later with the same model and cache, took a little over 4 hours. Even identical runs have differed by two hours, so I've become careful about reading much into a single result.
 
 ## Fitting into 16 GB
 
-[Figure 05: Fitting into 16 GB]
+[Figure 05: Where the memory goes]
 
-macOS wants about 2 GB, Bonsai's weights take 5.6 GB, and then come the KV cache and the compute buffers. Past about 13.3 GB of wired memory, everything slows down sharply. Bonsai fits comfortably, even at 192K context. Qwen4, a mixture-of-experts model, only fits by keeping some experts on the CPU and paging them in from the SSD, close to that cliff.
+macOS takes about 2 GB and Bonsai's weights 5.6 GB. The KV cache and compute buffers come on top. Above roughly 13.3 GB of wired memory, everything becomes very slow. Bonsai stays below that. Qwen4 is a mixture-of-experts model and only fits if some of its experts run on the CPU.
 
-And the cliff is easy to hit. At one point, my moving wallpaper was using 3.7–3.9 GB of video buffers while the model was running. That's when I added a memory watchdog to bonsai.
-
-[Figure 04: Speed falls with context]
-
-The counterintuitive part: the full-size f16 cache is the fastest. The quantized caches save memory but slow down much faster as the prompt grows. q8_0 was oddly bad, and q4_0 did better but was still too slow. A quantized cache would buy a longer context, but with the task loop I never needed one, so f16 became the default.
-
-## The night shift
-
-[Figure 03: The Mac's night shift]
-
-All of this took 286 machine-hours of eval runs, mostly while I slept, and every morning brought a fresh batch of data.
-
-The eval has nine jobs, each scored by hidden tests the agent never sees, and they cover different kinds of work: adding features to a C library; refactoring a Python module into a package; writing tests for an untested module; twelve SQL reports; making a web form accessible; analysing a messy sales export; and one deliberately vague request. The appendix has a short description of each.
-
-Both models got the same Mac, the same harness and 48K of context. Every problem ran in the task loop, and five of them also in a single session. Most problem/mode combinations have only one or two runs, so treat these as examples rather than reliable averages. Qwen4's three runs on the same refactoring job scored 53, 71 and 71 out of 71.
+On 9 December, a run with a larger context crashed the Mac. The logs weren't saved, so I can't be sure why. My best guess is the moving macOS wallpaper, which had used almost 4 GB of video buffers next to the model in a run the night before. Since then, bonsai warns about the wallpaper and pauses the model when memory gets critical.
 
 ## Results
 
-[Figure 18: The scoreboard]
+I tested both models on nine jobs, including C features, a Python refactoring, SQL reports, an accessible web form and a data analysis. Each is scored by hidden tests that the model never sees. The appendix describes them all. Most combinations ran only once or twice, so these are examples and not reliable averages.
 
-Qwen4 was 1.1 to 2.8 times faster on every problem. In the task loop, both solve nearly everything; the difference is time. Most score gaps are a check or two, and second runs flipped some: Qwen4's one-session stumble on the sales report didn't repeat, and Bonsai's second json-pointer run passed all 44.
+[Figure 18: Results for all nine jobs]
 
-[Figure 09: Why Qwen4 finishes sooner]
+In the task loop, both models solve nearly everything. Qwen4 was 1.1 to 2.8 times faster, partly because it generates about 17 tokens per second to Bonsai's 13. The scores vary between runs too. Qwen4 did the same refactoring three times and passed 53, 71 and 71 of 71 tests.
 
-Raw speed gives Qwen4 a lead of about a third on every problem, roughly 17 against 13 tokens per second. Everything else comes down to how many tokens each model needed, and that swings both ways.
+I also ran the three C jobs on Qwen3.8 27B, the uncompressed model that Bonsai is based on, in the cloud. It got full marks on all three. In the task loop, Bonsai got there as well, on one of them only in the second run. So the compression doesn't seem to cost much on jobs like these. The hardest one, JSON Patch, took 20 minutes in the cloud and 6.5 hours on my Mac.
 
-[Figure 10: One session or the task loop]
+## One session or many
 
-When a job fits, one session is up to six times faster than the loop. When it doesn't, it fails hard. On sqlite-reports, Bonsai's single session read the whole 51K-character seed file in its second step and ran out before writing a single report: 0 of 32. On semver-tests it filled up at 24 of 50. In the task loop, the same model scored 30 and 47, partly because task sessions are told to search first and read in small pieces. With more room, one session can work: at 96K, Qwen4 did the refactoring job in 43 minutes instead of about two hours, and at 128K, Bonsai passed all 32 checks on sqlite-reports (one run each).
+[Figure 10: Time in one session and in the task loop]
 
-[Figure 12: Anatomy of the hard problem]
+If a job fits into one session, that is up to six times faster than the task loop. If it doesn't fit, the result can be useless. On the SQL reports, Bonsai loaded almost the whole file of sample data into its context, and then the rest of it in the next step. That left little room for the actual work. It spent its last 2,000 tokens thinking about whether a member who never rented a bike belongs in the top five, and then the context was full. It hadn't written any of the twelve reports. In the task loop it passed 30 of 32 checks, and in a single session with a larger context all 32.
 
-On the hard problem, Bonsai planned seven big tasks that kept hitting the wrap-up nudge and filled the context three times. Qwen4 cut the same job into 15 small ones and almost never got near the limit.
+[Figure 12: Context use during the JSON Patch job]
 
-## The vague request
+JSON Patch doesn't fit into one 48K session, and the size of the tasks made a difference there. Bonsai planned six large ones and filled its context three times. Qwen4 planned 14 smaller ones in the run shown here and never filled it, although it came close several times. In an earlier run, Qwen4 also planned only six, and filled its context twice.
 
-[Figure 15: What a vague request gets]
+## A vague request
 
-The prompt simply asks to "sort out the import so people can use it with their real exports", and provides two sample bank files. Four checks test exactly that, and sixteen test what a careful developer would do too, so the bare minimum scores 11 of 20. Both models made the files import. Only Qwen4 also handled bad rows, for 15 to 18 against Bonsai's 13 and 14. No run handled a missing file or a duplicate import—the sort of edge cases a human developer would think about before writing code.
+[Figure 15: What each run did with the vague request]
 
-## What compression costs
+Eight of the jobs come with a proper description. The ninth just asks to "sort out the import so people can use it with their real exports" and comes with two sample bank files. Both models got the samples to import. Only Qwen4 also dealt with broken rows. Neither handled a missing file, or the same file being imported twice. If I want something like that, I have to ask for it.
 
-[Figure 17: Bonsai next to its full-precision original]
+## Would I use it?
 
-Bonsai is compressed from Qwen3.8 27B, so I ran the original in the cloud on the three C problems, and it got full marks on each in 3 to 21 minutes. On the problems all three models ran in one session, Bonsai used no more tokens than the full-precision original and matched its scores; only its first json-pointer run missed one check. So the ternary weights seem to cost little in capability. Running them on my Mac only cost time: JSON Patch took 20 minutes in the cloud and 6.5 hours locally.
+Not at the moment. I built this mostly to play around, and for real work a cloud model is much faster. Maybe I'll use it for light coding at some point. But unlike in the summer, it works. I can start a well-described job in the evening and usually find working code in the morning. The electricity is cheap too. The whole project used about 12 kWh, as much as an old 80 W light bulb in six days.
 
-## The electricity bill
+If I started today, I'd use Qwen4. Meta's Muse Glimmer 1.5 30B came out just as I was finishing, and in its first complete run it passed every test of the JSON Pointer job in 1.6 hours, about as long as Bonsai takes.
 
-[Figure 16: The whole project, about 12 kWh]
-
-The whole project used about 12 kWh. An old 80 W light bulb burns through that in about six days, so three weeks of coding around the clock cost less than a week of leaving the hallway light on. Qwen4 draws 27 W for the whole Mac, compared with Bonsai's 40 W. With its lower power draw and higher speed, JSON Patch took about 100 Wh instead of 270.
-
-## Next up
-
-Just as I was wrapping up, Meta released Muse Glimmer 1.5 30B. It's dense, and its sliding-window layers keep the cache at a fifth of Bonsai's size per token. Its first trial run got full marks on json-pointer in 1.6 hours: slower than both, but without a single failed test.
-
-## So?
-
-A 16 GB Mac can do real coding jobs unattended overnight. It won't win any races, but it doesn't have to: you go to bed with a goal and wake up to (usually) working code. Qwen4 is the pick today. The durable part is the harness and the eval, not any one model. Plug in the next one, and the morning tells you what it can do.
-
-The code is at [github.com/tchekov/bonsai-mac](https://github.com/tchekov/bonsai-mac). If you run `bonsai eval` on your own Mac, I'd love to see the results: `bonsai eval share` opens a pull request with them.
+The code is at [github.com/tchekov/bonsai-mac](https://github.com/tchekov/bonsai-mac). If you try `bonsai eval` on your own Mac, I'd be curious about the results. `bonsai eval share` opens a pull request with them.
 
 ## Appendix: evaluation problems
 
