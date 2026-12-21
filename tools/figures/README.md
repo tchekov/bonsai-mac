@@ -6,13 +6,15 @@ Figures for a write-up of the evals, drawn from the runs and benchmarks in `eval
 python3 tools/figures/figures.py      # extract, then draw: build/figures/site/index.html
 python3 tools/figures/figures.py 1 9  # only figures 1 and 9
 python3 tools/figures/figures.py --images   # also SVG and PNG files in site/img/ (needs Node)
-python3 tools/figures/extract.py      # only the tables: build/figures/data/*.csv (about a second)
+python3 tools/figures/extract.py      # only the tables: build/figures/data/*.csv (about 10 seconds)
 ```
 
 `extract.py` flattens every run (dev runs too) and benchmark into tables keyed by run id:
 `runs.csv` (setup, status, hidden-check score, metrics), `decode.csv` (speed by context
 depth), `sessions.csv`, `steps.csv` (one row per model step), `memory.csv` (the 60 s
-samples), `benches.csv`, `tasks.csv` (the tasks T0 planned) and `checks.csv` (every check
+samples), `benches.csv`, `tasks.csv` (the tasks T0 planned), `calls.csv` (one row per tool
+call and what it was for), `tests.csv` (every time the model ran the project's own tests),
+`words.csv` (how often a word comes up in the reasoning) and `checks.csv` (every check
 line, ok or failed, with an empty `label` column for sorting failures by hand). Its
 docstring says where each column comes from. Standard library only, so it runs with the
 Command Line Tools' Python like bonsai. `build/` is not committed: run it again after new
@@ -39,6 +41,10 @@ the full-precision model Bonsai is compressed from, next to the Mac's models: it
 in the cloud (`cloud-qwen3.8-27b`), with the Kilo harness instead of Pi, in one session. Figure 18 is the
 scoreboard: hidden tests passed and time taken for every cell of the final round.
 
+Figures 6 and 22 split a run's output by the length of its text: thinking, messages, and
+what went into tool calls. run.json's `reasoning_share` leaves the tool calls out, so it
+makes the thinking look bigger than it was.
+
 Titles say what is plotted, not the conclusion. Subtitles say how to read the chart, in a
 sentence or two; how the data was picked or averaged belongs here or in the tooltips.
 "Average" in a subtitle means the geometric mean for times and tokens.
@@ -62,24 +68,36 @@ and in the code, not by accident.
   (17 Dec), on an axis that ends there. The second samples and anything later stay out:
   the figure tells the story up to the final round. Runs that failed more than 5 hidden
   tests, or whose tests crashed, are left out as broken.
+- **5, memory:** `fast` and `long` of each model on a 16 GB track.
 - **8, time and tokens:** only problems both models ran in that mode.
 - **10, one session and the task loop:** per model and problem the single session that
   passed the most tests (the fastest of them if several did), at 48K (`fast`) or with more
   room (`long`: Qwen4 96K, Bonsai 128K), one symbol for both; the context is in the
   tooltip. Next to it the best task-loop run, picked the same way and shown only where the
-  model has a single session. Rows sort by the single sessions' score, and problems only one model ran in one session go to the bottom, so the other
+  model has a single session. Only scores below full are written out. Rows sort by the single sessions' score, and problems only one model ran in one session go to the bottom, so the other
   model's rows have no gaps.
 - **11 and 12, context use:** the dashed line and the markers sit where bonsai sends its
   message, at 80% of a session's limit (43.0K, not the 48K window), so at 34.4K. T0 plans the
-  job and isn't one of its tasks.
+  job and isn't one of its tasks. A session's label is left out where the next one is too close.
 - **15, the vague request:** two runs of the final round per model, the weaker where there
   is a choice (`_two_runs`): the worst of each mode it ran, else its two worst. Each
   column says its mode.
 - **17, compression:** in one session, only the profile with the most context a model ran,
   as the cloud model had all it needed.
 - **18, the scoreboard:** every run of a cell: the range of scores and the geometric mean
-  of the time, the colour by the mean score, without `lite`. A red edge marks a cell where a
-  run stopped at a full context. No run counts. A model that didn't run a cell gets a grey n/a.
+  of the time, the colour by the mean score, without `lite`. In one session, a profile with
+  more room than `fast` stands for the model and the context is written out; where a model
+  ran both, the cell is split. A red edge marks a cell where a run stopped at a full context.
+  A model that didn't run a cell gets a grey n/a.
+- **19, two nights:** the runs of figure 12, the latest complete one per model. `STUCK` in the
+  code says what a run was stuck on; read its log before adding one.
+- **20, speed and tokens:** all finished task-loop runs of the reference job, later ones
+  too, without the broken ones (as in figure 1).
+- **21 and 22, hidden tests and 100 tokens:** every task-loop run of the final round, 21
+  with `fast` only.
+- **23, sessions:** per model the slowest JSON Patch run that passed every hidden test.
+- **24, thinking out loud:** every run of the final round, both modes. The words are `WORDS`
+  in extract.py; the quotes are picked by hand from the logs, word for word.
 
 ## The write-up
 
@@ -96,7 +114,7 @@ The post quotes numbers that come from the figures. After copying new figures, c
 these against them, and keep the post about as long as it is (it grows by replacing
 sentences, not by adding paragraphs):
 
-- 1: "almost 14 hours", "about an hour and a half", "a bit less than one", "a little over 4
+- 1 (the post shows 20, which has these runs too): "almost 14 hours", "about an hour and a half", "a bit less than one", "a little over 4
   hours", and the tokens of the first run and a recent one (184,000 and 45,000, `runs.csv`).
 - 2: tokens per second (5, about 8, 13) and "about 17 tokens per second to Bonsai's 13".
 - 3: the machine-hours in its subtitle ("286 hours of test runs").

@@ -4606,14 +4606,6 @@
    },
    {
     "run": "Qwen4: 123/124 tests in 5.7 h",
-    "h": 0.5108333333333334,
-    "task": "T3",
-    "title": "json_value_get_pointer: array indices (digits, no leading zeros, no '-'), scalar/NULL/malformed errors; tests",
-    "minutes": 9,
-    "kind": "label"
-   },
-   {
-    "run": "Qwen4: 123/124 tests in 5.7 h",
     "h": 0.6638888888888889,
     "task": "T4",
     "title": "patch skeleton: validation, deep copy, op loop, op-object validation, target-parent helper; stub ops; smoke test",
@@ -4839,10 +4831,64 @@
     ],
     "mark": {
      "type": "area",
-     "opacity": 0.12,
-     "line": {
-      "strokeWidth": 1.5
+     "opacity": 0.16,
+     "line": false
+    },
+    "encoding": {
+     "x": {
+      "field": "h",
+      "type": "quantitative",
+      "title": "hours since the run started"
+     },
+     "y": {
+      "field": "context",
+      "type": "quantitative",
+      "title": "context tokens",
+      "scale": {
+       "domain": [
+        0,
+        49152
+       ]
+      },
+      "axis": {
+       "values": [
+        0,
+        16384,
+        32768,
+        49152
+       ],
+       "labelExpr": "datum.value / 1024 + 'K'"
+      }
+     },
+     "color": {
+      "field": "model",
+      "type": "nominal",
+      "scale": {
+       "domain": [
+        "Bonsai",
+        "Qwen4"
+       ],
+       "range": [
+        "#89b4fa",
+        "#fab387"
+       ]
+      },
+      "legend": null
+     },
+     "detail": {
+      "field": "session"
      }
+    }
+   },
+   {
+    "transform": [
+     {
+      "filter": "datum.kind == null"
+     }
+    ],
+    "mark": {
+     "type": "line",
+     "strokeWidth": 2
     },
     "encoding": {
      "x": {

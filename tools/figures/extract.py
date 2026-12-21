@@ -11,8 +11,13 @@ level, each row keyed by the run id (`run`):
   decode.csv         generation speed by context depth (run.json's decode_by_context)
   sessions.csv       one row per session (logs/iterations.jsonl)
   steps.csv          one row per model step (logs/iter-NN.jsonl): context, tokens, tools,
+                     characters of reasoning, text and tool arguments,
                      and `commands`, the programs each bash call ran (`make+tail;grep`: two
                      calls; see programs())
+  calls.csv          one row per tool call: what it was for (see call_kind())
+  tests.csv          every time the model ran the project's own tests: passed, and how many
+  words.csv          how often each of WORDS comes up in a run's reasoning; the row
+                     without a word has the number of all words
   memory.csv         the 60 s memory samples (logs/memory-NN.jsonl)
   benches.csv        one row per benchmark size (evals/benches)
   checks.csv         each result line of a hidden check (checks/*.txt): every FAIL, and
@@ -65,7 +70,7 @@ SESSION_FIELDS = [
 ]
 STEP_FIELDS = [
     "run", "session", "step", "t", "context", "input", "output", "cache_read", "tok_per_s",
-    "reasoning_chars", "text_chars", "tools", "tool_errors", "commands", "finish",
+    "reasoning_chars", "text_chars", "tool_chars", "tools", "tool_errors", "commands", "finish",
 ]
 MEMORY_FIELDS = [
     "run", "session", "s", "step", "context", "wired_gb", "available_gb", "swap_gb",
@@ -186,7 +191,7 @@ def session_rows(run_id: str, logs: Path):
 
 
 def _fresh() -> dict:
-    return {"reasoning_chars": 0, "text_chars": 0, "tools": "", "tool_errors": 0, "commands": ""}
+    return {"reasoning_chars": 0, "text_chars": 0, "tool_chars": 0, "tools": "", "tool_errors": 0, "commands": ""}
 
 
 SKIP = {    # builtins and syntax whose whole simple command runs no program: `cd src`, `for f in *.c`
@@ -254,6 +259,108 @@ def programs(command: str) -> list[str]:
     return found
 
 
+def tool_input(part: dict) -> dict:
+    """A tool call's arguments as the model wrote them (bonsai's Pi events repeat `path` as `filePath`)."""
+    args = dict((part.get("state") or {}).get("input") or {})
+    if "path" in args:
+        args.pop("filePath", None)
+    return args
+
+
+RUN_TESTS = re.compile(r"make test|make check|unittest|\./test\b|node --test|npm test")
+SAVE = re.compile(r"bonsai (checkpoint|plan)")
+OTHER_COMMAND = re.compile(r"cat\s*>+|<<|python3 -|gcc|clang|sqlite3|sed -i")
+LOOK = re.compile(r"\b(cat|sed -n|head|tail|grep|ls|wc|awk|find|git (diff|status|log|show))\b")
+
+
+def call_kind(part: dict) -> str:
+    """What a tool call was for. A bash call that does several things counts as the first
+    that fits: running tests, saving progress, writing or running something else, looking."""
+    tool = part.get("tool") or "?"
+    if tool in ("edit", "write"):
+        return "change files"
+    if tool in ("read", "grep", "list"):
+        return "look at files"
+    command = str(tool_input(part).get("command") or "")
+    if RUN_TESTS.search(command):
+        return "run tests"
+    if SAVE.search(command):
+        return "save progress"
+    if LOOK.search(command) and not OTHER_COMMAND.search(command):
+        return "look at files"
+    return "other commands"
+
+
+def test_result(output: str) -> tuple[bool, int] | None:
+    """(all passed, how many passed or ran) from the output of parson's test program,
+    Python's unittest or Node's test runner; None if it holds no result."""
+    ok, bad = re.findall(r"Tests passed: (\d+)", output), re.findall(r"Tests failed: (\d+)", output)
+    if not (ok and bad):
+        ok, bad = re.findall(r"ℹ pass (\d+)", output), re.findall(r"ℹ fail (\d+)", output)
+    if ok and bad:
+        return int(bad[-1]) == 0, int(ok[-1])
+    ran = re.findall(r"Ran (\d+) tests? in[^\n]*\n+(OK|FAILED)", output)
+    if ran:
+        return all(r[1] == "OK" for r in ran), int(ran[-1][0])
+    return None
+
+
+def call_rows(run_id: str, logs: Path) -> tuple[list[dict], list[dict]]:
+    """The run's tool calls, and the test results among them. `t`: seconds since the run's
+    first event."""
+    calls, tests = [], []
+    t0 = None
+    for path in sorted(logs.glob("iter-*.jsonl")):
+        m = re.match(r"iter-(\d+)\.jsonl$", path.name)
+        if not m:
+            continue
+        n = 0
+        for ev in read_jsonl(path):
+            ts = ev.get("timestamp")
+            if t0 is None and isinstance(ts, (int, float)):
+                t0 = ts
+            if ev.get("type") != "tool_use":
+                continue
+            part = ev.get("part") or {}
+            t = round((ts - t0) / 1000, 1) if isinstance(ts, (int, float)) and t0 else None
+            calls.append({"run": run_id, "session": int(m.group(1)), "n": n, "t": t, "kind": call_kind(part)})
+            n += 1
+            result = test_result(str((part.get("state") or {}).get("output") or ""))
+            if result:
+                tests.append({"run": run_id, "session": int(m.group(1)), "t": t, "passed": int(result[0]),
+                              "tests": result[1]})
+    return calls, tests
+
+
+# What figure 24 counts in the models' reasoning: the word or phrase, and how to find it
+WORDS = {
+    "wait": r"wait", "actually": r"actually", "hmm": r"hm+", "alright": r"alright", "no wait": r"no,? wait",
+    "interesting": r"interesting", "hold on": r"hold on", "weird": r"weird(ly)?", "oh": r"oh", "ugh": r"ugh",
+    "overkill": r"overkill", "overthinking": r"overthink(ing)?", "you know what?": r"you know what",
+    "back and forth": r"back and forth", "confusing myself": r"confus(ing|ed) myself", "oops": r"oops",
+    "damn": r"damn",
+}
+
+
+def word_rows(run_id: str, logs: Path) -> list[dict]:
+    texts = [str((ev.get("part") or {}).get("text") or "") for path in sorted(logs.glob("iter-*.jsonl"))
+             for ev in read_jsonl(path) if ev.get("type") == "reasoning"]
+    rows = [{"run": run_id, "word": "", "count": sum(len(t.split()) for t in texts)}]
+    for word, pattern in WORDS.items():
+        rx = re.compile(rf"\b{pattern}\b", re.I)
+        rows.append({"run": run_id, "word": word, "count": sum(len(rx.findall(t)) for t in texts)})
+    return rows
+
+
+def diff_chars(rdir: Path) -> int:
+    """Characters in the lines a run's final diff adds."""
+    try:
+        lines = (rdir / "changes.patch").read_text(errors="replace").splitlines()
+    except OSError:
+        return 0
+    return sum(len(ln) for ln in lines if ln.startswith("+") and not ln.startswith("+++"))
+
+
 def step_rows(run_id: str, logs: Path):
     """One row per step_finish. Reasoning, text and tool calls before it belong to its step
     (Kilo reports tool calls before the step's end), and so do tool calls reported after it
@@ -301,6 +408,7 @@ def step_rows(run_id: str, logs: Path):
                 into = step if step is not None else pending
                 into["tools"] = ";".join(filter(None, [into["tools"], part.get("tool") or "?"]))
                 into["tool_errors"] += int(failed)
+                into["tool_chars"] += len(json.dumps(tool_input(part), ensure_ascii=False))
                 if part.get("tool") == "bash":
                     ran = "+".join(programs(str((state.get("input") or {}).get("command") or ""))) or "?"
                     into["commands"] = ";".join(filter(None, [into["commands"], ran]))
@@ -390,28 +498,37 @@ def main(argv: list[str] | None = None) -> int:
     a.out.mkdir(parents=True, exist_ok=True)
 
     runs, decode, sessions, steps, memory, failed, tasks = [], [], [], [], [], [], []
+    calls, tests, words = [], [], []
     for rdir, dev in run_dirs():
         info = read_json(rdir / "run.json")
         if info is None:
             continue
         row = run_row(rdir, dev, info)
         rid = row["run"]
+        row["diff_chars"] = diff_chars(rdir)
         runs.append(row)
         decode.extend(decode_rows(rid, info))
         logs = rdir / "logs"
         sessions.extend(session_rows(rid, logs))
         steps.extend(step_rows(rid, logs))
         memory.extend(memory_rows(rid, logs))
+        run_calls, run_tests = call_rows(rid, logs)
+        calls.extend(run_calls)
+        tests.extend(run_tests)
+        words.extend(word_rows(rid, logs))
         failed.extend(check_rows(rid, rdir))
         tasks.extend(task_rows(rid, rdir))
     fill_totals(runs)
 
     counts = {
-        "runs": write(a.out, "runs", RUN_FIELDS + METRICS, runs),
+        "runs": write(a.out, "runs", RUN_FIELDS + METRICS + ["diff_chars"], runs),
         "decode": write(a.out, "decode", ["run", "context_from", "tokens", "seconds", "requests", "tok_per_s"],
                         decode),
         "sessions": write(a.out, "sessions", SESSION_FIELDS, sessions),
         "steps": write(a.out, "steps", STEP_FIELDS, steps),
+        "calls": write(a.out, "calls", ["run", "session", "n", "t", "kind"], calls),
+        "tests": write(a.out, "tests", ["run", "session", "t", "passed", "tests"], tests),
+        "words": write(a.out, "words", ["run", "word", "count"], words),
         "memory": write(a.out, "memory", MEMORY_FIELDS, memory),
         "benches": write(a.out, "benches", BENCH_FIELDS, bench_rows()),
         "checks": write(a.out, "checks", ["run", "check_file", "result", "group", "check", "label"], failed),

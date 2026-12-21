@@ -55,6 +55,7 @@ DEEP_TEAL = "#2fa79a"                 # Catppuccin teal, darker and more saturat
 INK, INK2, GRID, AXIS = TEXT, SUBTEXT0, SURFACE0, SURFACE1
 BONSAI, QWEN4, BONSAI_OLD, QWEN38 = BLUE, PEACH, DEEP_TEAL, YELLOW
 PARTS = [MAUVE, YELLOW, MAROON, SAGE]
+BONSAI_DIM, QWEN4_DIM = "#4a5b85", "#7d5f52"     # blue and peach, dark enough to be a background
 GREEN_DIM, RED_DIM = "#404f4b", "#53394c"     # green and red a quarter strength on the base: cell fills
 OTHER = OVERLAY1
 
@@ -142,6 +143,9 @@ class Data:
         self.benches = load("benches")
         self.checks = load("checks")
         self.tasks = load("tasks")
+        self.calls = load("calls")
+        self.tests = load("tests")
+        self.words = load("words")
 
     def _final(self, r: dict) -> bool:
         return (r["dev"] == "0" and r["suite"] in FINAL_SUITES and r["model"] in MODEL_NAMES
@@ -174,6 +178,9 @@ class Data:
                 acc[r["model"]][0] += num(r["energy_wh"])
                 acc[r["model"]][1] += num(r["hours"])
         return {m: wh / h for m, (wh, h) in acc.items() if h}
+
+    def steps_of(self, run_id: str) -> list[dict]:
+        return [s for s in self.steps if s["run"] == run_id]
 
     def sessions_of(self, run_id: str) -> list[dict]:
         return [s for s in self.sessions if s["run"] == run_id]
@@ -434,17 +441,12 @@ def fig05_memory_budget(d: Data) -> dict:
     weights = {"bonsai": 5993834848 / gib, "qwen4": 11876524128 / gib}
     kv_kib = {"bonsai": 64, "qwen4": 20}
     profiles = [   # (label, model, bench prefix, profile, context, kv, layers of experts on the CPU)
-        ("Bonsai lite (48K q4_0)", "bonsai", "2026-12-16-2046", "lite", 49152, "q4_0", 0),
         ("Bonsai fast (48K f16)", "bonsai", "2026-12-16-2058", "fast", 49152, "f16", 0),
         ("Bonsai long (128K q4_0)", "bonsai", "2026-12-16-0047", "long-ptq1", 131072, "q4_0", 0),
-        ("Bonsai max (192K q4_0)", "bonsai", "2026-12-16-0113", "max-ptq1", 196608, "q4_0", 0),
-        ("Qwen4 lite (48K f16)", "qwen4", "2026-12-16-2319", "lite", 49152, "f16", 18),
         ("Qwen4 fast (48K f16)", "qwen4", "2026-12-16-2322", "fast", 49152, "f16", 10),
         ("Qwen4 long (96K q4_0)", "qwen4", "2026-12-16-1913", "long", 98304, "q4_0", 14),
-        ("Qwen4 max (192K q4_0)", "qwen4", "2026-12-16-0830", "max192-qwen4", 196608, "q4_0", 18),
     ]
-    parts = ["macOS (idle)", "weights", "KV cache", "buffers, other", "experts on the CPU (not wired)",
-             "free"]
+    parts = ["macOS (idle)", "weights", "KV cache", "buffers, other", "experts on the CPU (not wired)"]
     rows = []
     for label, model, prefix, profile, ctx, kv, cpu in profiles:
         bench = [b for b in d.benches if b["bench"].startswith(prefix) and b["profile"] == profile]
@@ -458,23 +460,27 @@ def fig05_memory_budget(d: Data) -> dict:
         cache = ctx * kv_kib[model] / (4 if kv == "q4_0" else 1) / 2 ** 20
         other = max(wired - idle - w - cache, 0)
         paged = cpu * 0.23
-        values = [idle, w, cache, other, paged, max(16 - wired - paged, 0)]
+        values = [idle, w, cache, other, paged]
         for i, (part, v) in enumerate(zip(parts, values)):
             rows.append({"profile": label, "part": part, "order": i, "gb": round(v, 2), "wired": wired})
     return base(
         "Where the memory goes",
         ["Peak use per profile. Weights and cache are calculated, the rest is measured.",
          "Experts on the CPU don't count toward the 13.3 GB limit."],
-        width=560, height={"step": 30},
+        width=560, height={"step": 44},
         layer=[
-            {"data": {"values": rows}, "mark": {"type": "bar", "cornerRadius": 0, "stroke": BASE,
+            {"data": {"values": [{"profile": p} for p in dict.fromkeys(r["profile"] for r in rows)]},
+             "mark": {"type": "bar", "cornerRadius": 0, "height": 26, "color": SURFACE0},     # all 16 GB
+             "encoding": {"y": {"field": "profile", "type": "nominal", "sort": None}, "x": {"datum": 0},
+                          "x2": {"datum": 16}}},
+            {"data": {"values": rows}, "mark": {"type": "bar", "cornerRadius": 0, "height": 26, "stroke": BASE,
                                                 "strokeWidth": 2},
              "encoding": {
                  "y": {"field": "profile", "type": "nominal", "title": None, "sort": None},
                  "x": {"field": "gb", "type": "quantitative", "stack": "zero", "title": "GB",
                        "scale": {"domain": [0, 16]}, "axis": {"values": [0, 2, 4, 6, 8, 10, 12, 14, 16]}},
                  "color": {"field": "part", "type": "nominal", "title": None,
-                           "scale": {"domain": parts, "range": [OTHER, MAUVE, YELLOW, SAGE, QWEN4_PAGED, SURFACE1]}},
+                           "scale": {"domain": parts, "range": [OTHER, MAUVE, YELLOW, SAGE, QWEN4_PAGED]}},
                  "order": {"field": "order"},
                  "tooltip": tip(("profile", "nominal"), ("part", "nominal"), ("gb", "quantitative"),
                                 ("wired", "quantitative")),
@@ -487,12 +493,23 @@ def fig05_memory_budget(d: Data) -> dict:
         ])
 
 
+def _written(d: Data, r: dict) -> dict[str, float]:
+    """The share of a run's output that was thinking, messages and tool calls, by characters.
+    run.json's reasoning_share leaves tool calls out, so it overstates the thinking."""
+    chars = {k: 0 for k in ("reasoning_chars", "text_chars", "tool_chars")}
+    for st in d.steps_of(r["run"]):
+        for k in chars:
+            chars[k] += num(st[k], 0)
+    whole = sum(chars.values()) or 1
+    return {k: v / whole for k, v in chars.items()}
+
+
 def fig06_where_time_goes(d: Data) -> dict:
     tot = defaultdict(lambda: defaultdict(float))
     for r in d.samples():
         secs = num(r["hours"], 0) * 3600
         dec, pre = num(r["decode_seconds"], 0), num(r["prefill_seconds"], 0)
-        share = num(r["reasoning_share"], 0)
+        share = _written(d, r)["reasoning_chars"]
         m = MODEL_NAMES[r["model"]]
         tot[m]["thinking"] += dec * share
         tot[m]["writing (answers, tool calls)"] += dec * (1 - share)
@@ -501,23 +518,31 @@ def fig06_where_time_goes(d: Data) -> dict:
     parts = list(next(iter(tot.values())).keys()) if tot else []
     rows = []
     for m, parts_ in tot.items():
-        whole = sum(parts_.values())
+        whole, at = sum(parts_.values()), 0.0
         for i, (p, v) in enumerate(parts_.items()):
-            rows.append({"model": m, "part": p, "order": i, "share": v / whole, "hours": round(v / 3600, 1)})
+            share = v / whole
+            rows.append({"model": m, "part": p, "order": i, "share": share, "hours": round(v / 3600, 1),
+                         "middle": at + share / 2, "label": f"{share:.0%}" if share > 0.03 else ""})
+            at += share
+    y = {"field": "model", "type": "nominal", "title": None}
     return base(
         "Where the time goes",
         "Share of the total time of all runs in the final round.",
         width=560, height={"step": 34}, data={"values": rows},
-        mark={"type": "bar", "cornerRadius": 0, "stroke": BASE, "strokeWidth": 2},
-        encoding={"y": {"field": "model", "type": "nominal", "title": None},
-                  "x": {"field": "share", "type": "quantitative", "stack": "normalize", "title": None,
-                        "axis": {"format": "%"}},
-                  "color": {"field": "part", "type": "nominal", "title": None,
-                            "scale": {"domain": parts, "range": [MAUVE, YELLOW, MAROON, OTHER]}},
-                  "order": {"field": "order"},
-                  "tooltip": tip(("model", "nominal"), ("part", "nominal"),
-                                 ({"field": "share", "type": "quantitative", "format": ".0%"}, None),
-                                 ("hours", "quantitative"))})
+        layer=[
+            {"mark": {"type": "bar", "cornerRadius": 0, "stroke": BASE, "strokeWidth": 2},
+             "encoding": {"y": y,
+                          "x": {"field": "share", "type": "quantitative", "stack": "normalize", "title": None,
+                                "axis": {"format": "%"}},
+                          "color": {"field": "part", "type": "nominal", "title": None,
+                                    "scale": {"domain": parts, "range": [MAUVE, YELLOW, MAROON, OTHER]}},
+                          "order": {"field": "order"},
+                          "tooltip": tip(("model", "nominal"), ("part", "nominal"),
+                                         ({"field": "share", "type": "quantitative", "format": ".0%"}, None),
+                                         ("hours", "quantitative"))}},
+            {"mark": {"type": "text", "color": CRUST, "fontSize": 12, "fontWeight": 600},
+             "encoding": {"y": y, "x": {"field": "middle", "type": "quantitative"}, "text": {"field": "label"}}},
+        ])
 
 
 def fig07_tricks(d: Data) -> dict:
@@ -799,7 +824,8 @@ def fig10_single_or_loop(d: Data) -> dict:
         rows.append({"problem": SHORT_PROBLEM.get(r["problem"], r["problem"]), "model": MODEL_NAMES[r["model"]],
                      "mode": mode, "context": f"{num(r['context']) // 1024}K",
                      "hours": num(r["hours"]), "score": num(r["score"], 0),
-                     "text": f"{r['score_passed']}/{r['score_total']}", "status": r["status"], "run": r["run"]})
+                     "text": f"{r['score_passed']}/{r['score_total']}",
+                     "label": f"{r['score_passed']}/{r['score_total']}" if num(r["score"], 0) < 1 else "", "status": r["status"], "run": r["run"]})
     single = defaultdict(list)
     for r in rows:
         if r["mode"] == ONE_SESSION:
@@ -816,10 +842,10 @@ def fig10_single_or_loop(d: Data) -> dict:
          "Some single sessions had more than 48K of context."],
         data={"values": rows},
         facet={"column": {"field": "model", "type": "nominal", "title": None}},
-        spec={"width": 300, "height": {"step": 40}, "layer": [
-            {"mark": {"type": "line", "color": AXIS, "strokeWidth": 2},
+        spec={"width": 300, "height": {"step": 36}, "layer": [
+            {"mark": {"type": "line", "color": SURFACE2, "strokeWidth": 3},
              "encoding": {"y": y, "x": x, "detail": {"field": "problem"}}},
-            {"mark": {"type": "point", "size": 90},
+            {"mark": {"type": "point", "size": 110},
              "encoding": {"y": y, "x": x,
                           "color": {"field": "model", "type": "nominal", "scale": MODEL_SCALE, "legend": None},
                           "shape": {"field": "mode", "type": "nominal", "title": None,
@@ -831,8 +857,8 @@ def fig10_single_or_loop(d: Data) -> dict:
                                          ("hours", "quantitative"),
                                          ("text", "nominal"), ("status", "nominal"), ("run", "nominal"))}},
             *({"transform": [{"filter": f"datum.mode {op} '{TASK_LOOP}'"}],
-               "mark": {"type": "text", "fontSize": 10, "baseline": "middle", "dy": dy, "color": INK2},
-               "encoding": {"y": y, "x": x, "text": {"field": "text"}}}
+               "mark": {"type": "text", "baseline": "middle", "dy": dy, "color": INK2},
+               "encoding": {"y": y, "x": x, "text": {"field": "label"}}}
               for op, dy in (("!=", -13), ("==", 13))),
         ]})
 
@@ -857,15 +883,17 @@ def _anatomy(d: Data, picks: list[dict], title: str, subtitle: str | list[str]) 
     marks where bonsai asked the agent to wrap up and where a session ran out of room."""
     window = 49152
     wrap_up = 0.8 * (window - SESSION_RESERVE)
+    label_gap = 0.025 * max(num(r["hours"]) for r in picks)     # a label closer to the last one is left out
     rows, labels, events = [], [], []
     for r in sorted(picks, key=lambda r: r["model"]):
         name = f"{MODEL_NAMES[r['model']]}: {r['score_passed']}/{r['score_total']} tests in {float(r['hours']):.1f} h"
         starts = _timeline(d, r["run"])
         steps = [st for st in d.steps if st["run"] == r["run"] and num(st["context"]) and int(st["session"]) in starts]
-        last_task = None
+        last_task = last_label = None
         for s in d.sessions_of(r["run"]):
             n = int(s["n"])
-            if s["task"] != last_task:
+            if s["task"] != last_task and (last_label is None or starts[n] - last_label > label_gap):
+                last_label = starts[n]
                 labels.append({"run": name, "h": starts[n], "task": s["task"], "title": s["title"],
                                "minutes": round(num(s["seconds"], 0) / 60)})
             last_task = s["task"]
@@ -891,15 +919,15 @@ def _anatomy(d: Data, picks: list[dict], title: str, subtitle: str | list[str]) 
         data={"values": rows + [dict(lb, kind="label") for lb in labels] + [dict(e, kind="event") for e in events]},
         resolve={"scale": {"x": "shared"}},
         spec={"width": 620, "height": 150, "layer": [
-            {"transform": [{"filter": "datum.kind == null"}],
-             "mark": {"type": "area", "opacity": 0.12, "line": {"strokeWidth": 1.5}},
+            *({"transform": [{"filter": "datum.kind == null"}], "mark": mark,     # a line per session, none between them
              "encoding": {"x": x,
                           "y": {"field": "context", "type": "quantitative", "title": "context tokens",
                                 "scale": {"domain": [0, window]},
                                 "axis": {"values": [0, 16384, 32768, 49152],
                                          "labelExpr": "datum.value / 1024 + 'K'"}},
                           "color": {"field": "model", "type": "nominal", "scale": MODEL_SCALE, "legend": None},
-                          "detail": {"field": "session"}}},
+                          "detail": {"field": "session"}}}
+              for mark in ({"type": "area", "opacity": 0.16, "line": False}, {"type": "line", "strokeWidth": 2})),
             {"mark": {"type": "rule", "strokeDash": [6, 4], "strokeWidth": 1.5},
              "encoding": {"y": {"datum": wrap_up}}},
             {"transform": [{"filter": "datum.kind == 'event'"}],
@@ -1227,75 +1255,419 @@ def _hours_text(h: float) -> str:
     return f"{h * 60:.0f} min" if h < 1 else f"{h:.1f} h"
 
 
+PROBLEM_ORDER = ["parson-array-find", "parson-json-pointer", "parson-json-patch", "orderdesk-refactor", "sqlite-reports",
+                 "signup-a11y", "semver-tests", "sales-report", "ledger-import-vague"]     # as the post's appendix
+
+
 def fig18_scoreboard(d: Data) -> dict:
-    """Every problem of the final round, both models: hidden tests passed and time taken,
-    the cell's fill by how many passed (a range of scores and the geometric mean of the
-    time when a cell has several runs); n/a in grey where a model didn't run the cell, and a
-    red edge where a run stopped at a full context."""
-    cells = {k: v for k, v in _cells(d).items() if "less memory" not in k[1]}
+    """Every problem of the final round, both models, the task loop next to one session:
+    hidden tests passed and time taken, the cell's fill by how many passed (a range of scores
+    and the geometric mean of the time when a cell has several runs); n/a in grey where a
+    model didn't run the cell, a red edge where a run stopped at a full context. A session
+    with more than 48K says so; next to one with 48K, the two share the cell."""
+    runs = defaultdict(list)
+    for r in sorted(d.samples(), key=lambda r: r["started"]):
+        if r["profile"] != "lite":
+            runs[(r["problem"], group(r), r["model"], num(r["context"]) // 1024)].append(r)
+    col, gap, step = 132, 22, 44
+    columns = [(g, m, i * col + (gap if g == ONE else 0))
+               for i, (g, m) in enumerate((g, m) for g in (LOOP, ONE) for m in MODEL_NAMES)]
     rows = []
-    for (g, row), by_model in cells.items():
-        for m, runs in by_model.items():
-            total = num(runs[0]["score_total"])
-            scores = [num(r["score_passed"], 0) for r in runs]
-            share = sum(scores) / (total * len(scores)) if total else 0
-            lo, hi = min(scores), max(scores)
-            text = f"{lo}/{total}" if lo == hi else f"{lo}–{hi}/{total}"
-            full = [r for r in runs if r["status"] == "stopped"]       # a run that stopped at a full context
-            text += f" · {_hours_text(gmean([num(r['hours']) for r in runs]))}"
-            rows.append({"row": rid((g, row)), "problem": row, "mode": g, "model": MODEL_NAMES[m], "text": text,
-                         "result": PASS_FILL["domain"][0 if share == 1 else 1 if share >= 0.9 else 2],
-                         "scores": ", ".join(f"{x}/{total}" for x in scores),
-                         "hours": ", ".join(f"{num(r['hours']):.2f}" for r in runs),
-                         "stopped": ", ".join(r["stop_reason"] for r in full) or None,
-                         "edge": "ran out of context" if full else None})
-        for m in MODEL_NAMES:
-            if m not in by_model:
-                rows.append({"row": rid((g, row)), "problem": row, "mode": g, "model": MODEL_NAMES[m], "text": "n/a",
-                             "result": PASS_FILL["domain"][3], "scores": "not run", "hours": None, "stopped": None,
-                             "edge": None})
-    domain = rows_domain(cells.keys())
-    tips = tip(("problem", "nominal"), ("mode", "nominal"), ("model", "nominal"),
+    for p in PROBLEM_ORDER:
+        for g, m, x0 in columns:
+            contexts = sorted(k[3] for k in runs if k[:3] == (p, g, m)) or [None]
+            wide = col / len(contexts)
+            for i, ctx in enumerate(contexts):
+                cell = {"problem": SHORT_PROBLEM[p], "mode": g, "model": MODEL_NAMES[m],
+                        "x": x0 + i * wide, "x2": x0 + (i + 1) * wide, "mid": x0 + (i + 0.5) * wide,
+                        "xi": x0 + i * wide + 2, "xo": x0 + (i + 1) * wide - 2}
+                if ctx is None:
+                    rows.append(dict(cell, score="n/a", time="", result=PASS_FILL["domain"][3], scores="not run"))
+                    continue
+                mine = runs[(p, g, m, ctx)]
+                total = num(mine[0]["score_total"])
+                scores = [num(r["score_passed"], 0) for r in mine]
+                share = sum(scores) / (total * len(scores)) if total else 0
+                lo, hi = min(scores), max(scores)
+                full = [r for r in mine if r["status"] == "stopped"]       # a run that stopped at a full context
+                time = _hours_text(gmean([num(r["hours"]) for r in mine]))
+                rows.append(dict(
+                    cell, score=f"{lo}/{total}" if lo == hi else f"{lo}–{hi}/{total}",
+                    time=time + (f" · {ctx}K" if ctx > 48 else ""),
+                    result=PASS_FILL["domain"][0 if share == 1 else 1 if share >= 0.9 else 2],
+                    scores=", ".join(f"{x}/{total}" for x in scores), context=f"{ctx}K",
+                    hours=", ".join(f"{num(r['hours']):.2f}" for r in mine),
+                    stopped=", ".join(r["stop_reason"] for r in full) or None,
+                    edge="ran out of context" if full else None))
+    tips = tip(("problem", "nominal"), ("mode", "nominal"), ("model", "nominal"), ("context", "nominal"),
                ("scores", "nominal"), ("hours", "nominal"), ("stopped", "nominal"))
-    col = 150
-    width = col * len(MODEL_NAMES)
-    y = y_rows(domain)
-    x = {"field": "model", "type": "nominal", "title": None, "scale": {"domain": list(MODEL_NAMES.values())},
-         "axis": {"orient": "top", "labelAngle": 0, "labelColor": TEXT, "labelFontSize": 12, "labelFontWeight": 600,
-                  "domain": False, "ticks": False}}
+    width = 4 * col + gap
+    y = {"field": "problem", "type": "nominal", "title": None, "sort": [SHORT_PROBLEM[p] for p in PROBLEM_ORDER],
+         "axis": {"labelFontSize": 12}}
+    x = {"field": "x", "type": "quantitative", "axis": None, "scale": {"domain": [0, width], "nice": False}}
+    heads = [{"mid": x0 + col / 2, "text": MODEL_NAMES[m]} for _, m, x0 in columns]
+    groups = [{"mid": x0 + col, "text": g} for g, m, x0 in columns if m == next(iter(MODEL_NAMES))]
+    text = {"type": "text", "align": "center", "baseline": "middle"}
     return base(
         "Results for all nine jobs",
         ["Hidden tests passed and time. With several runs: the range of scores and the average time.",
          "The color shows the average score."],
-        width=width, height={"step": 26},
+        width=width, height={"step": step},
         layer=[
-            *header_rule(domain, width),
-            *group_labels(domain, width),
-            {"data": {"values": rows}, "mark": {"type": "rect", "cornerRadius": 3, "stroke": BASE, "strokeWidth": 2},
-             "encoding": {"y": y, "x": x,
+            {"data": {"values": rows}, "mark": {"type": "rect", "cornerRadius": 4, "stroke": BASE, "strokeWidth": 3},
+             "encoding": {"y": y, "x": x, "x2": {"field": "x2"},
                           "color": {"field": "result", "type": "nominal", "title": None, "scale": PASS_FILL,
                                     "legend": {"symbolType": "square", "symbolStrokeColor": SURFACE2,
-                                               "symbolStrokeWidth": 1, "symbolSize": 160, "orient": "top"}},
+                                               "symbolStrokeWidth": 1, "symbolSize": 160, "orient": "top",
+                                               "offset": 44}},
                           "tooltip": tips}},
             {"data": {"values": rows}, "transform": [{"filter": "datum.edge != null"}],
              "mark": {"type": "rect", "cornerRadius": 4, "fill": "transparent", "strokeWidth": 2},
-             "encoding": {"y": y, "x": x,
+             "encoding": {"y": dict(y, bandPosition=0.05), "y2": {"field": "problem", "bandPosition": 0.95},
+                          "x": dict(x, field="xi"), "x2": {"field": "xo"},
                           "stroke": {"field": "edge", "type": "nominal", "title": None,
                                      "scale": {"domain": ["ran out of context"], "range": [RED]},
                                      "legend": {"symbolType": "square", "symbolSize": 160,
-                                                "symbolStrokeWidth": 2, "orient": "top"}},
+                                                "symbolStrokeWidth": 2, "orient": "top", "offset": 44}},
                           "tooltip": tips}},
-            {"data": {"values": rows}, "mark": {"type": "text", "fontSize": 11},
-             "encoding": {"y": y, "x": x, "text": {"field": "text"},
-                          "color": {"condition": {"test": "datum.text == 'n/a'", "value": SUBTEXT0},
-                                    "value": TEXT},
-                          "tooltip": tips}},
+            *({"data": {"values": [r for r in rows if bool(r["time"]) == ran]}, "mark": mark,
+               "encoding": {"y": y, "x": dict(x, field="mid"), "text": {"field": "score"}, "tooltip": tips}}
+              for ran, mark in ((True, dict(text, fontSize=12, dy=-7, color=TEXT)),
+                                (False, dict(text, fontSize=12, color=SUBTEXT0)))),
+            {"data": {"values": rows}, "mark": dict(text, fontSize=10, dy=8, color=SUBTEXT0),
+             "encoding": {"y": y, "x": dict(x, field="mid"), "text": {"field": "time"}, "tooltip": tips}},
+            {"data": {"values": heads}, "mark": dict(text, fontSize=12, color=TEXT, fontWeight=600),
+             "encoding": {"x": dict(x, field="mid"), "y": {"value": -11}, "text": {"field": "text"}}},
+            {"data": {"values": groups}, "mark": dict(text, fontSize=12, color=SUBTEXT0),
+             "encoding": {"x": dict(x, field="mid"), "y": {"value": -30}, "text": {"field": "text"}}},
         ])
+
+
+# -- 5 what the models did -----------------------------------------------------------
+def _latest(d: Data, problem: str, model: str) -> dict:
+    """The task loop's latest complete run of the final round."""
+    return max((r for r in d.samples() if r["problem"] == problem and r["mode"] == "multi" and r["profile"] == "fast"
+                and r["model"] == model and r["status"] == "complete"), key=lambda r: r["started"])
+
+
+def fig19_two_nights(d: Data) -> dict:
+    """Every result of the project's own tests during figure 12's two runs, over the sessions."""
+    picks = [_latest(d, "parson-json-patch", m) for m in MODEL_NAMES]
+    longest = max(num(r["hours"]) for r in picks)
+    x = {"type": "quantitative", "title": "hours since the start", "scale": {"domain": [0, longest], "nice": False},
+         "axis": {"grid": False, "tickCount": 7}}
+    results = {r["run"]: [t for t in d.tests if t["run"] == r["run"]] for r in picks}
+    top = max(num(t["tests"]) for ts in results.values() for t in ts)
+    y = {"field": "tests", "type": "quantitative", "title": "tests passing",
+         "scale": {"domain": [350, top + 90], "nice": False}, "axis": {"tickCount": 5}}
+    panels = []
+    for r in picks:
+        name, colour = MODEL_NAMES[r["model"]], {"bonsai": BONSAI, "qwen4": QWEN4}[r["model"]]
+        starts = _timeline(d, r["run"])
+        stripes, labels, seen = [], [], set()
+        for i, s in enumerate(d.sessions_of(r["run"])):
+            at, end = starts[int(s["n"])], starts[int(s["n"])] + num(s["seconds"], 0) / 3600
+            if i % 2 == 0:
+                stripes.append({"h": at, "end": end})
+            if s["task"] not in seen and end - at > 0.034 * longest:      # room for the label
+                labels.append({"h": at, "task": s["task"], "title": s["title"]})
+            seen.add(s["task"])
+        rows = [{"h": num(t["t"]) / 3600, "tests": num(t["tests"]),
+                 "result": "all pass" if t["passed"] == "1" else "some fail"} for t in results[r["run"]]]
+        layer = [
+            {"data": {"values": stripes}, "mark": {"type": "rect", "color": TEXT, "opacity": 0.05, "strokeWidth": 0},
+             "encoding": {"x": dict(x, field="h"), "x2": {"field": "end"}}},
+            {"data": {"values": labels}, "mark": {"type": "text", "align": "left", "dx": 4, "fontSize": 10, "color": OVERLAY1},
+             "encoding": {"x": dict(x, field="h"), "y": {"value": 8}, "text": {"field": "task"},
+                          "tooltip": tip(("task", "nominal"), ("title", "nominal"))}},
+            {"data": {"values": rows}, "mark": {"type": "line", "interpolate": "step-after", "color": colour},
+             "encoding": {"x": dict(x, field="h"), "y": y}},
+            {"data": {"values": rows}, "mark": {"type": "point", "filled": True, "stroke": BASE, "strokeWidth": 1},
+             "encoding": {"x": dict(x, field="h"), "y": y,
+                          "shape": {"field": "result", "type": "nominal", "title": None,
+                                    "scale": {"domain": ["all pass", "some fail"], "range": ["circle", "cross"]},
+                                    "legend": {"symbolFillColor": TEXT}},
+                          "color": {"condition": {"test": "datum.result == 'some fail'", "value": TEXT}, "value": colour},
+                          "size": {"condition": {"test": "datum.result == 'some fail'", "value": 80}, "value": 45},
+                          "tooltip": tip(("h", "quantitative"), ("tests", "quantitative"), ("result", "nominal"))}},
+        ]
+        note = STUCK.get(r["run"])
+        if note:        # the longest time the tests stayed red
+            red, spans = None, []
+            for row in rows:
+                if row["result"] == "some fail" and red is None:
+                    red = row["h"]
+                elif row["result"] == "all pass" and red is not None:
+                    spans.append((row["h"] - red, red, row["h"]))
+                    red = None
+            took, start, end = max(spans)
+            at = {"field": "y", "type": "quantitative"}
+            mark = [{"h": start, "end": end, "y": top - 75, "mid": (start + end) / 2, "below": top - 97,
+                     "text": [f"{took * 60:.0f} minutes on one failing test", note]}]
+            layer += [
+                {"data": {"values": mark}, "mark": {"type": "rule", "color": SUBTEXT0, "strokeWidth": 1.5},
+                 "encoding": {"x": dict(x, field="h"), "x2": {"field": "end"}, "y": at}},
+                {"data": {"values": mark}, "mark": {"type": "text", "color": TEXT, "lineHeight": 15, "baseline": "top"},
+                 "encoding": {"x": dict(x, field="mid"), "y": dict(at, field="below"), "text": {"field": "text"}}}]
+        panels.append({"title": {"text": f"{name}: {r['score_passed']}/{r['score_total']} hidden tests",
+                                 "fontSize": 12, "offset": 8}, "width": 620, "height": 190, "layer": layer})
+    return base("Two nights on JSON Patch",
+                ["Every time the model ran the project's tests. A step up is new tests that pass.",
+                 "The stripes are sessions, labelled with the task they worked on."],
+                vconcat=panels)
+
+
+# What a run was stuck on, read from its log: figure 19 adds the note to its longest red stretch
+STUCK = {"2026-12-20-0225-m1pro-16g-parson-json-patch-multi-pi-qwen4-fast": "because of a mistake in that test"}
+
+
+def fig20_speed_and_tokens(d: Data) -> dict:
+    """Figure 1's job as a map: tokens written against tokens per second over the whole run,
+    so the time is a diagonal."""
+    rows = []
+    for r in d.runs:
+        if (r["problem"] != "parson-json-pointer" or r["mode"] != "multi" or r["model"] not in ENGINE_MODELS
+                or r["status"] not in ("complete", "stopped") or not num(r["output_tokens"])
+                or num(r["score_total"], 0) - num(r["score_passed"], 0) > 5):     # crashed checks, broken runs
+            continue
+        hours, tokens = num(r["hours"]), num(r["output_tokens"])
+        rows.append({"started": r["started"], "tokens": tokens, "tok_s": round(tokens / hours / 3600, 2), "hours": hours,
+                     "engine": engine(r), "hidden tests": f"{r['score_passed']}/{r['score_total']}", "run": r["run"]})
+    rows.sort(key=lambda r: r["started"])
+    xs, ys = (22000, 220000), (2.6, 15)
+    lines, ends = [], []
+    for h in (1, 2, 4, 8, 16):
+        lines += [{"hours": h, "tokens": t, "tok_s": t / 3600 / h} for t in xs]
+        top = min(xs[1], ys[1] * 0.97 * 3600 * h)
+        ends.append({"tokens": top, "tok_s": top / 3600 / h, "label": f"{h} h"})
+    x = {"field": "tokens", "type": "quantitative", "title": "tokens written (log scale)",
+         "scale": {"type": "log", "domain": xs, "nice": False},
+         "axis": {"values": [30000, 50000, 100000, 200000], "format": "~s"}}
+    y = {"field": "tok_s", "type": "quantitative", "title": "tokens per second, reading prompts included (log scale)",
+         "scale": {"type": "log", "domain": ys, "nice": False},
+         "axis": {"values": [3, 4, 6, 8, 10, 12], "grid": False, "format": "~g"}}
+    last = {r["engine"]: r for r in rows}
+    first = dict(rows[0], label=f"first run, {rows[0]['hours']:.1f} h")
+    latest = [dict(last[e], label=f"{e.split(',')[0]}'s latest, {_hours_text(last[e]['hours'])}")
+              for e in ENGINE_SCALE["domain"][1:]]
+    named = [{"data": {"values": v}, "mark": dict({"type": "text", "color": TEXT}, **m),
+              "encoding": {"x": x, "y": y, "text": {"field": "label"}}}
+             for v, m in (([first], {"align": "right", "dx": -10, "dy": 2}), (latest, {"align": "center", "dy": -16}))]
+    return base(
+        "Speed and tokens for the JSON Pointer job",
+        ["Every finished run in the task loop, except broken ones.", "Runs on the same dashed line took equally long."],
+        width=600, height=400,
+        layer=[
+            {"data": {"values": lines},
+             "mark": {"type": "line", "color": SURFACE2, "strokeWidth": 1.2, "strokeDash": [5, 4], "clip": True},
+             "encoding": {"x": x, "y": y, "detail": {"field": "hours"}}},
+            {"data": {"values": ends}, "mark": {"type": "text", "align": "left", "dx": 6},
+             "encoding": {"x": x, "y": y, "text": {"field": "label"}}},
+            {"data": {"values": rows}, "mark": {"type": "point", "size": 100},
+             "encoding": {"x": x, "y": y,
+                          "color": {"field": "engine", "type": "nominal", "title": None, "scale": ENGINE_SCALE},
+                          "tooltip": tip(("hours", "quantitative"), ("tokens", "quantitative"), ("tok_s", "quantitative"),
+                                         ("hidden tests", "nominal"), ("run", "nominal"))}},
+            *named,
+        ])
+
+
+def fig21_hidden_tests(d: Data) -> dict:
+    """A square per hidden test of each problem, for the task loop's runs: passed every time,
+    failed in some runs, failed in all. checks.csv names the failed ones, so repeats that
+    miss the same test share its square; passed tests have no names, so failures go last."""
+    runs, failed = defaultdict(list), defaultdict(Counter)
+    for r in d.samples():
+        if r["mode"] == "multi" and r["profile"] == "fast":
+            runs[(r["problem"], r["model"])].append(r)
+    ids = {r["run"]: key for key, rs in runs.items() for r in rs}
+    for c in d.checks:
+        if c["run"] in ids and c["result"] != "ok" and c["check_file"].startswith("hidden"):
+            key = ids[c["run"]]
+            # the name without the error behind it, which differs between runs
+            name = c["check"].split(":")[0] if key[0] in ("orderdesk-refactor", "sqlite-reports") else c["check"][:45]
+            failed[key][name] += 1
+    across, cell = 31, 12
+    states = ["passed in every run", "failed in some runs", "failed in every run"]
+    squares, names, counts, at, total = [], [], [], 0.0, 0
+    for p in PROBLEM_ORDER:
+        n = num(runs[(p, "bonsai")][0]["score_total"])
+        total += n
+        names.append({"y": at, "text": SHORT_PROBLEM[p]})
+        for m in MODEL_NAMES:
+            k = len(runs[(p, m)])
+            bad = sorted(failed[(p, m)].items(), key=lambda kv: kv[1])
+            cells = [(states[0], None)] * (n - len(bad)) + [(states[1 if c < k else 2], name) for name, c in bad]
+            squares += [{"model": m, "x": i % across, "y": at + i // across, "state": s, "test": t,
+                         "problem": SHORT_PROBLEM[p]} for i, (s, t) in enumerate(cells)]
+            counts.append({"model": m, "y": at, "text": f"{k}×"})
+        at += math.ceil(n / across) + 0.9
+    y = {"field": "y", "type": "quantitative", "axis": None,
+         "scale": {"domain": [-0.6, at - 0.6], "reverse": True, "nice": False}}
+    x = {"field": "x", "type": "quantitative", "axis": None, "scale": {"domain": [-0.6, across], "nice": False}}
+    square = {"type": "point", "shape": "square"}
+
+    def styles(passed):
+        return [dict(square, filled=True, size=62, color=passed, strokeWidth=0),
+                dict(square, filled=False, size=62, stroke=TEXT, strokeWidth=1.6),
+                dict(square, filled=True, size=76, color=TEXT, strokeWidth=0)]
+    panels = []
+    for m, dim in (("bonsai", BONSAI_DIM), ("qwen4", QWEN4_DIM)):
+        layer = [{"data": {"values": [q for q in squares if q["model"] == m and q["state"] == s]}, "mark": mark,
+                  "encoding": {"x": x, "y": y,
+                               "tooltip": tip(("problem", "nominal"), ("state", "nominal"), ("test", "nominal"))}}
+                 for s, mark in zip(states, styles(dim))]
+        layer.append({"data": {"values": [c for c in counts if c["model"] == m]},
+                      "mark": {"type": "text", "align": "left", "color": OVERLAY1},
+                      "encoding": {"x": {"value": 302}, "y": y, "text": {"field": "text"}}})
+        if m == "bonsai":
+            layer.append({"data": {"values": names}, "mark": {"type": "text", "align": "right", "color": SUBTEXT1, "fontSize": 12},
+                          "encoding": {"x": {"value": -8}, "y": y, "text": {"field": "text"}}})
+        panels.append({"title": {"text": MODEL_NAMES[m], "fontSize": 12, "offset": 6}, "width": 300, "height": at * cell,
+                       "layer": layer})
+    key = [{"x": 150 * i, "text": s} for i, s in enumerate(states)]
+    kx = dict(x, scale={"domain": [0, 640], "nice": False})
+    legend = {"width": 640, "height": 14, "layer": [
+        *({"data": {"values": [k]}, "mark": mark, "encoding": {"x": kx}} for k, mark in zip(key, styles(OVERLAY0))),
+        {"data": {"values": key}, "mark": {"type": "text", "align": "left", "dx": 11, "color": SUBTEXT1},
+         "encoding": {"x": kx, "text": {"field": "text"}}}]}
+    return base(
+        f"All {total} hidden tests",
+        ["One square is one hidden test, for all runs in the task loop. The number of runs is on the right.",
+         "One mistake can fail several tests at once."],
+        vconcat=[legend, {"hconcat": panels, "spacing": 28}], spacing=18)
+
+
+def fig22_hundred_tokens(d: Data) -> dict:
+    """What the task loop's output was: tokens split by characters, as the logs don't count
+    them apart. Code that stayed is the lines the final diff adds."""
+    parts = ["code that stayed", "commands, drafts, notes", "messages", "thinking"]
+    tot = {m: dict.fromkeys(parts, 0.0) for m in MODEL_NAMES}
+    for r in d.samples():
+        if r["mode"] != "multi":
+            continue
+        share, tokens = _written(d, r), num(r["output_tokens"], 0)
+        chars = sum(num(st[k], 0) for st in d.steps_of(r["run"]) for k in ("reasoning_chars", "text_chars", "tool_chars"))
+        stayed = min(num(r["diff_chars"], 0) / (chars or 1), share["tool_chars"])
+        for p, v in zip(parts, (stayed, share["tool_chars"] - stayed, share["text_chars"], share["reasoning_chars"])):
+            tot[r["model"]][p] += v * tokens
+    panels = []
+    for m, by_part in tot.items():
+        exact = {p: 100 * v / sum(by_part.values()) for p, v in by_part.items()}
+        n = {p: int(v) for p, v in exact.items()}
+        for p in sorted(parts, key=lambda p: n[p] - exact[p])[:100 - sum(n.values())]:     # round to 100 in all
+            n[p] += 1
+        order = [p for p in parts for _ in range(n[p])]
+        rows = [{"x": i % 10, "y": i // 10, "part": p} for i, p in enumerate(order)]
+        labels, at = [], 0
+        for p in parts:
+            labels.append({"y": (at + n[p] / 2) / 10 - 0.5, "text": str(n[p])})
+            at += n[p]
+        axis = {"type": "quantitative", "axis": None, "scale": {"domain": [-0.5, 9.5], "nice": False}}
+        panels.append({
+            "title": {"text": MODEL_NAMES[m], "fontSize": 12, "offset": 6}, "width": 230, "height": 230,
+            "layer": [
+                {"data": {"values": rows}, "mark": {"type": "point", "shape": "square", "size": 340, "strokeWidth": 0},
+                 "encoding": {"x": dict(axis, field="x"), "y": dict(axis, field="y"),
+                              "color": {"field": "part", "type": "nominal", "title": None,
+                                        "scale": {"domain": parts, "range": [YELLOW, SAGE, OTHER, MAUVE]}},
+                              "tooltip": tip(("part", "nominal"))}},
+                {"data": {"values": labels}, "mark": {"type": "text", "align": "left", "color": TEXT, "fontSize": 12},
+                 "encoding": {"x": {"value": 238}, "y": dict(axis, field="y"), "text": {"field": "text"}}}]})
+    return base("Out of every 100 tokens",
+                ["What the models wrote in the task loop, estimated from the length of the text.",
+                 "Code that stayed is every line in the final diff, reports and tests included."],
+                hconcat=panels, spacing=56)
+
+
+def fig23_sessions(d: Data) -> dict:
+    """One row per session, one block per tool call. Of each model's JSON Patch runs, the
+    slowest that passed every hidden test."""
+    kinds = ["look at files", "change files", "run tests", "other commands", "save progress"]
+    panels = []
+    for m, name in MODEL_NAMES.items():
+        r = max((r for r in d.samples() if r["problem"] == "parson-json-patch" and r["mode"] == "multi"
+                 and r["profile"] == "fast" and r["model"] == m and num(r["score"]) == 1), key=lambda r: num(r["hours"]))
+        sess = {int(s["n"]): s for s in d.sessions_of(r["run"])}
+        rows = [{"n": num(c["n"]), "session": int(c["session"]), "kind": c["kind"], "task": sess[int(c["session"])]["task"],
+                 "title": sess[int(c["session"])]["title"]} for c in d.calls if c["run"] == r["run"]]
+        task = "{" + ", ".join(f"'{n}': '{s['task']}'" for n, s in sess.items()) + "}[datum.value]"
+        panels.append({
+            "title": {"text": f"{name}, {num(r['hours']):.1f} h", "fontSize": 12, "offset": 6},
+            "width": 620, "height": {"step": 20}, "data": {"values": rows},
+            "mark": {"type": "rect", "width": 9, "height": 14, "cornerRadius": 2, "strokeWidth": 0},
+            "encoding": {
+                "x": {"field": "n", "type": "quantitative", "axis": None, "scale": {"domain": [-1, 64], "nice": False}},
+                "y": {"field": "session", "type": "ordinal", "title": None,
+                      "axis": {"labelExpr": task, "labelAlign": "left", "labelPadding": 26}},
+                "color": {"field": "kind", "type": "nominal", "title": None,
+                          "scale": {"domain": kinds, "range": [OVERLAY0, YELLOW, SAGE, MAUVE, TEXT]}},
+                "tooltip": tip(("kind", "nominal"), ("task", "nominal"), ("title", "nominal"))}})
+    return base("What a session looks like",
+                "One JSON Patch run per model. Every row is a session, every block one tool call.",
+                vconcat=panels, spacing=20)
+
+
+# Word for word from the reasoning in these runs' logs, cut where a sentence or clause ends
+QUOTES = {
+    "bonsai": ["Ugh, I keep going back and forth.",             # 2026-12-17-0046
+               "I think I finally get it!!",                    # 2026-12-18-1810; followed by "no wait"
+               "Hmm, hmm, hmm.",                                # the same thought
+               "Damn it—I wrote a weird line"],                 # 2026-12-20-1457
+    "qwen4": ["Wait. Wait wait wait.",                          # 2026-12-19-0733
+              "Oh. I think I've got it!!!",                     # 2026-12-20-0225, figure 19's failing test; it hadn't
+              "Actually, you know what?",                       # 2026-12-19-0733
+              "I give up trying to remember the exact BNF"],    # 2026-12-21-0410
+}
+
+
+def fig24_thinking_out_loud(d: Data) -> dict:
+    """How many words of reasoning go by, on average, until each word of extract.WORDS comes up."""
+    models = {r["run"]: r["model"] for r in d.samples()}
+    count = Counter()
+    for w in d.words:
+        if w["run"] in models:
+            count[(models[w["run"]], w["word"])] += num(w["count"], 0)
+    both = {w: sum(count[(m, w)] for m in MODEL_NAMES) for w in dict.fromkeys(w["word"] for w in d.words) if w}
+    words = sorted(both, key=lambda w: -both[w])
+    rows = [{"word": w, "model": name, "every": round(count[(m, "")] / count[(m, w)]), "times": count[(m, w)]}
+            for w in words for m, name in MODEL_NAMES.items() if count[(m, w)]]
+    pairs = [{"word": w, "lo": min(e), "hi": max(e)} for w in words
+             for e in [[r["every"] for r in rows if r["word"] == w]] if len(e) > 1]
+    y = {"field": "word", "type": "nominal", "title": None, "sort": words,
+         "axis": {"labelFontSize": 12, "labelExpr": "'“' + datum.value + '”'"}}
+    x = {"field": "every", "type": "quantitative", "title": "once every … words of thinking (log scale)",
+         "scale": {"type": "log", "domain": [100, 400000], "nice": False, "reverse": True},
+         "axis": {"values": [100, 1000, 10000, 100000], "format": ",", "grid": True}}
+    quotes = [{"col": c, "row": i, "text": f"“{q}”", "model": MODEL_NAMES[m]}
+              for c, m in enumerate(MODEL_NAMES) for i, q in enumerate(QUOTES[m])]
+    color = {"field": "model", "type": "nominal", "title": None, "scale": MODEL_SCALE}
+    qx = {"field": "col", "type": "quantitative", "axis": None, "scale": {"domain": [0, 2], "nice": False}}
+    qy = {"field": "row", "type": "ordinal", "axis": None}
+    return base(
+        "Thinking out loud",
+        "How often some words come up in the models' reasoning. Further right is more often.",
+        vconcat=[
+            {"width": 560, "height": {"step": 25}, "layer": [
+                {"data": {"values": pairs}, "mark": {"type": "rule", "color": SURFACE2, "strokeWidth": 3},
+                 "encoding": {"y": y, "x": dict(x, field="lo"), "x2": {"field": "hi"}}},
+                {"data": {"values": rows}, "mark": {"type": "point", "size": 110},
+                 "encoding": {"y": y, "x": x, "color": color,
+                              "tooltip": tip(("word", "nominal"), ("model", "nominal"), ("times", "quantitative"),
+                                             ("every", "quantitative"))}}]},
+            {"title": {"text": "Word for word", "fontSize": 12, "offset": 8}, "width": 560, "height": {"step": 24},
+             "data": {"values": quotes}, "layer": [
+                 {"mark": {"type": "point", "size": 60, "xOffset": 6}, "encoding": {"x": qx, "y": qy, "color": color}},
+                 {"mark": {"type": "text", "align": "left", "dx": 18, "color": TEXT, "fontSize": 12},
+                  "encoding": {"x": qx, "y": qy, "text": {"field": "text"}}}]},
+        ], spacing=24)
+
 
 FIGURES = [fig01_reference_job, fig02_decode_over_time, fig03_night_shift, fig04_speed_by_context,
            fig05_memory_budget, fig06_where_time_goes, fig07_tricks, fig08_time_and_tokens, fig09_speed_or_tokens,
            fig10_single_or_loop, fig11_anatomy, fig12_anatomy_hard, fig13_plans, fig14_tools, fig15_vague,
-           fig16_project_energy, fig17_compression, fig18_scoreboard]
+           fig16_project_energy, fig17_compression, fig18_scoreboard, fig19_two_nights, fig20_speed_and_tokens,
+           fig21_hidden_tests, fig22_hundred_tokens, fig23_sessions, fig24_thinking_out_loud]
 
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">

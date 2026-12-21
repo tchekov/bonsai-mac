@@ -142,6 +142,7 @@
     "hours": 0.496,
     "score": 1,
     "text": "15/15",
+    "label": "",
     "status": "complete",
     "run": "2026-12-16-2126-m1pro-16g-parson-array-find-multi-pi-bonsai-fast"
    },
@@ -153,6 +154,7 @@
     "hours": 0.279,
     "score": 1,
     "text": "15/15",
+    "label": "",
     "status": "complete",
     "run": "2026-12-16-2336-m1pro-16g-parson-array-find-multi-pi-qwen4-fast"
    },
@@ -164,6 +166,7 @@
     "hours": 0.729,
     "score": 0.9773,
     "text": "43/44",
+    "label": "43/44",
     "status": "complete",
     "run": "2026-12-21-0327-m1pro-16g-parson-json-pointer-multi-pi-qwen4-fast"
    },
@@ -175,6 +178,7 @@
     "hours": 0.921,
     "score": 0.85,
     "text": "17/20",
+    "label": "17/20",
     "status": "complete",
     "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast"
    },
@@ -186,6 +190,7 @@
     "hours": 0.352,
     "score": 1,
     "text": "15/15",
+    "label": "",
     "status": "complete",
     "run": "2026-12-17-0256-m1pro-16g-parson-array-find-single-pi-bonsai-fast"
    },
@@ -197,6 +202,7 @@
     "hours": 2.145,
     "score": 1,
     "text": "32/32",
+    "label": "",
     "status": "complete",
     "run": "2026-12-21-0654-m1pro-16g-sqlite-reports-single-pi-bonsai-long"
    },
@@ -208,6 +214,7 @@
     "hours": 0.48,
     "score": 1,
     "text": "35/35",
+    "label": "",
     "status": "complete",
     "run": "2026-12-17-0338-m1pro-16g-signup-a11y-single-pi-bonsai-fast"
    },
@@ -219,6 +226,7 @@
     "hours": 0.878,
     "score": 0.48,
     "text": "24/50",
+    "label": "24/50",
     "status": "stopped",
     "run": "2026-12-17-0407-m1pro-16g-semver-tests-single-pi-bonsai-fast"
    },
@@ -230,6 +238,7 @@
     "hours": 0.426,
     "score": 1,
     "text": "25/25",
+    "label": "",
     "status": "complete",
     "run": "2026-12-17-0500-m1pro-16g-sales-report-single-pi-bonsai-fast"
    },
@@ -241,6 +250,7 @@
     "hours": 0.125,
     "score": 1,
     "text": "15/15",
+    "label": "",
     "status": "complete",
     "run": "2026-12-17-0526-m1pro-16g-parson-array-find-single-pi-qwen4-fast"
    },
@@ -252,6 +262,7 @@
     "hours": 0.197,
     "score": 1,
     "text": "32/32",
+    "label": "",
     "status": "complete",
     "run": "2026-12-17-0533-m1pro-16g-sqlite-reports-single-pi-qwen4-fast"
    },
@@ -263,6 +274,7 @@
     "hours": 0.357,
     "score": 1,
     "text": "35/35",
+    "label": "",
     "status": "complete",
     "run": "2026-12-17-0545-m1pro-16g-signup-a11y-single-pi-qwen4-fast"
    },
@@ -274,6 +286,7 @@
     "hours": 0.596,
     "score": 1,
     "text": "50/50",
+    "label": "",
     "status": "stopped",
     "run": "2026-12-17-0606-m1pro-16g-semver-tests-single-pi-qwen4-fast"
    },
@@ -285,6 +298,7 @@
     "hours": 0.34,
     "score": 1,
     "text": "25/25",
+    "label": "",
     "status": "stopped",
     "run": "2026-12-21-0132-m1pro-16g-sales-report-single-pi-qwen4-fast"
    },
@@ -296,6 +310,7 @@
     "hours": 2.624,
     "score": 0.9375,
     "text": "30/32",
+    "label": "30/32",
     "status": "complete",
     "run": "2026-12-17-0703-m1pro-16g-sqlite-reports-multi-pi-bonsai-fast"
    },
@@ -307,6 +322,7 @@
     "hours": 2.647,
     "score": 1,
     "text": "35/35",
+    "label": "",
     "status": "complete",
     "run": "2026-12-17-0941-m1pro-16g-signup-a11y-multi-pi-bonsai-fast"
    },
@@ -318,6 +334,7 @@
     "hours": 2.434,
     "score": 0.94,
     "text": "47/50",
+    "label": "47/50",
     "status": "complete",
     "run": "2026-12-17-1238-m1pro-16g-semver-tests-multi-pi-bonsai-fast"
    },
@@ -329,6 +346,7 @@
     "hours": 1.984,
     "score": 1,
     "text": "25/25",
+    "label": "",
     "status": "complete",
     "run": "2026-12-17-1504-m1pro-16g-sales-report-multi-pi-bonsai-fast"
    },
@@ -340,6 +358,7 @@
     "hours": 1.128,
     "score": 1,
     "text": "32/32",
+    "label": "",
     "status": "complete",
     "run": "2026-12-17-2036-m1pro-16g-sqlite-reports-multi-pi-qwen4-fast"
    },
@@ -351,6 +370,7 @@
     "hours": 1.586,
     "score": 1,
     "text": "35/35",
+    "label": "",
     "status": "complete",
     "run": "2026-12-17-2144-m1pro-16g-signup-a11y-multi-pi-qwen4-fast"
    },
@@ -362,6 +382,7 @@
     "hours": 2.127,
     "score": 0.96,
     "text": "48/50",
+    "label": "48/50",
     "status": "complete",
     "run": "2026-12-17-2319-m1pro-16g-semver-tests-multi-pi-qwen4-fast"
    },
@@ -373,6 +394,7 @@
     "hours": 1.12,
     "score": 1,
     "text": "25/25",
+    "label": "",
     "status": "complete",
     "run": "2026-12-18-0127-m1pro-16g-sales-report-multi-pi-qwen4-fast"
    },
@@ -384,6 +406,7 @@
     "hours": 4.133,
     "score": 1,
     "text": "124/124",
+    "label": "",
     "status": "complete",
     "run": "2026-12-19-0325-m1pro-16g-parson-json-patch-multi-pi-qwen4-fast"
    },
@@ -395,6 +418,7 @@
     "hours": 1.74,
     "score": 1,
     "text": "71/71",
+    "label": "",
     "status": "complete",
     "run": "2026-12-19-1100-m1pro-16g-orderdesk-refactor-multi-pi-qwen4-fast"
    },
@@ -406,6 +430,7 @@
     "hours": 0.906,
     "score": 1,
     "text": "44/44",
+    "label": "",
     "status": "complete",
     "run": "2026-12-21-0410-m1pro-16g-parson-json-pointer-single-pi-qwen4-long"
    },
@@ -417,6 +442,7 @@
     "hours": 0.715,
     "score": 1,
     "text": "71/71",
+    "label": "",
     "status": "complete",
     "run": "2026-12-21-0505-m1pro-16g-orderdesk-refactor-single-pi-qwen4-long"
    },
@@ -428,6 +454,7 @@
     "hours": 1.102,
     "score": 0.9919,
     "text": "123/124",
+    "label": "123/124",
     "status": "stopped",
     "run": "2026-12-21-0548-m1pro-16g-parson-json-patch-single-pi-qwen4-long"
    },
@@ -439,6 +466,7 @@
     "hours": 0.396,
     "score": 0.9,
     "text": "18/20",
+    "label": "18/20",
     "status": "complete",
     "run": "2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long"
    }
@@ -454,14 +482,14 @@
  "spec": {
   "width": 300,
   "height": {
-   "step": 40
+   "step": 36
   },
   "layer": [
    {
     "mark": {
      "type": "line",
-     "color": "#45475a",
-     "strokeWidth": 2
+     "color": "#585b70",
+     "strokeWidth": 3
     },
     "encoding": {
      "y": {
@@ -513,7 +541,7 @@
    {
     "mark": {
      "type": "point",
-     "size": 90
+     "size": 110
     },
     "encoding": {
      "y": {
@@ -653,7 +681,6 @@
     ],
     "mark": {
      "type": "text",
-     "fontSize": 10,
      "baseline": "middle",
      "dy": -13,
      "color": "#a6adc8"
@@ -701,7 +728,7 @@
       }
      },
      "text": {
-      "field": "text"
+      "field": "label"
      }
     }
    },
@@ -713,7 +740,6 @@
     ],
     "mark": {
      "type": "text",
-     "fontSize": 10,
      "baseline": "middle",
      "dy": 13,
      "color": "#a6adc8"
@@ -761,7 +787,7 @@
       }
      },
      "text": {
-      "field": "text"
+      "field": "label"
      }
     }
    }

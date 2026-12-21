@@ -13,9 +13,11 @@ The tool is called bonsai, in lowercase, and it runs Bonsai or another local mod
 
 When a session has used 80% of its context, bonsai asks the model to finish or to save a checkpoint. Bonsai mostly ignores the second part. In 46 sessions that got this message, it saved a checkpoint twice and otherwise kept working on whatever it was checking. The message still helps a little, since older reasoning is dropped from the context at that point, and 28 of the 46 sessions went on to finish their task.
 
+[Figure 19: Two nights on JSON Patch]
+
 ## From 14 hours to one
 
-[Figure 01: How long the JSON Pointer job took]
+[Figure 20: Speed and tokens for the JSON Pointer job]
 
 The job I ran most often is adding JSON Pointer, a small standard for addressing values in JSON, to a C library. The first time the task loop completed it, it took almost 14 hours. Bonsai now needs about an hour and a half, and Qwen4, a newer model I added halfway through, needs a bit less than one.
 
@@ -69,7 +71,7 @@ The code is at [github.com/tchekov/bonsai-mac](https://github.com/tchekov/bonsai
 
 **array-find** (C, easy). Add one search function to parson, a small C library for JSON, with tests. It mostly measures the overhead of the task loop. 15 checks.
 
-**json-pointer** (C, medium). Add RFC 6901 JSON Pointer get and set to parson, in strict C89, with tests for every edge case. This was the first problem and is the reference job in the first figure. 44 checks.
+**json-pointer** (C, medium). Add RFC 6901 JSON Pointer get and set to parson, in strict C89, with tests for every edge case. This was the first problem and the job I ran most often. 44 checks.
 
 **json-patch** (C, hard). Add JSON Pointer and the whole of RFC 6902 JSON Patch to parson, where a failed patch must leave no trace. It doesn't fit in one context window and is the stress test for the task loop. 124 checks.
 
