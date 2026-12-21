@@ -121,7 +121,7 @@ is one sample, so a suite doesn't repeat its lines: another pass is the repeat.
 
 | suite | the question | time |
 |---|---|---|
-| `16g-defaults` | **start here, the one to run and share**: what do bonsai's defaults do on this Mac? Benchmarks of `lite` and `fast`, the easy problem in one session and in the loop, the medium problem in the loop. | one night, 6–7 h (at most 13) |
+| `16g-defaults` | **start here, the one to run and share**: what do bonsai's defaults do on this Mac? Benchmarks of `lite` and `fast`, the easy problem in one session and in the loop, the medium problem in the loop. | about 2.5 h on an M1 Pro, 1.5 h with Qwen4 (at most 13 h) |
 | `16g-profile-benchmarks` | how fast is each built-in profile, and how much memory does it take? No agent: after a macOS or llama.cpp update, or for a profile of your own. | 5–6 h |
 | `16g-variety` | does the task loop work on more than a C function? SQL reports, an accessible page, a test suite and a data report. | 10–11 h (32) |
 | `16g-single-session` | on jobs that fit one window, how far does one session get, and how much faster is it than the loop? | 5–6 h (20) |

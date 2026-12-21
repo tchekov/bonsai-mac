@@ -1572,7 +1572,7 @@ class CollectionInRepoTests(IsolatedTest):
             self.assertIn("About", out, name)
         rc, out = self.capture(suites.list_suite, self.ROOT, "16g-defaults", settings)
         self.assertIn("start here", out)
-        self.assertIn("Speed and memory of the two defaults (~30 min): one cold prompt per size, so decode", out)
+        self.assertIn("Speed and memory of the two defaults (~25 min): one cold prompt per size, so decode", out)
         self.assertNotIn("Start or continue", out)        # the command is shown at the end instead
         self.assertIn("agent runs", out)                   # the sum of the time limits
         rc, out = self.capture(info.problem_info, self.ROOT, "parson-json-pointer", settings)

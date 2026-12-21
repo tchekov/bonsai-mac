@@ -97,7 +97,7 @@ and in the code, not by accident.
   with `fast` only.
 - **23, sessions:** per model the slowest JSON Patch run that passed every hidden test.
 - **24, thinking out loud:** every run of the final round, both modes. The words are `WORDS`
-  in extract.py; the quotes are picked by hand from the logs, word for word.
+  in extract.py, without those that came up fewer than 10 times in all; the quotes are picked by hand from the logs, word for word.
 
 ## The write-up
 
@@ -114,15 +114,17 @@ The post quotes numbers that come from the figures. After copying new figures, c
 these against them, and keep the post about as long as it is (it grows by replacing
 sentences, not by adding paragraphs):
 
-- 1 (the post shows 20, which has these runs too): "almost 14 hours", "about an hour and a half", "a bit less than one", "a little over 4
+- 1: "almost 14 hours", "about an hour and a half", "a bit less than one", "a little over 4
   hours", and the tokens of the first run and a recent one (184,000 and 45,000, `runs.csv`).
 - 2: tokens per second (5, about 8, 13) and "about 17 tokens per second to Bonsai's 13".
 - 3: the machine-hours in its subtitle ("286 hours of test runs").
 - 9: Qwen4 "1.1 to 2.8 times faster".
 - 10: "up to six times faster", the single sessions' scores.
-- 12: how many tasks each model planned and how often it filled its context.
+- 12: how many tasks each model planned and how often it filled its context. The 68 minutes on
+  one failing test in the same run are in 19.
 - 15: which checks no run passed, and which only Qwen4 did.
 - 16: the total kWh.
 - 18: the scores quoted for the refactoring and the SQL reports.
+- 24: "wait" "about once every 200 to 250 words".
 - `sessions.csv`: the sessions Bonsai was asked to wrap up (46), those that finished their
   task (28); the two that saved a checkpoint are counted from the logs.

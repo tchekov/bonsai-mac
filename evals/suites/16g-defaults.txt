@@ -1,7 +1,8 @@
 # bonsai's defaults on a 16 GB Mac, in one night: the suite to run and share.
-# About 6-7 hours, at most 13 (each run has a time limit). Needs Pi, which
-# `bonsai setup` recommends; the lines name it because with Kilo's larger
-# prompt the task default is `long`, not `fast`.
+# On an M1 Pro about 2.5 hours with Bonsai and 1.5 with Qwen4 (one pass each);
+# at most 13, since each run has a time limit. Needs Pi, which `bonsai setup`
+# recommends; the lines name it because with Kilo's larger prompt the task
+# default is `long`, not `fast`.
 #
 # Start or continue:  bonsai eval run 16g-defaults   (Qwen4's pass: add -m qwen4)
 # Progress:           bonsai eval list 16g-defaults
@@ -11,7 +12,7 @@
 # compressed memory carry over between runs. Macs with more memory: copy this
 # file (say to 32g-defaults.txt) and add lines for the profiles your memory allows.
 
-# 1. Speed and memory of the two defaults (~30 min): one cold prompt per size,
+# 1. Speed and memory of the two defaults (~25 min): one cold prompt per size,
 #    so decode speed is measured at that context length. The numbers that
 #    compare best across Macs.
 bench -p lite --sizes 4000,32000
@@ -19,17 +20,17 @@ bench -p fast --sizes 4000,32000
 
 # 2. `bonsai code`'s default on the easy problem: one session on `lite`
 #    (48K, ~2 GB lighter than `fast`), as when you ask the agent for one
-#    function (~30-60 min).
+#    function (~15 min).
 #    It ends at a full context instead of compacting (status `stopped`), so the
 #    4-hour limit only stops a session that is stuck, on a slow Mac too.
 parson-array-find --mode single -p lite --harness pi --no-compact --max-minutes 240
 
 # 3. `bonsai task`'s default (`fast`, 48K) on the same problem: what the plan
-#    and its fresh sessions cost on a job one session handles (~45 min).
+#    and its fresh sessions cost on a job one session handles (~30 min).
 parson-array-find -p fast --harness pi --max-minutes 90
 
 # 4. `bonsai task`'s default on the medium problem, the reference job: JSON
-#    Pointer get/set, 44 hidden tests (1.7 h on an M1 Pro with Bonsai's PTQ1_0;
+#    Pointer get/set, 44 hidden tests (~1.5 h with Bonsai's PTQ1_0;
 #    3.9 h on Q2_0 before it, 5.9-8.5 h on `long`).
 parson-json-pointer -p fast --harness pi --max-minutes 420
 

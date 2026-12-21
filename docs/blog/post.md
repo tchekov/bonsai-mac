@@ -13,17 +13,19 @@ The tool is called bonsai, in lowercase, and it runs Bonsai or another local mod
 
 When a session has used 80% of its context, bonsai asks the model to finish or to save a checkpoint. Bonsai mostly ignores the second part. In 46 sessions that got this message, it saved a checkpoint twice and otherwise kept working on whatever it was checking. The message still helps a little, since older reasoning is dropped from the context at that point, and 28 of the 46 sessions went on to finish their task.
 
-[Figure 19: Two nights on JSON Patch]
-
 ## From 14 hours to one
 
-[Figure 20: Speed and tokens for the JSON Pointer job]
+[Figure 01: How long the JSON Pointer job took]
 
 The job I ran most often is adding JSON Pointer, a small standard for addressing values in JSON, to a C library. The first time the task loop completed it, it took almost 14 hours. Bonsai now needs about an hour and a half, and Qwen4, a newer model I added halfway through, needs a bit less than one.
 
 Part of this is speed. Switching the KV cache to f16 took Bonsai from 5 to about 8 tokens per second. PrismML's fork of llama.cpp, which I had skipped on the first day because it seemed like too much effort, took it to 13.
 
 The other part is how much the model writes before it is done. The 14-hour run generated 184,000 tokens, and a recent one 45,000. I'd like to credit my improvements for that, but the 14 hours were also bad luck. The next run, a day later with the same model and cache, took a little over 4 hours. Even identical runs have differed by two hours, so I've become careful about reading much into a single result.
+
+Much of what the models write is thinking out loud. Both use "wait" about once every 200 to 250 words.
+
+[Figure 24: Words and quotes from the models' reasoning]
 
 ## Fitting into 16 GB
 
@@ -52,6 +54,8 @@ If a job fits into one session, that is up to six times faster than the task loo
 [Figure 12: Context use during the JSON Patch job]
 
 JSON Patch doesn't fit into one 48K session, and the size of the tasks made a difference there. Bonsai planned six large ones and filled its context three times. Qwen4 planned 14 smaller ones in the run shown here and never filled it, although it came close several times. In an earlier run, Qwen4 also planned only six, and filled its context twice.
+
+In the run with 14 tasks, Qwen4 spent 68 minutes on one failing test. After about 20 it wrote "Oh. I think I've got it!!!", which was wrong. The mistake was a missing line in the test it had written itself.
 
 ## A vague request
 

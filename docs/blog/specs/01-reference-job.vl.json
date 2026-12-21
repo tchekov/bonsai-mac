@@ -1,0 +1,971 @@
+{
+ "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+ "title": {
+  "text": "How long the JSON Pointer job took",
+  "subtitle": "Every finished run in the task loop, except broken ones. Hollow dots failed 1 to 4 of 44 hidden tests."
+ },
+ "config": {
+  "font": "Inter, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+  "background": "#1e1e2e",
+  "padding": 16,
+  "view": {
+   "stroke": null,
+   "continuousWidth": 560,
+   "continuousHeight": 300
+  },
+  "title": {
+   "anchor": "start",
+   "color": "#cdd6f4",
+   "fontSize": 17,
+   "fontWeight": 600,
+   "subtitleColor": "#a6adc8",
+   "subtitleFontSize": 12,
+   "subtitlePadding": 8,
+   "offset": 18
+  },
+  "axis": {
+   "gridColor": "#313244",
+   "gridOpacity": 0.8,
+   "domainColor": "#45475a",
+   "tickColor": "#45475a",
+   "labelColor": "#a6adc8",
+   "titleColor": "#a6adc8",
+   "labelFontSize": 11,
+   "titleFontSize": 11,
+   "titleFontWeight": "normal",
+   "labelFlush": false,
+   "labelPadding": 6,
+   "titlePadding": 10
+  },
+  "axisX": {
+   "grid": false
+  },
+  "axisBand": {
+   "domain": false,
+   "ticks": false
+  },
+  "legend": {
+   "labelColor": "#bac2de",
+   "titleColor": "#a6adc8",
+   "labelFontSize": 11,
+   "titleFontSize": 11,
+   "titleFontWeight": "normal",
+   "orient": "top",
+   "direction": "horizontal",
+   "symbolStrokeWidth": 2,
+   "labelLimit": 0,
+   "columnPadding": 16,
+   "layout": {
+    "top": {
+     "anchor": "start",
+     "direction": "vertical",
+     "margin": 6
+    }
+   }
+  },
+  "header": {
+   "labelColor": "#cdd6f4",
+   "labelFontSize": 12,
+   "labelFontWeight": 600,
+   "titleColor": "#a6adc8",
+   "labelAngle": 0,
+   "labelOrient": "top",
+   "labelAnchor": "start",
+   "labelAlign": "left"
+  },
+  "line": {
+   "strokeWidth": 2,
+   "strokeCap": "round",
+   "strokeJoin": "round"
+  },
+  "point": {
+   "size": 70,
+   "filled": true,
+   "stroke": "#1e1e2e",
+   "strokeWidth": 2,
+   "opacity": 1
+  },
+  "circle": {
+   "stroke": "#1e1e2e",
+   "strokeWidth": 2,
+   "opacity": 1
+  },
+  "bar": {
+   "cornerRadiusEnd": 4,
+   "maxBandSize": 24
+  },
+  "rect": {
+   "stroke": "#1e1e2e"
+  },
+  "area": {
+   "line": {
+    "strokeWidth": 1.5
+   }
+  },
+  "rule": {
+   "color": "#6c7086"
+  },
+  "text": {
+   "color": "#a6adc8",
+   "fontSize": 11
+  },
+  "range": {
+   "category": [
+    "#89b4fa",
+    "#fab387",
+    "#cba6f7",
+    "#f9e2af",
+    "#eba0ac",
+    "#7da87e"
+   ]
+  },
+  "concat": {
+   "spacing": 32
+  },
+  "facet": {
+   "spacing": 20
+  },
+  "tooltip": {
+   "content": "data"
+  }
+ },
+ "width": 620,
+ "height": 320,
+ "layer": [
+  {
+   "data": {
+    "values": [
+     {
+      "date": "2026-12-06T00:00",
+      "label": "new agent (Pi)",
+      "row": 0
+     },
+     {
+      "date": "2026-12-08T00:00",
+      "label": "f16 cache",
+      "row": 0
+     },
+     {
+      "date": "2026-12-14T12:00",
+      "label": "Qwen4",
+      "row": 1
+     },
+     {
+      "date": "2026-12-15T09:00",
+      "label": "PrismML build",
+      "row": 0
+     }
+    ]
+   },
+   "mark": {
+    "type": "rule",
+    "strokeDash": [
+     6,
+     4
+    ],
+    "strokeWidth": 1.5
+   },
+   "encoding": {
+    "x": {
+     "field": "date",
+     "type": "temporal"
+    }
+   }
+  },
+  {
+   "data": {
+    "values": [
+     {
+      "date": "2026-12-06T00:00",
+      "label": "new agent (Pi)",
+      "row": 0
+     },
+     {
+      "date": "2026-12-08T00:00",
+      "label": "f16 cache",
+      "row": 0
+     },
+     {
+      "date": "2026-12-15T09:00",
+      "label": "PrismML build",
+      "row": 0
+     }
+    ]
+   },
+   "mark": {
+    "type": "text",
+    "align": "left",
+    "dx": 4,
+    "baseline": "top",
+    "color": "#a6adc8"
+   },
+   "encoding": {
+    "x": {
+     "field": "date",
+     "type": "temporal"
+    },
+    "y": {
+     "value": 4
+    },
+    "text": {
+     "field": "label"
+    }
+   }
+  },
+  {
+   "data": {
+    "values": [
+     {
+      "date": "2026-12-14T12:00",
+      "label": "Qwen4",
+      "row": 1
+     }
+    ]
+   },
+   "mark": {
+    "type": "text",
+    "align": "left",
+    "dx": 4,
+    "baseline": "top",
+    "color": "#a6adc8"
+   },
+   "encoding": {
+    "x": {
+     "field": "date",
+     "type": "temporal"
+    },
+    "y": {
+     "value": 20
+    },
+    "text": {
+     "field": "label"
+    }
+   }
+  },
+  {
+   "data": {
+    "values": [
+     {
+      "started": "2026-12-15T00:01:29",
+      "hours": 0.963,
+      "engine": "Qwen4",
+      "passed": false,
+      "hidden tests": "43/44",
+      "setup": "qwen4 UD-IQ2_XXS · qwen4",
+      "harness": "pi",
+      "bonsai": "0.6.0",
+      "run": "2026-12-15-0001-m1pro-16g-parson-json-pointer-multi-pi-qwen4"
+     },
+     {
+      "started": "2026-12-16T04:35:31",
+      "hours": 1.902,
+      "engine": "Bonsai, PrismML build",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai PQ2_0 · fast-pq2",
+      "harness": "pi",
+      "bonsai": "0.6.0",
+      "run": "2026-12-16-0435-m1pro-16g-parson-json-pointer-multi-pi-fast-pq2"
+     },
+     {
+      "started": "2026-12-16T08:54:32",
+      "hours": 4.251,
+      "engine": "Bonsai, PrismML build",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai PTQ1_0 · fast64-ptq1",
+      "harness": "pi",
+      "bonsai": "0.6.0",
+      "run": "2026-12-16-0854-m1pro-16g-parson-json-pointer-multi-pi-fast64-ptq1"
+     },
+     {
+      "started": "2026-12-16T13:09:37",
+      "hours": 1.709,
+      "engine": "Bonsai, PrismML build",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai PTQ1_0 · lite48-ptq1",
+      "harness": "pi",
+      "bonsai": "0.6.0",
+      "run": "2026-12-16-1309-m1pro-16g-parson-json-pointer-multi-pi-lite48-ptq1"
+     },
+     {
+      "started": "2026-12-16T21:56:25",
+      "hours": 1.39,
+      "engine": "Bonsai, PrismML build",
+      "passed": false,
+      "hidden tests": "43/44",
+      "setup": "bonsai PTQ1_0 · fast",
+      "harness": "pi",
+      "bonsai": "0.6.0",
+      "run": "2026-12-16-2156-m1pro-16g-parson-json-pointer-multi-pi-bonsai-fast"
+     },
+     {
+      "started": "2026-12-16T23:53:43",
+      "hours": 0.884,
+      "engine": "Qwen4",
+      "passed": false,
+      "hidden tests": "43/44",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "harness": "pi",
+      "bonsai": "0.6.0",
+      "run": "2026-12-16-2353-m1pro-16g-parson-json-pointer-multi-pi-qwen4-fast"
+     },
+     {
+      "started": "2026-12-02T20:19:45",
+      "hours": 13.894,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "kilo",
+      "bonsai": "0.2.0",
+      "run": "2026-12-02-2019-parson-json-pointer-multi-long"
+     },
+     {
+      "started": "2026-12-03T22:52:18",
+      "hours": 4.252,
+      "engine": "Bonsai, first setup",
+      "passed": false,
+      "hidden tests": "43/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "kilo",
+      "bonsai": "0.3.0",
+      "run": "2026-12-03-2252-m1pro-16g-parson-json-pointer-multi-long"
+     },
+     {
+      "started": "2026-12-04T03:07:58",
+      "hours": 5.262,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · max",
+      "harness": "kilo",
+      "bonsai": "0.3.0",
+      "run": "2026-12-04-0307-m1pro-16g-parson-json-pointer-multi-max"
+     },
+     {
+      "started": "2026-12-04T11:22:41",
+      "hours": 4.286,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "kilo",
+      "bonsai": "0.3.0",
+      "run": "2026-12-04-1122-m1pro-16g-parson-json-pointer-multi-long"
+     },
+     {
+      "started": "2026-12-04T15:40:17",
+      "hours": 4.431,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "kilo",
+      "bonsai": "0.3.0",
+      "run": "2026-12-04-1540-m1pro-16g-parson-json-pointer-multi-long"
+     },
+     {
+      "started": "2026-12-04T20:06:39",
+      "hours": 4.231,
+      "engine": "Bonsai, first setup",
+      "passed": false,
+      "hidden tests": "42/44",
+      "setup": "bonsai Q2_0 · fast",
+      "harness": "kilo",
+      "bonsai": "0.3.0",
+      "run": "2026-12-04-2006-m1pro-16g-parson-json-pointer-multi-fast"
+     },
+     {
+      "started": "2026-12-05T22:27:32",
+      "hours": 8.85,
+      "engine": "Bonsai, first setup",
+      "passed": false,
+      "hidden tests": "42/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "kilo",
+      "bonsai": "0.3.0",
+      "run": "2026-12-05-2227-m1pro-16g-parson-json-pointer-multi-long"
+     },
+     {
+      "started": "2026-12-06T07:19:00",
+      "hours": 5.864,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "pi",
+      "bonsai": "0.3.0",
+      "run": "2026-12-06-0718-m1pro-16g-parson-json-pointer-multi-pi-long"
+     },
+     {
+      "started": "2026-12-06T14:05:43",
+      "hours": 3.938,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · fast48b",
+      "harness": "pi",
+      "bonsai": "0.3.0",
+      "run": "2026-12-06-1405-m1pro-16g-parson-json-pointer-multi-pi-fast48b-2"
+     },
+     {
+      "started": "2026-12-06T20:12:14",
+      "hours": 8.471,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "pi",
+      "bonsai": "0.3.0",
+      "run": "2026-12-06-2012-m1pro-16g-parson-json-pointer-multi-pi-long"
+     },
+     {
+      "started": "2026-12-07T04:40:57",
+      "hours": 6.851,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "kilo",
+      "bonsai": "0.3.0",
+      "run": "2026-12-07-0440-m1pro-16g-parson-json-pointer-multi-long"
+     },
+     {
+      "started": "2026-12-07T21:45:32",
+      "hours": 3.297,
+      "engine": "Bonsai, first setup",
+      "passed": false,
+      "hidden tests": "43/44",
+      "setup": "bonsai Q2_0 · lite",
+      "harness": "pi",
+      "bonsai": "0.5.0",
+      "run": "2026-12-07-2145-m1pro-16g-parson-json-pointer-multi-pi-lite"
+     },
+     {
+      "started": "2026-12-08T01:03:25",
+      "hours": 4.015,
+      "engine": "Bonsai, first setup",
+      "passed": false,
+      "hidden tests": "43/44",
+      "setup": "bonsai Q2_0 · fast-b1k",
+      "harness": "pi",
+      "bonsai": "0.5.0",
+      "run": "2026-12-08-0103-m1pro-16g-parson-json-pointer-multi-pi-fast-b1k"
+     },
+     {
+      "started": "2026-12-08T05:04:22",
+      "hours": 4.686,
+      "engine": "Bonsai, first setup",
+      "passed": false,
+      "hidden tests": "43/44",
+      "setup": "bonsai Q2_0 · fast",
+      "harness": "pi",
+      "bonsai": "0.5.0",
+      "run": "2026-12-08-0504-m1pro-16g-parson-json-pointer-multi-pi-fast"
+     },
+     {
+      "started": "2026-12-08T09:50:55",
+      "hours": 2.882,
+      "engine": "Bonsai, first setup",
+      "passed": false,
+      "hidden tests": "40/44",
+      "setup": "bonsai Q2_0 · fast64",
+      "harness": "pi",
+      "bonsai": "0.5.0",
+      "run": "2026-12-08-0950-m1pro-16g-parson-json-pointer-multi-pi-fast64"
+     },
+     {
+      "started": "2026-12-08T18:47:51",
+      "hours": 2.178,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · fast",
+      "harness": "pi",
+      "bonsai": "0.5.0",
+      "run": "2026-12-08-1847-m1pro-16g-parson-json-pointer-multi-pi-fast"
+     },
+     {
+      "started": "2026-12-10T23:33:35",
+      "hours": 3.59,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · fast",
+      "harness": "pi",
+      "bonsai": "0.5.1",
+      "run": "2026-12-10-2333-m1pro-16g-parson-json-pointer-multi-pi-fast"
+     },
+     {
+      "started": "2026-12-13T18:09:22",
+      "hours": 1.829,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · fast",
+      "harness": "pi",
+      "bonsai": "0.6.0",
+      "run": "2026-12-13-1809-m1pro-16g-parson-json-pointer-multi-pi-fast"
+     }
+    ]
+   },
+   "mark": {
+    "type": "point",
+    "size": 90,
+    "filled": false,
+    "strokeWidth": 2
+   },
+   "encoding": {
+    "x": {
+     "field": "started",
+     "type": "temporal",
+     "title": null,
+     "axis": {
+      "format": "%-d %b",
+      "tickCount": "day",
+      "labelAngle": 0
+     },
+     "scale": {
+      "domainMax": {
+       "year": 2026,
+       "month": 12,
+       "date": 17
+      }
+     }
+    },
+    "y": {
+     "field": "hours",
+     "type": "quantitative",
+     "scale": {
+      "type": "log",
+      "domain": [
+       0.5,
+       16
+      ]
+     },
+     "title": "hours (log scale)",
+     "axis": {
+      "values": [
+       0.5,
+       1,
+       2,
+       4,
+       8,
+       16
+      ]
+     }
+    },
+    "color": {
+     "field": "engine",
+     "type": "nominal",
+     "scale": {
+      "domain": [
+       "Bonsai, first setup",
+       "Bonsai, PrismML build",
+       "Qwen4"
+      ],
+      "range": [
+       "#2fa79a",
+       "#89b4fa",
+       "#fab387"
+      ]
+     },
+     "title": null
+    },
+    "tooltip": [
+     {
+      "field": "setup",
+      "type": "nominal"
+     },
+     {
+      "field": "harness",
+      "type": "nominal"
+     },
+     {
+      "field": "hours",
+      "type": "quantitative"
+     },
+     {
+      "field": "hidden tests",
+      "type": "nominal"
+     },
+     {
+      "field": "bonsai",
+      "type": "nominal"
+     },
+     {
+      "field": "run",
+      "type": "nominal"
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "values": [
+     {
+      "started": "2026-12-15T00:01:29",
+      "hours": 0.963,
+      "engine": "Qwen4",
+      "passed": false,
+      "hidden tests": "43/44",
+      "setup": "qwen4 UD-IQ2_XXS · qwen4",
+      "harness": "pi",
+      "bonsai": "0.6.0",
+      "run": "2026-12-15-0001-m1pro-16g-parson-json-pointer-multi-pi-qwen4"
+     },
+     {
+      "started": "2026-12-16T04:35:31",
+      "hours": 1.902,
+      "engine": "Bonsai, PrismML build",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai PQ2_0 · fast-pq2",
+      "harness": "pi",
+      "bonsai": "0.6.0",
+      "run": "2026-12-16-0435-m1pro-16g-parson-json-pointer-multi-pi-fast-pq2"
+     },
+     {
+      "started": "2026-12-16T08:54:32",
+      "hours": 4.251,
+      "engine": "Bonsai, PrismML build",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai PTQ1_0 · fast64-ptq1",
+      "harness": "pi",
+      "bonsai": "0.6.0",
+      "run": "2026-12-16-0854-m1pro-16g-parson-json-pointer-multi-pi-fast64-ptq1"
+     },
+     {
+      "started": "2026-12-16T13:09:37",
+      "hours": 1.709,
+      "engine": "Bonsai, PrismML build",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai PTQ1_0 · lite48-ptq1",
+      "harness": "pi",
+      "bonsai": "0.6.0",
+      "run": "2026-12-16-1309-m1pro-16g-parson-json-pointer-multi-pi-lite48-ptq1"
+     },
+     {
+      "started": "2026-12-16T21:56:25",
+      "hours": 1.39,
+      "engine": "Bonsai, PrismML build",
+      "passed": false,
+      "hidden tests": "43/44",
+      "setup": "bonsai PTQ1_0 · fast",
+      "harness": "pi",
+      "bonsai": "0.6.0",
+      "run": "2026-12-16-2156-m1pro-16g-parson-json-pointer-multi-pi-bonsai-fast"
+     },
+     {
+      "started": "2026-12-16T23:53:43",
+      "hours": 0.884,
+      "engine": "Qwen4",
+      "passed": false,
+      "hidden tests": "43/44",
+      "setup": "qwen4 UD-IQ2_XXS · fast",
+      "harness": "pi",
+      "bonsai": "0.6.0",
+      "run": "2026-12-16-2353-m1pro-16g-parson-json-pointer-multi-pi-qwen4-fast"
+     },
+     {
+      "started": "2026-12-02T20:19:45",
+      "hours": 13.894,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "kilo",
+      "bonsai": "0.2.0",
+      "run": "2026-12-02-2019-parson-json-pointer-multi-long"
+     },
+     {
+      "started": "2026-12-03T22:52:18",
+      "hours": 4.252,
+      "engine": "Bonsai, first setup",
+      "passed": false,
+      "hidden tests": "43/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "kilo",
+      "bonsai": "0.3.0",
+      "run": "2026-12-03-2252-m1pro-16g-parson-json-pointer-multi-long"
+     },
+     {
+      "started": "2026-12-04T03:07:58",
+      "hours": 5.262,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · max",
+      "harness": "kilo",
+      "bonsai": "0.3.0",
+      "run": "2026-12-04-0307-m1pro-16g-parson-json-pointer-multi-max"
+     },
+     {
+      "started": "2026-12-04T11:22:41",
+      "hours": 4.286,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "kilo",
+      "bonsai": "0.3.0",
+      "run": "2026-12-04-1122-m1pro-16g-parson-json-pointer-multi-long"
+     },
+     {
+      "started": "2026-12-04T15:40:17",
+      "hours": 4.431,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "kilo",
+      "bonsai": "0.3.0",
+      "run": "2026-12-04-1540-m1pro-16g-parson-json-pointer-multi-long"
+     },
+     {
+      "started": "2026-12-04T20:06:39",
+      "hours": 4.231,
+      "engine": "Bonsai, first setup",
+      "passed": false,
+      "hidden tests": "42/44",
+      "setup": "bonsai Q2_0 · fast",
+      "harness": "kilo",
+      "bonsai": "0.3.0",
+      "run": "2026-12-04-2006-m1pro-16g-parson-json-pointer-multi-fast"
+     },
+     {
+      "started": "2026-12-05T22:27:32",
+      "hours": 8.85,
+      "engine": "Bonsai, first setup",
+      "passed": false,
+      "hidden tests": "42/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "kilo",
+      "bonsai": "0.3.0",
+      "run": "2026-12-05-2227-m1pro-16g-parson-json-pointer-multi-long"
+     },
+     {
+      "started": "2026-12-06T07:19:00",
+      "hours": 5.864,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "pi",
+      "bonsai": "0.3.0",
+      "run": "2026-12-06-0718-m1pro-16g-parson-json-pointer-multi-pi-long"
+     },
+     {
+      "started": "2026-12-06T14:05:43",
+      "hours": 3.938,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · fast48b",
+      "harness": "pi",
+      "bonsai": "0.3.0",
+      "run": "2026-12-06-1405-m1pro-16g-parson-json-pointer-multi-pi-fast48b-2"
+     },
+     {
+      "started": "2026-12-06T20:12:14",
+      "hours": 8.471,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "pi",
+      "bonsai": "0.3.0",
+      "run": "2026-12-06-2012-m1pro-16g-parson-json-pointer-multi-pi-long"
+     },
+     {
+      "started": "2026-12-07T04:40:57",
+      "hours": 6.851,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · long",
+      "harness": "kilo",
+      "bonsai": "0.3.0",
+      "run": "2026-12-07-0440-m1pro-16g-parson-json-pointer-multi-long"
+     },
+     {
+      "started": "2026-12-07T21:45:32",
+      "hours": 3.297,
+      "engine": "Bonsai, first setup",
+      "passed": false,
+      "hidden tests": "43/44",
+      "setup": "bonsai Q2_0 · lite",
+      "harness": "pi",
+      "bonsai": "0.5.0",
+      "run": "2026-12-07-2145-m1pro-16g-parson-json-pointer-multi-pi-lite"
+     },
+     {
+      "started": "2026-12-08T01:03:25",
+      "hours": 4.015,
+      "engine": "Bonsai, first setup",
+      "passed": false,
+      "hidden tests": "43/44",
+      "setup": "bonsai Q2_0 · fast-b1k",
+      "harness": "pi",
+      "bonsai": "0.5.0",
+      "run": "2026-12-08-0103-m1pro-16g-parson-json-pointer-multi-pi-fast-b1k"
+     },
+     {
+      "started": "2026-12-08T05:04:22",
+      "hours": 4.686,
+      "engine": "Bonsai, first setup",
+      "passed": false,
+      "hidden tests": "43/44",
+      "setup": "bonsai Q2_0 · fast",
+      "harness": "pi",
+      "bonsai": "0.5.0",
+      "run": "2026-12-08-0504-m1pro-16g-parson-json-pointer-multi-pi-fast"
+     },
+     {
+      "started": "2026-12-08T09:50:55",
+      "hours": 2.882,
+      "engine": "Bonsai, first setup",
+      "passed": false,
+      "hidden tests": "40/44",
+      "setup": "bonsai Q2_0 · fast64",
+      "harness": "pi",
+      "bonsai": "0.5.0",
+      "run": "2026-12-08-0950-m1pro-16g-parson-json-pointer-multi-pi-fast64"
+     },
+     {
+      "started": "2026-12-08T18:47:51",
+      "hours": 2.178,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · fast",
+      "harness": "pi",
+      "bonsai": "0.5.0",
+      "run": "2026-12-08-1847-m1pro-16g-parson-json-pointer-multi-pi-fast"
+     },
+     {
+      "started": "2026-12-10T23:33:35",
+      "hours": 3.59,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · fast",
+      "harness": "pi",
+      "bonsai": "0.5.1",
+      "run": "2026-12-10-2333-m1pro-16g-parson-json-pointer-multi-pi-fast"
+     },
+     {
+      "started": "2026-12-13T18:09:22",
+      "hours": 1.829,
+      "engine": "Bonsai, first setup",
+      "passed": true,
+      "hidden tests": "44/44",
+      "setup": "bonsai Q2_0 · fast",
+      "harness": "pi",
+      "bonsai": "0.6.0",
+      "run": "2026-12-13-1809-m1pro-16g-parson-json-pointer-multi-pi-fast"
+     }
+    ]
+   },
+   "transform": [
+    {
+     "filter": "datum.passed"
+    }
+   ],
+   "mark": {
+    "type": "point",
+    "size": 90,
+    "filled": true,
+    "strokeWidth": 2
+   },
+   "encoding": {
+    "x": {
+     "field": "started",
+     "type": "temporal",
+     "title": null,
+     "axis": {
+      "format": "%-d %b",
+      "tickCount": "day",
+      "labelAngle": 0
+     },
+     "scale": {
+      "domainMax": {
+       "year": 2026,
+       "month": 12,
+       "date": 17
+      }
+     }
+    },
+    "y": {
+     "field": "hours",
+     "type": "quantitative",
+     "scale": {
+      "type": "log",
+      "domain": [
+       0.5,
+       16
+      ]
+     },
+     "title": "hours (log scale)",
+     "axis": {
+      "values": [
+       0.5,
+       1,
+       2,
+       4,
+       8,
+       16
+      ]
+     }
+    },
+    "color": {
+     "field": "engine",
+     "type": "nominal",
+     "scale": {
+      "domain": [
+       "Bonsai, first setup",
+       "Bonsai, PrismML build",
+       "Qwen4"
+      ],
+      "range": [
+       "#2fa79a",
+       "#89b4fa",
+       "#fab387"
+      ]
+     },
+     "title": null
+    },
+    "tooltip": [
+     {
+      "field": "setup",
+      "type": "nominal"
+     },
+     {
+      "field": "harness",
+      "type": "nominal"
+     },
+     {
+      "field": "hours",
+      "type": "quantitative"
+     },
+     {
+      "field": "hidden tests",
+      "type": "nominal"
+     },
+     {
+      "field": "bonsai",
+      "type": "nominal"
+     },
+     {
+      "field": "run",
+      "type": "nominal"
+     }
+    ]
+   }
+  }
+ ]
+}

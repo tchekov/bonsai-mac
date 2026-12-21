@@ -1622,14 +1622,15 @@ QUOTES = {
 
 
 def fig24_thinking_out_loud(d: Data) -> dict:
-    """How many words of reasoning go by, on average, until each word of extract.WORDS comes up."""
+    """How many words of reasoning go by, on average, until each word of extract.WORDS comes up.
+    Words that came up fewer than 10 times in all are left out."""
     models = {r["run"]: r["model"] for r in d.samples()}
     count = Counter()
     for w in d.words:
         if w["run"] in models:
             count[(models[w["run"]], w["word"])] += num(w["count"], 0)
     both = {w: sum(count[(m, w)] for m in MODEL_NAMES) for w in dict.fromkeys(w["word"] for w in d.words) if w}
-    words = sorted(both, key=lambda w: -both[w])
+    words = sorted((w for w in both if both[w] >= 10), key=lambda w: -both[w])
     rows = [{"word": w, "model": name, "every": round(count[(m, "")] / count[(m, w)]), "times": count[(m, w)]}
             for w in words for m, name in MODEL_NAMES.items() if count[(m, w)]]
     pairs = [{"word": w, "lo": min(e), "hi": max(e)} for w in words
@@ -1637,7 +1638,7 @@ def fig24_thinking_out_loud(d: Data) -> dict:
     y = {"field": "word", "type": "nominal", "title": None, "sort": words,
          "axis": {"labelFontSize": 12, "labelExpr": "'“' + datum.value + '”'"}}
     x = {"field": "every", "type": "quantitative", "title": "once every … words of thinking (log scale)",
-         "scale": {"type": "log", "domain": [100, 400000], "nice": False, "reverse": True},
+         "scale": {"type": "log", "domain": [100, 200000], "nice": False, "reverse": True},
          "axis": {"values": [100, 1000, 10000, 100000], "format": ",", "grid": True}}
     quotes = [{"col": c, "row": i, "text": f"“{q}”", "model": MODEL_NAMES[m]}
               for c, m in enumerate(MODEL_NAMES) for i, q in enumerate(QUOTES[m])]

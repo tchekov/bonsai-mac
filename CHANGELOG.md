@@ -6,6 +6,8 @@
   12.7 GB and 6.7 → 6.1, long 12.7 GB and 6.5 → 4.4 at 113K (were estimates).
   `max` is 192K instead of 256K, which failed on a 16 GB Mac; experimental and
   not measured yet.
+- **`16g-defaults` takes less time than its description said:** about 2.5 hours
+  with Bonsai and 1.5 with Qwen4 on an M1 Pro, one pass each (it said 6-7).
 
 ## 0.7.1 (2026-12-20)
 
