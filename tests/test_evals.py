@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -940,6 +941,17 @@ class SuiteTests(_EvalBase):
         self.assertEqual(self.suites.retired_names(self.root), [])
         self.assertFalse(self.suites.parse(self.root, "old", Settings.load()).retired)
 
+    def test_runs_on_another_version_of_the_problems_stay_apart(self):
+        from bonsai.evals import names, summary
+        from bonsai.evals.collection import problems_version
+        self.assertEqual(problems_version(self.root), "")
+        (self.root / "problems" / "CHANGELOG.md").write_text("# Problems\n\n## 1.2 (2027-01-01)\n\n## 1.1\n")
+        self.assertEqual(problems_version(self.root), "1.2")
+        self.assertEqual(names.problems_of({}), "1.0")
+        old = {"problem": "hello", "model": "bonsai", "profile": "fast", "local": True, "harness": "pi"}
+        self.assertNotIn("problems", summary._setup(old))
+        self.assertEqual(summary._setup({**old, "problems": "1.2"}), summary._setup(old) + " · problems v1.2")
+
     def test_the_first_choice_is_listed_first(self):
         (self.root / "suites" / "16g-defaults.txt").write_text("hello --mode single -p long\n")
         (self.root / "suites" / "16g-all.txt").write_text("hello --mode single -p long\n")
@@ -1550,6 +1562,15 @@ class CollectionInRepoTests(IsolatedTest):
                 named.add(suite)
         missing = sorted(n for n in named if not suites.exists(self.ROOT, n))
         self.assertEqual(missing, [], "rename or remove a suite with runs by moving it to suites/legacy/")
+
+    def test_prompts_say_what_to_deliver_not_how_to_work(self):
+        from bonsai.evals.collection import problem_names, problems_version
+        self.assertRegex(problems_version(self.ROOT), r"^\d+\.\d+$")
+        how = re.compile(r"^(process|steps)\b.*:|before editing|write a plan|before moving on"
+                         r"|\btests?\b[^.]* covering", re.I | re.M)
+        for name in problem_names(self.ROOT):
+            text = (self.ROOT / "problems" / name / "PROMPT.md").read_text()
+            self.assertIsNone(how.search(text), f"{name}: a prompt says what to deliver, not how to work")
 
     def test_every_suite_parses(self):
         from bonsai.evals import suites

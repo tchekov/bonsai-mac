@@ -7,8 +7,7 @@ orderdesk.py, shop/*.py and tests/test_*.py, except tests/test_orderdesk.py,
 which must keep passing unchanged. Do not change the Makefile.
 
 Every amount is integer cents. The behaviour of orderdesk.py stays exactly as
-it is (read it and tests/test_orderdesk.py first); the package's rules below
-are the same rules.
+it is; the package's rules below are the same rules.
 
 shop/errors.py
   ShopError(Exception); UnknownProduct(ShopError, KeyError);
@@ -110,13 +109,5 @@ Structure (the hidden checks test these):
   InvalidTransition are shop.errors' classes, and it does no arithmetic (no
   *, /, //, -, % and no augmented assignment such as +=).
 
-Process:
-1. Before editing, write a plan naming the modules in the order you will
-   build them.
-2. Build the package one module at a time, each with its own test file in
-   tests/ (tests/test_catalog.py, tests/test_pricing.py, ...): a few tests of
-   its main rules and errors, and among them a PricingRule subclass of your
-   own and a JSON round trip of a paid order.
-3. Rewrite orderdesk.py on top of the package last.
-4. Run `make test` after every step; it must pass at the end.
-5. Report the modules, the test output and anything you are unsure about.
+Add tests for the package in tests/, in files named tests/test_*.py.
+`make test` must pass.

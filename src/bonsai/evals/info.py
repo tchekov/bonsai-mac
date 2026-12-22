@@ -73,7 +73,8 @@ def _hidden_total(runs: list[tuple[Path, dict]]) -> dict[str, int]:
 
 def _who(info: dict) -> str:
     who = names.setup(info)
-    return f"{who} · {info.get('harness') or 'kilo'}"
+    note = names.problems_note(info)
+    return f"{who} · {info.get('harness') or 'kilo'}" + (f" · {note}" if note else "")
 
 
 def _passed_all(info: dict) -> bool:

@@ -102,6 +102,20 @@ def setup(info: dict) -> str:
     return f"{model} {DOT} {profile}" if model and profile else profile or model or "?"
 
 
+FIRST_PROBLEMS = "1.0"     # the problems of every run from before run.json recorded their version
+
+
+def problems_of(info: dict) -> str:
+    """The version of the problem collection a run used (collection.problems_version)."""
+    return info.get("problems") or FIRST_PROBLEMS
+
+
+def problems_note(info: dict) -> str:
+    """For tables, so runs on different prompts stay apart: "problems v1.1", "" for v1.0."""
+    version = problems_of(info)
+    return f"problems v{version}" if version != FIRST_PROBLEMS else ""
+
+
 def new_form(info: dict) -> dict:
     """The record with model, model_name and profile as 0.7 writes them (a copy; the rest
     as it was). Used by tools/migrate_names.py."""

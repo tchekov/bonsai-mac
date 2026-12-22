@@ -46,11 +46,5 @@ JSON Patch (json_value_patch):
   json_value_equals; otherwise the whole patch fails.
 - Keep C89/pedantic compatibility. Do not change existing behavior.
 
-Process:
-1. Before editing, write a plan naming the functions you will add.
-2. Implement, then add tests to tests.c covering every operation, the error cases
-   above, escapes, array insertion and append, and that document is unchanged.
-3. Run `make test`. If it fails, fix and rerun. Only change the test runner to
-   register new tests.
-4. Report the plan, changed files, test output, and any edge case you are unsure
-   about.
+Add tests for both functions to tests.c, changing the test runner only to
+register them. `make test` must report no failures.

@@ -111,7 +111,8 @@ def build(root: Path, suite) -> str:
                 info.get("metrics") or {})
             mem = _memory(rdir)
             versions.add(f"bonsai {info.get('bonsai')}, {info.get('harness') or 'kilo'} "
-                         f"{info.get(info.get('harness') or 'kilo') or '?'}")
+                         f"{info.get(info.get('harness') or 'kilo') or '?'}, "
+                         f"problems v{names.problems_of(info)}")
             if info.get("machine"):
                 machines.add(info["machine"])
             dec, pre = m.get("decode_seconds") or 0, m.get("prefill_seconds") or 0

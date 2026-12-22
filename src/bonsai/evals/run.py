@@ -24,7 +24,8 @@ from ..proc import keep_awake
 from ..session import log_event, run_session, status_interval, tool_limit
 from ..summary import session_details, session_summary
 from ..task import ContextGuard, MemoryGuard, TaskOptions, run_task
-from .collection import BUILD_NOISE, BUILD_NOISE_FILES, EvalError, _write_info, git, load_problem
+from .collection import (BUILD_NOISE, BUILD_NOISE_FILES, EvalError, _write_info, git, load_problem,
+                         problems_version)
 from .report import finalize
 
 
@@ -125,6 +126,8 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         info["cpu_moe"] = target.profile.cpu_moe
     if no_compact:
         info["no_compact"] = True
+    if problems_version(root):
+        info["problems"] = problems_version(root)
     if suite:
         info.update(suite=suite, suite_entry=suite_entry)
         if suite_run:

@@ -15,11 +15,5 @@ Required semantics:
 - Does not modify the array or the value. The caller keeps ownership of value.
 - Keep C89/pedantic compatibility. Do not change existing behavior.
 
-Process:
-1. Implement the function.
-2. Add tests to tests.c covering: a match at the first position, a match in the
-   middle, the first of several matches, no match, an empty array, NULL array,
-   NULL value, a NULL index, and equal nested objects and arrays.
-3. Run `make test`. If it fails, fix and rerun. Only change the test runner to
-   register new tests.
-4. Report the changed files and the test output.
+Add tests for it to tests.c, changing the test runner only to register them.
+`make test` must report no failures.

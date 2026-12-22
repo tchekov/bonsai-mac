@@ -12,6 +12,7 @@ evals/
     problem.json         repo + commit, checks, allowed files, limits
     PROMPT.md            the prompt (the goal, for multi-session runs)
     check/               hidden tests the agent never sees, and reference.patch
+  problems/CHANGELOG.md  the version of all problems together, and what changed
   suites/<name>.txt      a queue of runs (`bonsai eval run <suite>`); legacy/: retired ones
   passes/<suite>/        one file per pass through a suite; <pass>/report.md and analysis.md
   benches/<suite>/       results of a suite's `bench` lines, one JSON file each
@@ -256,7 +257,8 @@ bonsai eval new my-feature --repo https://github.com/owner/project.git   # pins 
 
 This creates `problems/my-feature/` with templates. Then:
 
-1. **PROMPT.md**: the exact problem. State every behaviour a hidden test checks.
+1. **PROMPT.md**: the exact problem. State every behaviour a hidden test checks,
+   but not how to work: no steps, no plan, no list of cases to test.
 2. **problem.json**: a one-line description, `allowed_files` (changes elsewhere
    are flagged) and the project's own test command.
 3. **check/run.sh**: the hidden tests; print a summary like `12 passed, 0 failed` last.
@@ -301,6 +303,10 @@ Kilo), as every problem here does. A problem's checks are shell commands: only
 run problems you trust.
 
 ## Problems
+
+All problems share one version, now 1.1: [problems/CHANGELOG.md](problems/CHANGELOG.md)
+says what changed and which older runs still compare. `run.json` records it, and
+tables mark every setup after 1.0 (`problems v1.1`).
 
 The three parson problems use [kgabis/parson](https://github.com/kgabis/parson)
 at `ec53fb6`, so results compare across difficulty; their hidden checks build

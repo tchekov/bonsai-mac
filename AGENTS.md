@@ -36,6 +36,7 @@ Docs, analyses, changelog entries and commit messages:
   `iterations.jsonl`), not from model-written `analysis.md` files.
 - One run is one sample. Say so, and don't rank settings on it.
 - Plain words and full sentences.
+- Before the blog goes out, recompute its numbers from `run.json`.
 
 In the blog, bonsai is the tool and Bonsai the model. Figure colours must stay
 apart for red-green colour weakness. Figure texts are short: a blog, not a paper.
@@ -56,7 +57,8 @@ the colours at the top of tools/figures/figures.py.
 `-m` picks the model, `-p` one of its profiles: lite, fast, long, max (max is
 experimental). Profile names never contain the model. Run ids and tables use the
 short id (`qwen4 · fast`), banners and reports the long name and quant. Set
-profiles from benches on the Mac, not estimates.
+profiles from benches on the Mac, not estimates. Change a default only after a
+finished task run with it.
 
 ## Comparing models
 
@@ -65,10 +67,16 @@ The final round is five suites per model: 16g-defaults, 16g-vague-prompt,
 -y`). While a model's round is open, don't change these problems, their prompts or
 the lite/fast profiles; if a change can't wait, say in CHANGELOG.md which runs had it.
 
+The problems share one version. A change to a prompt, check or source raises its
+minor number in evals/problems/CHANGELOG.md, which names the problems affected and
+says if their runs were repeated. Prompts say what to deliver, not how to work.
+
 ## Changing code
 
 - No aliases or compatibility shims. A suite with passes moves to
   evals/suites/legacy/; one without is deleted.
+- A refactor is done when the old form is gone. Search for it, and list what
+  stays and why.
 - Before changing the loop or prompts after a failed run, look for the pattern in
   older runs and prefer a general rule. What a prompt can't fix goes under known
   limitations.

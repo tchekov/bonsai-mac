@@ -21,13 +21,5 @@ Required semantics:
   owned by the tree; on failure the caller still owns it.
 - Keep C89/pedantic compatibility. Do not change existing behavior.
 
-Process:
-1. Before editing, write a plan of at most 10 lines naming the functions/files you
-   will change.
-2. Implement, then add tests to tests.c covering: root, nested object, empty key,
-   ~0, ~1, invalid ~ escape, array index, leading zero, "-", out of range, scalar
-   traversal, set success, set missing parent, set root, and ownership on failure.
-3. Run `make test`. If it fails, fix and rerun. Only change the test runner to
-   register new tests.
-4. Report the plan, changed files, test output, and any edge case you are unsure
-   about. 
+Add tests for both functions to tests.c, changing the test runner only to
+register them. `make test` must report no failures.

@@ -8,6 +8,11 @@
   not measured yet.
 - **`16g-defaults` takes less time than its description said:** about 2.5 hours
   with Bonsai and 1.5 with Qwen4 on an M1 Pro, one pass each (it said 6-7).
+- **Problems v1.1:** five eval prompts no longer say how to work (a plan first,
+  the cases to test, the build order), and all problems now share a version
+  (`evals/problems/CHANGELOG.md`), recorded in each run and shown in the tables.
+  Every run so far used v1.0, the final round of Bonsai and Qwen4 included; none
+  was repeated on v1.1, so what the hints were worth is not measured.
 
 ## 0.7.1 (2026-12-20)
 

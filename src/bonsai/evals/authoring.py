@@ -18,10 +18,7 @@ PROMPT_TEMPLATE = """Work in this repository. <Say which files may change and wh
 <Describe the change precisely: API signatures, required behaviour, edge cases.
 Everything a hidden test checks must be stated here; the agent never sees check/.>
 
-Process:
-1. <Optional process requirements, e.g. write a short plan first.>
-2. Add tests for: <list the cases>.
-3. Run `<verify command>`; fix failures and rerun.
+Add tests for <the change>. `<verify command>` must pass.
 """
 
 
@@ -84,7 +81,7 @@ def new_problem(root: Path, name: str, repo: str, commit: str = "", description:
     ui.say("")
     ui.heading("Next")
     for line in (
-        "1. PROMPT.md: the exact problem. Everything a check tests must be stated there.",
+        "1. PROMPT.md: the exact problem. Everything a check tests must be stated there; how to work is not.",
         "2. problem.json: description, allowed_files, the project's own test command.",
         "3. check/run.sh: hidden acceptance tests (see check/README.md).",
         "4. check/reference.patch: a known-good solution.",

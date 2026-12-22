@@ -11,6 +11,11 @@ read the numbers as examples, not rates. The runs are in `runs/`, summed up in
 [`runs/README.md`](runs/README.md); older results from development are in
 `runs/dev/` and `passes/dev/`.
 
+All of it ran on problems v1.0, where five prompts (the three parson problems,
+orderdesk-refactor and sqlite-reports) also said how to work, four of them with
+cases to test. v1.1 says only what to deliver, so scores on it may be lower; these
+runs were not repeated on it ([what changed](problems/CHANGELOG.md)).
+
 ## The task loop (`bonsai task`)
 
 | problem | kind of work | checks | Bonsai | Qwen4 |

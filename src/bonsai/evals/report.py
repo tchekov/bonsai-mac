@@ -163,7 +163,7 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
         + (f"({info['context'] // 1024}K, {info['kv']} KV, " if info.get("context") else "(")
         + f"variant {info.get('variant')})",
         f"- harness: {info.get('harness', 'kilo')}",
-        f"- source: {info['repo']} @ `{info['commit']}`",
+        f"- source: {info['repo']} @ `{info['commit']}`, problems v{names.problems_of(info)}",
         f"- status: **{info.get('status')}**" + (f" ({info['stop_reason']})" if info.get("stop_reason") else "")
         + (f", {ui.duration(seconds)} wall clock" if seconds else ""),
     ]

@@ -57,6 +57,17 @@ def problem_names(root: Path) -> list[str]:
     return sorted(p.name for p in d.iterdir() if (p / "problem.json").exists()) if d.is_dir() else []
 
 
+def problems_version(root: Path) -> str:
+    """The version of the problems as one collection: the newest entry of problems/CHANGELOG.md
+    (`## 1.1 (2026-12-22)`), or "" for a collection without one."""
+    try:
+        text = (root / "problems" / "CHANGELOG.md").read_text()
+    except OSError:
+        return ""
+    m = re.search(r"^## (\d+\.\d+)\b", text, re.M)
+    return m.group(1) if m else ""
+
+
 PROBLEM_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 

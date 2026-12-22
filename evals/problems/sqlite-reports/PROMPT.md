@@ -72,5 +72,3 @@ schema.sql with its data in it:
   full_name stays as it is, and so do all other rows and columns.
 - Two indexes: idx_rentals_member on rentals (member_id) and
   idx_rentals_started on rentals (started_at).
-
-Check each report's result on velo.db before moving on.

@@ -9,6 +9,7 @@ runs, hidden checks, reports and suites. Code: the [[evals]] package, one module
   problems/&lt;name&gt;/problem.json   what to do: repo + commit, checks, limits
   problems/&lt;name&gt;/PROMPT.md      the prompt (the goal, in multi-session mode)
   problems/&lt;name&gt;/check/        hidden checks and reference.patch; never shown to the agent
+  problems/CHANGELOG.md         the version of all problems together ([[evals.collection.problems_version]])
   suites/&lt;name&gt;.txt              queues of runs; suites/legacy/ holds retired ones
   passes/&lt;name&gt;/&lt;id&gt;.json      one pass through a suite, with its status
   passes/&lt;name&gt;/&lt;id&gt;/report.md one page per pass (<code>bonsai eval report &lt;suite&gt;</code>), analysis.md beside it
@@ -70,7 +71,7 @@ feature checks must fail, and with <code>check/reference.patch</code> applied ev
     <code>eval</code>, removes the remote (nothing can be pushed), sets a local git identity and excludes build noise
     (<code>*.dSYM/</code>, <code>.DS_Store</code>).</li>
   <li><strong>Record.</strong> <code>prompt.md</code> and <code>run.json</code> (settings; the model, its file and
-    profile; the versions of bonsai-mac, the harness, llama-server and macOS; the machine) are written before anything
+    profile; the versions of the problems, bonsai-mac, the harness, llama-server and macOS; the machine) are written before anything
     runs.</li>
   <li><strong>Work.</strong> Multi mode calls [[task.run_task]] on the working copy with <code>--commit</code>, so the
     working copy gets one commit per session. Single mode runs one agent session until it ends or hits the time limit,

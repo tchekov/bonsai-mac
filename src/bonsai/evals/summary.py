@@ -59,6 +59,8 @@ def _setup(info: dict) -> str:
         bits.append(f"effort {info['variant']}")
     if info.get("no_compact"):
         bits.append("no compaction")
+    if names.problems_note(info):
+        bits.append(names.problems_note(info))
     return " · ".join(bits)
 
 
