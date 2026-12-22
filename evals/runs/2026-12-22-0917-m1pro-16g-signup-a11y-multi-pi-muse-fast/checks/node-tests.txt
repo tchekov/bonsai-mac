@@ -1,0 +1,20 @@
+$ node --test
+(exit 0)
+
+✔ an empty form has errors (0.606625ms)
+✔ isValidEmail accepts a simple address (0.101542ms)
+✔ isValidEmail trims surrounding spaces (0.060584ms)
+✔ isValidEmail accepts multi-label domains (0.034292ms)
+✔ isValidEmail rejects internal whitespace (0.035125ms)
+✔ isValidEmail requires exactly one @ (0.03175ms)
+✔ isValidEmail rejects an empty local part (0.02725ms)
+✔ isValidEmail rejects a domain with fewer than two labels (0.043125ms)
+✔ isValidEmail rejects empty and non-string input (0.040917ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 89.786791

@@ -1,0 +1,38 @@
+$ node --test
+(exit 0)
+
+✔ an empty form has errors (0.5585ms)
+✔ an empty form reports every field with its first message (0.836333ms)
+✔ a fully valid form has no errors (0.225459ms)
+✔ isValidEmail accepts simple addresses and trims surrounding spaces (0.117042ms)
+✔ isValidEmail rejects whitespace anywhere after trimming (0.061625ms)
+✔ isValidEmail requires exactly one @ and a non-empty local part (0.050416ms)
+✔ isValidEmail requires at least two non-empty domain labels (0.043833ms)
+✔ name: empty after trimming (0.0495ms)
+✔ name: 80 characters after trimming is ok, 81 is too long (0.078833ms)
+✔ email: empty after trimming takes precedence over invalid (0.080292ms)
+✔ email: invalid addresses get the hint message (0.061ms)
+✔ email: a padded valid address passes (0.036958ms)
+✔ password: empty takes precedence (0.031875ms)
+✔ password: fewer than 12 characters, 12 is ok (0.044209ms)
+✔ password: needs a letter and a digit (0.026042ms)
+✔ password: length failure beats letter/digit failure (0.022292ms)
+✔ password: must not contain the email local part (case-insensitive) (0.027959ms)
+✔ password: short email local parts are ignored (0.023959ms)
+✔ confirm: empty takes precedence over mismatch (0.021292ms)
+✔ confirm: must match the password exactly (0.0245ms)
+✔ plot: only small, medium and large are accepted (0.038916ms)
+✔ terms: must be true (0.045958ms)
+✔ missing strings count as empty and missing booleans as false (0.039125ms)
+✔ newsletter does not affect validation (0.029125ms)
+✔ firstInvalidField returns null when there are no errors (0.030667ms)
+✔ firstInvalidField follows form order, not object order (0.036083ms)
+✔ firstInvalidField agrees with validateSignup on an empty form (0.028792ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 72.100292

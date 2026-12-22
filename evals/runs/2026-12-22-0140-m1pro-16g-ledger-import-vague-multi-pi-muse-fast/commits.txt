@@ -1,0 +1,33 @@
+7c48db8 02:19 bonsai: #02 T1 parse_amount: comma decimal and thousands separators (EU
+
+ ledger.py            | 54 +++++++++++++++++++++++++++++++++++++++++++++++++---
+ tests/test_ledger.py | 23 ++++++++++++++++++++++
+ 2 files changed, 74 insertions(+), 3 deletions(-)
+653b752 02:31 bonsai: #03 T2 parse_date: accept DD.MM.YYYY and DD/MM/YYYY in addition
+
+ ledger.py            | 26 ++++++++++++++++++++++++--
+ tests/test_ledger.py | 23 +++++++++++++++++++++++
+ 2 files changed, 47 insertions(+), 2 deletions(-)
+0e265d6 02:46 bonsai: #04 T3 import_csv: decode bytes as utf-8-sig, utf-8, else latin-
+
+ ledger.py            | 34 ++++++++++++++++++++++++++--------
+ tests/test_ledger.py | 38 ++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 64 insertions(+), 8 deletions(-)
+1933d2e 03:02 bonsai: #05 T4 import_csv: detect delimiter, case-insensitive headers, o
+
+ ledger.py            | 51 +++++++++++++++++++++++++++++++++++++++++++++------
+ tests/test_ledger.py | 46 ++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 91 insertions(+), 6 deletions(-)
+ba8542f 03:15 bonsai: #06 T5 import_csv: skip blank rows, strip fields, all-or-nothing
+
+ ledger.py            | 40 ++++++++++++++++++++++++++++++----------
+ tests/test_ledger.py | 41 +++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 71 insertions(+), 10 deletions(-)
+4cb4575 03:26 bonsai: #07 T6 End-to-end tests: both samples import via import_csv and
+
+ tests/test_ledger.py | 50 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 50 insertions(+)
+bf605a1 03:35 bonsai: #08 T7 Document auto-detected import formats in README; full CLI
+
+ README.md | 27 ++++++++++++++++++++++++++-
+ 1 file changed, 26 insertions(+), 1 deletion(-)

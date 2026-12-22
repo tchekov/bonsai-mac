@@ -1,0 +1,9 @@
+95960ee 10:00 bonsai: #02 T1 Implement isValidEmail in validate.js and add its first t
+
+ test/validate.test.js | 43 ++++++++++++++++++++++++++++++++++++++++++-
+ validate.js           | 23 +++++++++++++++++++++++
+ 2 files changed, 65 insertions(+), 1 deletion(-)
+7e2b8bf 10:07 eval: final working tree
+
+ validate.js | 20 ++++++++++++++++----
+ 1 file changed, 16 insertions(+), 4 deletions(-)

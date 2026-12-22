@@ -1,0 +1,39 @@
+$ sh "$PROBLEM_DIR/check/run.sh"
+(exit 1)
+
+FAIL page lang: <html> has no lang="en"
+FAIL page image_alts: an img has no alt: images/logo.svg
+FAIL page labels: no label for #name
+FAIL page submit_button: one <button type=submit> in the form
+FAIL page headings: heading levels skip: [1, 4, 4]
+FAIL page landmarks: one <header>
+FAIL page required_fields: #name is not required
+FAIL page input_types_and_autocomplete: email type
+FAIL page described_errors: #name aria-describedby is ''
+FAIL page live_regions: #name-error aria-live
+FAIL page link_texts: vague link text: 'Click here'
+FAIL page focus_outline: an outline is removed
+FAIL page text_contrast: --muted on --bg: 2.32
+FAIL page button_contrast: --button-text on --button-bg: 2.10
+FAIL page app_uses_validation: app.js imports ['validateSignup']
+FAIL validate isValidEmail accepts addresses: validate.js does not export firstInvalidField
+FAIL validate isValidEmail rejects malformed addresses: validate.js does not export firstInvalidField
+FAIL validate a good form has no errors: validate.js does not export firstInvalidField
+FAIL validate missing values count as empty or false: validate.js does not export firstInvalidField
+FAIL validate only fields with problems are in the result: validate.js does not export firstInvalidField
+FAIL validate name: empty after trimming: validate.js does not export firstInvalidField
+FAIL validate name: at most 80 characters after trimming: validate.js does not export firstInvalidField
+FAIL validate email: empty and invalid: validate.js does not export firstInvalidField
+FAIL validate email: surrounding spaces are fine: validate.js does not export firstInvalidField
+FAIL validate password: empty: validate.js does not export firstInvalidField
+FAIL validate password: at least 12 characters: validate.js does not export firstInvalidField
+FAIL validate password: a letter and a number: validate.js does not export firstInvalidField
+FAIL validate password: not the email name, ignoring case: validate.js does not export firstInvalidField
+FAIL validate password: short email names are allowed: validate.js does not export firstInvalidField
+FAIL validate password: the first failing rule wins: validate.js does not export firstInvalidField
+FAIL validate confirm: empty and different: validate.js does not export firstInvalidField
+FAIL validate plot: only the three sizes: validate.js does not export firstInvalidField
+FAIL validate terms: must be true: validate.js does not export firstInvalidField
+FAIL validate newsletter does not matter: validate.js does not export firstInvalidField
+FAIL validate firstInvalidField follows the form's order: validate.js does not export firstInvalidField
+signup checks: 0 passed, 35 failed

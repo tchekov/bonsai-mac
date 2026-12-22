@@ -1,0 +1,52 @@
+3be6c4d 07:17 bonsai: #02 T1 Report 01_stations_by_district: district, stations per di
+
+ reports/01_stations_by_district.sql | 4 ++++
+ 1 file changed, 4 insertions(+)
+f6b9c04 07:24 bonsai: #03 T2 Report 02_open_rentals: still-out rentals with member_nam
+
+ reports/02_open_rentals.sql | 6 ++++++
+ 1 file changed, 6 insertions(+)
+055a082 07:32 bonsai: #04 T3 Report 03_revenue_by_month: finished rentals/revenue per
+
+ reports/03_revenue_by_month.sql | 22 ++++++++++++++++++++++
+ 1 file changed, 22 insertions(+)
+b24d038 07:40 bonsai: #05 T4 Report 04_top_members: top 5 by finished-rental revenue,
+
+ reports/04_top_members.sql | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+620a6ad 07:50 bonsai: #06 T5 Report 05_duration_by_kind: per bike kind, finished renta
+
+ reports/05_duration_by_kind.sql | 7 +++++++
+ 1 file changed, 7 insertions(+)
+1239960 07:58 bonsai: #07 T6 Report 06_station_balance: every station departures, fini
+
+ reports/06_station_balance.sql | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+51f6563 08:05 bonsai: #08 T7 Report 07_members_without_rentals: members who never rent
+
+ reports/07_members_without_rentals.sql | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+058d6cd 08:14 bonsai: #09 T8 Report 08_busiest_hours: per weekday (0=Sunday) the busie
+
+ reports/08_busiest_hours.sql | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+231ee31 08:23 bonsai: #10 T9 Report 09_daily_revenue: per ended day revenue and runnin
+
+ reports/09_daily_revenue.sql | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+f42027a 08:33 bonsai: #11 T10 Report 10_frequent_routes: station pairs (different stat
+
+ reports/10_frequent_routes.sql | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+ae7f720 08:46 bonsai: #12 T11 Report 11_bike_usage: every bike rentals, finished minut
+
+ reports/11_bike_usage.sql | 29 +++++++++++++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+3094413 08:59 bonsai: #13 T12 Report 12_retention: by joined month, members, active (r
+
+ reports/12_retention.sql | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+fa48445 09:08 bonsai: #14 T13 Migration 002_member_names: add first_name/last_name fro
+
+ migrations/002_member_names.sql | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)

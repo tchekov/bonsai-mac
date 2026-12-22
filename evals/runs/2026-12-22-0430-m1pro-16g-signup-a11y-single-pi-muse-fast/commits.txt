@@ -1,0 +1,8 @@
+2081b59 05:09 eval: final working tree
+
+ app.js                |  28 ++++--
+ index.html            |  67 ++++++++-------
+ styles.css            |  27 ++++--
+ test/validate.test.js | 232 +++++++++++++++++++++++++++++++++++++++++++++++++-
+ validate.js           |  91 +++++++++++++++++++-
+ 5 files changed, 399 insertions(+), 46 deletions(-)

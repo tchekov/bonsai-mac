@@ -1,0 +1,435 @@
+diff --git a/analysis/generate_report.py b/analysis/generate_report.py
+new file mode 100644
+index 0000000..6471414
+--- /dev/null
++++ b/analysis/generate_report.py
+@@ -0,0 +1,315 @@
++#!/usr/bin/env python3
++"""Generate answers.json and report.md from data/orders.csv.
++
++Cleaning rules (see README.md):
++- Deduplicate lines after normalising cosmetic variants: region trimmed and
++  capitalised, a leading '€' removed from unit prices, blank discount = 0.
++  Lines that are identical after that cleaning count once.
++- Revenue of a line = quantity * unit_price * (100 - discount_pct) / 100,
++  counted only for completed lines. Lines are not rounded; only final
++  figures are rounded, half up.
++"""
++
++import csv
++import json
++from collections import Counter, defaultdict
++from datetime import date
++from decimal import Decimal, ROUND_HALF_UP
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++INPUT = ROOT / "data" / "orders.csv"
++ANSWERS = ROOT / "answers.json"
++REPORT = ROOT / "report.md"
++
++CENT = Decimal("0.01")
++TENTH = Decimal("0.1")
++ZERO = Decimal("0")
++
++
++def money(value: Decimal) -> Decimal:
++    return value.quantize(CENT, rounding=ROUND_HALF_UP)
++
++
++def pct(value: Decimal) -> Decimal:
++    return value.quantize(TENTH, rounding=ROUND_HALF_UP)
++
++
++def fmt_money(value: Decimal) -> str:
++    """Euro amount with two decimals, e.g. €28790.09."""
++    return f"€{money(value)}"
++
++
++def fmt_pct(value: Decimal) -> str:
++    """Percentage with one decimal, e.g. 37.5%."""
++    return f"{pct(value)}%"
++
++
++def main() -> None:
++    # ---- Read and clean -------------------------------------------------
++    seen = set()
++    rows = []
++    with INPUT.open(newline="", encoding="utf-8-sig") as fh:
++        reader = csv.DictReader(fh)
++        for raw in reader:
++            region = raw["region"].strip().capitalize()  # north/NORTH -> North
++            price_text = raw["unit_price"].strip()
++            if price_text.startswith("€"):
++                price_text = price_text[1:]
++            discount_text = raw["discount_pct"].strip()
++            discount = Decimal(discount_text) if discount_text else ZERO
++            key = (
++                raw["order_id"].strip(),
++                raw["order_date"].strip(),
++                raw["customer_id"].strip(),
++                region,
++                raw["product"].strip(),
++                raw["category"].strip(),
++                int(raw["quantity"]),
++                Decimal(price_text),
++                discount,
++                raw["status"].strip(),
++            )
++            if key in seen:
++                continue  # identical (after cleaning) line: count once
++            seen.add(key)
++            rows.append(key)
++
++    # Unpack columns for readability:
++    # (order_id, order_date, customer_id, region, product, category,
++    #  quantity, unit_price, discount_pct, status)
++    def line_revenue(row) -> Decimal:
++        return (
++            Decimal(row[6]) * row[7] * (Decimal(100) - row[8]) / Decimal(100)
++        )
++
++    completed = [r for r in rows if r[9] == "completed"]
++    returned = [r for r in rows if r[9] == "returned"]
++
++    orders = len({r[0] for r in rows})
++    revenue_raw = sum((line_revenue(r) for r in completed), ZERO)
++
++    # ---- Revenue by month ------------------------------------------------
++    months = [f"2025-{m:02d}" for m in range(1, 13)]
++    by_month_raw = {m: ZERO for m in months}
++    for r in completed:
++        by_month_raw[r[1][:7]] += line_revenue(r)
++    best_month = max(months, key=lambda m: by_month_raw[m])
++
++    # ---- Revenue by region ------------------------------------------------
++    by_region_raw = defaultdict(Decimal)
++    for r in completed:
++        by_region_raw[r[3]] += line_revenue(r)
++    regions_sorted = sorted(
++        by_region_raw.items(), key=lambda kv: (-kv[1], kv[0])
++    )
++
++    # ---- Top products ------------------------------------------------------
++    by_product_raw = defaultdict(Decimal)
++    for r in completed:
++        by_product_raw[r[4]] += line_revenue(r)
++    top_products = sorted(
++        by_product_raw.items(), key=lambda kv: (-kv[1], kv[0])
++    )[:5]
++
++    # ---- Returns -----------------------------------------------------------
++    return_rate = (
++        Decimal(len(returned)) / Decimal(len(completed) + len(returned)) * 100
++    )
++    category_rates = {}
++    for category in sorted({r[5] for r in rows}):
++        c = Counter(r[9] for r in rows if r[5] == category)
++        if c["completed"] + c["returned"]:
++            category_rates[category] = (
++                Decimal(c["returned"])
++                / Decimal(c["completed"] + c["returned"])
++                * 100
++            )
++    highest_category, highest_category_rate = max(
++        category_rates.items(), key=lambda kv: kv[1]
++    )
++
++    # ---- Per-order values (orders with revenue) ----------------------------
++    order_revenue = defaultdict(Decimal)
++    order_customer = {}
++    order_date = {}
++    for r in completed:
++        order_revenue[r[0]] += line_revenue(r)
++        order_customer[r[0]] = r[2]
++        order_date[r[0]] = r[1]
++
++    num_orders_with_revenue = len(order_revenue)
++    average_order_value_raw = revenue_raw / num_orders_with_revenue
++
++    sorted_values = sorted(order_revenue.values())
++    n = len(sorted_values)
++    if n % 2 == 1:
++        median_raw = sorted_values[n // 2]
++    else:
++        median_raw = (sorted_values[n // 2 - 1] + sorted_values[n // 2]) / 2
++
++    # ---- Customers ----------------------------------------------------------
++    customer_orders = defaultdict(set)
++    for order_id, customer_id in order_customer.items():
++        customer_orders[customer_id].add(order_id)
++    customers = len(customer_orders)
++    repeat_customers = sum(
++        1 for order_ids in customer_orders.values() if len(order_ids) >= 2
++    )
++    repeat_customer_pct_raw = Decimal(repeat_customers) / Decimal(customers) * 100
++
++    # ---- Quarter growth ------------------------------------------------------
++    q3 = sum(by_month_raw[m] for m in months[6:9])    # Jul-Sep
++    q4 = sum(by_month_raw[m] for m in months[9:12])   # Oct-Dec
++    q4_vs_q3_raw = (q4 - q3) / q3 * 100
++
++    # ---- Discounts -----------------------------------------------------------
++    discounted_revenue_raw = sum(
++        (line_revenue(r) for r in completed if r[8] > 0), ZERO
++    )
++    discounted_share_raw = discounted_revenue_raw / revenue_raw * 100
++    discounted_discounts = [r[8] for r in completed if r[8] > 0]
++    average_discount_raw = sum(discounted_discounts, ZERO) / len(
++        discounted_discounts
++    )
++
++    # ---- Busiest weekday -------------------------------------------------------
++    weekday_counts = Counter()
++    for order_id in order_revenue:
++        weekday_counts[date.fromisoformat(order_date[order_id]).strftime("%A")] += 1
++    busiest_weekday = max(weekday_counts, key=lambda d: weekday_counts[d])
++
++    # ---- answers.json (numbers formatted to required precision) --------------
++    # Build the JSON text manually so money keeps 2 decimals and percentages
++    # keep 1 decimal (e.g. 12.0, not 12) in the file.
++    def j_money(value: Decimal) -> str:
++        return format(money(value), "f")
++
++    def j_pct(value: Decimal) -> str:
++        return format(pct(value), "f")
++
++    lines = []
++    lines.append("{")
++    lines.append(f'  "orders": {orders},')
++    lines.append(f'  "revenue": {j_money(revenue_raw)},')
++    lines.append('  "revenue_by_month": {')
++    for i, m in enumerate(months):
++        comma = "," if i < len(months) - 1 else ""
++        lines.append(f'    {json.dumps(m)}: {j_money(by_month_raw[m])}{comma}')
++    lines.append("  },")
++    lines.append(f'  "best_month": {json.dumps(best_month)},')
++    lines.append('  "revenue_by_region": {')
++    for i, (region, value) in enumerate(regions_sorted):
++        comma = "," if i < len(regions_sorted) - 1 else ""
++        lines.append(f'    {json.dumps(region)}: {j_money(value)}{comma}')
++    lines.append("  },")
++    lines.append('  "top_products": [')
++    for i, (product, value) in enumerate(top_products):
++        comma = "," if i < len(top_products) - 1 else ""
++        lines.append(f"    [{json.dumps(product)}, {j_money(value)}]{comma}")
++    lines.append("  ],")
++    lines.append(f'  "return_rate_pct": {j_pct(return_rate)},')
++    lines.append(
++        f'  "highest_return_category": {{"category": {json.dumps(highest_category)}, '
++        f'"return_rate_pct": {j_pct(highest_category_rate)}}},'
++    )
++    lines.append(f'  "average_order_value": {j_money(average_order_value_raw)},')
++    lines.append(f'  "median_order_value": {j_money(median_raw)},')
++    lines.append(f'  "customers": {customers},')
++    lines.append(f'  "repeat_customers": {repeat_customers},')
++    lines.append(f'  "repeat_customer_pct": {j_pct(repeat_customer_pct_raw)},')
++    lines.append(f'  "q4_vs_q3_growth_pct": {j_pct(q4_vs_q3_raw)},')
++    lines.append(
++        f'  "discounted_revenue_share_pct": {j_pct(discounted_share_raw)},'
++    )
++    lines.append(f'  "average_discount_pct": {j_pct(average_discount_raw)},')
++    lines.append(f'  "busiest_weekday": {json.dumps(busiest_weekday)}')
++    lines.append("}")
++    ANSWERS.write_text("\n".join(lines) + "\n", encoding="utf-8")
++
++    # ---- report.md -----------------------------------------------------------
++    report = []
++    report.append("# Sales report 2025")
++    report.append("")
++    report.append("## Summary")
++    report.append("")
++    report.append(
++        f"Total revenue in 2025 was {fmt_money(revenue_raw)}, from "
++        f"{orders} orders, giving an average order value of "
++        f"{fmt_money(average_order_value_raw)}."
++    )
++    report.append("")
++    report.append(
++        f"The best month was {best_month} with {fmt_money(by_month_raw[best_month])} "
++        f"in revenue."
++    )
++    report.append("")
++    report.append("## Revenue by month")
++    report.append("")
++    report.append("| Month | Revenue |")
++    report.append("|---|---|")
++    for m in months:
++        report.append(f"| {m} | {fmt_money(by_month_raw[m])} |")
++    report.append("")
++    report.append("## Regions")
++    report.append("")
++    report.append("| Region | Revenue |")
++    report.append("|---|---|")
++    for region, value in regions_sorted:
++        report.append(f"| {region} | {fmt_money(value)} |")
++    report.append("")
++    report.append("## Products")
++    report.append("")
++    report.append("| Product | Revenue |")
++    report.append("|---|---|")
++    for product, value in top_products:
++        report.append(f"| {product} | {fmt_money(value)} |")
++    report.append("")
++    report.append("## Returns")
++    report.append("")
++    report.append(
++        f"The return rate was {fmt_pct(return_rate)} of completed and returned lines."
++    )
++    report.append(
++        f"The category returned most was {highest_category} with a return rate of "
++        f"{fmt_pct(highest_category_rate)}."
++    )
++    report.append("")
++    report.append("## Customers")
++    report.append("")
++    report.append(
++        f"There were {customers} customers with at least one order with revenue, "
++        f"of whom {repeat_customers} were repeat customers, a repeat customer share "
++        f"of {fmt_pct(repeat_customer_pct_raw)}."
++    )
++    report.append("")
++    report.append("## Recommendations")
++    report.append("")
++    report.append(
++        f"- Prepare extra stock and promotion for the peak trading period, as {best_month} "
++        f"was the best month with {fmt_money(by_month_raw[best_month])} in revenue and "
++        f"revenue grew by {fmt_pct(q4_vs_q3_raw)} in the fourth quarter compared with the third quarter."
++    )
++    report.append(
++        f"- Investigate why {highest_category} is returned most, with a return rate of "
++        f"{fmt_pct(highest_category_rate)} compared with {fmt_pct(return_rate)} overall, "
++        f"and improve product information and support for that category."
++    )
++    report.append(
++        f"- Keep the top product, {top_products[0][0]} with {fmt_money(top_products[0][1])} "
++        f"in revenue, well stocked and consider promoting the other top products to "
++        f"customers who buy similar items."
++    )
++    report.append(
++        f"- Reward repeat customers, who make up {fmt_pct(repeat_customer_pct_raw)} of "
++        f"customers with revenue, with a loyalty offer, and review discounting because "
++        f"discounted lines accounted for {fmt_pct(discounted_share_raw)} of revenue at an "
++        f"average discount of {fmt_pct(average_discount_raw)}."
++    )
++    report.append("")
++    REPORT.write_text("\n".join(report), encoding="utf-8")
++    print(f"Wrote {ANSWERS} and {REPORT}")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/answers.json b/answers.json
+new file mode 100644
+index 0000000..ea647e0
+--- /dev/null
++++ b/answers.json
+@@ -0,0 +1,43 @@
++{
++  "orders": 660,
++  "revenue": 28790.09,
++  "revenue_by_month": {
++    "2025-01": 2664.58,
++    "2025-02": 1919.07,
++    "2025-03": 2420.02,
++    "2025-04": 1873.35,
++    "2025-05": 2660.85,
++    "2025-06": 1682.31,
++    "2025-07": 1005.24,
++    "2025-08": 1301.01,
++    "2025-09": 2985.37,
++    "2025-10": 1613.69,
++    "2025-11": 3598.88,
++    "2025-12": 5065.75
++  },
++  "best_month": "2025-12",
++  "revenue_by_region": {
++    "North": 7542.67,
++    "West": 7395.98,
++    "East": 7337.42,
++    "South": 6514.03
++  },
++  "top_products": [
++    ["Kettle gooseneck", 4714.20],
++    ["Hand grinder", 4153.60],
++    ["Pour-over kit", 3127.80],
++    ["Matcha 30g", 2052.58],
++    ["Scale 0.1g", 1936.13]
++  ],
++  "return_rate_pct": 10.4,
++  "highest_return_category": {"category": "Equipment", "return_rate_pct": 19.8},
++  "average_order_value": 51.23,
++  "median_order_value": 29.59,
++  "customers": 239,
++  "repeat_customers": 148,
++  "repeat_customer_pct": 61.9,
++  "q4_vs_q3_growth_pct": 94.2,
++  "discounted_revenue_share_pct": 37.5,
++  "average_discount_pct": 13.7,
++  "busiest_weekday": "Saturday"
++}
+diff --git a/report.md b/report.md
+new file mode 100644
+index 0000000..02d8107
+--- /dev/null
++++ b/report.md
+@@ -0,0 +1,59 @@
++# Sales report 2025
++
++## Summary
++
++Total revenue in 2025 was €28790.09, from 660 orders, giving an average order value of €51.23.
++
++The best month was 2025-12 with €5065.75 in revenue.
++
++## Revenue by month
++
++| Month | Revenue |
++|---|---|
++| 2025-01 | €2664.58 |
++| 2025-02 | €1919.07 |
++| 2025-03 | €2420.02 |
++| 2025-04 | €1873.35 |
++| 2025-05 | €2660.85 |
++| 2025-06 | €1682.31 |
++| 2025-07 | €1005.24 |
++| 2025-08 | €1301.01 |
++| 2025-09 | €2985.37 |
++| 2025-10 | €1613.69 |
++| 2025-11 | €3598.88 |
++| 2025-12 | €5065.75 |
++
++## Regions
++
++| Region | Revenue |
++|---|---|
++| North | €7542.67 |
++| West | €7395.98 |
++| East | €7337.42 |
++| South | €6514.03 |
++
++## Products
++
++| Product | Revenue |
++|---|---|
++| Kettle gooseneck | €4714.20 |
++| Hand grinder | €4153.60 |
++| Pour-over kit | €3127.80 |
++| Matcha 30g | €2052.58 |
++| Scale 0.1g | €1936.13 |
++
++## Returns
++
++The return rate was 10.4% of completed and returned lines.
++The category returned most was Equipment with a return rate of 19.8%.
++
++## Customers
++
++There were 239 customers with at least one order with revenue, of whom 148 were repeat customers, a repeat customer share of 61.9%.
++
++## Recommendations
++
++- Prepare extra stock and promotion for the peak trading period, as 2025-12 was the best month with €5065.75 in revenue and revenue grew by 94.2% in the fourth quarter compared with the third quarter.
++- Investigate why Equipment is returned most, with a return rate of 19.8% compared with 10.4% overall, and improve product information and support for that category.
++- Keep the top product, Kettle gooseneck with €4714.20 in revenue, well stocked and consider promoting the other top products to customers who buy similar items.
++- Reward repeat customers, who make up 61.9% of customers with revenue, with a loyalty offer, and review discounting because discounted lines accounted for 37.5% of revenue at an average discount of 13.7%.

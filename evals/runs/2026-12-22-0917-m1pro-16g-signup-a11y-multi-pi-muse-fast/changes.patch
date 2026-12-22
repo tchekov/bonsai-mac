@@ -1,0 +1,112 @@
+diff --git a/test/validate.test.js b/test/validate.test.js
+index 5fac61c..001ce83 100644
+--- a/test/validate.test.js
++++ b/test/validate.test.js
+@@ -1,10 +1,51 @@
+ import { test } from "node:test";
+ import assert from "node:assert/strict";
+ 
+-import { validateSignup } from "../validate.js";
++import { isValidEmail, validateSignup } from "../validate.js";
+ 
+ test("an empty form has errors", () => {
+   const errors = validateSignup({});
+   assert.ok(errors.name);
+   assert.ok(errors.email);
+ });
++
++test("isValidEmail accepts a simple address", () => {
++  assert.equal(isValidEmail("name@example.com"), true);
++});
++
++test("isValidEmail trims surrounding spaces", () => {
++  assert.equal(isValidEmail("  name@example.com  "), true);
++});
++
++test("isValidEmail accepts multi-label domains", () => {
++  assert.equal(isValidEmail("name@mail.example.co.uk"), true);
++});
++
++test("isValidEmail rejects internal whitespace", () => {
++  assert.equal(isValidEmail("na me@example.com"), false);
++  assert.equal(isValidEmail("name@exam ple.com"), false);
++  assert.equal(isValidEmail("name\t@example.com"), false);
++});
++
++test("isValidEmail requires exactly one @", () => {
++  assert.equal(isValidEmail("nameexample.com"), false);
++  assert.equal(isValidEmail("a@b@c.com"), false);
++});
++
++test("isValidEmail rejects an empty local part", () => {
++  assert.equal(isValidEmail("@example.com"), false);
++});
++
++test("isValidEmail rejects a domain with fewer than two labels", () => {
++  assert.equal(isValidEmail("name@example"), false);
++  assert.equal(isValidEmail("name@.example.com"), false);
++  assert.equal(isValidEmail("name@example..com"), false);
++  assert.equal(isValidEmail("name@example.com."), false);
++  assert.equal(isValidEmail("name@"), false);
++});
++
++test("isValidEmail rejects empty and non-string input", () => {
++  assert.equal(isValidEmail(""), false);
++  assert.equal(isValidEmail("   "), false);
++  assert.equal(isValidEmail(undefined), false);
++});
+diff --git a/validate.js b/validate.js
+index a38c038..bda748b 100644
+--- a/validate.js
++++ b/validate.js
+@@ -1,11 +1,46 @@
+ // Checks the signup form's values before they are sent.
+ 
++export function isValidEmail(text) {
++  if (typeof text !== "string") {
++    return false;
++  }
++  const trimmed = text.trim();
++  if (!trimmed || /\s/.test(trimmed)) {
++    return false;
++  }
++  const parts = trimmed.split("@");
++  if (parts.length !== 2) {
++    return false;
++  }
++  const [local, domain] = parts;
++  if (!local || !domain) {
++    return false;
++  }
++  const labels = domain.split(".");
++  if (labels.length < 2) {
++    return false;
++  }
++  return labels.every((label) => label.length > 0);
++}
++
+ export function validateSignup(values) {
++  const input = values ?? {};
+   const errors = {};
+-  for (const field of ["name", "email", "password"]) {
+-    if (!values[field]) {
+-      errors[field] = "Required";
+-    }
++
++  const name = typeof input.name === "string" ? input.name : "";
++  const trimmedName = name.trim();
++  if (!trimmedName) {
++    errors.name = "Enter your name.";
++  } else if (trimmedName.length > 80) {
++    errors.name = "Name must be at most 80 characters.";
+   }
++
++  const email = typeof input.email === "string" ? input.email : "";
++  if (!email.trim()) {
++    errors.email = "Enter your email address.";
++  } else if (!isValidEmail(email)) {
++    errors.email = "Enter a valid email address, like name@example.com.";
++  }
++
+   return errors;
+ }

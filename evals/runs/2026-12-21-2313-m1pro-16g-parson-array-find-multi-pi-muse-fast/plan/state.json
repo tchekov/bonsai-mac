@@ -1,0 +1,114 @@
+{
+  "goal": "Work in this repository. Modify only parson.c, parson.h, and tests.c. Do not\nchange the build system or add dependencies.\n\nAdd one function to the public API. Declare it in parson.h next to the other\njson_array_* functions and implement it in parson.c:\n\n  int json_array_find(const JSON_Array *array, const JSON_Value *value, size_t *index);\n\nRequired semantics:\n- Returns 1 if the array contains an element equal to value according to\n  json_value_equals, otherwise 0.\n- On success, if index is not NULL, writes the position of the first matching\n  element to *index. If nothing matches, *index is left unchanged.\n- Returns 0 if array or value is NULL. index may be NULL.\n- Does not modify the array or the value. The caller keeps ownership of value.\n- Keep C89/pedantic compatibility. Do not change existing behavior.\n\nProcess:\n1. Implement the function.\n2. Add tests to tests.c covering: a match at the first position, a match in the\n   middle, the first of several matches, no match, an empty array, NULL array,\n   NULL value, a NULL index, and equal nested objects and arrays.\n3. Run `make test`. If it fails, fix and rerun. Only change the test runner to\n   register new tests.\n4. Report the changed files and the test output.\n",
+  "status": "done",
+  "next_task_id": null,
+  "created": "2026-12-21T22:13:11Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Break the goal into small tasks",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 5,
+      "estimate": "planning only; no source edits",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "true",
+      "progress": null,
+      "evidence": {
+        "command": "",
+        "result": "3 tasks (T1-T3): implement+smoke, position/NULL tests, nested tests + make all",
+        "time": "2026-12-21T22:27:30Z"
+      }
+    },
+    {
+      "id": "T1",
+      "title": "Declare and implement json_array_find; add first smoke test and register it",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read ~120 lines (parson.h:200-215, parson.c:1526-1565, tests.c:54-72,104-145,779-792), one declaration, one function, one smoke test",
+      "files": [
+        "parson.h",
+        "parson.c",
+        "tests.c"
+      ],
+      "read_files": [
+        "parson.h",
+        "parson.c",
+        "tests.c"
+      ],
+      "read_ranges": [
+        "parson.h:200-215",
+        "parson.c:1526-1565",
+        "tests.c:54-72",
+        "tests.c:104-145",
+        "tests.c:779-792"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "Tests failed: 0, Tests passed: 369 (C89 pedantic build clean)",
+        "time": "2026-12-21T22:38:25Z"
+      }
+    },
+    {
+      "id": "T2",
+      "title": "Extend test_array_find: first of several matches, no match leaves *index unchanged, empty array, NULL array, NULL value, NULL index",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read ~80 lines (tests.c test_array_find and helpers), extend one test function only",
+      "files": [
+        "tests.c"
+      ],
+      "read_files": [
+        "tests.c"
+      ],
+      "read_ranges": [
+        "tests.c:779-792"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "Tests failed: 0, Tests passed: 383 (was 369, +14)",
+        "time": "2026-12-21T22:49:31Z"
+      }
+    },
+    {
+      "id": "T3",
+      "title": "Extend test_array_find: equal nested objects and arrays (and a non-equal nested case); run full check",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read ~80 lines (tests.c test_array_find, parson.c json_value_equals 2378-2435), extend one test function, full build",
+      "files": [
+        "tests.c"
+      ],
+      "read_files": [
+        "tests.c",
+        "parson.c"
+      ],
+      "read_ranges": [
+        "tests.c:779-792",
+        "parson.c:2378-2435"
+      ],
+      "verify": "make all",
+      "progress": null,
+      "evidence": {
+        "command": "make all",
+        "result": "Tests failed: 0, Tests passed: 419 in C89, C++ and hash-collision builds (was 383, +36)",
+        "time": "2026-12-21T23:09:29Z"
+      }
+    }
+  ],
+  "last_result": "Tests failed: 0, Tests passed: 419 in C89, C++ and hash-collision builds (was 383, +36)"
+}
