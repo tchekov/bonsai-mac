@@ -1,0 +1,979 @@
+diff --git a/codec/codec.c b/codec/codec.c
+index ab312df..f3a4996 100644
+--- a/codec/codec.c
++++ b/codec/codec.c
+@@ -3,14 +3,31 @@
+  *     codec pack IN OUT
+  *     codec unpack IN OUT
+  *
+- * A packed file is the size of the day file (4 bytes, lowest first), then its text
+- * compressed with zlib. */
++ * Every reading is predicted from what both sides already know, and an arithmetic coder
++ * stores only what the prediction leaves open. Packing and unpacking run the same function
++ * (`code_day`), so they always make the same predictions:
++ *
++ *   time    a station reports every ten minutes at its own second, up to 3 seconds late
++ *   seq     follows from the time; lost reports leave a gap
++ *   pump    switches when the predicted level passes the station's two limits
++ *   total   grows by the pump's rate times the seconds it ran
++ *   level   four Kalman filters (level, inflow, its change, mm per litre pumped), mixed by how
++ *           well they did lately, for this station and for all of them (rain reaches all)
++ *   check   stored only where it is damaged
++ *   temp    a curve for the day plus a number per station; corrected only outside the tolerance
++ *   volt    the same with a gain per station, and a drop while the pump runs
++ *
++ * A file that doesn't look like this is stored with zlib instead. The first byte says which. */
++#include <stdbool.h>
+ #include <stdint.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <math.h>
+ #include <zlib.h>
+ 
++#pragma STDC FP_CONTRACT OFF /* the same rounding on every computer */
++
+ typedef struct {
+     unsigned char *data;
+     size_t size;
+@@ -24,7 +41,7 @@ static void fail(const char *message)
+ 
+ static Buffer new_buffer(size_t size)
+ {
+-    Buffer b = {malloc(size + 1), size};
++    Buffer b = {calloc(size + 1, 1), size};
+     if (!b.data)
+         fail("out of memory");
+     return b;
+@@ -50,33 +67,915 @@ static void write_file(const char *path, Buffer b)
+         fail("cannot write the output file");
+ }
+ 
+-static Buffer pack(Buffer day)
++/* ---- the day file ---------------------------------------------------------------- */
++
++enum { MAX_READINGS = 4000, SLOTS = 144, EVERY = 600, DAY = 86400, LATEST = 3 };
++enum { TEMP_OFF = 3, VOLT_OFF = 20 };
++
++typedef struct {
++    int time, station, seq, level, pump, total, check, temp, volt;
++} Reading;
++
++typedef struct {
++    int gateway, year, month, day, count;
++    Reading r[MAX_READINGS];
++} Day;
++
++static int check_value(const char *text, int length)
+ {
+-    uLongf size = compressBound(day.size);
+-    Buffer out = new_buffer(4 + size);
+-    for (int i = 0; i < 4; i++)
+-        out.data[i] = (unsigned char)(day.size >> (8 * i));
+-    if (compress2(out.data + 4, &size, day.data, day.size, 9) != Z_OK)
+-        fail("cannot compress");
+-    out.size = 4 + size;
++    unsigned v = 7;
++    for (int i = 0; i < length; i++)
++        v = (v * 31 + (unsigned char)text[i]) & 255;
++    return (int)v;
++}
++
++/* One line without its check value; returns the length up to field 6. */
++static int first_fields(char *out, const Reading *r)
++{
++    return sprintf(out, "%02d:%02d:%02d;S%02d;%03d;%04d;%d;%07d", r->time / 3600, r->time / 60 % 60, r->time % 60,
++                   r->station, r->seq, r->level, r->pump, r->total);
++}
++
++static Buffer format_day(const Day *d)
++{
++    Buffer out = new_buffer(64 + (size_t)d->count * 64);
++    char *p = (char *)out.data;
++    p += sprintf(p, "GWLOG;G%02d;%04d-%02d-%02d\n", d->gateway, d->year, d->month, d->day);
++    for (int i = 0; i < d->count; i++) {
++        const Reading *r = &d->r[i];
++        p += first_fields(p, r);
++        p += sprintf(p, ";%02x;%c%02d.%d;%d.%03d\n", r->check, r->temp < 0 ? '-' : '+', abs(r->temp) / 10,
++                     abs(r->temp) % 10, r->volt / 1000, r->volt % 1000);
++    }
++    out.size = (size_t)(p - (char *)out.data);
+     return out;
+ }
+ 
++/* False if the text is anything but a day file in its usual form. */
++static bool parse_day(Buffer text, Day *d)
++{
++    const char *p = (const char *)text.data;
++    int used = 0;
++    if (sscanf(p, "GWLOG;G%2d;%4d-%2d-%2d%n", &d->gateway, &d->year, &d->month, &d->day, &used) != 4)
++        return false;
++    for (p += used + 1, d->count = 0; p < (const char *)text.data + text.size; p += used + 1) {
++        int h, m, s, whole, tenth, volts, thousandths;
++        char sign;
++        if (d->count == MAX_READINGS)
++            return false;
++        Reading *r = &d->r[d->count++];
++        if (sscanf(p, "%2d:%2d:%2d;S%2d;%3d;%4d;%1d;%7d;%2x;%c%2d.%1d;%1d.%3d%n", &h, &m, &s, &r->station, &r->seq,
++                   &r->level, &r->pump, &r->total, (unsigned *)&r->check, &sign, &whole, &tenth, &volts, &thousandths,
++                   &used) != 14)
++            return false;
++        r->time = h * 3600 + m * 60 + s;
++        r->temp = (sign == '-' ? -1 : 1) * (whole * 10 + tenth);
++        r->volt = volts * 1000 + thousandths;
++    }
++    Buffer again = format_day(d);
++    bool same = again.size == text.size && memcmp(again.data, text.data, text.size) == 0;
++    free(again.data);
++    return same;
++}
++
++/* ---- the arithmetic coder ---------------------------------------------------------- */
++
++/* Codes a value into, or reads it from, `buf`: every code_… function takes the value when
++ * packing and returns it either way. */
++typedef struct {
++    bool packing;
++    Buffer buf;
++    size_t at;
++    uint64_t low, range, code;
++} Coder;
++
++static void start(Coder *c, bool packing, Buffer buf)
++{
++    *c = (Coder){packing, buf, 1, 0, UINT64_MAX, 0};
++    for (int i = 0; !packing && i < 8; i++, c->at++)
++        c->code = c->code << 8 | (c->at < buf.size ? buf.data[c->at] : 0);
++}
++
++static void carry(Coder *c)
++{
++    for (size_t i = c->at; i-- > 0 && ++c->buf.data[i] == 0;)
++        ;
++}
++
++/* The part [from, to) of 2^32. */
++static void narrow(Coder *c, uint64_t from, uint64_t to)
++{
++    uint64_t unit = c->range >> 32, low = c->low + unit * from;
++    if (c->packing && low < c->low)
++        carry(c);
++    if (!c->packing)
++        c->code -= unit * from;
++    c->low = low;
++    c->range = unit * (to - from);
++    for (; c->range < (uint64_t)1 << 56; c->range <<= 8, c->low <<= 8, c->at++) {
++        if (c->packing && c->at < c->buf.size)
++            c->buf.data[c->at] = (unsigned char)(c->low >> 56);
++        if (!c->packing)
++            c->code = c->code << 8 | (c->at < c->buf.size ? c->buf.data[c->at] : 0);
++    }
++}
++
++static uint64_t target(const Coder *c)
++{
++    uint64_t t = c->code / (c->range >> 32);
++    return t > UINT32_MAX ? UINT32_MAX : t;
++}
++
++/* The shortest ending: unpacking reads zeros after the last byte. */
++static void finish(Coder *c)
++{
++    uint64_t end = c->low;
++    for (int keep = 0; keep < 8; keep++) {
++        uint64_t mask = UINT64_MAX >> (8 * keep), up = (c->low + mask) & ~mask;
++        if (up - c->low < c->range) {
++            end = up;
++            break;
++        }
++    }
++    if (end < c->low)
++        carry(c);
++    for (int i = 0; i < 8 && c->at < c->buf.size; i++)
++        c->buf.data[c->at++] = (unsigned char)(end >> (56 - 8 * i));
++    while (c->at > 1 && c->buf.data[c->at - 1] == 0)
++        c->at--;
++    c->buf.size = c->at;
++}
++
++static int code_uniform(Coder *c, int choices, int value)
++{
++    uint64_t unit = ((uint64_t)1 << 32) / (uint64_t)choices;
++    if (!c->packing) {
++        uint64_t v = target(c) / unit;
++        value = v < (uint64_t)choices ? (int)v : choices - 1;
++    }
++    narrow(c, unit * (uint64_t)value, unit * ((uint64_t)value + 1));
++    return value;
++}
++
++static bool code_bit(Coder *c, double chance, bool value)
++{
++    chance = chance < 0.0005 ? 0.0005 : chance > 0.9995 ? 0.9995 : chance;
++    uint64_t split = (uint64_t)(chance * 4294967296.0);
++    if (!c->packing)
++        value = target(c) < split;
++    narrow(c, value ? 0 : split, value ? split : (uint64_t)1 << 32);
++    return value;
++}
++
++/* A bit whose chance is learned; `yes` and `no` start as a guess. */
++typedef struct {
++    double yes, no;
++} Odds;
++
++static bool code_odds(Coder *c, Odds *o, bool value)
++{
++    value = code_bit(c, o->yes / (o->yes + o->no), value);
++    *(value ? &o->yes : &o->no) += 1;
++    return value;
++}
++
++static double bell[2049]; /* the normal distribution's integral from -8 to 8 */
++
++static double small_exp(double x) /* for x <= 0; no libm, whose results differ between systems */
++{
++    double y = x / 1024, e = 1 + y * (1 + y / 2 * (1 + y / 3 * (1 + y / 4)));
++    for (int i = 0; i < 10; i++)
++        e *= e;
++    return x < -700 ? 0 : e;
++}
++
++static void make_bell(void)
++{
++    for (int i = 1; i <= 2048; i++) {
++        double x = (i - 0.5) / 128 - 8;
++        bell[i] = bell[i - 1] + small_exp(-x * x / 2);
++    }
++    for (int i = 0; i <= 2048; i++)
++        bell[i] /= bell[2048];
++}
++
++static double normal(double x)
++{
++    if (x <= -8 || x >= 8)
++        return x > 0;
++    double at = (x + 8) * 128;
++    int i = (int)at;
++    return bell[i] + (at - i) * (bell[i + 1] - bell[i]);
++}
++
++enum { PARTS = 12 };
++
++/* A guess at a number: a mix of normal distributions. */
++typedef struct {
++    int n;
++    double weight[PARTS], mean[PARTS], sd[PARTS];
++} Guess;
++
++static void guess(Guess *g, double weight, double mean, double sd)
++{
++    g->weight[g->n] = weight;
++    g->mean[g->n] = mean;
++    g->sd[g->n++] = sd;
++}
++
++static double below(const Guess *g, double x)
++{
++    double sum = 0, all = 0;
++    for (int i = 0; i < g->n; i++) {
++        sum += g->weight[i] * normal((x - g->mean[i]) / g->sd[i]);
++        all += g->weight[i];
++    }
++    return sum / all;
++}
++
++static int code_number(Coder *c, const Guess *g, int lo, int hi, int value)
++{
++    double from = below(g, lo - 0.5), all = below(g, hi + 0.5) - from, flat = 0.002, n = (double)hi - lo + 1;
++    double scale = 4294967296.0 - n;
++#define EDGE(v) ((uint64_t)(scale * ((all > 1e-9 ? (1 - flat) * (below(g, (v) - 0.5) - from) / all : 0) + \
++                                     (all > 1e-9 ? flat : 1) * ((v) - lo) / n)) + (uint64_t)((v) - lo))
++    if (!c->packing) {
++        uint64_t t = target(c);
++        int top = hi;
++        for (value = lo; value < top;) {
++            int middle = value + (top - value + 1) / 2;
++            if (EDGE(middle) <= t)
++                value = middle;
++            else
++                top = middle - 1;
++        }
++    }
++    narrow(c, EDGE(value), value == hi ? (uint64_t)1 << 32 : EDGE(value + 1));
++#undef EDGE
++    return value;
++}
++
++/* A small whole number around 0 whose usual size is learned. */
++typedef struct {
++    double size, n;
++} Spread;
++
++static int code_small(Coder *c, Spread *s, int most, int value)
++{
++    Guess g = {0};
++    double sd = 1.25 * s->size / s->n;
++    guess(&g, 0.7, 0, 0.7 * sd + 0.1);
++    guess(&g, 0.3, 0, 2 * sd + 0.4);
++    value = code_number(c, &g, -most, most, value);
++    s->size += abs(value);
++    s->n += 1;
++    return value;
++}
++
++/* ---- the level: Kalman filters ------------------------------------------------------- */
++
++enum { LEVEL, INFLOW, CHANGE, PER_LITRE, STATES, FILTERS = 4 };
++
++typedef struct {
++    double x[STATES], p[STATES][STATES];
++} Filter;
++
++/* How much inflow and its change may move in ten minutes. */
++static const double INFLOW_MOVES[FILTERS] = {0.45, 1.2, 0.5, 5.0}, CHANGE_MOVES[FILTERS] = {0.0, 0.0, 1.5, 5.0};
++static const double KEEPS = 0.8; /* part of the change that lasts another ten minutes */
++
++/* Ten minutes later, with `litres` pumped. */
++static void step_filter(Filter *f, int which, double litres)
++{
++    const double a[STATES][STATES] = {{1, 1, 0.5, -litres}, {0, 1, 1, 0}, {0, 0, KEEPS, 0}, {0, 0, 0, 1}};
++    double x[STATES] = {0}, ap[STATES][STATES] = {{0}}, p[STATES][STATES] = {{0}};
++    for (int i = 0; i < STATES; i++)
++        for (int j = 0; j < STATES; j++) {
++            x[i] += a[i][j] * f->x[j];
++            for (int k = 0; k < STATES; k++)
++                ap[i][j] += a[i][k] * f->p[k][j];
++        }
++    for (int i = 0; i < STATES; i++)
++        for (int j = 0; j < STATES; j++)
++            for (int k = 0; k < STATES; k++)
++                p[i][j] += ap[i][k] * a[j][k];
++    p[LEVEL][LEVEL] += 0.1;
++    p[INFLOW][INFLOW] += INFLOW_MOVES[which] * INFLOW_MOVES[which];
++    p[CHANGE][CHANGE] += CHANGE_MOVES[which] * CHANGE_MOVES[which];
++    memcpy(f->x, x, sizeof x);
++    memcpy(f->p, p, sizeof p);
++}
++
++static void learn_level(Filter *f, double level, double noise)
++{
++    double s = f->p[LEVEL][LEVEL] + noise, off = level - f->x[LEVEL], gain[STATES], row[STATES];
++    for (int i = 0; i < STATES; i++) {
++        gain[i] = f->p[i][LEVEL] / s;
++        row[i] = f->p[LEVEL][i];
++    }
++    for (int i = 0; i < STATES; i++) {
++        f->x[i] += gain[i] * off;
++        for (int j = 0; j < STATES; j++)
++            f->p[i][j] -= gain[i] * row[j];
++    }
++}
++
++/* ---- stations ---------------------------------------------------------------------- */
++
++/* A level at which the pump switches. Until it has been seen, only how far the level went without it. */
++typedef struct {
++    bool seen;
++    double level, var, reached;
++} Limit;
++
++typedef struct {
++    int number, offset, seq, step;
++    int temp, volt, gain, sag; /* for the curves of temp and volt */
++    int last, pump, total;     /* the slot and values of the last report; last = -1 before the first */
++    double rate, rate_n;       /* litres in ten minutes of pumping */
++    double part;               /* litres of a start whose rate wasn't known yet, or 0 */
++    double part_level, part_inflow;
++    Limit on, off;
++    Filter filter[FILTERS];
++    double score[FILTERS];
++} Station;
++
++/* What is learned from all stations together. */
++typedef struct {
++    double late[LATEST + 1];
++    Odds lost, damaged, odd_total;
++    double score[FILTERS];
++} Shared;
++
++static double weigh(const Station *s, const Shared *all, double weight[FILTERS])
++{
++    double best = -1e300, sum = 0;
++    for (int i = 0; i < FILTERS; i++)
++        if (s->score[i] + all->score[i] > best)
++            best = s->score[i] + all->score[i];
++    for (int i = 0; i < FILTERS; i++)
++        sum += weight[i] = small_exp(s->score[i] + all->score[i] - best) + 0.01;
++    return sum;
++}
++
++static double mixed(const Station *s, const Shared *all, int state)
++{
++    double weight[FILTERS], sum = weigh(s, all, weight), out = 0;
++    for (int i = 0; i < FILTERS; i++)
++        out += weight[i] / sum * s->filter[i].x[state];
++    return out;
++}
++
++static double limit_passed(const Limit *limit, double level, double var, int direction)
++{
++    if (limit->seen)
++        return normal(direction * (level - limit->level) / sqrt(limit->var + var));
++    double beyond = direction * (level - limit->reached);
++    return beyond <= 0 ? 0.002 : 1 - small_exp(-beyond / 650);
++}
++
++static void learn_limit(Limit *limit, double level, double var)
++{
++    if (!limit->seen) {
++        *limit = (Limit){true, level, var, level};
++        return;
++    }
++    double gain = limit->var / (limit->var + var);
++    limit->level += gain * (level - limit->level);
++    limit->var = limit->var * (1 - gain) + 0.5;
++}
++
++/* Whether the pump runs, and the litres since the last report. */
++static void code_pump(Coder *c, Station *s, Shared *all, int slots, Reading *r)
++{
++    double level = mixed(s, all, LEVEL), inflow = mixed(s, all, INFLOW), per_litre = mixed(s, all, PER_LITRE);
++    double full = s->rate_n > 0 ? s->rate : 900, falls = per_litre * full - inflow;
++    if (falls < 5)
++        falls = 5;
++    if (inflow < 2)
++        inflow = 2;
++    double next = level + (s->pump ? -falls : inflow) * slots, var = 4 + 4 * slots * slots;
++    double chance = s->pump ? 1 - limit_passed(&s->off, next, var, -1) : limit_passed(&s->on, next, var, 1);
++    r->pump = code_bit(c, chance, r->pump);
++
++    Guess g = {0};
++    double noise = s->rate_n > 0 ? 3.05 + 3 / s->rate_n : 0;
++    int litres = r->total - s->total;
++    if (!s->pump && !r->pump) {
++        if (!code_odds(c, &all->odd_total, litres != 0))
++            litres = 0;
++        else
++            litres = code_uniform(c, 10000000 - s->total, litres);
++    } else if (s->rate_n > 0) {
++        double part = 0.5, sd = 0.3;
++        if (s->pump && r->pump) {
++            part = slots;
++            sd = 0;
++        } else {
++            Limit *limit = s->pump ? &s->off : &s->on;
++            double speed = s->pump ? falls : inflow, there = (s->pump ? level - limit->level : limit->level - level) / speed;
++            if (limit->seen) {
++                part = s->pump ? there : slots - there;
++                sd = sqrt(limit->var + 3) / speed;
++            } else {
++                part = 0.5 * slots;
++                sd = 0.3 * slots;
++            }
++        }
++        double wide = s->pump && r->pump ? 30 : 0.3 * slots * full;
++        guess(&g, 0.98, part * full, sqrt(sd * sd * full * full + noise * noise));
++        guess(&g, 0.02, 0.5 * slots * full, wide + 1);
++        litres = code_number(c, &g, 0, 9999999 - s->total, litres);
++    } else {
++        guess(&g, 0.5, 450, 300);
++        guess(&g, 0.35, 1000, 500);
++        guess(&g, 0.15, 2000, 1000);
++        litres = code_number(c, &g, 0, 9999999 - s->total, litres);
++    }
++    r->total = s->total + litres;
++
++    if (slots == 1 && s->pump && r->pump) {
++        s->rate = (s->rate * s->rate_n + litres) / (s->rate_n + 1);
++        s->rate_n += 1;
++        if (s->part > 0 && s->rate > 0) { /* now it is known when the pump had started */
++            double ran = s->part / s->rate;
++            s->on.seen = false;
++            learn_limit(&s->on, s->part_level + s->part_inflow * (1 - (ran > 1 ? 1 : ran)), 6);
++        }
++        s->part = 0;
++    } else if (s->pump != r->pump) {
++        Limit *limit = s->pump ? &s->off : &s->on;
++        double ran = litres / full;
++        if (ran > slots)
++            ran = slots;
++        if (s->rate_n > 0) {
++            learn_limit(limit, s->pump ? level - falls * ran : level + inflow * (slots - ran), 6);
++        } else {
++            learn_limit(limit, s->pump ? next + falls / 2 : next - inflow / 2, inflow * inflow / 12 + 6);
++            if (r->pump && slots == 1) {
++                s->part = litres;
++                s->part_level = level;
++                s->part_inflow = inflow;
++            }
++        }
++    }
++}
++
++static void code_level(Coder *c, Station *s, Shared *all, Reading *r)
++{
++    double weight[FILTERS], sum = weigh(s, all, weight), noise = 4.0 + s->step * s->step / 12.0;
++    Guess g = {0};
++    for (int i = 0; i < FILTERS; i++) {
++        double sd = sqrt(s->filter[i].p[LEVEL][LEVEL] + 4.0);
++        guess(&g, weight[i] / sum, s->filter[i].x[LEVEL] / s->step, sd / s->step);
++    }
++    r->level = s->step * code_number(c, &g, 0, 9999 / s->step, r->level / s->step);
++    for (int i = 0; i < FILTERS; i++) {
++        double v = s->filter[i].p[LEVEL][LEVEL] + noise, off = r->level - s->filter[i].x[LEVEL];
++        double got = -off * off / v / 2; /* log of the likelihood; the root goes below */
++        for (double w = v; w > 1; w /= 1.0201)
++            got -= 0.00995;
++        if (got < -12)
++            got = -12;
++        s->score[i] = 0.85 * s->score[i] + got;
++        all->score[i] = 0.97 * all->score[i] + 0.25 * got;
++        learn_level(&s->filter[i], r->level, noise);
++    }
++}
++
++static void first_report(Coder *c, Station *s, Reading *r)
++{
++    Guess total = {0}, level = {0};
++    guess(&total, 1, 2100000, 1300000);
++    guess(&level, 1, 1600.0 / s->step, 650.0 / s->step);
++    r->pump = code_bit(c, 0.3, r->pump);
++    r->total = code_number(c, &total, 0, 9999999, r->total);
++    r->level = s->step * code_number(c, &level, 0, 9999 / s->step, r->level / s->step);
++    for (int i = 0; i < FILTERS; i++) {
++        Filter *f = &s->filter[i];
++        *f = (Filter){{r->level, 28, 0, 0.18}, {{0}}};
++        f->p[LEVEL][LEVEL] = 4 + s->step * s->step / 12.0;
++        f->p[INFLOW][INFLOW] = 15 * 15;
++        f->p[CHANGE][CHANGE] = CHANGE_MOVES[i] * CHANGE_MOVES[i];
++        f->p[PER_LITRE][PER_LITRE] = 0.11 * 0.11;
++        s->score[i] = 0;
++    }
++    s->on.reached = s->off.reached = r->level;
++}
++
++/* ---- the curves of temp and volt ---------------------------------------------------- */
++
++enum { TEMP_EVERY = 4, VOLT_EVERY = 4, KNOTS = SLOTS / VOLT_EVERY + 2, GAIN = 32 };
++
++typedef struct {
++    int temp[KNOTS], volt[KNOTS];
++} Curves;
++
++/* A curve between its knots, times 1024. */
++static int curve(const int *knot, int every, int time)
++{
++    int place = (int)((int64_t)time * 1024 / (every * EVERY));
++    return knot[place / 1024] * (1024 - place % 1024) + knot[place / 1024 + 1] * (place % 1024);
++}
++
++static int clamp(int v, int lo, int hi)
++{
++    return v < lo ? lo : v > hi ? hi : v;
++}
++
++static int rounded(int v, int unit)
++{
++    return v >= 0 ? (v + unit / 2) / unit : -((-v + unit / 2) / unit);
++}
++
++static int expected_temp(const Station *s, const Curves *k, int slot)
++{
++    return clamp(rounded(s->temp * 1024 + curve(k->temp, TEMP_EVERY, slot * EVERY + s->offset), 1024), -400, 600);
++}
++
++static int expected_volt(const Station *s, const Curves *k, int slot, int pump)
++{
++    int sun = rounded(curve(k->volt, VOLT_EVERY, slot * EVERY + s->offset), 32) * s->gain; /* in 1/1024 */
++    return clamp(8 * s->volt + rounded(sun, 32 * GAIN / 8) - 8 * s->sag * pump, 0, 9999);
++}
++
++/* The change that brings `expected` within the tolerance, 0 if it already is. */
++static int correction(int value, int expected, int most)
++{
++    int off = value - expected;
++    return off > most ? off - most : off < -most ? off + most : 0;
++}
++
++static int code_corrected(Coder *c, Odds *wrong, Spread *size, int value, int expected, int most, int lo, int hi)
++{
++    int fix = correction(value, expected, most);
++    if (!code_odds(c, wrong, fix != 0))
++        return expected;
++    fix = code_small(c, size, 10000, fix);
++    return clamp(expected + fix, lo, hi);
++}
++
++static void code_knots(Coder *c, int *knot, int every, double usual)
++{
++    Spread spread = {usual, 1};
++    int n = SLOTS / every + 2;
++    for (int i = 1; i < n; i++) /* knot 0 is 0: the stations' own numbers carry the height */
++        knot[i] = knot[i - 1] + code_small(c, &spread, 2000, knot[i] - knot[i - 1]);
++}
++
++/* ---- the whole day ------------------------------------------------------------------- */
++
++typedef struct {
++    int count;
++    Station station[100];
++    Curves curves;
++    Reading *at[SLOTS][100]; /* the report of a station in a slot, or NULL */
++} Grid;
++
++static int by_offset(const void *a, const void *b)
++{
++    const Station *s = a, *t = b;
++    return s->offset != t->offset ? s->offset - t->offset : s->number - t->number;
++}
++
++/* Finds each station's second and first seq. False if the reports don't fit a grid. */
++static bool make_grid(Day *d, Grid *g)
++{
++    int first[100], n[100] = {0};
++    for (int i = d->count; i-- > 0;) {
++        first[d->r[i].station] = i;
++        n[d->r[i].station]++;
++    }
++    for (int number = 0; number < 100; number++) {
++        if (!n[number])
++            continue;
++        Station *s = &g->station[g->count];
++        bool fits = false;
++        for (int late = 0; late <= LATEST && !fits; late++) {
++            *s = (Station){.number = number, .offset = (d->r[first[number]].time - late + EVERY) % EVERY, .step = 5, .last = -1};
++            fits = true;
++            for (int i = first[number], before = -1; i < d->count && fits; i++) {
++                const Reading *r = &d->r[i];
++                if (r->station != number)
++                    continue;
++                int since = r->time - s->offset, slot = since / EVERY;
++                if (before < 0)
++                    s->seq = ((r->seq - slot) % 1000 + 1000) % 1000;
++                fits = since >= 0 && since % EVERY <= LATEST && slot > before && (s->seq + slot) % 1000 == r->seq;
++                before = slot;
++            }
++        }
++        if (!fits)
++            return false;
++        for (int i = first[number], total = 0; i < d->count; i++) {
++            const Reading *r = &d->r[i];
++            if (r->station != number)
++                continue;
++            if (r->total < total)
++                return false;
++            total = r->total;
++            while (r->level % s->step)
++                s->step = s->step == 5 ? 2 : 1;
++        }
++        g->count++;
++    }
++    qsort(g->station, (size_t)g->count, sizeof(Station), by_offset);
++    for (int i = 0; i < g->count; i++)
++        for (int j = 0; j < d->count; j++)
++            if (d->r[j].station == g->station[i].number)
++                g->at[(d->r[j].time - g->station[i].offset) / EVERY][i] = &d->r[j];
++    return true;
++}
++
++/* Rough cost in bits of the curves and of the corrections they leave. */
++static double cost_of_curves(const Grid *g, bool volt)
++{
++    double bits = 0;
++    const int *knot = volt ? g->curves.volt : g->curves.temp;
++    for (int i = 1; i < SLOTS / (volt ? VOLT_EVERY : TEMP_EVERY) + 2; i++)
++        for (int d = abs(knot[i] - knot[i - 1]); d; d /= 2)
++            bits += d > 1 ? 1 : 1.3;
++    for (int s = 0; s < g->count; s++)
++        for (int k = 0; k < SLOTS; k++)
++            if (g->at[k][s]) {
++                const Reading *r = g->at[k][s];
++                int fix = volt ? correction(r->volt, expected_volt(&g->station[s], &g->curves, k, r->pump), VOLT_OFF)
++                               : correction(r->temp, expected_temp(&g->station[s], &g->curves, k), TEMP_OFF);
++                if (fix)
++                    bits += 9 + 0.15 * (abs(fix) < 100 ? abs(fix) : 100);
++            }
++    return bits;
++}
++
++/* The curves that leave the fewest corrections: start from averages, then try small changes. */
++static void fit_curves(Grid *g, bool volt)
++{
++    int every = volt ? VOLT_EVERY : TEMP_EVERY, knots = SLOTS / every + 2, *knot = volt ? g->curves.volt : g->curves.temp;
++    double sum[KNOTS] = {0}, n[KNOTS] = {0};
++    for (int s = 0; s < g->count; s++) {
++        Station *st = &g->station[s];
++        double early = 0, early_n = 0, on = 0, on_n = 0;
++        for (int k = 0; k < SLOTS; k++) {
++            const Reading *r = g->at[k][s];
++            if (r && k < 24 && !(volt && r->pump)) {
++                early += volt ? r->volt : r->temp;
++                early_n++;
++            }
++        }
++        double base = early_n ? early / early_n : volt ? 3750 : 100;
++        for (int k = 0; k < SLOTS; k++) {
++            const Reading *r = g->at[k][s];
++            if (!r)
++                continue;
++            if (volt && r->pump) {
++                on += k < 24 ? base - r->volt : 0;
++                on_n += k < 24;
++                continue;
++            }
++            int near = (k + every / 2) / every;
++            sum[near] += (volt ? r->volt : r->temp) - base;
++            n[near]++;
++        }
++        if (volt) {
++            st->volt = clamp((int)(base / 8 + 0.5), 0, 1249);
++            st->gain = GAIN;
++            st->sag = clamp((int)((on_n ? on / on_n : 100) / 8 + 0.5), 0, 40);
++        } else {
++            st->temp = clamp((int)(base + 1000.5) - 1000, -400, 600);
++        }
++    }
++    for (int i = 1; i < knots; i++)
++        knot[i] = n[i] ? clamp((int)(sum[i] / n[i] / (volt ? 8 : 1) + 1000.5) - 1000, -900, 900) : knot[i - 1];
++    double best = cost_of_curves(g, volt);
++    for (int size = 8, round = 0; size && round < 40; round++) {
++        double before = best;
++        for (int i = 0; i < knots - 1 + (volt ? 3 : 1) * g->count; i++) {
++            int which = i - (knots - 1), *value = &knot[i + 1], lo = -900, hi = 900;
++            if (which >= 0) {
++                Station *st = &g->station[which / (volt ? 3 : 1)];
++                value = !volt ? &st->temp : which % 3 == 0 ? &st->volt : which % 3 == 1 ? &st->gain : &st->sag;
++                lo = volt ? 0 : -400;
++                hi = !volt ? 600 : which % 3 == 0 ? 1249 : which % 3 == 1 ? 127 : 40;
++            }
++            for (int way = -1; way <= 1; way += 2) {
++                int old = *value;
++                *value = clamp(old + way * size, lo, hi);
++                double cost = *value == old ? best : cost_of_curves(g, volt);
++                if (cost < best)
++                    best = cost;
++                else
++                    *value = old;
++            }
++        }
++        if (best > before - 0.5)
++            size /= 2;
++    }
++}
++
++static void code_station(Coder *c, Station *s)
++{
++    static const int STEPS[] = {1, 2, 5};
++    Guess temp = {0}, volt = {0}, gain = {0}, sag = {0};
++    guess(&temp, 1, 100, 90);
++    guess(&volt, 1, 469, 12);
++    guess(&gain, 1, GAIN, 10);
++    guess(&sag, 1, 12, 5);
++    s->offset = code_uniform(c, EVERY, s->offset);
++    s->seq = code_uniform(c, 1000, s->seq);
++    s->step = code_bit(c, 0.5, s->step == 1) ? 1 : STEPS[1 + code_bit(c, 0.5, s->step == 5)];
++    s->temp = code_number(c, &temp, -400, 600, s->temp);
++    s->volt = code_number(c, &volt, 0, 1249, s->volt);
++    s->gain = code_number(c, &gain, 0, 127, s->gain);
++    s->sag = code_number(c, &sag, 0, 40, s->sag);
++}
++
++static int by_time(const void *a, const void *b)
++{
++    const Reading *r = a, *s = b;
++    return r->time != s->time ? r->time - s->time : r->station - s->station;
++}
++
++/* The order of reports that arrived in the same second. */
++static void code_ties(Coder *c, Day *d, const Reading *sorted)
++{
++    for (int i = 0; i < d->count;) {
++        int n = 1;
++        while (i + n < d->count && sorted[i + n].time == sorted[i].time)
++            n++;
++        Reading left[100];
++        memcpy(left, sorted + i, (size_t)n * sizeof(Reading));
++        for (; n > 0; n--, i++) {
++            int pick = 0;
++            while (c->packing && n > 1 && left[pick].station != d->r[i].station)
++                pick++;
++            pick = n > 1 ? code_uniform(c, n, pick) : 0;
++            if (!c->packing)
++                d->r[i] = left[pick];
++            memmove(left + pick, left + pick + 1, (size_t)(n - pick - 1) * sizeof(Reading));
++        }
++    }
++}
++
++/* Packs `d`, or fills it. */
++static void code_day(Coder *c, Day *d, Grid *g)
++{
++    static Reading made[MAX_READINGS], sorted[MAX_READINGS];
++    int count = 0;
++    d->gateway = code_uniform(c, 100, d->gateway);
++    d->year = 2000 + code_uniform(c, 100, d->year - 2000);
++    d->month = 1 + code_uniform(c, 12, d->month - 1);
++    d->day = 1 + code_uniform(c, 31, d->day - 1);
++
++    bool used[100] = {false};
++    for (int i = 0; i < g->count; i++)
++        used[g->station[i].number] = true;
++    for (int number = 0, n = 0; number < 100; number++) {
++        used[number] = code_bit(c, 0.2, used[number]);
++        if (!used[number])
++            continue;
++        Station s = {.number = number, .last = -1};
++        for (int i = 0; c->packing && i < g->count; i++)
++            if (g->station[i].number == number)
++                s = g->station[i];
++        code_station(c, &s);
++        if (!c->packing) {
++            g->station[n++] = s;
++            g->count = n;
++        }
++    }
++    if (!c->packing)
++        qsort(g->station, (size_t)g->count, sizeof(Station), by_offset);
++    code_knots(c, g->curves.temp, TEMP_EVERY, 3);
++    code_knots(c, g->curves.volt, VOLT_EVERY, 3);
++
++    Shared all = {{10, 5, 3, 2}, {1, 99}, {1, 99}, {0.05, 50}, {0}};
++    Odds temp_wrong = {1, 80}, volt_wrong = {1, 80};
++    Spread temp_size = {2, 1}, volt_size = {12, 1};
++    for (int slot = 0; slot < SLOTS; slot++)
++        for (int i = 0; i < g->count; i++) {
++            Station *s = &g->station[i];
++            if (code_odds(c, &all.lost, !g->at[slot][i]))
++                continue;
++            if (count == MAX_READINGS)
++                fail("not a packed file");
++            Reading r = g->at[slot][i] ? *g->at[slot][i] : (Reading){0};
++            r.station = s->number;
++            r.seq = (s->seq + slot) % 1000;
++
++            int late = r.time - slot * EVERY - s->offset;
++            double sum = all.late[0] + all.late[1] + all.late[2] + all.late[3];
++            for (int k = 0, stop = 0; !stop; k += !stop) {
++                stop = k == LATEST || code_bit(c, all.late[k] / sum, late == k);
++                sum -= all.late[k];
++                if (stop)
++                    late = k;
++            }
++            all.late[late] += 1;
++            r.time = slot * EVERY + s->offset + late;
++
++            if (s->last < 0) {
++                first_report(c, s, &r);
++            } else {
++                int slots = slot - s->last;
++                code_pump(c, s, &all, slots, &r);
++                for (int f = 0; f < FILTERS; f++)
++                    for (int k = 0; k < slots; k++)
++                        step_filter(&s->filter[f], f, (double)(r.total - s->total) / slots);
++                code_level(c, s, &all, &r);
++                double level = mixed(s, &all, LEVEL);
++                if (!r.pump && level > s->on.reached)
++                    s->on.reached = level;
++                if (r.pump && level < s->off.reached)
++                    s->off.reached = level;
++            }
++            char text[128];
++            int right = check_value(text, first_fields(text, &r));
++            r.check = code_odds(c, &all.damaged, r.check != right) ? code_uniform(c, 256, r.check) : right;
++            r.temp = code_corrected(c, &temp_wrong, &temp_size, r.temp, expected_temp(s, &g->curves, slot), TEMP_OFF,
++                                    -400, 600);
++            r.volt = code_corrected(c, &volt_wrong, &volt_size, r.volt, expected_volt(s, &g->curves, slot, r.pump),
++                                    VOLT_OFF, 0, 9999);
++            s->last = slot;
++            s->pump = r.pump;
++            s->total = r.total;
++            made[count++] = r;
++        }
++    d->count = count;
++    memcpy(sorted, made, sizeof made);
++    qsort(sorted, (size_t)count, sizeof(Reading), by_time);
++    code_ties(c, d, sorted);
++}
++
++/* ---- packing and unpacking ------------------------------------------------------------ */
++
+ static Buffer unpack(Buffer packed)
+ {
+-    if (packed.size < 4)
+-        fail("not a packed file");
+-    uLongf size = 0;
+-    for (int i = 0; i < 4; i++)
+-        size |= (uLongf)packed.data[i] << (8 * i);
+-    Buffer day = new_buffer(size);
+-    if (uncompress(day.data, &size, packed.data + 4, packed.size - 4) != Z_OK || size != day.size)
++    if (packed.size < 1)
+         fail("not a packed file");
+-    return day;
++    if (packed.data[0] == 0) {
++        uLongf size = MAX_READINGS * 64;
++        Buffer day = new_buffer(size);
++        if (uncompress(day.data, &size, packed.data + 1, packed.size - 1) != Z_OK)
++            fail("not a packed file");
++        day.size = size;
++        return day;
++    }
++    Day *d = calloc(1, sizeof *d);
++    Grid *g = calloc(1, sizeof *g);
++    if (!d || !g)
++        fail("out of memory");
++    Coder c;
++    start(&c, false, packed);
++    code_day(&c, d, g);
++    return format_day(d);
++}
++
++/* Is every reading as the rules ask? */
++static bool close_enough(Buffer text, const Day *want)
++{
++    Day *got = calloc(1, sizeof *got);
++    bool ok = got && parse_day(text, got) && got->count == want->count && got->gateway == want->gateway &&
++              got->year == want->year && got->month == want->month && got->day == want->day;
++    for (int i = 0; ok && i < want->count; i++) {
++        const Reading *a = &got->r[i], *b = &want->r[i];
++        ok = memcmp(a, b, offsetof(Reading, temp)) == 0 && abs(a->temp - b->temp) <= TEMP_OFF &&
++             abs(a->volt - b->volt) <= VOLT_OFF;
++    }
++    free(got);
++    return ok;
++}
++
++static Buffer pack(Buffer text)
++{
++    uLongf size = compressBound(text.size);
++    Buffer plain = new_buffer(1 + size);
++    if (compress2(plain.data + 1, &size, text.data, text.size, 9) != Z_OK)
++        fail("cannot compress");
++    plain.size = 1 + size;
++
++    Day *d = calloc(1, sizeof *d);
++    Grid *g = calloc(1, sizeof *g);
++    if (!d || !g)
++        fail("out of memory");
++    if (!parse_day(text, d) || d->count == 0 || !make_grid(d, g))
++        return plain;
++    fit_curves(g, false);
++    fit_curves(g, true);
++    Coder c;
++    Day *copy = calloc(1, sizeof *copy);
++    if (!copy)
++        fail("out of memory");
++    *copy = *d;
++    start(&c, true, new_buffer(plain.size + 64));
++    c.buf.data[0] = 1;
++    code_day(&c, copy, g);
++    finish(&c);
++    return c.buf.size < plain.size && close_enough(unpack(c.buf), d) ? c.buf : plain;
+ }
+ 
+ int main(int argc, char **argv)
+ {
++    make_bell();
+     if (argc == 4 && strcmp(argv[1], "pack") == 0)
+         write_file(argv[3], pack(read_file(argv[2])));
+     else if (argc == 4 && strcmp(argv[1], "unpack") == 0)

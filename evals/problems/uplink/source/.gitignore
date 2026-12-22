@@ -1,0 +1,4 @@
+codec/codec
+*.o
+*.dSYM/
+__pycache__/
