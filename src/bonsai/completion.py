@@ -155,7 +155,7 @@ def _problems(words):
 
 
 def _runs(words):
-    from .evals import collection
+    from .evals import collection, scoring
     root = _evals_root(words)
     runs = collection.run_dirs(root) if root else []
     out = []
@@ -165,7 +165,7 @@ def _runs(words):
         except (OSError, ValueError):
             info = {}
         checks = info.get("checks") or []
-        verdict = f"{sum(1 for c in checks if c.get('passed'))}/{len(checks)} pass" if checks else "not checked"
+        verdict = scoring.text(checks) if checks else "not checked"
         out.append((r.name, f"{info.get('status', '?')}, {verdict}"))
     return out
 

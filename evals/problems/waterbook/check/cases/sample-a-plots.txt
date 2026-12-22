@@ -1,0 +1,6 @@
+plot|section|area|size|meter
+C1||320|medium|
+A1|Nord|180|small|Shed
+A2|nord|250|medium|Hill
+B1|Süd|400|large|#23
+B2|Süd||large|

@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from .. import ui
-from .collection import DEV, EvalError, _tracked, effective_info, resolve_run
+from .collection import DEV, WORK_FOLDERS, EvalError, _tracked, effective_info, resolve_run
 from .report import _run_sessions
 
 
@@ -26,6 +26,10 @@ def _folder_size(path: Path) -> int:
             except OSError:
                 pass
     return total
+
+
+def _work_size(rdir: Path) -> int:
+    return sum(_folder_size(rdir / name) for name in WORK_FOLDERS)
 
 
 def _remove_tree(path: Path) -> None:
@@ -148,11 +152,11 @@ def _repo_candidates(root: Path, refs: list[str]) -> list[tuple[Path, str]]:
 def repo_space(root: Path) -> tuple[int, int]:
     """(how many finished runs still have a working copy, their total size in bytes)."""
     found = _repo_candidates(root, [])
-    return len(found), sum(_folder_size(r / "repo") for r, _ in found)
+    return len(found), sum(_work_size(r) for r, _ in found)
 
 
 def clean_repos(root: Path, refs: list[str], assume_yes: bool = False) -> int:
-    """`bonsai eval clean --repos`: delete the working copies (repo/) of finished runs.
+    """`bonsai eval clean --repos`: delete the working copies (repo/, snapshots/) of finished runs.
     Everything git keeps of a run stays: run.json, report.md, changes.patch, logs/, plan/,
     checks/. What goes is the clone with its build output, its .git and a Pi run's sessions;
     rerunning the checks (`bonsai eval report <run>`) needs it, so that is no longer possible."""
@@ -160,7 +164,7 @@ def clean_repos(root: Path, refs: list[str], assume_yes: bool = False) -> int:
     if not found:
         ui.ok("no finished run has a working copy left" if not refs else "none of these runs has a working copy left")
         return 0
-    sizes = {r: _folder_size(r / "repo") for r, _ in found}
+    sizes = {r: _work_size(r) for r, _ in found}
     ui.title(f"{len(found)} working cop{'ies' if len(found) != 1 else 'y'} to delete  "
              f"{ui.muted(ui.size(sum(sizes.values())))}")
     rows = [[ui.accent(r.name), status, ui.size(sizes[r])] for r, status in found]
@@ -175,7 +179,9 @@ def clean_repos(root: Path, refs: list[str], assume_yes: bool = False) -> int:
     for rdir, _ in found:
         try:
             harnesses.forget_project(rdir / "repo")
-            _remove_tree(rdir / "repo")
+            for name in WORK_FOLDERS:
+                if (rdir / name).is_dir():
+                    _remove_tree(rdir / name)
         except OSError as exc:
             failed += 1
             ui.warn(f"{rdir.name}: {exc}")

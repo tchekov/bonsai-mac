@@ -8,7 +8,8 @@ from pathlib import Path
 
 from .. import ui
 from .. import config as cfg
-from .checks import run_checks
+from . import scoring
+from .checks import Checker, run_checks
 from .collection import EvalError, PROBLEM_NAME, load_problem
 from .run import clone_problem
 
@@ -96,14 +97,22 @@ def new_problem(root: Path, name: str, repo: str, commit: str = "", description:
 
 
 def _run_check_set(root: Path, name: str, repo: Path, out: Path, label: str, unsafe: bool) -> list[dict]:
+    """The results of the problem's checks in `repo`, its `working` command first."""
     ui.heading(f"checks of {name} on {label}")
-    results = run_checks(out, root, {"problem": name}, repo=repo, unsafe=unsafe)
+    tried = None
+    with Checker(root, name, repo, unsafe) as c:
+        if c.spec.get("working"):
+            tried = {"name": "working", "passed": c.works()}
+            (ui.ok if tried["passed"] else ui.info)(f"working: {'yes' if tried['passed'] else 'no'}")
+        results = run_checks(out, root, {"problem": name}, repo=repo, unsafe=unsafe, after=c)
     for r in results:
         if not r["passed"]:
             tail = (out / r["output"]).read_text(errors="replace").strip().splitlines()[-3:]
             for line in tail:
                 ui.hint(ui.shorten(line, ui.width() - 4))
-    return results
+    if scoring.kind(results):
+        ui.info(scoring.text(results))
+    return ([tried] if tried else []) + results
 
 
 def check_problem(root: Path, name: str, against: str = "", unsafe: bool = False) -> int:
@@ -146,6 +155,10 @@ def check_problem(root: Path, name: str, against: str = "", unsafe: bool = False
     ui.hint(f"passing on the baseline: {', '.join(passing) or 'none'}")
     ui.hint("that is right for regression checks (the project's own tests); checks for the new")
     ui.hint("feature must fail there, or they do not test the problem.")
+    early = [r["name"] for r in base_results if r["passed"] and r.get("kind") == "milestone"]
+    if early:
+        ui.fail(f"milestones reached before any work: {', '.join(early)}")
+        return 1
     if ref_results is None:
         ui.hint("add check/reference.patch (a known-good solution) to also prove the checks can pass")
         return 0

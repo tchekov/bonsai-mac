@@ -23,13 +23,12 @@ from pathlib import Path
 
 from .. import ui
 from ..config import machine_tag_of
-from . import names
+from . import names, scoring
 from .collection import DEV, effective_info, run_dirs
 from .suites import DONE
 
 FILE = "README.md"
 FIRST_MACHINE = "m1pro-16g"   # ours: the reference the others compare with
-COUNTS = re.compile(r"(\d+) passed(?:, (\d+) failed)?")
 
 
 def path(root: Path, dev: bool = False) -> Path:
@@ -65,11 +64,16 @@ def _setup(info: dict) -> str:
 
 
 def _hidden(info: dict) -> tuple[int, int] | None:
-    """(passed, total) of the problem's own tests: the last check that counts them."""
-    for c in reversed(info.get("checks") or []):
-        m = COUNTS.search(c.get("summary") or "")
-        if m and c.get("name") != "make test":
-            return int(m.group(1)), int(m.group(1)) + int(m.group(2) or 0)
+    """(passed, total) of the problem's own tests: the last check that counts them. For a problem
+    scored by milestones, levels or critical requirements, those reached and those there are."""
+    checks = info.get("checks") or []
+    if scoring.kind(checks):
+        got = scoring.reached(checks)
+        return got if got[1] else None
+    for c in reversed(checks):
+        found = scoring.cases(c)
+        if found and c.get("name") != "make test":
+            return found
     return None
 
 
@@ -161,8 +165,7 @@ def _hidden_text(info: dict, totals: dict[str, int]) -> str:
 
 
 def _passed_all(info: dict) -> bool:
-    checks = info.get("checks") or []
-    return bool(checks) and all(c.get("passed") for c in checks)
+    return scoring.full(info.get("checks") or [])
 
 
 def _agg_rows(runs: list[tuple[str, dict]], totals: dict[str, int]) -> list[list]:

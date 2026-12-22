@@ -1,0 +1,15 @@
+meter_id	parent_id	label	digits
+145	172	Main d	6
+177	59	Orchard 3	5
+28	145	Orchard	5
+68	67	Bend	5
+49	67	Bend 3	5
+67	172	Shed b	6
+41	67	Shed 3	5
+22	67	Main d	5
+157	67	Long row c	5
+172		Shed d	6
+59	172	Shed 3	6
+138	59	Main c	5
+117	145	Well d	5
+96	67	Compost 3	5

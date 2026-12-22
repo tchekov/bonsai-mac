@@ -1,0 +1,19 @@
+seq	kind	person_id	other_id	amount	ref
+5	draw	73		433	
+9	grant	88		235	
+13	grant	78		96	
+15	draw	78		95	
+18	draw	88		280	
+19	grant	78		36	
+22	draw	63		141	
+26	grant	73		225	
+28	grant	78		147	
+32	draw	73		89	
+36	draw	73		292	
+38	draw	63		154	
+41	grant	88		191	
+44	draw	88		186	
+46	grant	73		300	
+47	draw	73		45	
+48	void	73		1	47
+50	draw	73		20	

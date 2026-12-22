@@ -1,0 +1,19 @@
+{
+  "description": "hard: port eight reports from SQL (SQLite) to JavaScript with byte-identical output; 8 milestones in 3 hours",
+  "repo": "source",
+  "commit": "1668743",
+  "prompt": "PROMPT.md",
+  "max_iter": 60,
+  "max_minutes": 180,
+  "working": "python3 \"$PROBLEM_DIR/check/run.py\" working",
+  "checks": [
+    {"name": "plots", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" plots", "timeout": 120},
+    {"name": "leases", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" leases", "timeout": 120},
+    {"name": "duties", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" duties", "timeout": 120},
+    {"name": "usage", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" usage", "timeout": 120},
+    {"name": "monthly", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" monthly", "timeout": 120},
+    {"name": "losses", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" losses", "timeout": 120},
+    {"name": "shares", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" shares", "timeout": 120},
+    {"name": "credit", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" credit", "timeout": 120}
+  ]
+}

@@ -17,7 +17,7 @@ from .. import ui
 from .. import config as cfg
 from ..config import Settings
 from . import report as run_report
-from . import names
+from . import names, scoring
 from .collection import EvalError
 from .timing import BANDS, band_label, hours
 
@@ -56,6 +56,9 @@ def _checks(info: dict) -> str:
     def short(text: str) -> str:   # summaries can carry the author's home path; this page is shared
         text = re.sub(r"(/Users|/home)/[^/\s]+", "~", text or "failed")
         return text if len(text) <= 60 else text[:59] + "…"
+    if scoring.kind(checks):
+        got = [c["name"] for c in scoring.counted(checks) if c.get("passed")]
+        return scoring.text(checks) + (f" ({', '.join(got)})" if got and scoring.kind(checks) != "levels" else "")
     return "FAIL: " + "; ".join(f"{c.get('name')} ({short(c.get('summary'))})" for c in bad)
 
 

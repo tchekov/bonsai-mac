@@ -15,6 +15,7 @@ runs, hidden checks, reports and suites. Code: the [[evals]] package, one module
   passes/&lt;name&gt;/&lt;id&gt;/report.md one page per pass (<code>bonsai eval report &lt;suite&gt;</code>), analysis.md beside it
   runs/&lt;run-id&gt;/                 one run: run.json, report.md, changes.patch, logs/, plan/, checks/
   runs/&lt;run-id&gt;/repo/            the working copy (git-ignored)
+  runs/&lt;run-id&gt;/snapshots/       copies of it made during the run (git-ignored; only with "working")
   runs/dev/, passes/dev/, benches/dev/  results from development, before the clean passes</code></pre>
 <p>The <code>dev/</code> folders keep the results from developing bonsai and the suites. [[evals.collection.run_dirs]]
 lists them only when asked (<code>dev=True</code>) and [[evals.collection.resolve_run]] finds one by id when no other run
@@ -45,7 +46,8 @@ their progress, the newest run) and the first commands to try, starting with a <
   "allowed_files": ["parson.c", "parson.h", "tests.c"],   // paths or globs: "tests/test_*.py"
   "max_iter": 40,                    // sessions, multi mode (default 30)
   // "max_minutes": 1440,            // whole run (default EVAL_MAX_MINUTES)
-  "checks": [
+  // "working": "…",                 // passes when the program works at all; turns on snapshots
+  "checks": [                        // a check may have "kind": "milestone", "levels" or "critical"
     {"name": "make test", "run": "make test &gt;/dev/null &amp;&amp; out=$(./test); printf '%s\\n' \"$out\"; printf '%s\\n' \"$out\" | grep -q '^Tests failed: 0$'", "timeout": 300},
     {"name": "hidden pointer tests", "run": "sh \"$PROBLEM_DIR/check/run.sh\"", "timeout": 120}
   ]
@@ -53,6 +55,17 @@ their progress, the newest run) and the first commands to try, starting with a <
 <p><code>bonsai eval new</code> ([[evals.authoring.new_problem]]) scaffolds this and pins the repository's current commit;
 <code>bonsai eval check</code> ([[evals.authoring.check_problem]]) proves the checks are meaningful: on the untouched baseline the
 feature checks must fail, and with <code>check/reference.patch</code> applied everything must pass.</p>
+
+<h3 id="scoring">Milestones, levels, critical requirements</h3>
+<p>A check's <code>kind</code> says how it counts ([[evals.scoring]]). Each <em>milestone</em> of a large job counts on
+its own, and only complete; a <em>levels</em> check compares one measured number with thresholds; <em>critical</em>
+requirements must all hold for a problem to count as solved. Without kinds every check counts, as before. The guide in
+<code>evals/README.md</code> has an example of each.</p>
+<p>A problem with a <code>working</code> command gets <em>snapshots</em>: a thread of the eval process
+([[evals.snapshots.Snapshots]]) copies the working copy every [[evals.snapshots.SNAPSHOT_SECS]] seconds, during sessions
+too, linking files that didn't change. If the final state fails <code>working</code>, [[evals.checks.score]] checks the
+newest copy that passes instead. [[evals.checks.progress]] then runs the milestones on one copy per ten minutes to say
+when each was first reached.</p>
 
 <h2 id="run">A run, step by step</h2>
 <ol class="steps">
@@ -83,7 +96,7 @@ feature checks must fail, and with <code>check/reference.patch</code> applied ev
     [[evals.report.metrics]]. Once the report is written, [[evals.collection.scrub_personal]] replaces your user and
     computer names in every file of the run (not its working copy) with <code>&lt;user&gt;</code> and
     <code>&lt;computer&gt;</code>: <code>ls -l</code> output in a log carries the user name.</li>
-  <li><strong>Check and report.</strong> [[evals.report.report]] runs the checks, compares changed files with
+  <li><strong>Check and report.</strong> [[evals.report.report]] runs the checks ([[evals.checks.score]]), compares changed files with
     <code>allowed_files</code>, scans for secrets and for peeking at hidden checks, and writes <code>report.md</code>
     and the final <code>run.json</code>.</li>
 </ol>
@@ -109,7 +122,7 @@ folder's path, <code>reference.patch</code>, <code>evals/problems</code> (and th
 <code>report.md</code> under "Possible access to hidden checks": the result may not be a fair measurement.</p>
 
 <h2 id="secrets">Secrets in artifacts</h2>
-<p>Everything in a run folder except <code>repo/</code> is meant to be committable. Because the agent can read files
+<p>Everything in a run folder except <code>repo/</code> and <code>snapshots/</code> is meant to be committable. Because the agent can read files
 anywhere, keys can end up in logs or patches. [[secretscan.scan_tree]] checks the artifacts for common key and token
 formats ([[secretscan.PATTERNS]]); hits are listed in the report. The scanner reports line numbers, never the secret.</p>
 

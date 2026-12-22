@@ -57,6 +57,7 @@ from ..cloud import Price
 from ..config import Settings
 from ..proc import keep_awake
 from . import run as eval_run
+from . import scoring
 from .collection import EvalError, effective_info, is_live, load_problem, read_info, short_ref
 from .names import harness_of
 from .report import token_volume
@@ -616,9 +617,7 @@ def _checks(info: dict) -> str:
     checks = info.get("checks") or []
     if not checks:
         return ui.muted("not checked")
-    passed = sum(1 for c in checks if c.get("passed"))
-    text = f"{passed}/{len(checks)} pass"
-    return ui.leaf(text) if passed == len(checks) else ui.error_text(text)
+    return (ui.leaf if scoring.full(checks) else ui.error_text)(scoring.text(checks))
 
 
 def _k(n: int) -> str:

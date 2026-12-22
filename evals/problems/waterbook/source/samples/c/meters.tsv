@@ -1,0 +1,69 @@
+meter_id	parent_id	label	digits
+134	218	Hill d	5
+38	218	Well 4	5
+157	89	Hill d	5
+104	159	Main b	5
+56	217	Compost 4	5
+199	267	Pump house c	5
+253	159	Hill d	5
+316	267	Main 2	5
+59	159	Main	5
+146	126	Long row b	5
+263	23	Shed 4	5
+229		Shed b	6
+160	217	Well 2	5
+245	126	Compost 3	5
+45	126	Bend d	5
+159	229	Orchard 3	6
+89	229	Hill	6
+257	217	Pump house	5
+258	267	Gate 3	5
+200	89	Orchard c	5
+16	126	Gate 4	5
+306	159	Main c	5
+132	159	Gate	5
+126	229	Hill 2	6
+201	126	Main 4	5
+94	217	Hill 4	5
+208	159	Gate 3	5
+86	218	Orchard 3	5
+217	229	Pump house 3	6
+158	23	Orchard d	5
+118	267	Main 2	5
+279	159	Hill	5
+184	217	Hill 4	5
+33	89	Well 3	5
+53	89	Orchard 2	5
+267	229	Long row 3	6
+195	217	Long row b	5
+315	217	Orchard d	5
+237	218	Pump house 3	5
+210	23	Orchard 2	5
+309	89	Bend d	5
+149	23	Long row b	5
+23	229	Orchard c	6
+174	89	Hill 2	5
+189	217	Well b	5
+131	159	Compost	5
+32	267	Bend d	5
+124	126	Well c	5
+47	89	Orchard d	5
+221	159	Well 2	5
+170	23	Well 3	5
+289	267	Main 2	5
+87	218	Compost	5
+64	89	Pump house	5
+70	267	Pump house b	5
+268	218	Pump house d	5
+141	23	Bend 3	5
+36	89	Gate d	5
+151	159	Shed b	5
+313	159	Shed 2	5
+150	159	Bend 2	5
+239	217	Orchard b	5
+114	267	Orchard	5
+218	229	Gate	6
+63	89	Hill c	5
+206	89	Orchard d	5
+292	89	Long row 4	5
+271	89	Orchard 4	5

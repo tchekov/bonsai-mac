@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import time
+from contextlib import nullcontext
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
@@ -28,6 +29,7 @@ from ..task import ContextGuard, MemoryGuard, TaskOptions, run_task
 from .collection import (BUILD_NOISE, BUILD_NOISE_FILES, EvalError, _write_info, git, load_problem,
                          problems_version)
 from .report import finalize
+from .snapshots import Snapshots
 
 
 MODEL_SLUG_MAX = 28   # run ids stay readable: <date>-<time>-<machine>-<problem>-<mode>-pi-<model>[-<profile>]
@@ -128,6 +130,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
     _write_info(rdir, info)
 
     start = time.monotonic()
+    copies = Snapshots(rdir) if spec.get("working") else nullcontext()
     status = "complete"
     log_mark = server_log_mark() if target.profile is not None else None
     try:
@@ -138,7 +141,8 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
                                max_minutes=limit, verbose=verbose,
                                unsafe_no_sandbox=unsafe, quiet_preflight=True,
                                label=run_id)   # every working copy is called repo/
-            rc = run_task(opts, settings)
+            with copies:
+                rc = run_task(opts, settings)
             status = {0: "complete", 2: "stopped", 130: "interrupted"}.get(rc, "failed")
             if rc == 2 and time.monotonic() - start >= limit * 60:
                 status = "timeout"
@@ -155,12 +159,13 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
             caffeinate = keep_awake()
             mguard = MemoryGuard(resume=False) if target.profile is not None else None
             try:
-                result = run_session(launch, log, root=str(repo), context_limit=target.context,
-                                  label="single session", deadline=start + limit * 60,
-                                  status_every=status_interval(settings), verbose=verbose,
-                                  memory_log=log.with_name("memory-01.jsonl"),
-                                  memory_guard=mguard, should_end=cguard,
-                                  tool_limit=tool_limit(settings))
+                with copies:
+                    result = run_session(launch, log, root=str(repo), context_limit=target.context,
+                                         label="single session", deadline=start + limit * 60,
+                                         status_every=status_interval(settings), verbose=verbose,
+                                         memory_log=log.with_name("memory-01.jsonl"),
+                                         memory_guard=mguard, should_end=cguard,
+                                         tool_limit=tool_limit(settings))
             finally:
                 if caffeinate:
                     caffeinate.terminate()

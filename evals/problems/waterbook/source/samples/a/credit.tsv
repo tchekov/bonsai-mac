@@ -1,0 +1,5 @@
+seq	kind	person_id	other_id	amount	ref
+1	grant	1		500	
+2	draw	1		120	
+3	draw	2		40	
+4	move	1	2	100	

@@ -6,12 +6,12 @@ import json
 from pathlib import Path
 
 from .. import ui
-from . import names
+from . import names, scoring
 from ..cloud import OPENROUTER
 from ..plan import Plan
 from ..secretscan import scan_tree
 from ..summary import power_text, power_totals, session_result, session_table
-from .checks import hidden_access, run_checks
+from .checks import PROGRESS_SECS, hidden_access, score
 from .collection import (NOISE_PATHSPEC, EvalError, NoSandbox, _write_info, effective_info, git, is_allowed,
                          load_problem, read_info, run_dirs, require_clean_git, resolve_run, scrub, scrub_personal)
 from .timing import run_stats, time_lines
@@ -118,6 +118,47 @@ def _sessions_markdown(rdir: Path, window: int) -> list[str]:
     return out
 
 
+def _score_markdown(info: dict, checks: list[dict]) -> list[str]:
+    """What the checks with a `kind` add up to, for report.md: the score, which state of the
+    working copy it is about, and one row per milestone or requirement."""
+    lines = [scored_text(info), ""] if scored_text(info) else []
+    kind = scoring.kind(checks)
+    if not kind:
+        return lines
+    lines += [f"**{scoring.text(checks)[:1].upper()}{scoring.text(checks)[1:]}**", ""]
+    ours = scoring.counted(checks)
+    if kind == "levels":
+        steps = [f"level {n} at {ui.duration(s)}" for s, n in ours[0].get("first") or []]
+        lines += [f"- {ours[0]['name']}: {ours[0].get('summary') or 'not measured'}"]
+        lines += [f"- first reached: {', '.join(steps)}"] if steps else []
+        return lines + [""]
+    timed = any(c.get("first") for c in ours)
+    lines += [f"| {'milestone' if kind == 'milestone' else 'critical requirement'} | reached | checks passed |"
+              + (" first reached |" if timed else ""), "|---|---|---|" + ("---|" if timed else "")]
+    for c in ours:
+        found = scoring.cases(c)
+        share = f"{found[0]}/{found[1]}" if found else c.get("summary") or "–"
+        first = c.get("first")
+        lines.append(f"| {c['name']} | {'yes' if c['passed'] else 'no'} | {share} |"
+                     + (f" {ui.duration(first[0][0]) if first else '–'}"
+                        f"{', lost later' if first and not c['passed'] else ''} |" if timed else ""))
+    lines += ["", "*checks passed* is extra information: only a complete milestone counts."
+              + (f" *first reached* is known to about {ui.duration(PROGRESS_SECS)}." if timed else ""), ""] \
+        if kind == "milestone" else [""]
+    return lines
+
+
+def scored_text(info: dict) -> str:
+    """Which state was scored, when it wasn't a working final one."""
+    scored = info.get("scored") or {"working": True}
+    if scored["working"]:
+        return ""
+    if "copy" in scored:
+        return (f"The final state doesn't work. Scored instead: the newest copy that does, from "
+                f"{ui.duration(scored['copy'])} into the run. `changes.patch` shows the final state.")
+    return "The final state doesn't work, nor does any copy made during the run. Scored: the final state."
+
+
 def _first_compaction_text(fc: dict | None) -> str:
     if not fc:
         return ""
@@ -133,7 +174,7 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
         if info.get("baseline"):
             require_clean_git(repo)
             export_changes(rdir, repo, info)
-        info["checks"] = run_checks(rdir, root, info, unsafe=unsafe)
+        score(rdir, root, info, unsafe)
     _, spec = load_problem(root, info["problem"])
     allowed = spec.get("allowed_files")
     outside = [f for f in info.get("changed_files", []) if allowed and not is_allowed(f, allowed)]
@@ -174,8 +215,11 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
         lines += ["", f"> {info['note']}"]
     lines += ["", "## Checks", ""]
     if checks:
-        lines += ["| check | result | summary |", "|---|---|---|"]
-        for c in checks:
+        lines += _score_markdown(info, checks)
+        plain = [c for c in checks if not c.get("kind")]
+        if plain:
+            lines += ["| check | result | summary |", "|---|---|---|"]
+        for c in plain:
             lines.append(f"| {c['name']} | {'pass' if c['passed'] else 'FAIL (exit %s)' % c['exit']} | "
                          f"{c.get('summary', '')} |")
     else:
@@ -236,16 +280,17 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
     lines += ["", "Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.", ""]
     (rdir / "report.md").write_text("\n".join(lines))
 
-    passed = sum(1 for c in checks if c["passed"])
     ui.say("")
-    color = "leaf" if checks and passed == len(checks) else "warn"
-    ui.say(ui.rule(ui.style(f"{info['id']}", color, "bold"),
-                   ui.muted(f"{passed}/{len(checks)} checks pass") if checks else ""))
+    color = "leaf" if scoring.full(checks) else "warn"
+    result = scoring.text(checks).replace(" pass", " checks pass")
+    ui.say(ui.rule(ui.style(f"{info['id']}", color, "bold"), ui.muted(result) if checks else ""))
     ui.kv([("status", info.get("status", "?") + (f" ({info['stop_reason']})" if info.get("stop_reason") else "")),
            ("time", (f"{ui.duration(seconds)} · " if seconds else "") +
                     f"{m.get('sessions') or 0} session{'' if m.get('sessions') == 1 else 's'} · {m.get('compactions', 0)} compactions"),
            *ui.kv_items("changed", info.get("changed_files", []), pad=len("changed")),
            ("report", ui.home_path(rdir / "report.md"))])
+    if scored_text(info):
+        ui.warn(scored_text(info))
     if outside:
         ui.warn(f"changed files outside the allowed set: {', '.join(outside)}")
     if access:
@@ -255,7 +300,7 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
         ui.warn(f"possible secrets in {len(findings)} place(s) of this run's artifacts; "
                 "do not publish it before checking report.md")
     ui.say("")
-    return 0 if checks and passed == len(checks) else 1
+    return 0 if scoring.full(checks) else 1
 
 
 def report_cmd(root: Path, ref: str, unsafe: bool = False) -> int:
@@ -307,7 +352,7 @@ def report_all(root: Path, force: bool = False, unsafe: bool = False) -> int:
             broken.append((rdir.name, str(exc)))
             continue
         done += 1
-        passed += bool(checks) and all(c.get("passed") for c in checks)
+        passed += scoring.full(checks)
     ui.say("")
     if todo:
         ui.ok(f"reported {done} run{'' if done == 1 else 's'}"

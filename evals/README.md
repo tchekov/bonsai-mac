@@ -23,7 +23,7 @@ evals/
     logs/, plan/         every agent event, memory once a minute, the model server's log;
                          the final .bonsai/ plan and journal
     checks/              the output of every check
-    repo/                the working copy (not tracked)
+    repo/, snapshots/    the working copy, and copies of it made during the run (not tracked)
   runs/dev/, passes/dev/, benches/dev/
                          results from developing bonsai and the suites
 ```
@@ -291,6 +291,44 @@ patterns (`shop/*.py`). A `"profile"` key pins a profile; without one, a run
 takes `bonsai task`'s default (`fast`), as every problem here does. A problem's checks are shell commands: only
 run problems you trust.
 
+### Large jobs: milestones and snapshots
+
+A check can have a `kind`, which decides what the result says. A problem uses one
+kind; checks without one are then shown but don't count.
+
+| `kind` | for | the result |
+|---|---|---|
+| `milestone` | one part of a large job, reached only when the check exits 0 | `3/8 milestones` |
+| `levels` | one measured number against thresholds; one check per problem | `level 5/8` |
+| `critical` | a requirement; the problem is solved when all of them hold | `solved` or `not solved (1/3 critical)` |
+
+```json
+"max_minutes": 180,
+"working": "sh \"$PROBLEM_DIR/check/run.sh\" working",
+"checks": [
+  {"name": "plots", "kind": "milestone", "run": "sh \"$PROBLEM_DIR/check/run.sh\" plots", "timeout": 120},
+  {"name": "style", "run": "sh \"$PROBLEM_DIR/check/style.sh\""}
+]
+```
+
+- **A milestone** runs all its own tests in one command and ends with
+  `11 passed, 1 failed`. The report shows that share, but only a complete
+  milestone counts.
+- **Levels:** the command works out the level itself and ends with a line like
+  `level 5 of 8: 2.04 bytes per reading`. It exits 0 once it could measure,
+  whatever the level.
+- **`working`** is a short command (60 seconds at most) that passes when the job's
+  program works at all. With it, bonsai copies the working copy to
+  `runs/<id>/snapshots/` every 3 minutes during the run. If the final state fails
+  `working`, the newest copy that passes is scored, and the report says so.
+- **When each milestone was first reached** comes from the same copies after the
+  run, to about ten minutes: the milestones not reached yet run on one copy per ten
+  minutes, so a 3-hour run checks them up to 18 times. Keep them fast.
+- The copies leave out `.git`, `.bonsai` and files over 64 MB, so `working` and the
+  checks can't rely on git there. `bonsai eval clean --repos` deletes them.
+- `bonsai eval check` also fails if a milestone is reached on the untouched baseline
+  or the reference fails `working`.
+
 ## Problems
 
 All problems share one version, now 1.1: [problems/CHANGELOG.md](problems/CHANGELOG.md)
@@ -313,4 +351,5 @@ against the baseline, the reference and deliberately broken references.
 | `semver-tests` | easy to medium: the test suite of an untested module | writing tests: scored by how many of 49 hidden one-place bugs they catch, plus whether the suite passes (50 checks) |
 | `signup-a11y` | easy to medium: a static signup page made accessible, with validation in JavaScript | HTML, CSS and an ES module; accessibility checked from the markup and styles, validation by Node tests (35 checks; Node 22) |
 | `ledger-import-vague` | easy to medium: "sort out the import" of a small expense book | a vague request, scored by what a user would expect without saying so: unseen formats, safe failure, no duplicates on a second import, tests, README (20 checks) |
+| `waterbook` | hard: eight reports of an allotment garden, from 480 lines of SQL to JavaScript | exactness over a 3-hour job: every report byte for byte, on 84 input folders the agent never sees; scored by reports finished (8 milestones; Node 22.13). In no suite yet |
 | `orderdesk-refactor` | medium to large: a Python module becomes a package of six modules, plus JSON storage | design across sessions: one-way imports, injected clock and storage, the old API kept as a thin layer (71 checks) |

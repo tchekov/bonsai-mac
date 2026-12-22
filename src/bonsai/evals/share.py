@@ -31,8 +31,9 @@ from pathlib import Path
 from .. import config as cfg
 from .. import server, ui
 from ..secretscan import scan_text
-from . import names
-from .collection import DEV, REPO_URL, EvalError, effective_info, resolve_run, run_files, scrub_personal
+from . import names, scoring
+from .collection import (DEV, REPO_URL, WORK_FOLDERS, EvalError, effective_info, resolve_run, run_files,
+                         scrub_personal)
 from .collection import personal as collection_personal
 
 UPSTREAM = REPO_URL.removeprefix("https://github.com/")
@@ -76,7 +77,7 @@ def _unshared(root: Path, top: Path) -> set[Path]:
             continue
         if DEV in rel.parts[1:2]:
             continue                                  # results from development: in git already
-        if rel.parts[0] == "runs" and len(rel.parts) >= 3 and rel.parts[2] != "repo":
+        if rel.parts[0] == "runs" and len(rel.parts) >= 3 and rel.parts[2] not in WORK_FOLDERS:
             found.add(root / "runs" / rel.parts[1])
         elif rel.parts[0] == "benches" and path.suffix == ".json":
             found.add(root / rel)
@@ -182,11 +183,10 @@ def _row(path: Path) -> list[str]:
                 f"{len(res)} sizes" + (f", decode {decode[0]:.1f}–{decode[-1]:.1f} tok/s" if decode else ""), "",
                 f"{wired:.1f}" if wired else ""]
     checks = info.get("checks") or []
-    passed = sum(1 for c in checks if c.get("passed"))
     m = info.get("metrics") or {}
     hours = (m.get("seconds") or info.get("seconds") or 0) / 3600
     return [f"{info.get('problem', '?')} ({info.get('mode', '?')})", names.setup(info),
-            f"{info.get('status', '?')}, {passed}/{len(checks)} checks" if checks else info.get("status", "?"),
+            f"{info.get('status', '?')}, {scoring.text(checks)}" if checks else info.get("status", "?"),
             f"{hours:.1f} h" if hours else "", f"{m['peak_wired_gb']:.1f}" if m.get("peak_wired_gb") else ""]
 
 

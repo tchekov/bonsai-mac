@@ -12,12 +12,13 @@ from pathlib import Path
 
 from .. import ui
 from ..config import Settings, machine_tag_of
-from . import names, suites
+from . import names, scoring, suites
 from .collection import EvalError, load_problem, read_info, run_dirs
 
+SCORED_BY = {"milestone": "milestones reached", "levels": "level reached",
+             "critical": "critical requirements: solved when all of them hold"}
 DIFFICULTY = re.compile(r"^(easy|medium|hard|easy-medium|medium-hard|easy to medium|medium to large)\s*:\s*",
                         re.I)
-SUMMARY_COUNTS = re.compile(r"(\d+) passed(?:, (\d+) failed)?")
 
 
 def _wrap(text: str, indent: int = 4) -> None:
@@ -65,9 +66,9 @@ def _hidden_total(runs: list[tuple[Path, dict]]) -> dict[str, int]:
     out: dict[str, int] = {}
     for _, info in runs:
         for c in info.get("checks") or []:
-            m = SUMMARY_COUNTS.search(c.get("summary") or "")
-            if m and c.get("name") not in out:
-                out[c["name"]] = int(m.group(1)) + int(m.group(2) or 0)
+            found = scoring.cases(c)
+            if found and c.get("name") not in out:
+                out[c["name"]] = found[1]
     return out
 
 
@@ -78,8 +79,7 @@ def _who(info: dict) -> str:
 
 
 def _passed_all(info: dict) -> bool:
-    checks = info.get("checks") or []
-    return bool(checks) and all(c.get("passed") for c in checks)
+    return scoring.full(info.get("checks") or [])
 
 
 def _results(runs: list[tuple[Path, dict]]) -> None:
@@ -142,6 +142,7 @@ def problem_info(root: Path, name: str, settings: Settings) -> int:
     limit = spec.get("max_minutes")
     rows = [("source", source),
             ("checks", ", ".join(checks) or ui.muted("none")),
+            *([("scored by", SCORED_BY[scoring.kind(spec["checks"])])] if scoring.kind(spec.get("checks") or []) else []),
             ("may change", ", ".join(spec.get("allowed_files") or []) or ui.muted("anything")),
             ("sessions", f"at most {spec['max_iter']} in multi mode" if spec.get("max_iter") else "–"),
             ("time limit", ui.duration(limit * 60) if limit else ui.muted("24 h (the default)"))]

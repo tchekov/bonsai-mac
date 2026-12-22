@@ -9,6 +9,7 @@ dist/
 # Eval working copies have their own git history; their results are exported
 # as changes.patch / commits.txt next to them.
 evals/runs/*/repo/
+evals/runs/*/snapshots/
 evals/runs/*/analysis.log.jsonl
 evals/runs/*/analysis.log.stderr.log
 

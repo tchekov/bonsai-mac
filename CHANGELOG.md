@@ -24,6 +24,14 @@
   llama-swap serves the one model to it and adds the key.
 - **What a cloud run costs** is in its summary, `eval list` and `report.md`, as
   the service billed it.
+- **Evals for large jobs.** A check in `problem.json` can be a `milestone`, a
+  measured number with `levels`, or a `critical` requirement; `eval list` and the
+  reports then show `3/8 milestones`, `level 5/8` or `solved`. With a `working`
+  command, bonsai copies the working copy every 3 minutes during the run: if the
+  end is broken, the newest copy that works is scored, and the report says when
+  each milestone was first reached. Existing problems and runs keep their results.
+  - The first such problem is `waterbook`: eight reports written in SQL, to be
+    rewritten in JavaScript with identical output. No local model has run it yet.
 - **`bonsai eval analyze` is gone**, with its bundles (`analysis-prompt.md`) and the
   sending of one to a cloud model. The analyses it wrote stay in `evals/runs/dev/`.
   A pass's `analysis.md` is still yours to write; bonsai never touched it.

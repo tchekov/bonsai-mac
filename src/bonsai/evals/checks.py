@@ -16,72 +16,193 @@ from pathlib import Path
 
 from .. import events, ui
 from ..sandbox import Sandbox
+from . import scoring, snapshots
 from .collection import NoSandbox, load_problem, scrub
 
 
 CHECK_OUTPUT_LIMIT = 20_000
+WORKING_TIMEOUT = 60        # the `working` command is one short call
+PROGRESS_SECS = 600         # the result says to about ten minutes when a milestone was reached
 
 
-def run_checks(rdir: Path, root: Path, info: dict, repo: Path | None = None, unsafe: bool = False) -> list[dict]:
-    """Run the problem's checks in `repo` (default: the run's working copy); output goes to rdir/checks."""
-    pdir, spec = load_problem(root, info["problem"])
-    pdir = pdir.resolve()
-    repo = (repo or rdir / "repo").resolve()
-    results = []
-    (rdir / "checks").mkdir(parents=True, exist_ok=True)
-    check_env = {"PROBLEM_DIR": str(pdir)}
-    tmp = Path(tempfile.mkdtemp(prefix="bonsai-check-"))
-    try:
-        sb = Sandbox(writable=[repo], readable=[pdir], tmp=tmp)
+class Checker:
+    """Runs a problem's commands in one working copy, in the check sandbox.
+
+        with Checker(root, problem, repo) as c:
+            c.command("make test", timeout=300)
+
+    `after`: an earlier Checker of the same run, whose sandbox test counts for this one too."""
+
+    def __init__(self, root: Path, problem: str, repo: Path, unsafe: bool = False, after: "Checker | None" = None):
+        pdir, self.spec = load_problem(root, problem)
+        self.repo, self.unsafe = repo.resolve(), unsafe
+        self.env = {"PROBLEM_DIR": str(pdir.resolve())}
+        self.tmp = Path(tempfile.mkdtemp(prefix="bonsai-check-"))
+        self.sandbox = Sandbox(writable=[self.repo], readable=[pdir.resolve()], tmp=self.tmp)
+        self.tested, self.sandboxed = after is not None, after.sandboxed if after else True
+
+    def __enter__(self) -> "Checker":
+        try:
+            if not self.tested:
+                self._verify()
+        except BaseException:
+            self.__exit__()
+            raise
+        return self
+
+    def __exit__(self, *exc) -> None:
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _verify(self) -> None:
         with ui.Spinner("testing the check sandbox") as sp:
-            problems = sb.verify()
+            problems = self.sandbox.verify()
             if not problems:
-                sp.update(text=f"checks sandboxed ({sb.kind}): no network, no home folder, "
+                sp.update(text=f"checks sandboxed ({self.sandbox.kind}): no network, no home folder, "
                                "writes only to the working copy")
             else:
                 sp.failed("the check sandbox does not hold on this machine")
         if problems:
             for p in problems:
                 ui.hint(p)
-            if not unsafe:
+            if not self.unsafe:
                 ui.hint("checks build and run code the agent wrote, so they only run sandboxed")
                 ui.hint("override only inside a VM or a throwaway account: --unsafe-no-sandbox")
                 raise NoSandbox("checks not run: no working sandbox")
             ui.warn("running checks WITHOUT a sandbox (--unsafe-no-sandbox)")
-        sandboxed = not problems
-        for check in spec.get("checks", []):
+        self.sandboxed = not problems
+
+    def command(self, command: str, timeout: int = 600) -> tuple[int, str]:
+        """(exit code, output) of a command in the working copy, without its absolute paths."""
+        if self.sandboxed:
+            rc, out = self.sandbox.run(command, self.repo, timeout, self.env)
+        else:
+            try:
+                res = subprocess.run(command, shell=True, cwd=self.repo, env=dict(os.environ, **self.env),
+                                     capture_output=True, text=True, timeout=timeout)
+                out, rc = res.stdout + res.stderr, res.returncode
+            except subprocess.TimeoutExpired as exc:
+                out, rc = f"timed out after {exc.timeout}s", 124
+        return rc, scrub(out, self.repo)
+
+    def works(self) -> bool:
+        """Does the problem's `working` command pass here?"""
+        return self.command(self.spec["working"], WORKING_TIMEOUT)[0] == 0
+
+    def check(self, check: dict) -> tuple[dict, str]:
+        """(result, output) of one check."""
+        start = time.monotonic()
+        rc, text = self.command(check["run"], int(check.get("timeout", 600)))
+        result = {"name": check["name"], "passed": rc == 0, "exit": rc,
+                  "summary": _check_summary(text, check.get("kind", "")),
+                  "seconds": round(time.monotonic() - start, 1), "sandboxed": self.sandboxed}
+        if check.get("kind"):
+            result["kind"] = check["kind"]
+        return result, text
+
+
+def run_checks(rdir: Path, root: Path, info: dict, repo: Path | None = None, unsafe: bool = False,
+               after: Checker | None = None) -> list[dict]:
+    """Run the problem's checks in `repo` (default: the run's working copy); output goes to rdir/checks."""
+    results = []
+    (rdir / "checks").mkdir(parents=True, exist_ok=True)
+    with Checker(root, info["problem"], repo or rdir / "repo", unsafe, after) as c:
+        for check in c.spec.get("checks", []):
             slug = re.sub(r"[^a-z0-9]+", "-", check["name"].lower()).strip("-")
-            timeout = int(check.get("timeout", 600))
             with ui.Spinner(f"check: {check['name']}") as sp:
-                start = time.monotonic()
-                if sandboxed:
-                    rc, out = sb.run(check["run"], repo, timeout, check_env)
-                else:
-                    try:
-                        res = subprocess.run(check["run"], shell=True, cwd=repo, env=dict(os.environ, **check_env),
-                                             capture_output=True, text=True, timeout=timeout)
-                        out, rc = res.stdout + res.stderr, res.returncode
-                    except subprocess.TimeoutExpired as exc:
-                        out, rc = f"timed out after {exc.timeout}s", 124
-                text = scrub(out, repo)
+                result, text = c.check(check)
                 if len(text) > CHECK_OUTPUT_LIMIT:
                     text = text[:CHECK_OUTPUT_LIMIT // 2] + "\n…\n" + text[-CHECK_OUTPUT_LIMIT // 2:]
-                (rdir / "checks" / f"{slug}.txt").write_text(f"$ {check['run']}\n(exit {rc})\n\n{text}")
-                summary = _check_summary(text)
-                results.append({"name": check["name"], "passed": rc == 0, "exit": rc, "summary": summary,
-                                "seconds": round(time.monotonic() - start, 1), "output": f"checks/{slug}.txt",
-                                "sandboxed": sandboxed})
-                if rc == 0:
-                    sp.update(text=f"check: {check['name']} {ui.muted(summary)}")
+                (rdir / "checks" / f"{slug}.txt").write_text(f"$ {check['run']}\n(exit {result['exit']})\n\n{text}")
+                results.append({**result, "output": f"checks/{slug}.txt"})
+                summary = ui.muted(result["summary"])
+                if result["passed"]:
+                    sp.update(text=f"check: {check['name']} {summary}")
                 else:
-                    sp.failed(f"check: {check['name']} failed (exit {rc}) {ui.muted(summary)}")
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+                    sp.failed(f"check: {check['name']} failed (exit {result['exit']}) {summary}")
     return results
 
 
-def _check_summary(output: str) -> str:
-    """Pick a 'Tests failed: 2 / passed: 140'-style line out of a test run."""
+def score(rdir: Path, root: Path, info: dict, unsafe: bool = False) -> None:
+    """Run the checks on the run's final state and set info["checks"].
+
+    With a `working` command in problem.json and a final state that fails it, the newest copy
+    that passes (snapshots.py) is checked instead. info["scored"] then says which:
+    {"working": true} for the final state, {"working": false, "copy": 5400} for the copy from
+    second 5400, {"working": false} when no state ever worked: the final one is checked then."""
+    _, spec = load_problem(root, info["problem"])
+    info.pop("scored", None)
+    if not spec.get("working"):
+        info["checks"] = run_checks(rdir, root, info, unsafe=unsafe)
+        return
+    copies = snapshots.taken(rdir)
+    with tempfile.TemporaryDirectory(prefix="bonsai-state-") as tmp:
+        state = Path(tmp).resolve() / "state"
+        chosen, info["scored"] = None, {"working": True}
+        with Checker(root, info["problem"], rdir / "repo", unsafe) as final:
+            with ui.Spinner("does the final state work") as sp:
+                if final.works():
+                    sp.update(text="the final state works")
+                else:
+                    info["scored"] = {"working": False}
+                    sp.failed("the final state doesn't work")
+        if not info["scored"]["working"]:
+            for copy in reversed(copies):
+                snapshots.restore(copy, state)
+                with Checker(root, info["problem"], state, unsafe, after=final) as c:
+                    if c.works():
+                        chosen = copy
+                        break
+            if chosen:
+                snapshots.restore(chosen, state)     # `working` may have left files behind
+                info["scored"]["copy"] = snapshots.seconds(chosen)
+                ui.warn(f"scoring the newest copy that works, from {ui.duration(snapshots.seconds(chosen))} "
+                        "into the run")
+            elif copies:
+                ui.warn("no copy from the run works either: scoring the final state")
+        info["checks"] = run_checks(rdir, root, info, repo=state if chosen else None, unsafe=unsafe,
+                                    after=final)
+        if copies and scoring.kind(info["checks"]) in ("milestone", "levels"):
+            end = snapshots.seconds(chosen) if chosen else round(info.get("seconds") or snapshots.seconds(copies[-1]))
+            progress(root, info, copies, state, end, final)
+
+
+def progress(root: Path, info: dict, copies: list[Path], state: Path, end: int, final: Checker) -> None:
+    """When each milestone, or each level, was first reached: check["first"] = [[seconds, level], …]
+    (level 1 for a milestone). It looks at the last copy of every PROGRESS_SECS and skips what
+    was reached before, so a milestone may have been there a little earlier. `end`: when the
+    scored state was made; `final`: the Checker that tried it."""
+    _, spec = load_problem(root, info["problem"])
+    last = {snapshots.seconds(copy) // PROGRESS_SECS: copy for copy in copies}     # the last one of each stretch
+    results = {c["name"]: c for c in info["checks"]}
+    first: dict[str, list] = {c["name"]: [] for c in spec["checks"] if c.get("kind")}
+
+    def note(name: str, seconds: int, result: dict) -> None:
+        got = scoring.level(result)[0] if result.get("kind") == "levels" else int(result["passed"])
+        if got > max((level for _, level in first[name]), default=0):
+            first[name].append([seconds, got])
+
+    with ui.Spinner("when was each milestone reached") as sp:
+        for i, copy in enumerate(last.values(), 1):
+            sp.update(detail=f"copy {i} of {len(last)}")
+            pending = [c for c in spec["checks"] if c.get("kind") and (c["kind"] == "levels" or not first[c["name"]])]
+            if not pending:
+                break
+            snapshots.restore(copy, state)
+            with Checker(root, info["problem"], state, final.unsafe, after=final) as c:
+                for check in pending:
+                    note(check["name"], snapshots.seconds(copy), c.check(check)[0])
+    for name, reached in first.items():
+        note(name, end, results[name])
+        if reached:
+            results[name]["first"] = sorted(reached)
+
+
+def _check_summary(output: str, kind: str = "") -> str:
+    """Pick a 'Tests failed: 2 / passed: 140'-style line out of a test run; for a check of
+    kind "levels" its last 'level 5 of 8: …' line."""
+    if kind == "levels":
+        found = [line for line in output.splitlines() if scoring.LEVEL.match(line)]
+        return ui.shorten(found[-1], 80) if found else ""
     lines = [l.strip() for l in output.splitlines() if l.strip()]
     # failures first: parson prints "Tests failed: 8" above "Tests passed: 467"
     for pattern in (r"(?i)\b[1-9]\d*\s+failed\b|\bfailed\b:?\s*[1-9]",

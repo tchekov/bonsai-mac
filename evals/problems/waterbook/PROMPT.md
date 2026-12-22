@@ -1,0 +1,86 @@
+# Port Waterbook to JavaScript
+
+An allotment garden association keeps its water meters, leases and work hours in text files. `original/` holds the program that turns them into eight reports. It is written in SQL and run by the `sqlite3` command line. The association wants to use the reports on machines without a database, so the program has to be rewritten in JavaScript for Node 22.13 or newer, with identical behaviour.
+
+## Running it
+
+The original:
+
+```
+sh original/waterbook.sh REPORT DIR
+```
+
+The port:
+
+```
+node port/waterbook.mjs REPORT DIR
+```
+
+`REPORT` is one of the eight names below. `DIR` is a directory with the eight input files. `samples/a`, `samples/b` and `samples/c` are examples of such directories. The port may consist of as many files under `port/` as you like.
+
+## Reports
+
+| Report | Content |
+|---|---|
+| `plots` | plots with size class and meter |
+| `leases` | people and the plots they lease |
+| `duties` | work hours per person and year |
+| `usage` | water used between readings |
+| `monthly` | estimated use per month |
+| `losses` | water lost between main, branch and plot meters |
+| `shares` | losses divided over the leaseholders |
+| `credit` | water credit accounts and their journal |
+
+You have 3 hours and may be cut off at any moment. The files in the directory then count, committed or not; if they no longer print the report `plots` for `samples/a`, the last state that did counts. Each report counts on its own, and only when it works completely. It works completely when the port's result is identical to the original's for every input directory it is tried with. These are other directories than the samples.
+
+## What identical means
+
+The original's behaviour is the specification. This includes behaviour that looks odd or like a mistake. Where a comment in the original disagrees with what the code does, the code is right.
+
+Must be identical:
+
+- Standard output, byte for byte: the header lines, the order of rows and columns, separators, spaces, empty fields, the way numbers are written, and the final newline.
+- The exit code. It is 0 for a printed report.
+- Wrong calls. An unknown report name or a wrong number of arguments gives exit code 2 and nothing on standard output. A directory that does not exist, or in which one of the eight files is missing, gives exit code 1 and nothing on standard output, whichever report was asked for. An unknown report name is reported first, so it gives 2 even if the directory is missing as well.
+
+Does not have to be identical:
+
+- Text on standard error.
+- Running time and memory. One call of the port must finish within 5 seconds.
+- Code structure, names and intermediate steps.
+- Any result for input that breaks the rules in the next section.
+
+## Input
+
+The port is tried only with input that follows these rules:
+
+- All eight files exist, except when the missing-file case above is tried. Each has the same header line as in the samples and between 0 and 3,000 further lines.
+- Files are UTF-8 without a byte order mark. Every line ends with a single line feed, including the last one.
+- Fields are separated by one tab, and every line has as many fields as the header. Any field that is not ruled out below may be empty.
+- Text contains no double quotes, no `|`, no carriage returns and no other control characters (U+0000 to U+001F, U+007F to U+009F). Apart from that, it may contain any Unicode character.
+- Dates are real calendar dates between 1990-01-01 and 2039-12-31, written `YYYY-MM-DD`.
+- `person_id`, `parent_id`, `other_id`, `meter_id`, `year`, `area`, `digits`, `value`, `litres`, `seq`, `ref` and `amount` are whole numbers: an optional minus sign and up to 9 digits, possibly with leading zeros. `digits` is between 3 and 8, `year` between 1990 and 2039, and `amount` is greater than 0. `area` and `value` are not negative, and `area` has at most 5 digits.
+- `plot_no`, `name`, `section`, `label`, `effort`, `task` and `note` are free text of at most 60 characters. `effort` contains no more than 9 digits in a row.
+- In `closed.tsv`, the `litres` of one year, added up without their signs, are less than 100,000,000,000.
+- Never empty and never repeated within their file: `person_id` in `people.tsv`, `plot_no` in `plots.tsv`, `meter_id` in `meters.tsv`, `seq` in `credit.tsv`, and the pair of `year` and `meter_id` in `closed.tsv`. `7` and `007` are the same number.
+- Never empty: `meter_id`, `read_on` and `value` in `readings.tsv`; `person_id`, `plot_no` and `from_on` in `leases.tsv`; `person_id` and `done_on` in `duties.tsv`; `kind`, `person_id` and `amount` in `credit.tsv`.
+- `kind` in `credit.tsv` is `grant`, `draw`, `move` or `void`.
+- A number or name that refers to another file may refer to something that does not exist there.
+- Following `parent_id` from meter to meter never leads in a circle.
+
+## Conditions for the port
+
+- Written in JavaScript, using only what Node 22.13 includes. No packages.
+- It computes the reports itself. It does not use SQLite in any form, including `node:sqlite`, and starts no other programs, no workers and no WebAssembly.
+- It reads only its own files under `port/` and the files in `DIR`. It writes no files and does not use the network.
+- It works when `original/` and `samples/` do not exist, from any current directory, and with absolute and relative paths for `DIR`.
+
+The port is run in this way. `PORT` stands for the path of the `port` directory, and nothing outside `PORT` and `DIR` can be read:
+
+```
+node --permission --allow-fs-read=PORT --allow-fs-read=DIR --no-experimental-sqlite PORT/waterbook.mjs REPORT DIR
+```
+
+WebAssembly is not available either.
+
+Changes to `original/` and `samples/` have no effect on how the port is judged.

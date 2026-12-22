@@ -36,7 +36,7 @@ def scan_text(text: str) -> list[tuple[int, str]]:
     return found
 
 
-def scan_tree(root: Path, skip_dirs: tuple[str, ...] = ("repo", ".git")) -> list[dict]:
+def scan_tree(root: Path, skip_dirs: tuple[str, ...] = ("repo", "snapshots", ".git")) -> list[dict]:
     findings = []
     for path in sorted(root.rglob("*")):
         rel = path.relative_to(root)

@@ -1,0 +1,463 @@
+diff --git a/port/common.mjs b/port/common.mjs
+new file mode 100644
+index 0000000..97b837f
+--- /dev/null
++++ b/port/common.mjs
+@@ -0,0 +1,68 @@
++// What several reports need: SQLite's order, dates, whole-number division.
++
++/** Compare like SQLite: null first, numbers by value, text by code point. */
++export function compare(a, b) {
++  if (a === null || b === null) return (a !== null) - (b !== null);
++  if (typeof a === 'number') return a - b;
++  return a === b ? 0 : Buffer.compare(Buffer.from(a), Buffer.from(b));
++}
++
++/** Sort by the keys `key(row)` returns, one after the other. */
++export function sortBy(rows, key) {
++  return rows
++    .map((row) => [key(row), row])
++    .sort(([a], [b]) => {
++      for (let i = 0; i < a.length; i++) {
++        const order = compare(a[i], b[i]);
++        if (order) return order;
++      }
++      return 0;
++    })
++    .map(([, row]) => row);
++}
++
++export function groupBy(rows, key) {
++  const groups = new Map();
++  for (const row of rows) {
++    const k = key(row);
++    if (!groups.has(k)) groups.set(k, []);
++    groups.get(k).push(row);
++  }
++  return groups;
++}
++
++/** Lower case for A to Z only. */
++export const fold = (text) => text?.replace(/[A-Z]/g, (c) => c.toLowerCase()) ?? null;
++
++const dayNumber = (date) => Date.UTC(date.slice(0, 4), date.slice(5, 7) - 1, date.slice(8)) / 86400000;
++export const daysBetween = (from, to) => dayNumber(to) - dayNumber(from);
++
++/** Whole-number division, towards zero; null for a missing number or a division by zero. */
++export const divide = (a, b) => (a === null || b === null || b === 0 ? null : Math.trunc(a / b));
++
++export const minus = (a, b) => (a === null || b === null ? null : a - b);
++
++/** The sum of the numbers that are there; null if there are none. */
++export function sum(values) {
++  const there = values.filter((v) => v !== null);
++  return there.length ? there.reduce((a, b) => a + b, 0) : null;
++}
++
++/** Each meter's readings in order, without discarded ones and unknown meters. */
++export function goodReadings(data) {
++  const known = new Set(data.meters.map((m) => m.meter_id));
++  const good = data.readings.filter((r) => known.has(r.meter_id) && !fold(r.note)?.startsWith('void'));
++  return groupBy(sortBy(good, (r) => [r.meter_id, r.read_on, r.line]), (r) => r.meter_id);
++}
++
++/** (year, meter_id) => what went through the meter, and through those directly below it. */
++export function statement(data) {
++  const litres = new Map(data.closed.map((c) => [`${c.year} ${c.meter_id}`, c.litres]));
++  const children = groupBy(data.meters, (m) => m.parent_id);
++  return (year, id) => ({
++    own: litres.get(`${year} ${id}`) ?? null,
++    below: sum((children.get(id) ?? []).map((m) => litres.get(`${year} ${m.meter_id}`) ?? null)),
++  });
++}
++
++export const closedYears = (data) => [...new Set(data.closed.map((c) => c.year))].sort((a, b) => a - b);
+diff --git a/port/data.mjs b/port/data.mjs
+new file mode 100644
+index 0000000..ea04a12
+--- /dev/null
++++ b/port/data.mjs
+@@ -0,0 +1,34 @@
++// The input files as rows of objects: numbers are numbers, an empty field is null.
++import { readFileSync } from 'node:fs';
++import { join } from 'node:path';
++
++const NUMBERS = new Set(['person_id', 'other_id', 'parent_id', 'meter_id', 'year', 'area', 'digits',
++  'value', 'litres', 'seq', 'ref', 'amount']);
++const COLUMNS = {
++  people: ['person_id', 'name'],
++  plots: ['plot_no', 'section', 'area', 'meter_id'],
++  leases: ['person_id', 'plot_no', 'from_on', 'to_on'],
++  meters: ['meter_id', 'parent_id', 'label', 'digits'],
++  readings: ['meter_id', 'read_on', 'value', 'note'],
++  duties: ['person_id', 'done_on', 'task', 'effort'],
++  closed: ['year', 'meter_id', 'litres'],
++  credit: ['seq', 'kind', 'person_id', 'other_id', 'amount', 'ref'],
++};
++
++export const FILES = Object.keys(COLUMNS);
++
++function read(dir, name) {
++  const lines = readFileSync(join(dir, `${name}.tsv`), 'utf8').split('\n').slice(1, -1);
++  return lines.map((line, i) => {
++    const row = { line: i };
++    line.split('\t').forEach((text, n) => {
++      const column = COLUMNS[name][n];
++      row[column] = text === '' ? null : NUMBERS.has(column) ? Number(text) : text;
++    });
++    return row;
++  });
++}
++
++export function load(dir) {
++  return Object.fromEntries(FILES.map((name) => [name, read(dir, name)]));
++}
+diff --git a/port/reports/credit.mjs b/port/reports/credit.mjs
+new file mode 100644
+index 0000000..deb2087
+--- /dev/null
++++ b/port/reports/credit.mjs
+@@ -0,0 +1,62 @@
++import { sortBy } from '../common.mjs';
++
++export default function credit(data) {
++  const accounts = new Map();
++  const journal = [];
++  const bySeq = new Map();      // seq => its entries that are not voids themselves
++  let code = 7n;
++
++  // Every entry goes through here, whatever asked for it. Returns whether it was accepted.
++  function accept(seq, kind, person, amount) {
++    if (!accounts.has(person)) accounts.set(person, { balance: 0, refused: 0 });
++    const account = accounts.get(person);
++    if (account.balance + amount < 0) {
++      account.refused += 1;
++      return false;
++    }
++    journal.push({ seq, kind, person, amount, balance: null, code: null, voided: false });
++    if (kind !== 'void') {
++      if (!bySeq.has(seq)) bySeq.set(seq, []);
++      bySeq.get(seq).push(journal.at(-1));
++    }
++    return true;
++  }
++
++  function post(seq, kind, person, amount) {
++    if (!accept(seq, kind, person, amount)) return false;
++    const entry = journal.at(-1);
++    accounts.get(person).balance += amount;
++    entry.balance = accounts.get(person).balance;
++    code = (code * 36599634n + BigInt(amount)) % 999999937n;
++    entry.code = code;
++    return true;
++  }
++
++  for (const r of sortBy(data.credit, (c) => [c.seq])) {
++    if (r.kind === 'grant') {
++      post(r.seq, r.kind, r.person_id, r.amount);
++    } else if (r.kind === 'draw') {
++      post(r.seq, r.kind, r.person_id, -r.amount);
++    } else if (r.kind === 'move' && r.other_id !== null && r.other_id !== r.person_id) {
++      // The mirror entry never gets a balance or a code, though the account does change.
++      if (post(r.seq, r.kind, r.person_id, -r.amount)) {
++        accept(r.seq, r.kind, r.other_id, r.amount);
++        accounts.get(r.other_id).balance += r.amount;
++      }
++    } else if (r.kind === 'void') {
++      // Voiding the same request again takes it back again.
++      for (const entry of [...(bySeq.get(r.ref) ?? [])]) {
++        entry.voided = true;
++        post(entry.seq, 'void', entry.person, -entry.amount);
++      }
++    }
++  }
++
++  const people = sortBy([...accounts.keys()], (person) => [person]);
++  return [
++    ['person', 'balance', 'refused'],
++    ...people.map((person) => [person, accounts.get(person).balance, accounts.get(person).refused]),
++    ['entry', 'seq', 'kind', 'person', 'amount', 'balance', 'code', 'void'],
++    ...journal.map((e, i) => [i + 1, e.seq, e.kind, e.person, e.amount, e.balance, e.code, e.voided ? 'x' : '']),
++  ];
++}
+diff --git a/port/reports/duties.mjs b/port/reports/duties.mjs
+new file mode 100644
+index 0000000..87669c5
+--- /dev/null
++++ b/port/reports/duties.mjs
+@@ -0,0 +1,26 @@
++import { divide, fold, groupBy, sortBy, sum } from '../common.mjs';
++
++function minutes({ task, effort }) {
++  if (effort === null) return null;
++  const number = Number(effort.match(/^ *([+-]?[0-9]+)/)?.[1] ?? 0);
++  const hours = fold(effort).endsWith('h');
++  const double = fold(task)?.includes('hedge') || fold(task) === 'häckseln';
++  return number * (hours ? 60 : 1) * (double ? 2 : 1);
++}
++
++export default function duties(data) {
++  const names = new Map(data.people.map((p) => [p.person_id, p.name]));
++  const work = sortBy(data.duties.map((d) => ({ ...d, year: Number(d.done_on.slice(0, 4)) })),
++    (d) => [d.year, d.person_id]);
++  const rows = [...groupBy(work, (d) => `${d.year} ${d.person_id}`).values()].map((group) => {
++    const [{ year, person_id: person }] = group;
++    const total = sum(group.map(minutes));
++    const quarters = divide(total, 15);
++    if (quarters === null) return [year, person, names.get(person), null, null, null, null];
++    // One decimal, halves away from zero, and always written with the decimal.
++    const tenths = Math.round((Math.abs(quarters) * 10) / 4);
++    const hours = `${quarters < 0 ? '-' : ''}${Math.trunc(tenths / 10)}.${tenths % 10}`;
++    return [year, person, names.get(person), total, quarters, hours, Math.max(360 - quarters * 15, 0)];
++  });
++  return [['year', 'person', 'name', 'minutes', 'quarters', 'hours', 'missing'], ...rows];
++}
+diff --git a/port/reports/leases.mjs b/port/reports/leases.mjs
+new file mode 100644
+index 0000000..6418e1f
+--- /dev/null
++++ b/port/reports/leases.mjs
+@@ -0,0 +1,13 @@
++import { daysBetween, groupBy, sortBy, sum } from '../common.mjs';
++
++export default function leases(data) {
++  const held = groupBy(data.leases, (l) => l.person_id);
++  const rows = sortBy(data.people, (p) => [p.person_id]).map((p) => {
++    const valid = (held.get(p.person_id) ?? []).filter((l) => l.to_on === null || l.to_on >= l.from_on);
++    const days = sum(valid.map((l) => (l.to_on === null ? null : daysBetween(l.from_on, l.to_on) + 1)));
++    const current = new Set(valid.filter((l) => l.to_on === null).map((l) => l.plot_no));
++    return [p.person_id, p.name, new Set(valid.map((l) => l.plot_no)).size, days,
++      sortBy([...current], (plot) => [plot]).join(', ')];
++  });
++  return [['person', 'name', 'plots', 'days', 'current'], ...rows];
++}
+diff --git a/port/reports/losses.mjs b/port/reports/losses.mjs
+new file mode 100644
+index 0000000..9f3c4b2
+--- /dev/null
++++ b/port/reports/losses.mjs
+@@ -0,0 +1,21 @@
++import { closedYears, divide, groupBy, minus, sortBy, statement } from '../common.mjs';
++
++export default function losses(data) {
++  const children = groupBy(sortBy(data.meters, (m) => [m.label, m.meter_id]), (m) => m.parent_id);
++  const tree = [];
++  const stack = (children.get(null) ?? []).map((meter) => [meter, 0]).reverse();
++  while (stack.length) {
++    const [meter, depth] = stack.pop();
++    // 14 bytes wide, not 14 characters; a meter without a label is not even indented.
++    const title = meter.label === null ? '' : '  '.repeat(depth) + meter.label;
++    tree.push([meter.meter_id, title + ' '.repeat(Math.max(0, 14 - Buffer.byteLength(title)))]);
++    for (const child of [...(children.get(meter.meter_id) ?? [])].reverse()) stack.push([child, depth + 1]);
++  }
++  const of = statement(data);
++  const rows = closedYears(data).flatMap((year) => tree.map(([id, title]) => {
++    const { own, below } = of(year, id);
++    const loss = minus(own, below);
++    return [year, id, title, own, below, loss, divide(loss === null ? null : loss * 1000, own)];
++  }));
++  return [['year', 'id', 'meter', 'own', 'below', 'loss', 'permille'], ...rows];
++}
+diff --git a/port/reports/monthly.mjs b/port/reports/monthly.mjs
+new file mode 100644
+index 0000000..d26cbe0
+--- /dev/null
++++ b/port/reports/monthly.mjs
+@@ -0,0 +1,58 @@
++import { compare, daysBetween, divide, goodReadings, groupBy, sortBy } from '../common.mjs';
++
++/** The first days of the months from `from` up to, not including, `to`. */
++function* firsts(from, to) {
++  let [year, month] = from.split('-').map(Number);
++  if (from.slice(8) !== '01') month += 1;
++  for (;; month += 1) {
++    if (month > 12) [year, month] = [year + 1, 1];
++    const first = `${year}-${String(month).padStart(2, '0')}-01`;
++    if (first >= to) return;
++    yield first;
++  }
++}
++
++function estimates(readings) {
++  const out = [];
++  readings.forEach((from, i) => {
++    const to = readings[i + 1];
++    if (to) {
++      const days = daysBetween(from.read_on, to.read_on);
++      for (const first of firsts(from.read_on, to.read_on)) {
++        const passed = daysBetween(from.read_on, first);
++        out.push({ first, counter: from.value + divide((to.value - from.value) * passed, days) });
++      }
++    } else if (from.read_on.endsWith('-01')) {
++      out.push({ first: from.read_on, counter: from.value });
++    }
++  });
++  return out;
++}
++
++export default function monthly(data) {
++  const sections = new Map();
++  for (const p of data.plots) {
++    const section = p.section?.replace(/^ +| +$/g, '');
++    const known = sections.get(p.meter_id);
++    if (section && (known === undefined || compare(section, known) < 0)) sections.set(p.meter_id, section);
++  }
++  const rows = [];
++  for (const [meter, readings] of goodReadings(data)) {
++    const list = estimates(readings);
++    list.forEach(({ first, counter }, i) => {
++      const used = i + 1 < list.length ? list[i + 1].counter - counter : null;
++      rows.push({ section: sections.get(meter) ?? null, first, meter, counter, used });
++    });
++  }
++  // The total of a section's year; every meter of the same month shows the same one.
++  const sorted = sortBy(rows, (r) => [r.section, r.first, r.meter]);
++  for (const year of groupBy(sorted, (r) => JSON.stringify([r.section, r.first.slice(0, 4)])).values()) {
++    let total = null;
++    for (const month of groupBy(year, (r) => r.first).values()) {
++      for (const { used } of month) if (used !== null) total = (total ?? 0) + used;
++      for (const row of month) row.total = total;
++    }
++  }
++  return [['section', 'month', 'meter', 'counter', 'use', 'total'],
++    ...sorted.map((r) => [r.section, r.first.slice(0, 7), r.meter, r.counter, r.used, r.total])];
++}
+diff --git a/port/reports/plots.mjs b/port/reports/plots.mjs
+new file mode 100644
+index 0000000..c2f14c6
+--- /dev/null
++++ b/port/reports/plots.mjs
+@@ -0,0 +1,17 @@
++import { fold, sortBy } from '../common.mjs';
++
++const trim = (text) => text?.replace(/^ +| +$/g, '') || null;
++
++export default function plots(data) {
++  const meters = new Map(data.meters.map((m) => [m.meter_id, m]));
++  const size = (area) => {
++    if (area !== null && area < 200) return 'small';
++    return area !== null && area < 400 ? 'medium' : 'large';
++  };
++  const rows = data.plots.map((p) => {
++    const meter = meters.get(p.meter_id);
++    return [p.plot_no, trim(p.section), p.area, size(p.area), meter && (meter.label ?? `#${meter.meter_id}`)];
++  });
++  return [['plot', 'section', 'area', 'size', 'meter'],
++    ...sortBy(rows, ([plot, section]) => [fold(section), plot])];
++}
+diff --git a/port/reports/shares.mjs b/port/reports/shares.mjs
+new file mode 100644
+index 0000000..dfd0b59
+--- /dev/null
++++ b/port/reports/shares.mjs
+@@ -0,0 +1,50 @@
++import { closedYears, daysBetween, groupBy, minus, sortBy, statement } from '../common.mjs';
++
++const abs = (n) => (n < 0n ? -n : n);
++
++function divideLoss(loss, held) {
++  const total = held.reduce((all, h) => all + h.weight, 0n);
++  for (const h of held) {
++    h.litres = (loss * h.weight) / total;       // more than 2^53 on the way: BigInt
++    h.rest = abs((loss * h.weight) % total);
++  }
++  let left = held.reduce((rest, h) => rest - h.litres, loss);
++  const step = left < 0n ? -1n : 1n;
++  for (const h of [...held].sort((a, b) => (a.rest === b.rest ? 0 : a.rest < b.rest ? 1 : -1))) {
++    if (left === 0n) break;
++    h.litres += step;
++    left -= step;
++  }
++}
++
++export default function shares(data) {
++  const parents = new Map(data.meters.map((m) => [m.meter_id, m.parent_id]));
++  const plots = new Map(data.plots.map((p) => [p.plot_no, p]));
++  const leases = [];
++  for (const lease of sortBy(data.leases, (l) => [l.plot_no, l.from_on, l.line])) {
++    const plot = plots.get(lease.plot_no);
++    const branch = parents.get(plot?.meter_id) ?? null;
++    if (branch !== null && parents.has(branch) && plot.area) leases.push({ ...lease, branch, area: plot.area });
++  }
++  const branches = [...groupBy(sortBy(leases, (l) => [l.branch]), (l) => l.branch)];
++  const of = statement(data);
++  const rows = [];
++  for (const year of closedYears(data)) {
++    for (const [branch, all] of branches) {
++      const { own, below } = of(year, branch);
++      const loss = minus(own, below);
++      if (loss === null) continue;
++      const held = [];
++      for (const lease of all) {
++        const from = lease.from_on > `${year}-01-01` ? lease.from_on : `${year}-01-01`;
++        const to = lease.to_on !== null && lease.to_on < `${year}-12-31` ? lease.to_on : `${year}-12-31`;
++        const days = daysBetween(from, to) + 1;
++        if (days > 0) held.push({ ...lease, days, weight: BigInt(lease.area) * BigInt(days) });
++      }
++      if (!held.length) continue;
++      divideLoss(BigInt(loss), held);
++      for (const h of held) rows.push([year, branch, h.plot_no, h.person_id, h.from_on, h.days, h.litres]);
++    }
++  }
++  return [['year', 'branch', 'plot', 'person', 'from', 'days', 'litres'], ...rows];
++}
+diff --git a/port/reports/usage.mjs b/port/reports/usage.mjs
+new file mode 100644
+index 0000000..bbb87b3
+--- /dev/null
++++ b/port/reports/usage.mjs
+@@ -0,0 +1,23 @@
++import { daysBetween, divide, goodReadings } from '../common.mjs';
++
++export default function usage(data) {
++  const meters = new Map(data.meters.map((m) => [m.meter_id, m]));
++  const rows = [];
++  for (const [id, readings] of goodReadings(data)) {
++    const { label, digits } = meters.get(id);
++    const history = [];
++    readings.slice(1).forEach((reading, i) => {
++      const before = readings[i];
++      let litres = reading.value - before.value;
++      if (litres < 0) litres = digits === null ? null : litres + 10 ** digits;
++      const days = daysBetween(before.read_on, reading.read_on);
++      const perDay = divide(litres, days);
++      const last = history.slice(-3).filter((v) => v !== null);
++      const average = last.reduce((a, b) => a + b, 0) / last.length;
++      const mark = perDay !== null && last.length > 0 && perDay > 2 * average ? '!' : '';
++      history.push(perDay);
++      rows.push([id, label ?? `#${id}`, before.read_on, reading.read_on, days, litres, perDay, mark]);
++    });
++  }
++  return [['meter', 'label', 'from', 'to', 'days', 'litres', 'per_day', 'mark'], ...rows];
++}
+diff --git a/port/waterbook.mjs b/port/waterbook.mjs
+new file mode 100644
+index 0000000..db6f231
+--- /dev/null
++++ b/port/waterbook.mjs
+@@ -0,0 +1,25 @@
++// node waterbook.mjs REPORT DIR: print one report of the water book.
++import { existsSync, statSync } from 'node:fs';
++import { join } from 'node:path';
++import { FILES, load } from './data.mjs';
++
++const REPORTS = ['plots', 'leases', 'duties', 'usage', 'monthly', 'losses', 'shares', 'credit'];
++
++function fail(code, message) {
++  process.stderr.write(`${message}\n`);
++  process.exit(code);
++}
++
++const [report, dir, ...rest] = process.argv.slice(2);
++if (dir === undefined || rest.length || !REPORTS.includes(report)) {
++  fail(2, `usage: waterbook.mjs REPORT DIR\nreports: ${REPORTS.join(' ')}`);
++}
++for (const name of FILES) {
++  const path = join(dir, `${name}.tsv`);
++  if (!existsSync(path) || !statSync(path).isFile()) fail(1, `waterbook: ${path} is missing`);
++}
++
++const { default: rows } = await import(`./reports/${report}.mjs`);
++// A missing value prints as nothing; numbers and text as they are.
++const lines = rows(load(dir)).map((row) => row.map((v) => v ?? '').join('|'));
++process.stdout.write(`${lines.join('\n')}\n`);

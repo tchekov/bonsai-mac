@@ -24,6 +24,7 @@ from .. import config as cfg
 from .. import gitsafe, ui
 from ..config import Settings
 from ..proc import pid_alive
+from . import scoring
 
 
 class EvalError(RuntimeError):
@@ -94,6 +95,9 @@ def load_problem(root: Path, name: str) -> tuple[Path, dict]:
         raise EvalError(f"unknown problem '{name}' (available: {names or 'none'})") from None
     except ValueError as exc:
         raise EvalError(f"{pdir / 'problem.json'}: {exc}") from None
+    wrong = scoring.problems_with(spec.get("checks") or [])
+    if wrong:
+        raise EvalError(f"{pdir / 'problem.json'}: {wrong}")
     return pdir, spec
 
 
@@ -127,6 +131,7 @@ def effective_info(rdir: Path, info: dict | None = None, live: set[Path] | None 
     return info
 
 
+WORK_FOLDERS = ("repo", "snapshots")    # in a run folder: what git doesn't track and nobody shares
 DEV = "dev"   # runs/dev/, passes/dev/, benches/dev/: results from before the clean passes
 
 
@@ -239,9 +244,10 @@ def personal() -> list[tuple[str, re.Pattern, str]]:
 
 
 def run_files(rdir: Path) -> list[Path]:
-    """A run's own files: everything but its working copy (repo/) and links."""
+    """A run's own files: everything but its working copy (repo/), the copies of it (snapshots/)
+    and links."""
     return sorted(p for p in rdir.rglob("*") if p.is_file() and not p.is_symlink()
-                  and p.relative_to(rdir).parts[0] != "repo")
+                  and p.relative_to(rdir).parts[0] not in WORK_FOLDERS)
 
 
 def scrub_personal(paths: list[Path], patterns: list | None = None) -> int:
@@ -385,9 +391,8 @@ def list_runs(root: Path, settings: Settings | None = None) -> int:
             rows.append([ui.accent(r.name), ui.error_text("unreadable run.json")])
             continue
         checks = info.get("checks") or []
-        passed = sum(1 for c in checks if c.get("passed"))
-        verdict = (ui.leaf(f"{passed}/{len(checks)} pass") if checks and passed == len(checks)
-                   else ui.error_text(f"{passed}/{len(checks)} pass") if checks else ui.muted("not checked"))
+        verdict = (ui.muted("not checked") if not checks else
+                   (ui.leaf if scoring.full(checks) else ui.error_text)(scoring.text(checks)))
         m = info.get("metrics") or {}
         # The run id already names the machine, problem, mode and model: <date>-<time>-<machine>-<problem>-<mode>-<model>
         rows.append([ui.accent(r.name), info.get("status", "?"),

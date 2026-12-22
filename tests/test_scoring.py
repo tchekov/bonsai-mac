@@ -1,0 +1,251 @@
+"""Milestones, levels, critical requirements, and the copies made during a run."""
+import json
+import os
+import unittest
+from unittest import mock
+
+from helpers import IsolatedTest, flat, terminal, too_wide
+from test_evals import _EvalBase
+
+import bonsai.evals.authoring  # noqa: F401
+import bonsai.evals.info  # noqa: F401
+import bonsai.evals.report  # noqa: F401
+import bonsai.evals.run  # noqa: F401
+from bonsai import evals
+from bonsai.config import Settings
+from bonsai.evals import scoring, snapshots, summary
+
+
+def check(name, passed=True, kind="", summary=""):
+    return {"name": name, "passed": passed, "exit": 0 if passed else 1, "summary": summary,
+            **({"kind": kind} if kind else {})}
+
+
+class ScoringTests(unittest.TestCase):
+    def test_without_kinds_every_check_counts(self):
+        checks = [check("a"), check("b", False), check("c")]
+        self.assertEqual(scoring.text(checks), "2/3 pass")
+        self.assertFalse(scoring.full(checks))
+        self.assertTrue(scoring.full(checks[:1]))
+        self.assertFalse(scoring.full([]))
+
+    def test_milestones_count_on_their_own_and_only_complete(self):
+        checks = [check("a", False, "milestone", "11 passed, 1 failed"), check("b", True, "milestone", "8 passed, 0 failed"),
+                  check("extra", False)]
+        self.assertEqual(scoring.text(checks), "1/2 milestones")
+        self.assertEqual(scoring.cases(checks[0]), (11, 12))
+        checks[0]["passed"] = True
+        self.assertTrue(scoring.full(checks))       # a check without a kind doesn't count
+
+    def test_levels(self):
+        measured = check("size", True, "levels", "level 5 of 8: 2.04 bytes per reading")
+        self.assertEqual(scoring.text([measured, check("extra", False)]), "level 5/8")
+        self.assertFalse(scoring.full([measured]))
+        self.assertTrue(scoring.full([dict(measured, summary="level 8 of 8")]))
+        broken = dict(measured, passed=False)
+        self.assertEqual((scoring.text([broken]), scoring.full([broken])), ("not measured", False))
+
+    def test_critical_requirements_decide(self):
+        checks = [check("a", True, "critical"), check("b", False, "critical"), check("c", False)]
+        self.assertEqual(scoring.text(checks), "not solved (1/2 critical)")
+        checks[1]["passed"] = True
+        self.assertEqual((scoring.text(checks), scoring.full(checks)), ("solved", True))
+
+    def test_mistakes_in_problem_json(self):
+        self.assertEqual(scoring.problems_with([{"name": "a"}, {"name": "b", "kind": "critical"}]), "")
+        self.assertIn("unknown check kind bonus", scoring.problems_with([{"kind": "bonus"}]))
+        self.assertIn("different kinds", scoring.problems_with([{"kind": "levels"}, {"kind": "milestone"}]))
+        self.assertIn("two checks with levels", scoring.problems_with([{"kind": "levels"}, {"kind": "levels"}]))
+
+    def test_the_level_line_is_the_summary(self):
+        out = "12 passed, 1 failed\nlevel 4 of 8: 2.95 bytes per reading\nlevel up\n"
+        self.assertEqual(evals.checks._check_summary(out, "levels"), "level 4 of 8: 2.95 bytes per reading")
+        self.assertEqual(evals.checks._check_summary("crashed\n", "levels"), "")
+
+
+class SnapshotTests(IsolatedTest):
+    def setUp(self):
+        super().setUp()
+        self.rdir = self.tmp / "run"
+        self.repo = self.rdir / "repo"
+        (self.repo / "src").mkdir(parents=True)
+        (self.rdir / snapshots.FOLDER).mkdir()
+        (self.repo / "src" / "a.js").write_text("one\n")
+        self.shots = snapshots.Snapshots(self.rdir)
+        self.clock = 0
+
+    def take(self):
+        self.clock += 60
+        self.shots.started = snapshots.time.monotonic() - self.clock
+        self.shots.take()
+        return snapshots.taken(self.rdir)
+
+    def test_a_copy_only_when_something_changed(self):
+        self.assertEqual([snapshots.seconds(c) for c in self.take()], [60])
+        self.assertEqual(len(self.take()), 1)                       # unchanged: dropped
+        (self.repo / "src" / "b.js").write_text("two\n")
+        copies = self.take()
+        self.assertEqual([c.name for c in copies], ["000060", "000180"])
+        a = [os.stat(c / "src" / "a.js") for c in copies]
+        self.assertEqual(a[0].st_ino, a[1].st_ino)                  # unchanged files share their space
+        self.assertEqual(a[0].st_mtime_ns, os.stat(self.repo / "src" / "a.js").st_mtime_ns)
+        (self.repo / "src" / "a.js").unlink()
+        copies = self.take()
+        self.assertEqual(os.listdir(copies[-1] / "src"), ["b.js"])
+        self.assertEqual((copies[0] / "src" / "a.js").read_text(), "one\n")
+        (self.repo / "src" / "b.js").chmod(0o755)
+        self.assertEqual(len(self.take()), 4)
+
+    def test_what_is_not_copied(self):
+        secret = self.tmp / "secret"
+        secret.write_text("x")
+        (self.repo / ".git").mkdir()
+        (self.repo / ".bonsai").mkdir()
+        (self.repo / "link").symlink_to(secret)
+        (self.repo / "empty").mkdir()
+        os.mkfifo(self.repo / "pipe")                               # opening it would wait forever
+        with mock.patch.object(snapshots, "MAX_FILE", 10):
+            (self.repo / "big").write_text("x" * 11)
+            copy = self.take()[0]
+        self.assertEqual(sorted(os.listdir(copy)), ["empty", "link", "src"])
+        self.assertTrue((copy / "link").is_symlink())               # the link, not what it points to
+
+    def test_a_restored_copy_can_be_changed(self):
+        copy = self.take()[0]
+        state = self.tmp / "state"
+        for _ in range(2):                                          # replaces what is there
+            snapshots.restore(copy, state)
+            (state / "src" / "a.js").write_text("changed\n")
+        self.assertEqual((copy / "src" / "a.js").read_text(), "one\n")
+
+    def test_the_thread_takes_copies_until_the_end(self):
+        snapshots.remove(self.rdir / snapshots.FOLDER)
+        with snapshots.Snapshots(self.rdir, every=0.02):
+            for _ in range(200):
+                if snapshots.taken(self.rdir):
+                    break
+                snapshots.time.sleep(0.02)
+        self.assertEqual([c.name for c in snapshots.taken(self.rdir)], ["000000"])
+
+
+class ScoredRunTests(_EvalBase):
+    """Whole runs of a problem with milestones, on the stand-in for Pi."""
+
+    def problem(self, **changes):
+        path = self.root / "problems" / "hello" / "problem.json"
+        spec = json.loads(path.read_text())
+        spec.pop("allowed_files")
+        spec.update({"working": "test -f app", "checks": [
+            {"name": "one", "kind": "milestone", "run": "grep -q one app && echo '3 passed, 0 failed'"},
+            {"name": "two", "kind": "milestone", "run": "grep -q two app || { echo '1 passed, 2 failed'; exit 1; }"},
+            {"name": "lint", "run": "true"}]}, **changes)
+        path.write_text(json.dumps(spec))
+
+    def run_it(self, shell):
+        """One run whose agent runs `shell`; a copy is made at every `snap`."""
+        self.script.write_text(json.dumps([{"shell": shell}]))
+        ticks = iter(range(0, 100_000, 700))
+        taken = snapshots.Snapshots.take
+
+        def take(shots):            # every copy 700 s after the last, whatever the clock says
+            shots.started = snapshots.time.monotonic() - next(ticks)
+            taken(shots)
+        with mock.patch.object(snapshots, "SNAPSHOT_SECS", 0.05), \
+                mock.patch.object(snapshots.Snapshots, "take", take):
+            rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
+        self.assertEqual(rc, 0, out)
+        rdir = next(p for p in (self.root / "runs").iterdir() if p.is_dir())
+        return rdir, json.loads((rdir / "run.json").read_text()), out
+
+    def test_a_broken_end_is_scored_from_the_newest_copy_that_works(self):
+        self.problem()
+        rdir, info, out = self.run_it(["echo one > app", "sleep 0.5", "echo two >> app", "sleep 0.5", "rm app",
+                                       "echo x > notes", "sleep 0.5"])
+        self.assertFalse(info["scored"]["working"])
+        self.assertGreater(info["scored"]["copy"], 0)
+        self.assertEqual([c["passed"] for c in info["checks"]], [True, True, True])
+        self.assertIn("Scored instead: the newest copy that does", flat(out))
+        one, two = info["checks"][0]["first"][0], info["checks"][1]["first"][0]
+        self.assertLess(one[0], two[0])                 # when each was first there
+        report = (rdir / "report.md").read_text()
+        self.assertIn("**2/2 milestones**", report)
+        self.assertIn("The final state doesn't work. Scored instead", report)
+        self.assertIn("| one | yes | 3/3 |", report)
+        self.assertIn("| lint | pass |", report)
+        self.assertFalse((rdir / "repo" / "app").exists())      # the run's own state stays as it was
+        # reporting again gives the same result
+        rc, _ = self.capture(evals.report.report, rdir, self.root)
+        again = json.loads((rdir / "run.json").read_text())
+        pick = lambda i: ([(c["name"], c["passed"], c.get("first")) for c in i["checks"]], i["scored"])  # noqa: E731
+        self.assertEqual((rc, pick(again)), (0, pick(info)))
+        # the copies go with the working copy, and are never shared
+        self.assertFalse([p for p in evals.collection.run_files(rdir) if "snapshots" in p.parts])
+        rc, out = self.capture(evals.clean.clean_repos, self.root, [], assume_yes=True)
+        self.assertFalse((rdir / "repo").exists() or (rdir / "snapshots").exists(), out)
+
+    def test_a_milestone_that_was_lost_doesnt_count(self):
+        self.problem()
+        rdir, info, _ = self.run_it(["printf 'one\\ntwo\\n' > app", "sleep 0.5", "echo one > app", "sleep 0.3"])
+        self.assertEqual(info["scored"], {"working": True})
+        self.assertEqual([c["passed"] for c in info["checks"]], [True, False, True])
+        report = (rdir / "report.md").read_text()
+        self.assertIn("**1/2 milestones**", report)
+        self.assertRegex(report, r"\| two \| no \| 1/3 \| .*, lost later \|")
+        _, out = self.capture(evals.collection.list_runs, self.root)
+        self.assertIn("1/2 milestones", out)
+        self.assertIn("| 1/2 |", summary.render(self.root))
+
+    def test_nothing_ever_worked(self):
+        self.problem()
+        _, info, out = self.run_it(["echo x > notes", "sleep 0.2"])
+        self.assertEqual(info["scored"], {"working": False})
+        self.assertEqual([c["passed"] for c in info["checks"]], [False, False, True])
+        self.assertIn("nor does any copy made during the run", flat(out))
+
+    def test_levels_over_the_run(self):
+        self.problem(checks=[{"name": "size", "kind": "levels",
+                              "run": "echo \"level $(wc -l < app | tr -d ' ') of 3: made up\""}])
+        rdir, info, _ = self.run_it(["echo 1 > app", "sleep 0.5", "echo 2 >> app", "sleep 0.5"])
+        self.assertEqual([level for _, level in info["checks"][0]["first"]], [1, 2])
+        report = (rdir / "report.md").read_text()
+        self.assertIn("**Level 2/3**", report)
+        self.assertRegex(report, r"first reached: level 1 at .*, level 2 at ")
+
+    def test_without_working_no_copies_and_the_old_result(self):
+        rdir, info, _ = self.run_it(["echo hello > hello.txt"])
+        self.assertFalse((rdir / "snapshots").exists())
+        self.assertNotIn("scored", info)
+        self.assertNotIn("kind", info["checks"][0])
+        self.assertIn("| has hello | pass |", (rdir / "report.md").read_text())
+
+    def test_an_unknown_kind_stops_before_the_run(self):
+        self.problem(checks=[{"name": "a", "kind": "bonus", "run": "true"}])
+        with self.assertRaisesRegex(evals.collection.EvalError, "unknown check kind bonus"):
+            evals.run.run(self.root, "hello", Settings.load(), mode="single")
+
+    def test_eval_check(self):
+        self.problem()
+        reference = self.root / "problems" / "hello" / "check" / "reference.patch"
+        reference.parent.mkdir()
+        diff = "diff --git a/app b/app\nnew file mode 100644\n--- /dev/null\n+++ b/app\n@@ -0,0 +1,2 @@\n+one\n+two\n"
+        reference.write_text(diff)
+        rc, out = self.capture(evals.authoring.check_problem, self.root, "hello")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("working: no", out)
+        self.assertIn("2/2 milestones", out)
+        reference.write_text(diff.replace("b/app", "b/apple").replace("a/app ", "a/apple "))
+        rc, out = self.capture(evals.authoring.check_problem, self.root, "hello")
+        self.assertEqual(rc, 1)
+        self.assertIn("the reference solution fails: working, one, two", flat(out))
+
+    def test_eval_list_says_how_it_is_scored(self):
+        self.problem()
+        for cols in (60, 80):
+            with terminal(cols):
+                _, out = self.capture(evals.info.problem_info, self.root, "hello", Settings.load())
+            self.assertIn("milestones reached", out)
+            self.assertEqual(too_wide(out, cols), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
