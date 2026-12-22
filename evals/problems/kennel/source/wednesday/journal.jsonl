@@ -1,0 +1,14 @@
+{"day":"2026-10-07","do":"extend","dog":"Sparky","due":"2026-10-10"}
+{"day":"2026-10-07","do":"shift","name":"Sunita","date":"2026-10-14","shift":"early"}
+{"day":"2026-10-07","do":"shift","name":"Una","date":"2026-10-14","shift":"late"}
+{"day":"2026-10-07","do":"food","dog":"Jet","food":"1 cup own food"}
+{"day":"2026-10-07","do":"depart","dog":"Lottie"}
+{"day":"2026-10-07","do":"pay","dog":"Lottie","amount":15120}
+{"day":"2026-10-07","do":"arrive","dog":"Biscuit","run":13,"due":"2026-10-10","evening":"5 drops on the food"}
+{"day":"2026-10-07","do":"weigh","dog":"Percy","grams":27400}
+{"day":"2026-10-07","do":"remark","dog":"Percy","text":"eats better with company"}
+{"day":"2026-10-07","do":"contact","name":"Greta Oakshott","phone":"01632 960300"}
+{"day":"2026-10-07","do":"contact","name":"Edith Oakshott","phone":"01632 960247"}
+{"day":"2026-10-07","do":"dog","name":"Mango","size":"small","breed":"Cavapoo","contact":"Edith Oakshott","vaccinated":"2026-12-06"}
+{"day":"2026-10-07","do":"book","dog":"Mango","from":"2026-10-16","to":"2026-10-20"}
+{"day":"2026-10-07","do":"log","text":"gate latch sticks, tell the workshop"}

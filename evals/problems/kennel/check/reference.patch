@@ -1,0 +1,52 @@
+diff --git a/src/snapshot.js b/src/snapshot.js
+index c5bcabf..3d3800d 100644
+--- a/src/snapshot.js
++++ b/src/snapshot.js
+@@ -29,18 +29,22 @@ export function fromSnapshot(data) {
+   if (data.format !== FORMAT) {
+     throw new DataError(`the snapshot has format ${data.format}, this program reads format ${FORMAT}`);
+   }
++  const stays = new Map(data.stays.map((stay) => [stay.no, stay]));
++  // The file has the stays of the diary written out once more, as they were when they were
++  // entered. The diary has to hold the same objects as `stays`, or changes would miss it.
++  const days = Object.entries(data.departures).map(([day, list]) => [day, list.map(({ no }) => stays.get(no))]);
+   return {
+     today: data.today,
+     nextStay: data.nextStay,
+     nextBooking: data.nextBooking,
+     runs: data.runs,
+-    departures: new Map(Object.entries(data.departures)),
++    departures: new Map(days),
+     bookings: data.bookings,
+     waiting: data.waiting,
+     roster: data.roster,
+     log: data.log,
+     contacts: new Map(data.contacts.map((contact) => [contact.name, contact])),
+     dogs: new Map(data.dogs.map((dog) => [dog.name, dog])),
+-    stays: new Map(data.stays.map((stay) => [stay.no, stay])),
++    stays,
+   };
+ }
+diff --git a/test/folder.test.js b/test/folder.test.js
+index d391f82..5bc130d 100644
+--- a/test/folder.test.js
++++ b/test/folder.test.js
+@@ -85,3 +85,18 @@ test('exit codes for wrong commands and missing data', () => {
+   folder = path.join(base, 'nowhere');
+   assert.equal(kennel('board').code, 3);
+ });
++
++test('a dog that moved on a later day frees the run it is in when the day is closed', () => {
++  kennel('newdog', 'Nell', 'small', 'Mixed', 'Rosa Field', '2026-12-31');
++  kennel('arrive', 'Pip', '1', '2026-03-04');
++  kennel('close');
++  kennel('move', 'Pip', '2');
++  kennel('food', 'Pip', '1 small tin');
++  assert.match(kennel('due', '2026-03-04').out, /Pip +2 /);
++  kennel('close');
++  kennel('arrive', 'Nell', '1', '2026-03-06');
++  assert.match(kennel('close').out, /Pip goes home[^]*Run +2\n +Food +1 small tin\n/);
++  assert.match(kennel('sheet', 'morning').out, /1 {2}Nell/);
++  assert.match(kennel('free').out, /^ +2 {2}small$/m);
++  assert.equal(kennel('arrive', 'Pip', '1', '2026-03-07').code, 1);
++});

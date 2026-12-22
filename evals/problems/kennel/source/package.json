@@ -1,0 +1,10 @@
+{
+  "name": "kennel",
+  "version": "3.2.0",
+  "description": "The day book of a boarding kennel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

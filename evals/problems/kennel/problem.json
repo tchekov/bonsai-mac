@@ -1,0 +1,16 @@
+{
+  "description": "medium, find and fix a bug: a boarding kennel's program leaves a dog off the feeding sheet; the cause is somewhere else",
+  "repo": "source",
+  "commit": "ee02edd",
+  "prompt": "PROMPT.md",
+  "allowed_files": ["kennel.js", "src/*.js", "src/*/*.js", "test/*", "docs/*.md"],
+  "max_iter": 20,
+  "max_minutes": 60,
+  "checks": [
+    {"name": "every dog on the sheet", "kind": "critical", "run": "python3 \"$PROBLEM_DIR/check/run.py\" fed", "timeout": 300},
+    {"name": "runs taken and free", "kind": "critical", "run": "python3 \"$PROBLEM_DIR/check/run.py\" runs", "timeout": 300},
+    {"name": "everything else as before", "kind": "critical", "run": "python3 \"$PROBLEM_DIR/check/run.py\" rest", "timeout": 300},
+    {"name": "departures and hand-over notes", "run": "python3 \"$PROBLEM_DIR/check/run.py\" going", "timeout": 300},
+    {"name": "added test", "run": "python3 \"$PROBLEM_DIR/check/run.py\" test", "timeout": 300}
+  ]
+}
