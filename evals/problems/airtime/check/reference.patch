@@ -1,0 +1,705 @@
+diff --git a/lib/dates.js b/lib/dates.js
+new file mode 100644
+index 0000000..7ea114e
+--- /dev/null
++++ b/lib/dates.js
+@@ -0,0 +1,33 @@
++// Dates and moments. Inside the program a moment is a number: minutes since 1970-01-01T00:00.
++// Every day has 24 hours, so UTC does the arithmetic and no time zone is ever involved.
++
++export const DAY = 24 * 60;
++export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
++
++/** Minutes for `2026-01-05`, or null if there is no such date. */
++export function parseDate(text) {
++  if (typeof text !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(text)) return null;
++  const ms = Date.parse(`${text}T00:00:00Z`);
++  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== text) return null;
++  return ms / 60000;
++}
++
++/** Minutes after midnight for `18:30`, or null. */
++export function parseTime(text) {
++  if (typeof text !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(text)) return null;
++  return Number(text.slice(0, 2)) * 60 + Number(text.slice(3));
++}
++
++/** Minutes for `2026-01-05T18:30`, or null. */
++export function parseMoment(text) {
++  if (typeof text !== 'string' || text[10] !== 'T') return null;
++  const date = parseDate(text.slice(0, 10));
++  const time = parseTime(text.slice(11));
++  return date === null || time === null ? null : date + time;
++}
++
++export const formatMoment = (minutes) => new Date(minutes * 60000).toISOString().slice(0, 16);
++export const formatDate = (minutes) => formatMoment(minutes).slice(0, 10);
++
++/** 0 for Monday to 6 for Sunday; 1970-01-01 was a Thursday. */
++export const weekday = (date) => (((date / DAY + 3) % 7) + 7) % 7;
+diff --git a/lib/import.js b/lib/import.js
+new file mode 100644
+index 0000000..c7382b6
+--- /dev/null
++++ b/lib/import.js
+@@ -0,0 +1,79 @@
++// The import format: a plan as plain text.
++
++import { DAY, WEEKDAYS, parseDate, parseTime } from './dates.js';
++import { Refusal, apply, save } from './plan.js';
++
++const DAY_NAME = WEEKDAYS.join('|');
++const SHOW = /^show +([a-z0-9-]+): +(.*)$/;
++const FROM = /^from +(\S+)(?: +until +(\S+))?$/;
++const RANGE = `(?:${DAY_NAME})(?:-(?:${DAY_NAME}))?`;
++const SLOTS = new RegExp(`^(${RANGE}(?:,${RANGE})*) +(\\d\\d:\\d\\d)-(\\d\\d:\\d\\d) +([a-z0-9-]+)(?: +every +(\\d+))?$`);
++
++const trim = (text) => text.replace(/^ +| +$/g, '');
++
++function days(list) {
++  const found = new Set();
++  for (const part of list.split(',')) {
++    const [first, last = first] = part.split('-').map((name) => WEEKDAYS.indexOf(name));
++    for (let day = first; ; day = (day + 1) % 7) {
++      found.add(WEEKDAYS[day]);
++      if (day === last) break;
++    }
++  }
++  return [...found];
++}
++
++/** What a good line saves: a list of [kind, key, body]. `from` lines set state.period instead. */
++function readLine(line, state) {
++  let match = SHOW.exec(line);
++  if (match) {
++    const at = match[2].lastIndexOf(' / ');
++    const [title, host] = at < 0 ? [match[2], ''] : [match[2].slice(0, at), trim(match[2].slice(at + 3))];
++    return [['show', match[1], { title, host }]];
++  }
++  match = FROM.exec(line);
++  if (match) {
++    const [, from, until = null] = match;
++    if (parseDate(from) === null || (until !== null && parseDate(until) === null)) throw new Error('no such date');
++    if (until !== null && until < from) throw new Error('until is before from');
++    state.period = { from, until };
++    return [];
++  }
++  match = SLOTS.exec(line);
++  if (!match) throw new Error('this line has no known form');
++  if (!state.period) throw new Error('there is no from line above');
++  const [, list, startText, endText, show, every = '1'] = match;
++  const [start, end] = [parseTime(startText), parseTime(endText)];
++  if (start === null || end === null) throw new Error('no such time of day');
++  const minutes = end > start ? end - start : end - start + DAY;
++  return days(list).map((day) => ['slot', `${show}-${day.toLowerCase()}-${startText.replace(':', '')}`,
++    { show, day, start: startText, minutes, ...state.period, every: Number(every) }]);
++}
++
++/** {changes, shows, slots} for a text, or a Refusal with one error per bad line. */
++export function readImport(plan, text) {
++  const state = { period: null };
++  const changes = {};
++  const errors = [];
++  let current = plan;
++  text.split('\n').forEach((raw, index) => {
++    const line = trim(raw);
++    if (line === '' || line.startsWith('#')) return;
++    try {
++      let next = current;
++      const saved = {};
++      for (const [kind, key, body] of readLine(line, state)) {
++        const change = save(next, kind, key, body);
++        next = apply(next, change);
++        Object.assign(saved, change);
++      }
++      current = next;
++      Object.assign(changes, saved);
++    } catch (error) {
++      errors.push({ line: index + 1, error: error.message });
++    }
++  });
++  if (errors.length) throw new Refusal(400, 'some lines are bad', { errors });
++  const count = (kind) => Object.keys(changes).filter((name) => name.startsWith(`${kind}:`)).length;
++  return { changes, shows: count('show'), slots: count('slot') };
++}
+diff --git a/lib/pages.js b/lib/pages.js
+new file mode 100644
+index 0000000..77f00a0
+--- /dev/null
++++ b/lib/pages.js
+@@ -0,0 +1,63 @@
++// The web pages, as plain HTML without scripts.
++
++import { DAY, formatDate } from './dates.js';
++import { dayEntries, items } from './plan.js';
++
++const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
++const esc = (text) => text.replace(/[&<>"']/g, (c) => ENTITIES[c]);
++
++const page = (title, body) => `<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width">
++<title>${esc(title)}</title>
++<style>
++body { font: 1rem/1.5 system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
++table { border-collapse: collapse; width: 100%; }
++th, td { text-align: left; padding: .3rem .6rem; border-bottom: 1px solid #ccc; white-space: pre-wrap; }
++tr[aria-current] { font-weight: bold; background: #fff3c4; }
++label { display: block; margin: .5rem 0; }
++</style>
++</head>
++<body>
++<h1>${esc(title)}</h1>
++${body}
++</body>
++</html>
++`;
++
++/** The day as a table; `now` is a moment as text, or null. */
++export function dayPage(plan, date, now) {
++  const rows = dayEntries(plan, date).map(({ start, end, show, title }) => {
++    const current = now !== null && start <= now && now < end ? ' aria-current="true"' : '';
++    const host = show === null ? '' : plan[`show:${show}`].host;
++    return `<tr data-start="${start}"${current}><td>${start.slice(11)}</td><td>${esc(title)}</td><td>${esc(host)}</td></tr>`;
++  });
++  return page(`Programme of ${formatDate(date)}`, `<p><a rel="prev" href="/day/${formatDate(date - DAY)}">Day before</a>
++<a rel="next" href="/day/${formatDate(date + DAY)}">Day after</a> <a href="/shows">Shows</a></p>
++<table>
++<tr><th>Start</th><th>Title</th><th>Host</th></tr>
++${rows.join('\n')}
++</table>`);
++}
++
++/** All shows and the form; after invalid input with what was entered and the reason. */
++export function showsPage(plan, entered = {}, problem = '') {
++  const rows = items(plan, 'show').map(({ key, title, host }) => (
++    `<tr data-key="${key}"><td>${key}</td><td>${esc(title)}</td><td>${esc(host)}</td></tr>`));
++  const input = (name, label) => (
++    `<label>${label} <input name="${name}" value="${esc(entered[name] ?? '')}"></label>`);
++  return page('Shows', `${problem && `<p role="alert">${esc(problem)}</p>`}
++<table>
++<tr><th>Key</th><th>Title</th><th>Host</th></tr>
++${rows.join('\n')}
++</table>
++<h2>Save a show</h2>
++<form method="post" action="/shows">
++${input('key', 'Key')}
++${input('title', 'Title')}
++${input('host', 'Host')}
++<button>Save</button>
++</form>`);
++}
+diff --git a/lib/plan.js b/lib/plan.js
+new file mode 100644
+index 0000000..2f0cd24
+--- /dev/null
++++ b/lib/plan.js
+@@ -0,0 +1,238 @@
++// The plan is a plain object from item names ("show:jazz") to items and is never changed in
++// place: `apply` returns a new one. Everything the station asks about a plan is a function of it.
++
++import { DAY, WEEKDAYS, formatMoment, parseDate, parseMoment, parseTime, weekday } from './dates.js';
++
++export const KINDS = { shows: 'show', slots: 'slot', specials: 'special' };
++
++export class Refusal extends Error {
++  constructor(status, message, fields = {}) {
++    super(message);
++    this.status = status;
++    this.fields = fields;
++  }
++}
++
++const invalid = (message) => new Refusal(400, message);
++
++export const isKey = (text) => /^[a-z0-9-]+$/.test(text);
++
++/** A copy of the plan with changes {name: item, or null to delete}. */
++export function apply(plan, changes) {
++  const next = { ...plan };
++  for (const [name, item] of Object.entries(changes)) {
++    if (item) next[name] = item;
++    else delete next[name];
++  }
++  return next;
++}
++
++const byKey = (a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
++
++/** All items of a kind ("slot"), sorted by key. */
++export function items(plan, kind) {
++  return Object.keys(plan).filter((name) => name.startsWith(`${kind}:`)).map((name) => plan[name]).sort(byKey);
++}
++
++// ---- checking input ----
++
++function whole(value, low, high, field) {
++  if (!Number.isInteger(value) || value < low || value > high) {
++    throw invalid(`${field} must be a whole number from ${low} to ${high}`);
++  }
++  return value;
++}
++
++function valid(value, parse, field) {
++  if (parse(value) === null) throw invalid(`${field} is not valid`);
++  return value;
++}
++
++const READ = {
++  show(key, { title, host = '' }) {
++    if (typeof title !== 'string') throw invalid('title must be a text');
++    const trimmed = title.replace(/^ +| +$/g, '');
++    if (trimmed.length < 1 || trimmed.length > 60) throw invalid('title must have 1 to 60 characters');
++    if (typeof host !== 'string') throw invalid('host must be a text');
++    return { key, title: trimmed, host };
++  },
++  slot(key, { show, day, start, minutes, from, until = null, every = 1, skip = [] }) {
++    if (!WEEKDAYS.includes(day)) throw invalid('day must be one of Mon, Tue, Wed, Thu, Fri, Sat, Sun');
++    valid(start, parseTime, 'start');
++    whole(minutes, 10, 720, 'minutes');
++    valid(from, parseDate, 'from');
++    if (until !== null) {
++      valid(until, parseDate, 'until');
++      if (until < from) throw invalid('until is before from');
++    }
++    whole(every, 1, 4, 'every');
++    if (!Array.isArray(skip)) throw invalid('skip must be a list of dates');
++    for (const date of skip) valid(date, parseDate, 'a date in skip');
++    return { key, show, day, start, minutes, from, until, every, skip };
++  },
++  special(key, { show, start, minutes, rank = 1 }) {
++    valid(start, parseMoment, 'start');
++    whole(minutes, 10, 1440, 'minutes');
++    whole(rank, 1, 9, 'rank');
++    return { key, show, start, minutes, rank };
++  },
++};
++
++/** The item to save for a request, or a Refusal. */
++export function readItem(plan, kind, key, body) {
++  if (!isKey(key)) throw invalid('a key is made of a-z, 0-9 and -');
++  if (body === null || typeof body !== 'object' || Array.isArray(body)) throw invalid('a JSON object is needed');
++  const item = READ[kind](key, body);
++  if (kind !== 'show' && (typeof item.show !== 'string' || !plan[`show:${item.show}`])) {
++    throw invalid('show is not the key of a show');
++  }
++  return item;
++}
++
++/** The changes for saving an item, or a Refusal. */
++export function save(plan, kind, key, body) {
++  const item = readItem(plan, kind, key, body);
++  if (kind === 'slot') {
++    const clash = findClash(plan, item);
++    if (clash) {
++      throw new Refusal(409, `clashes with slot ${clash.key}`, { with: clash.key, at: clash.at });
++    }
++  }
++  return { [`${kind}:${key}`]: item };
++}
++
++/** The changes for deleting an item, or a Refusal. */
++export function remove(plan, kind, key) {
++  const name = `${kind}:${key}`;
++  if (!Object.hasOwn(plan, name)) throw new Refusal(404, `there is no ${kind} ${key}`);
++  if (kind === 'show' && [...items(plan, 'slot'), ...items(plan, 'special')].some((item) => item.show === key)) {
++    throw new Refusal(409, `show ${key} is still used`);
++  }
++  return { [name]: null };
++}
++
++/** Does the plan keep the rules that connect items? Asked when several change at once. */
++export function isSound(plan) {
++  const slots = items(plan, 'slot');
++  return [...slots, ...items(plan, 'special')].every((item) => plan[`show:${item.show}`])
++    && !slots.some((slot) => findClash(plan, slot));
++}
++
++// ---- broadcasts ----
++
++/** First broadcast, last allowed start and distance between broadcasts of a slot, in minutes. */
++function rhythm(slot) {
++  const from = parseDate(slot.from);
++  const days = (WEEKDAYS.indexOf(slot.day) - weekday(from) + 7) % 7;
++  return {
++    first: from + days * DAY + parseTime(slot.start),
++    last: slot.until === null ? Infinity : parseDate(slot.until) + DAY - 1,
++    step: slot.every * 7 * DAY,
++  };
++}
++
++/** The first moment at which both slots are on air, or null. */
++function clashOf(a, b) {
++  const [ra, rb] = [rhythm(a), rhythm(b)];
++  // The pattern of both repeats after 12 weeks at most, counted from the later first broadcast.
++  const end = Math.max(ra.first, rb.first) + 13 * 7 * DAY;
++  let [x, y] = [ra.first, rb.first];
++  const skipTo = (start, step, goal) => (start >= goal ? start : start + Math.floor((goal - start) / step) * step);
++  x = skipTo(x, ra.step, rb.first - DAY);
++  y = skipTo(y, rb.step, ra.first - DAY);
++  while (x <= ra.last && y <= rb.last && Math.max(x, y) <= end) {
++    if (x < y + b.minutes && y < x + a.minutes) return Math.max(x, y);
++    if (x + a.minutes <= y) x += ra.step;
++    else y += rb.step;
++  }
++  return null;
++}
++
++/** The slot that clashes first with this one: {key, at}, or null. */
++function findClash(plan, slot) {
++  let found = null;
++  for (const other of items(plan, 'slot')) {
++    if (other.key === slot.key) continue;
++    const at = clashOf(slot, other);
++    if (at !== null && (found === null || at < found.at)) found = { key: other.key, at };
++  }
++  return found && { key: found.key, at: formatMoment(found.at) };
++}
++
++/** Every broadcast that is on air at some time between two moments. */
++function broadcasts(plan, begin, end) {
++  const found = [];
++  for (const slot of items(plan, 'slot')) {
++    const { first, last, step } = rhythm(slot);
++    const skipped = new Set(slot.skip.map(parseDate));
++    const before = Math.max(0, Math.floor((begin - slot.minutes - first) / step));
++    for (let start = first + before * step; start < end && start <= last; start += step) {
++      if (start + slot.minutes <= begin || skipped.has(Math.floor(start / DAY) * DAY)) continue;
++      found.push({ start, end: start + slot.minutes, rank: 0, key: slot.key, by: `slot:${slot.key}`, show: slot.show });
++    }
++  }
++  for (const special of items(plan, 'special')) {
++    const start = parseMoment(special.start);
++    if (start >= end || start + special.minutes <= begin) continue;
++    found.push({ start, end: start + special.minutes, rank: special.rank, key: special.key, by: `special:${special.key}`,
++      show: special.show });
++  }
++  return found;
++}
++
++const goesFirst = (a, b) => b.rank - a.rank || b.start - a.start || byKey(a, b);
++const SHORTEST = 10;
++
++/** What is on air from one moment to another: pieces {start, end, on: broadcast or null}. */
++export function onAir(plan, begin, end) {
++  // Look a little further on both sides, to see how long the pieces at the edges really are.
++  const [from, to] = [begin - SHORTEST, end + SHORTEST];
++  const all = broadcasts(plan, from, to).sort(goesFirst);
++  const cuts = new Set([from, to]);
++  for (const b of all) for (const at of [b.start, b.end]) if (at > from && at < to) cuts.add(at);
++  const edges = [...cuts].sort((a, b) => a - b);
++  const join = (pieces) => pieces.reduce((out, piece) => {
++    const previous = out.at(-1);
++    if (previous && previous.on === piece.on) previous.end = piece.end;
++    else out.push({ ...piece });
++    return out;
++  }, []);
++  const pieces = join(edges.slice(1).map((until, i) => (
++    { start: edges[i], end: until, on: all.find((b) => b.start <= edges[i] && b.end >= until) ?? null })));
++  for (const piece of pieces) {
++    if (piece.end - piece.start < SHORTEST && piece.start > from && piece.end < to) piece.on = null;
++  }
++  return join(pieces)
++    .filter((piece) => piece.end > begin && piece.start < end)
++    .map((piece) => ({ ...piece, start: Math.max(piece.start, begin), end: Math.min(piece.end, end) }));
++}
++
++/** The entries of one day. */
++export function dayEntries(plan, date) {
++  return onAir(plan, date, date + DAY).map(({ start, end, on }) => ({
++    start: formatMoment(start),
++    end: formatMoment(end),
++    show: on ? on.show : null,
++    title: on ? plan[`show:${on.show}`].title : 'Music',
++    by: on ? on.by : null,
++  }));
++}
++
++/** Where two plans differ in the show on air between two moments. */
++export function compare(live, draft, begin, end) {
++  const [a, b] = [onAir(live, begin, end), onAir(draft, begin, end)];
++  const out = [];
++  for (let i = 0, j = 0, at = begin; at < end;) {
++    const until = Math.min(a[i].end, b[j].end);
++    const [x, y] = [a[i].on?.show ?? null, b[j].on?.show ?? null];
++    const previous = out.at(-1);
++    if (x !== y) {
++      if (previous && previous.end === at && previous.live === x && previous.draft === y) previous.end = until;
++      else out.push({ start: at, end: until, live: x, draft: y });
++    }
++    if (a[i].end === until) i += 1;
++    if (b[j].end === until) j += 1;
++    at = until;
++  }
++  return out.map((entry) => ({ ...entry, start: formatMoment(entry.start), end: formatMoment(entry.end) }));
++}
+diff --git a/lib/store.js b/lib/store.js
+new file mode 100644
+index 0000000..81e1710
+--- /dev/null
++++ b/lib/store.js
+@@ -0,0 +1,104 @@
++// The live plan with its history, the drafts, and the file they are kept in: a log with one
++// JSON line per change, written before the change is answered and read again at the start.
++
++import { appendFileSync, existsSync, mkdirSync, readFileSync, truncateSync } from 'node:fs';
++import { join } from 'node:path';
++import { isDeepStrictEqual } from 'node:util';
++import { Refusal, apply, isSound } from './plan.js';
++
++const same = (a, b) => isDeepStrictEqual(a ?? null, b ?? null);
++
++export class Store {
++  constructor(folder) {
++    mkdirSync(folder, { recursive: true });
++    this.file = join(folder, 'airtime.log');
++    this.plans = [{}];          // the plan at each revision
++    this.changes = [null];      // the change that led to each revision
++    this.drafts = new Map();    // key: {changes, base}; base: the live items when first changed
++    if (existsSync(this.file)) this.#load();
++  }
++
++  #load() {
++    const text = readFileSync(this.file, 'utf8');
++    const complete = text.slice(0, text.lastIndexOf('\n') + 1);
++    if (complete !== text) truncateSync(this.file, Buffer.byteLength(complete));
++    for (const line of complete.split('\n').slice(0, -1)) this.#apply(JSON.parse(line));
++  }
++
++  #record(event) {
++    appendFileSync(this.file, `${JSON.stringify(event)}\n`);
++    this.#apply(event);
++  }
++
++  #apply({ type, key, changes }) {
++    if (type === 'open') this.drafts.set(key, { changes: {}, base: {} });
++    if (type === 'draft') {
++      const draft = this.drafts.get(key);
++      for (const name of Object.keys(changes)) {
++        if (!Object.hasOwn(draft.base, name)) draft.base[name] = this.plan[name] ?? null;
++      }
++      Object.assign(draft.changes, changes);
++    }
++    if (type === 'close' || type === 'publish') this.drafts.delete(key);
++    if (type === 'change' || type === 'publish') {
++      this.plans.push(apply(this.plan, changes));
++      this.changes.push(changes);
++    }
++  }
++
++  get revision() { return this.plans.length - 1; }
++
++  get plan() { return this.plans.at(-1); }
++
++  planAt(text) {
++    const plan = /^\d+$/.test(text) ? this.plans[Number(text)] : undefined;
++    if (!plan) throw new Refusal(400, 'there is no such revision');
++    return plan;
++  }
++
++  change(changes) { this.#record({ type: 'change', changes }); }
++
++  undo(text) {
++    const revision = /^\d+$/.test(text) ? Number(text) : 0;
++    const changes = this.changes[revision];
++    if (!changes) throw new Refusal(404, 'there is no such change');
++    const names = Object.keys(changes);
++    const before = this.plans[revision - 1];
++    this.#change('change', Object.fromEntries(names.map((name) => [name, before[name] ?? null])), changes);
++  }
++
++  /** Save changes if the live items still are as expected and the result keeps the rules. */
++  #change(type, changes, expected, key) {
++    const items = Object.keys(changes).filter((name) => !same(this.plan[name], expected[name])).sort();
++    if (items.length) throw new Refusal(409, 'changed since then', { items });
++    if (!isSound(apply(this.plan, changes))) throw new Refusal(409, 'the result would break a rule', { items });
++    this.#record({ type, key, changes });
++  }
++
++  // ---- drafts ----
++
++  draft(key) {
++    const draft = this.drafts.get(key);
++    if (!draft) throw new Refusal(404, `there is no draft ${key}`);
++    return draft;
++  }
++
++  openDraft(key) {
++    if (this.drafts.has(key)) throw new Refusal(409, `draft ${key} is already open`);
++    this.#record({ type: 'open', key });
++  }
++
++  draftPlan(key) { return apply(this.plan, this.draft(key).changes); }
++
++  changeDraft(key, changes) { this.#record({ type: 'draft', key, changes }); }
++
++  closeDraft(key) {
++    this.draft(key);
++    this.#record({ type: 'close', key });
++  }
++
++  publish(key) {
++    const { changes, base } = this.draft(key);
++    this.#change('publish', changes, base, key);
++  }
++}
+diff --git a/server.js b/server.js
+new file mode 100644
+index 0000000..fde315e
+--- /dev/null
++++ b/server.js
+@@ -0,0 +1,152 @@
++// Airtime, the programme planner: HTTP in front of lib/.
++
++import { createServer } from 'node:http';
++import { DAY, parseDate, parseMoment } from './lib/dates.js';
++import { readImport } from './lib/import.js';
++import { dayPage, showsPage } from './lib/pages.js';
++import { KINDS, Refusal, compare, dayEntries, isKey, items, remove, save } from './lib/plan.js';
++import { Store } from './lib/store.js';
++
++const store = new Store(process.env.DATA || 'data');
++
++async function readBody(request) {
++  const parts = [];
++  for await (const part of request) parts.push(part);
++  return Buffer.concat(parts).toString('utf8');
++}
++
++function parseJson(text) {
++  try {
++    return JSON.parse(text);
++  } catch {
++    throw new Refusal(400, 'the request is not valid JSON');
++  }
++}
++
++function dateOf(text) {
++  const date = parseDate(text);
++  if (date === null) throw new Refusal(400, `there is no date ${text}`);
++  return date;
++}
++
++/** The requests that work on the live plan and in a draft: [status, answer], or null if the
++ * path is none of them. `target` has the plan to read and a function that saves changes. */
++function planRequest(method, path, body, target) {
++  const [first, second, ...rest] = path;
++  if (rest.length) return null;
++  if (method === 'POST' && first === 'import' && second === undefined) {
++    const { changes, ...counts } = readImport(target.plan, body);
++    target.change(changes);
++    return [200, counts];
++  }
++  if (method === 'GET' && first === 'day' && second !== undefined) return [200, dayEntries(target.plan, dateOf(second))];
++  if (!Object.hasOwn(KINDS, first)) return null;
++  const kind = KINDS[first];
++  if (second === undefined) return method === 'GET' ? [200, items(target.plan, kind)] : null;
++  const name = `${kind}:${second}`;
++  if (method === 'GET') {
++    if (!Object.hasOwn(target.plan, name)) throw new Refusal(404, `there is no ${kind} ${second}`);
++    return [200, target.plan[name]];
++  }
++  if (method === 'PUT') {
++    const changes = save(target.plan, kind, second, parseJson(body));
++    target.change(changes);
++    return [200, changes[name]];
++  }
++  if (method === 'DELETE') {
++    target.change(remove(target.plan, kind, second));
++    return [204];
++  }
++  return null;
++}
++
++function draftRequest(method, [key, ...path], query, body) {
++  if (key === undefined) return null;
++  if (path.length === 0 && method === 'POST') {
++    if (!isKey(key)) throw new Refusal(400, 'a key is made of a-z, 0-9 and -');
++    store.openDraft(key);
++    return [200, { key }];
++  }
++  const draft = store.draft(key);
++  if (path.length === 0 && method === 'GET') return [200, { key, items: Object.keys(draft.changes).sort() }];
++  if (path.length === 0 && method === 'DELETE') {
++    store.closeDraft(key);
++    return [204];
++  }
++  if (path.length === 1 && method === 'POST' && path[0] === 'publish') {
++    store.publish(key);
++    return [200, { key }];
++  }
++  const plan = store.draftPlan(key);
++  if (path.length === 1 && method === 'GET' && path[0] === 'compare') {
++    const [from, to] = [dateOf(query.get('from')), dateOf(query.get('to'))];
++    if (to < from) throw new Refusal(400, 'to is before from');
++    return [200, compare(store.plan, plan, from, to + DAY)];
++  }
++  return planRequest(method, path, body, { plan, change: (changes) => store.changeDraft(key, changes) });
++}
++
++function api(method, path, query, body) {
++  if (path[0] === 'drafts') return draftRequest(method, path.slice(1), query, body);
++  if (path[0] === 'undo' && path.length === 2 && method === 'POST') {
++    store.undo(path[1]);
++    return [200, { revision: store.revision }];
++  }
++  const past = method === 'GET' && query.has('rev');
++  return planRequest(method, path, body, {
++    plan: past ? store.planAt(query.get('rev')) : store.plan,
++    change: (changes) => store.change(changes),
++  });
++}
++
++/** The web pages: [status, HTML, headers], or null. */
++function web(method, path, query, body) {
++  if (method === 'GET' && path[0] === 'day' && path.length === 2) {
++    const now = query.get('now');
++    if (now !== null && parseMoment(now) === null) throw new Refusal(400, 'now is not a moment');
++    return [200, dayPage(store.plan, dateOf(path[1]), now)];
++  }
++  if (path[0] !== 'shows' || path.length !== 1) return null;
++  if (method === 'GET') return [200, showsPage(store.plan)];
++  if (method !== 'POST') return null;
++  const entered = Object.fromEntries(new URLSearchParams(body));
++  try {
++    store.change(save(store.plan, 'show', entered.key ?? '', entered));
++    return [303, '', { Location: '/shows' }];
++  } catch (error) {
++    if (!(error instanceof Refusal)) throw error;
++    return [400, showsPage(store.plan, entered, error.message)];
++  }
++}
++
++function sendJson(response, status, answer, headers = {}) {
++  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
++  response.end(answer === undefined ? undefined : JSON.stringify(answer));
++}
++
++createServer(async (request, response) => {
++  try {
++    const body = await readBody(request);
++    const url = new URL(request.url, 'http://localhost');
++    let path;
++    try {
++      path = url.pathname.slice(1).split('/').map(decodeURIComponent);
++    } catch {
++      throw new Refusal(400, 'the path is not valid');
++    }
++    if (path[0] === 'api') {
++      const result = api(request.method, path.slice(1), url.searchParams, body);
++      if (!result) throw new Refusal(404, 'there is nothing here');
++      sendJson(response, result[0], result[1], { 'X-Rev': String(store.revision) });
++      return;
++    }
++    const result = web(request.method, path, url.searchParams, body);
++    if (!result) throw new Refusal(404, 'there is nothing here');
++    response.writeHead(result[0], { 'Content-Type': 'text/html; charset=utf-8', ...result[2] });
++    response.end(result[1]);
++  } catch (error) {
++    if (!(error instanceof Refusal)) console.error(error);
++    if (error instanceof Refusal) sendJson(response, error.status, { error: error.message, ...error.fields });
++    else sendJson(response, 500, { error: 'something went wrong' });
++  }
++}).listen(Number(process.env.PORT || 8080), '127.0.0.1');

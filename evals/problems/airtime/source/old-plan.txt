@@ -1,0 +1,22 @@
+# Programme of the station, autumn and winter
+# Shows
+show breakfast: Breakfast with Ida / Ida Brandt
+show headlines: Headlines
+show harbour: Harbour Talk / Tomas Reyl / Mina Oduya
+show crates: Dusty Crates / Joris
+show strings: Strings & Reeds / Pia Holm
+show quiz: The "Impossible" Quiz / Bo and Lea
+show nightbus: Night Bus / Yusuf
+
+# Every week
+from 2026-09-07
+Mon-Fri 06:30-09:00 breakfast
+Mon-Fri 12:00-12:15 headlines
+Wed 18:00-19:30 harbour
+Sat,Sun 10:00-12:00 strings
+Fri-Sat 23:00-02:00 nightbus
+
+# Until the spring
+from 2026-10-05 until 2027-03-28
+Tue,Thu 20:00-22:00 crates
+Mon 19:00-20:00 quiz every 2

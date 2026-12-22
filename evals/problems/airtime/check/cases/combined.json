@@ -1,0 +1,59 @@
+[
+{"name": "import and undo", "steps": [
+  {"request": "PUT /api/shows/a", "json": {"title": "A", "host": ""}, "status": 200, "rev": 1},
+  {"request": "POST /api/import", "text": "show a: AA\nshow b: B\nfrom 2027-05-03\nMon-Tue 22:00-02:00 b", "status": 200, "check": "import is one change", "answer": {"shows": 2, "slots": 2}, "rev": 2},
+  {"request": "PUT /api/specials/s", "json": {"show": "b", "start": "2027-05-03T23:00", "minutes": 30}, "status": 200, "rev": 3},
+  {"request": "GET /api/day/2027-05-04", "status": 200, "check": "past midnight, with a special", "answer": [{"start": "2027-05-04T00:00", "end": "2027-05-04T02:00", "show": "b", "title": "B", "by": "slot:b-mon-2200"}, {"start": "2027-05-04T02:00", "end": "2027-05-04T22:00", "show": null, "title": "Music", "by": null}, {"start": "2027-05-04T22:00", "end": "2027-05-05T00:00", "show": "b", "title": "B", "by": "slot:b-tue-2200"}], "rev": 3},
+  {"request": "POST /api/undo/2", "status": 409, "check": "undo an import: a special uses its show", "answer": {"items": []}},
+  {"request": "POST /api/undo/3", "status": 200, "rev": 4},
+  {"request": "POST /api/undo/2", "status": 200, "check": "undo an import", "rev": 5},
+  {"request": "GET /api/shows", "status": 200, "check": "the shows before it", "answer": [{"key": "a", "title": "A", "host": ""}], "rev": 5},
+  {"request": "POST /api/undo/5", "status": 200, "rev": 6},
+  {"request": "PUT /api/shows/b", "json": {"title": "BB", "host": ""}, "status": 200, "rev": 7},
+  {"request": "DELETE /api/slots/b-mon-2200", "status": 204, "rev": 8},
+  {"request": "POST /api/undo/2", "status": 409, "check": "several items changed since", "answer": {"items": ["show:b", "slot:b-mon-2200"]}},
+  {"request": "PUT /api/slots/c", "json": {"show": "a", "day": "Tue", "start": "01:00", "minutes": 60, "from": "2027-05-03"}, "status": 200, "rev": 9},
+  {"request": "POST /api/undo/8", "status": 409, "check": "undo that would clash", "answer": {"items": []}},
+  {"request": "POST /api/import", "text": "from 2027-05-03\nWed 10:00-11:00 a\nMon 22:00-02:00 b\nWed 10:30-11:30 b\nWed 11:00-11:30 b", "status": 400, "errors": [3, 4], "check": "import: clashes with the plan and with lines above"}
+]},
+{"name": "drafts", "steps": [
+  {"request": "PUT /api/shows/a", "json": {"title": "A", "host": ""}, "status": 200, "rev": 1},
+  {"request": "PUT /api/shows/b", "json": {"title": "B", "host": ""}, "status": 200, "rev": 2},
+  {"request": "PUT /api/slots/n", "json": {"show": "a", "day": "Mon", "start": "22:00", "minutes": 240, "from": "2027-05-03"}, "status": 200, "rev": 3},
+  {"request": "POST /api/drafts/x", "status": 200, "rev": 3},
+  {"request": "PUT /api/drafts/x/specials/s", "json": {"show": "b", "start": "2027-05-03T23:30", "minutes": 60}, "status": 200, "rev": 3},
+  {"request": "GET /api/drafts/x/compare?from=2027-05-03&to=2027-05-04", "status": 200, "check": "a special past midnight is one entry", "answer": [{"start": "2027-05-03T23:30", "end": "2027-05-04T00:30", "live": "a", "draft": "b"}], "rev": 3},
+  {"request": "POST /api/drafts/x/import", "text": "show c: C\nfrom 2027-05-03\nTue 08:00-09:00 c", "status": 200, "check": "import into a draft", "answer": {"shows": 1, "slots": 1}, "rev": 3},
+  {"request": "PUT /api/drafts/x/slots/m", "json": {"show": "b", "day": "Tue", "start": "01:00", "minutes": 30, "from": "2027-05-10"}, "status": 409, "check": "a clash in a draft", "answer": {"with": "n", "at": "2027-05-11T01:00"}},
+  {"request": "PUT /api/slots/t", "json": {"show": "b", "day": "Tue", "start": "08:30", "minutes": 60, "from": "2027-05-03"}, "status": 200, "rev": 4},
+  {"request": "POST /api/drafts/x/publish", "status": 409, "check": "publishing that would clash", "answer": {"items": []}},
+  {"request": "DELETE /api/slots/t", "status": 204, "rev": 5},
+  {"request": "POST /api/drafts/x/publish", "status": 200, "check": "publishing is one change", "rev": 6},
+  {"request": "GET /api/day/2027-05-04", "status": 200, "check": "the live day afterwards", "answer": [{"start": "2027-05-04T00:00", "end": "2027-05-04T00:30", "show": "b", "title": "B", "by": "special:s"}, {"start": "2027-05-04T00:30", "end": "2027-05-04T02:00", "show": "a", "title": "A", "by": "slot:n"}, {"start": "2027-05-04T02:00", "end": "2027-05-04T08:00", "show": null, "title": "Music", "by": null}, {"start": "2027-05-04T08:00", "end": "2027-05-04T09:00", "show": "c", "title": "C", "by": "slot:c-tue-0800"}, {"start": "2027-05-04T09:00", "end": "2027-05-05T00:00", "show": null, "title": "Music", "by": null}], "rev": 6},
+  {"restart": true},
+  {"request": "POST /api/undo/6", "status": 200, "check": "undo a publication after a restart", "rev": 7},
+  {"request": "GET /api/slots", "status": 200, "check": "the slots before it", "answer": [{"key": "n", "show": "a", "day": "Mon", "start": "22:00", "minutes": 240, "from": "2027-05-03", "until": null, "every": 1, "skip": []}], "rev": 7}
+]},
+{"name": "keys and dates everywhere", "steps": [
+  {"request": "PUT /api/shows/a", "json": {"title": "A", "host": ""}, "status": 200, "rev": 1},
+  {"request": "PUT /api/slots/Thu", "json": {"show": "a", "day": "Thu", "start": "12:00", "minutes": 30, "from": "2027-05-03"}, "status": 400, "check": "a bad key for a slot"},
+  {"request": "POST /api/drafts/Summer", "status": 400, "check": "a bad key for a draft"},
+  {"request": "PUT /api/slots/thu", "json": {"show": "a", "day": "Thu", "start": "12:00", "minutes": 30, "from": "2027-05-03", "skip": ["2027-06-31"]}, "status": 400, "check": "skip with a date that doesn't exist"},
+  {"request": "PUT /api/specials/s", "json": {"show": "a", "start": "2027-06-31T12:00", "minutes": 30}, "status": 400, "check": "a special on a date that doesn't exist"},
+  {"request": "POST /api/import", "text": "from 2027-04-31\nThu 12:00-13:00 a", "status": 400, "errors": [1, 2], "check": "import from a date that doesn't exist"}
+]},
+{"name": "lists and restarts", "steps": [
+  {"request": "PUT /api/shows/b", "json": {"title": "B", "host": ""}, "status": 200, "rev": 1},
+  {"request": "PUT /api/shows/a", "json": {"title": "A", "host": ""}, "status": 200, "rev": 2},
+  {"request": "POST /api/import", "text": "from 2027-05-03\nWed,Mon 22:00-02:00 b\nThu 08:00-09:00 a", "status": 200, "rev": 3},
+  {"request": "PUT /api/specials/z", "json": {"show": "a", "start": "2027-05-05T23:55", "minutes": 20, "rank": 2}, "status": 200, "rev": 4},
+  {"request": "PUT /api/specials/k", "json": {"show": "a", "start": "2027-05-06T08:30", "minutes": 20, "rank": 2}, "status": 200, "rev": 5},
+  {"request": "PUT /api/slots/thu", "json": {"show": "a", "day": "Thu", "start": "12:00", "minutes": 30, "from": "2027-05-03", "skip": ["2027-05-13"]}, "status": 200, "rev": 6},
+  {"restart": true},
+  {"request": "GET /api/slots", "status": 200, "check": "all slots, sorted by key, after a restart", "answer": [{"key": "a-thu-0800", "show": "a", "day": "Thu", "start": "08:00", "minutes": 60, "from": "2027-05-03", "until": null, "every": 1, "skip": []}, {"key": "b-mon-2200", "show": "b", "day": "Mon", "start": "22:00", "minutes": 240, "from": "2027-05-03", "until": null, "every": 1, "skip": []}, {"key": "b-wed-2200", "show": "b", "day": "Wed", "start": "22:00", "minutes": 240, "from": "2027-05-03", "until": null, "every": 1, "skip": []}, {"key": "thu", "show": "a", "day": "Thu", "start": "12:00", "minutes": 30, "from": "2027-05-03", "until": null, "every": 1, "skip": ["2027-05-13"]}], "rev": 6},
+  {"request": "GET /api/specials", "status": 200, "check": "all specials, sorted by key, after a restart", "answer": [{"key": "k", "show": "a", "start": "2027-05-06T08:30", "minutes": 20, "rank": 2}, {"key": "z", "show": "a", "start": "2027-05-05T23:55", "minutes": 20, "rank": 2}], "rev": 6},
+  {"request": "GET /api/day/2027-05-06", "status": 200, "check": "a day after a restart", "answer": [{"start": "2027-05-06T00:00", "end": "2027-05-06T00:15", "show": "a", "title": "A", "by": "special:z"}, {"start": "2027-05-06T00:15", "end": "2027-05-06T02:00", "show": "b", "title": "B", "by": "slot:b-wed-2200"}, {"start": "2027-05-06T02:00", "end": "2027-05-06T08:00", "show": null, "title": "Music", "by": null}, {"start": "2027-05-06T08:00", "end": "2027-05-06T08:30", "show": "a", "title": "A", "by": "slot:a-thu-0800"}, {"start": "2027-05-06T08:30", "end": "2027-05-06T08:50", "show": "a", "title": "A", "by": "special:k"}, {"start": "2027-05-06T08:50", "end": "2027-05-06T09:00", "show": "a", "title": "A", "by": "slot:a-thu-0800"}, {"start": "2027-05-06T09:00", "end": "2027-05-06T12:00", "show": null, "title": "Music", "by": null}, {"start": "2027-05-06T12:00", "end": "2027-05-06T12:30", "show": "a", "title": "A", "by": "slot:thu"}, {"start": "2027-05-06T12:30", "end": "2027-05-07T00:00", "show": null, "title": "Music", "by": null}], "rev": 6},
+  {"request": "PUT /api/slots/x", "json": {"show": "b", "day": "Thu", "start": "01:00", "minutes": 30, "from": "2027-05-03"}, "status": 409, "check": "a clash after a restart", "answer": {"with": "b-wed-2200", "at": "2027-05-06T01:00"}},
+  {"request": "DELETE /api/shows/b", "status": 409, "check": "a show in use after a restart"}
+]}
+]
