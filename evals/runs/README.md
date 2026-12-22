@@ -119,9 +119,9 @@ Newest first; the run links to its report.md.
 
 | run | machine | problem | mode | setup | suite | status | checks | hidden tests | time | sessions |
 | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
-| [2026-12-20-1912](2026-12-20-1912-m1pro-16g-parson-json-patch-single-kilo-qwen-qwen3.8-27b/report.md) | m1pro-16g | parson-json-patch | single | kilo/qwen/qwen3.8-27b · kilo | cloud-qwen3.8-27b | complete | 2/2 | 124/124 | 21 min | 1 |
-| [2026-12-20-1905](2026-12-20-1905-m1pro-16g-parson-json-pointer-single-kilo-qwen-qwen3.8-27b/report.md) | m1pro-16g | parson-json-pointer | single | kilo/qwen/qwen3.8-27b · kilo | cloud-qwen3.8-27b | complete | 2/2 | 44/44 | 6 min | 1 |
-| [2026-12-20-1902](2026-12-20-1902-m1pro-16g-parson-array-find-single-kilo-qwen-qwen3.8-27b/report.md) | m1pro-16g | parson-array-find | single | kilo/qwen/qwen3.8-27b · kilo | cloud-qwen3.8-27b | complete | 2/2 | 15/15 | 3 min | 1 |
+| [2026-12-20-1912](2026-12-20-1912-m1pro-16g-parson-json-patch-single-kilo-qwen-qwen3.8-27b/report.md) | m1pro-16g | parson-json-patch | single | kilo/qwen/qwen3.8-27b · kilo | cloud-qwen3.8-27b-kilo | complete | 2/2 | 124/124 | 21 min | 1 |
+| [2026-12-20-1905](2026-12-20-1905-m1pro-16g-parson-json-pointer-single-kilo-qwen-qwen3.8-27b/report.md) | m1pro-16g | parson-json-pointer | single | kilo/qwen/qwen3.8-27b · kilo | cloud-qwen3.8-27b-kilo | complete | 2/2 | 44/44 | 6 min | 1 |
+| [2026-12-20-1902](2026-12-20-1902-m1pro-16g-parson-array-find-single-kilo-qwen-qwen3.8-27b/report.md) | m1pro-16g | parson-array-find | single | kilo/qwen/qwen3.8-27b · kilo | cloud-qwen3.8-27b-kilo | complete | 2/2 | 15/15 | 3 min | 1 |
 | [2026-12-20-1718](2026-12-20-1718-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast/report.md) | m1pro-16g | ledger-import-vague | multi | qwen4 UD-IQ2_XXS · fast · pi | 16g-repeats | interrupted | 1/2 | – | 7 min | 1 |
 | [2026-12-20-1457](2026-12-20-1457-m1pro-16g-sales-report-multi-pi-bonsai-fast/report.md) | m1pro-16g | sales-report | multi | bonsai PTQ1_0 · fast · pi | 16g-repeats | complete | 1/1 | 25/25 | 2.3 h | 8 |
 | [2026-12-20-0945](2026-12-20-0945-m1pro-16g-sales-report-multi-pi-bonsai-fast/report.md) | m1pro-16g | sales-report | multi | bonsai PTQ1_0 · fast · pi | 16g-repeats | interrupted | 0/1 | – | 37 min | 2 |

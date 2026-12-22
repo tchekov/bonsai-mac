@@ -1,30 +1,29 @@
-# Qwen3.8 27B via Kilo: the three parson problems, one session each.
+# Qwen3.8 27B through OpenRouter: the three parson problems, one session each.
 #
-# The full-precision model that Ternary Bonsai 2.5 27B compresses: next to the
-# same problems in `16g-defaults`, it shows what the ternary compression costs. Costs money.
+# The full-precision model that Ternary Bonsai 2.5 27B compresses: next to the same
+# problems in `16g-defaults`, it shows what the ternary compression costs. The runs of
+# 2026-12-20 (suites/legacy/cloud-qwen3.8-27b-kilo) used Kilo, whose prompt and tools differ.
+# Costs money.
 #
 # Start or continue:  bonsai eval run cloud-qwen3.8-27b
-# It needs no local model, so it can run in a second terminal while `16g-defaults` runs.
+# It needs no local model, so it can run in a second terminal beside a local suite.
 #
-# Prompts, code and command output go to the model's provider. Check the price
-# first: a multi-session run can take up to max_iter sessions. Before it starts,
-# the suite estimates the cost from your earlier runs of the same problems at
-# the price below (and shows it with `--list`); see evals/README.md.
+# Prompts, code and command output go to OpenRouter and the provider named after the @.
+# It needs a key (`bonsai cloud --key`) with credit on it. Before the suite starts, bonsai
+# asks OpenRouter for the price and estimates the cost from earlier runs of the same
+# problems; report.md and `bonsai eval list` show what each run really cost.
 
-# Kilo Gateway list price in US dollars per million tokens (December 2026;
-# check kilo.ai/models before a long suite). Used only for the estimate:
-# Kilo reports what each run actually cost, in report.md and `bonsai eval list`.
-# No cache-read price is listed for this model: if cached prompt tokens are billed
-# in full, every request pays for the whole conversation at the input price. That
-# likely makes this the most expensive cloud suite, though the per-token price
-# looks moderate.
-price kilo/qwen/qwen3.8-27b {"input": 0.425, "output": 2.55}
+# Crusoe serves the weights unquantized (bf16) and caches prompts. Most other providers
+# quantize them, and Alibaba, Qwen's maker, doesn't cache this model's prompts by itself:
+# `bonsai cloud qwen/qwen3.8-27b` lists them.
+# US dollars per million tokens (December 2026), for the estimate until bonsai has asked.
+price qwen/qwen3.8-27b@crusoe/bf16 {"input": 0.25, "output": 2.00, "cache_read": 0.15}
 
 # 1. Easy: one function (15 hidden tests)
-parson-array-find --mode single -m kilo/qwen/qwen3.8-27b
+parson-array-find --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 120
 
 # 2. Medium: the reference job, JSON Pointer (44)
-parson-json-pointer --mode single -m kilo/qwen/qwen3.8-27b
+parson-json-pointer --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 120
 
 # 3. Hard: JSON Pointer and JSON Patch (124): how far one session gets
-parson-json-patch --mode single -m kilo/qwen/qwen3.8-27b
+parson-json-patch --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240

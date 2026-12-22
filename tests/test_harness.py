@@ -1,86 +1,43 @@
-"""Harness selection and the Pi event adapter (no model needed)."""
+"""Pi: its settings, sandbox rules and event adapter (no model needed)."""
 import json
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from helpers import IsolatedTest
 
-from bonsai import events, harness, session
+from bonsai import events, harness, preflight, session
 
 
-class HarnessNameTests(unittest.TestCase):
-    def installed(self, *names):
-        from unittest import mock
-        return mock.patch.multiple(harness.Pi, executable=lambda self: Path("/bin/pi") if "pi" in names else None) , \
-            mock.patch.multiple(harness.Kilo, executable=lambda self: Path("/bin/kilo") if "kilo" in names else None)
+class PiTests(unittest.TestCase):
+    def test_a_missing_pi_says_how_to_install_it(self):
+        with mock.patch.object(harness.Pi, "executable", return_value=None):
+            self.assertIn("npm install -g", harness.current().problem())
 
-    def test_auto_prefers_pi_then_kilo(self):
-        for names, want in ((("pi", "kilo"), "pi"), (("kilo",), "kilo"), (("pi",), "pi")):
-            a, b = self.installed(*names)
-            with a, b:
-                self.assertEqual(harness.normalize(""), want, names)
-                self.assertEqual(harness.normalize("auto"), want, names)
-                self.assertEqual(harness.normalize(None), want, names)
-
-    def test_other_models_prefer_kilo(self):
-        a, b = self.installed("pi", "kilo")
-        with a, b:
-            self.assertEqual(harness.choose("auto", local=False).name, "kilo")
-        a, b = self.installed("pi")
-        with a, b:   # only Pi: it is chosen, and says itself why it can't run that model
-            self.assertEqual(harness.choose("auto", local=False).name, "pi")
-
-    def test_a_named_harness_wins_even_if_missing(self):
-        a, b = self.installed("pi")
-        with a, b:
-            self.assertEqual(harness.normalize("kilo"), "kilo")
-
-    def test_none_installed(self):
-        a, b = self.installed()
-        with a, b, self.assertRaises(harness.HarnessError) as err:
-            harness.normalize("")
-        self.assertIn("bonsai setup", str(err.exception))
-
-    def test_unknown_name(self):
-        with self.assertRaises(harness.HarnessError):
-            harness.normalize("nope")
-
-    def test_pi_ends_sessions_later_than_kilo(self):
-        """Kilo compacts at window - output; Pi's compaction is off, so only a step must fit."""
+    def test_a_session_ends_when_the_next_step_may_not_fit(self):
+        """Pi's compaction is off for tasks: a step's reasoning and its answer have to fit."""
         from bonsai import config as cfg
         fast48b = cfg.profile_override({}, "fast48b", {"context": 49152, "kv": "f16", "output": 8192,
                                                        "reasoning_budget": 2048})
-        self.assertEqual(harness.get("kilo").context_limit(fast48b), 49152 - 8192 - 2048)   # the 39K of harness-16g
-        self.assertEqual(harness.get("pi").context_limit(fast48b), 49152 - 4096 - 2048)
-        lite = cfg.PROFILES["bonsai"]["lite"]       # same output limit and budget as fast48b, now `fast`
-        self.assertEqual(harness.get("pi").context_limit(lite), 49152 - 4096 - 2048)
+        self.assertEqual(harness.current().context_limit(fast48b), 49152 - 4096 - 2048)
 
     def test_overflow_errors_are_recognised(self):
         self.assertTrue(harness.is_overflow("the request exceeds the available context size, try increasing it"))
         self.assertTrue(harness.is_overflow("400 context_length_exceeded"))
         self.assertFalse(harness.is_overflow("fetch failed"))
 
-    def test_suite_keys_keep_kilo_stable_and_mark_pi(self):
-        from bonsai.evals.suites import Entry
-        kilo = Entry(line=1, problem="parson", profile="lite")
-        self.assertEqual(kilo.key, "parson --mode multi -p lite")
-        pi = Entry(line=2, problem="parson", profile="lite", harness="pi")
-        self.assertEqual(pi.key, "parson --mode multi -p lite --harness pi")
-
     def test_worker_prompt_has_no_frontmatter_or_placeholders(self):
-        from types import SimpleNamespace
-        text = harness.worker_system_prompt(SimpleNamespace(model_ref="bonsai/bonsai-lite"))
+        text = harness.worker_system_prompt()
         self.assertFalse(text.startswith("---"))
         self.assertNotIn("{{", text)
-        self.assertIn("bonsai-task", text)
+        self.assertIn("estimate_pct` at most 10", text)
         self.assertIn("$TMPDIR", text)      # no folder given: the generic wording
 
     def test_worker_prompt_names_the_scratch_folder(self):
         # The sandbox refuses /tmp and the write tool can't expand $TMPDIR: the prompt
         # names the session's own temp folder.
-        from types import SimpleNamespace
-        text = harness.worker_system_prompt(SimpleNamespace(model_ref="m"), scratch="/x/task/tmp")
+        text = harness.worker_system_prompt("/x/task/tmp")
         self.assertIn("`/x/task/tmp`", text)
         self.assertIn("/tmp` is not writable", text)
         self.assertIn("sed -i ''", text)
@@ -91,7 +48,6 @@ class PiPathsTests(unittest.TestCase):
         # A .pth points Python at the src directory, so listing that directory
         # (not just the package) must be allowed or `bonsai checkpoint` fails
         # with ModuleNotFoundError inside Pi's sandbox.
-        from pathlib import Path
         package = Path(harness.__file__).resolve().parent
         paths = harness._pi_paths()
         self.assertIn(package, paths)
@@ -102,8 +58,6 @@ class PiPathsTests(unittest.TestCase):
         # inboxes; ~/.config/git/credentials holds git's stored tokens.
         import os
         import tempfile
-        from pathlib import Path
-        from unittest import mock
         with tempfile.TemporaryDirectory() as d:
             home = Path(d)
             git = home / ".config" / "git"
@@ -167,7 +121,7 @@ class PiAdapterTests(IsolatedTest):
             "usage": {"input": 900, "output": 100, "totalTokens": 1000}}})
         self.assertEqual(out[-1]["part"]["metrics"]["generation"], 50.0)
 
-    def test_tool_names_and_paths_match_kilo_rendering(self):
+    def test_tool_names_and_paths_match_the_logs(self):
         self.feed({"type": "tool_execution_start", "toolCallId": "c1", "toolName": "find",
                    "args": {"pattern": "needle", "path": "src"}})
         out = self.feed({"type": "tool_execution_end", "toolCallId": "c1", "toolName": "find",
@@ -221,7 +175,7 @@ class PiAdapterTests(IsolatedTest):
         self.assertIn("-old", verbose)
         self.assertIn("1.2s", verbose)
 
-    def test_compaction_is_shaped_like_kilos(self):
+    def test_compaction_is_marked(self):
         out = self.feed({"type": "compaction_end", "timestamp": 8,
                          "result": {"tokensBefore": 40000, "estimatedTokensAfter": 8000}})
         self.assertEqual(out[0]["type"], "text")
@@ -236,8 +190,13 @@ class PiAdapterTests(IsolatedTest):
         self.assertIn("overloaded", out[0]["error"]["data"]["message"])
 
 
+def launch(script):
+    """A Python script in place of Pi, in JSON mode."""
+    return harness.Launch([sys.executable, "-B", str(script)], adapter=harness.PiAdapter())
+
+
 class PiSessionTests(IsolatedTest):
-    """run_session with harness=pi translates the child's JSON into Kilo-shaped logs."""
+    """run_session translates Pi's JSON into the events bonsai logs."""
 
     def test_events_are_translated_before_they_reach_the_log(self):
         events = [
@@ -258,8 +217,7 @@ class PiSessionTests(IsolatedTest):
                           f"for e in {events!r}:\n"
                           "    print(json.dumps(e), flush=True)\n")
         log = self.tmp / "iter-01.jsonl"
-        result = session.run_session([sys.executable, "-B", str(script)], log, harness="pi",
-                                  status_every=0)
+        result = session.run_session(launch(script), log, status_every=0)
         self.assertEqual(result.stats.session_id, "ses_pi")
         self.assertEqual(result.stats.steps, 1)
         self.assertEqual(result.stats.tools, 1)
@@ -280,16 +238,16 @@ class PiSessionTests(IsolatedTest):
             "time.sleep(60)\n")
         import time
         began = time.monotonic()
-        result = session.run_session([sys.executable, "-B", str(script)], self.tmp / "hung.jsonl",
-                                     harness="pi", status_every=0, tool_limit=0.5)
+        result = session.run_session(launch(script), self.tmp / "hung.jsonl",
+                                     status_every=0, tool_limit=0.5)
         self.assertLess(time.monotonic() - began, 10)
         self.assertEqual(result.hung_tool, "bash `sqlite3 velo.db < q.sql`")
         self.assertIn("without finishing", result.ended_early)
         self.assertFalse(result.failed)
         quick = self.tmp / "quick_pi.py"      # a call that ends in time is left alone
         quick.write_text(script.read_text().replace("time.sleep(60)", "time.sleep(0.1)"))
-        self.assertEqual(session.run_session([sys.executable, "-B", str(quick)], self.tmp / "q.jsonl",
-                                             harness="pi", status_every=0, tool_limit=5).hung_tool, "")
+        self.assertEqual(session.run_session(launch(quick), self.tmp / "q.jsonl",
+                                     status_every=0, tool_limit=5).hung_tool, "")
 
     def test_generation_speed_reaches_the_stats(self):
         script = self.tmp / "slow_pi.py"
@@ -301,14 +259,14 @@ class PiSessionTests(IsolatedTest):
             "print(json.dumps({'type': 'message_end', 'message': {'role': 'assistant', "
             "'timestamp': 0, 'stopReason': 'stop', 'content': [], 'usage': "
             "{'input': 1, 'output': 10, 'totalTokens': 11}}}), flush=True)\n")
-        result = session.run_session([sys.executable, "-B", str(script)], self.tmp / "slow.jsonl",
-                                  harness="pi", status_every=0)
+        result = session.run_session(launch(script), self.tmp / "slow.jsonl",
+                                     status_every=0)
         self.assertGreater(result.stats.tok_per_s, 0.0)
         self.assertEqual(result.stats.steps, 1)
 
     def test_session_meta_is_logged_for_watch(self):
         log = self.tmp / "meta.jsonl"
-        session.run_session([sys.executable, "-B", "-c", ""], log, harness="pi",
+        session.run_session([sys.executable, "-B", "-c", ""], log,
                          context_limit=49_152, label="T2 · Parse the pointer", status_every=0)
         meta = next(l for l in map(json.loads, log.read_text().splitlines())
                     if l.get("type") == "session_meta")
@@ -349,15 +307,13 @@ class LiveStatusTests(IsolatedTest):
 
 class PiCodeTests(IsolatedTest):
     def test_code_argv_uses_its_own_config_and_extra_args(self):
-        from types import SimpleNamespace
-        from unittest import mock
         from bonsai.config import Settings
         settings = Settings.load()
         profile = settings.profile("lite")
-        target = SimpleNamespace(profile=profile, model_ref=profile.model_ref)
+        target = preflight.Target.local(profile)
         project = self.tmp / "proj"
         project.mkdir()
-        with mock.patch.object(harness, "require_pi", return_value="/bin/pi"), \
+        with mock.patch.object(harness.PI, "require", return_value=Path("/bin/pi")), \
                 mock.patch.object(harness.server, "api_key", return_value="key"), \
                 mock.patch.object(harness.sandbox, "check_env", return_value={}):
             argv, env, cwd = harness.code_argv(project, settings, target, "low",
@@ -375,11 +331,10 @@ class PiCodeTests(IsolatedTest):
 class PiSecurityTests(IsolatedTest):
     def setUp(self):
         super().setUp()
-        from types import SimpleNamespace
         from bonsai.config import Settings
         self.settings = Settings.load()
         profile = self.settings.profile("lite")
-        self.target = SimpleNamespace(profile=profile, model_ref=profile.model_ref)
+        self.target = preflight.Target.local(profile)
         self.project = self.tmp / "proj"
         self.project.mkdir()
 
@@ -447,10 +402,9 @@ class PiSecurityTests(IsolatedTest):
             sandbox.seatbelt_profile([self.project], [], self.home, ("*:1235",))
 
     def test_the_pi_sandbox_uses_these_rules(self):
-        from unittest import mock
         with mock.patch.object(harness.sandbox.Sandbox, "kind", new_callable=mock.PropertyMock,
                                return_value="seatbelt"):
-            sb = harness.sandbox_for(self.project, self.settings)
+            sb = harness.sandbox_for(self.project, self.settings.port)
         self.assertEqual(sb.network, (f"localhost:{self.settings.port}",))
         self.assertIn(self.project / ".git/hooks", sb.protected)
         self.assertIn(harness.agent_dir(self.project), sb.writable)

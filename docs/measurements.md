@@ -20,11 +20,11 @@ Each setting, why, and what the other values cost.
 - **Model: Bonsai 2.5 on PTQ1_0** (6.0 GB) with PrismML's kernels: 50-60% faster
   than Q2_0 on Homebrew's build, 7% slower than PQ2_0 but 1.2 GB lighter, which
   buys every profile a larger window ([Packings](#packings-and-windows)).
-- **Harness: Pi** (`auto` picks it when installed). Pi's prompt is ~4K tokens,
-  Kilo's ~15K, which leaves ~39K against ~24K of a 48K window. In `harness-16g`
-  (Q2_0) Pi passed 3 of 3 task runs and Kilo 1 of 2, with overlapping times. Kilo
-  has its own agent features and `bonsai watch --tui`, but needs `long` for tasks.
-- **Task profile: `fast` with Pi, `long` with Kilo.** `fast` is 48K on an f16
+- **Harness: Pi**, the only one since 0.8.0. Pi's prompt is ~4K tokens, Kilo's
+  ~15K, which leaves ~39K against ~24K of a 48K window. In `harness-16g` (Q2_0)
+  Pi passed 3 of 3 task runs and Kilo 1 of 2, with overlapping times. Kilo needed
+  `long` for tasks. Findings below that name Kilo are from when bonsai ran on it.
+- **Task profile: `fast`**, which is 48K on an f16
   cache with a GPU batch of 256: 11.7 GB, 14.6 tok/s at 4K and 10.2 at 43K. It did
   the medium problem in 1h42m and 1h23m (44/44 and 43/44). At 64K the same problem
   took 4h15m, with twice the output, a session at 59.6K and memory at "warn"
@@ -163,7 +163,7 @@ full window at 9.5 tok/s, then the next one again for an hour. One bad task is
 partly luck, but the deeper window made it dearer (later nudge, slower decode,
 13 of 176 steps at the reasoning budget against 7 of 87) and kept memory at
 "warn" with ~1 GB free, and nothing finished sooner for it: `fast` went back to
-48K. `lite` keeps 48K (Kilo's prompt needs it) on a q4_0 cache, ~2 GB lighter
+48K. `lite` keeps 48K (Kilo's prompt needed it) on a q4_0 cache, ~2 GB lighter
 and slower when deep. Qwen4's crash was a real bug: setting a missing key
 added it instead of failing, so the tree owned a value the caller then freed.
 
@@ -471,19 +471,19 @@ compact.
 
 ## Cold prefill
 
-Prefill runs at about 55 tok/s on PTQ1_0. A fresh Kilo session with its 15K
-prompt takes about 4.5 minutes before the first token, Pi's 4K about a minute.
+Prefill runs at about 55 tok/s on PTQ1_0. Pi's 4K prompt takes about a
+minute before the first token; Kilo's 15K took about 4.5 minutes.
 Later turns reuse the cached prefix. A full 128K prefill takes 40-45 minutes,
-which is why the Kilo provider timeout is 90 minutes.
+which is why the timeout for Kilo was 90 minutes.
 
-## The date in Kilo's prompt
+## The date in Kilo's prompt (until 0.8.0)
 
 Kilo's system prompt includes today's date. The first request after midnight
 therefore differs from the cached prompt about 15K tokens in, at the end of Kilo's
 prompt. With no checkpoint that early, the whole session is processed again: 22
-minutes for 62K tokens in one run. `bonsai task` ends a session at the first step
-after the date changes, if it already holds more than 32K tokens. The next session
-resumes the task from its checkpoint.
+minutes for 62K tokens in one run. `bonsai task` therefore ended a Kilo
+session at the first step after the date changed, if it held more than 32K tokens.
+Pi's system prompt has no date in it.
 
 
 ## Ornith 35B-A3B (dropped)

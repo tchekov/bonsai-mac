@@ -547,7 +547,7 @@ def cli_page(targets) -> Page:
                      f"<td>{link(targets, 'cli.' + h) if 'cli.' + h in targets else ''}</td></tr>")
     parts.append("</tbody></table>")
     parts.append('<div class="note"><p><code>bonsai checkpoint</code> is the one command meant for the agent: '
-                 'it is how a Kilo session records progress in <code>.bonsai/</code>. '
+                 'it is how an agent session records progress in <code>.bonsai/</code>. '
                  'See <a href="plan-files.html">The plan in .bonsai/</a>.</p></div>')
     for name, sp in sub.choices.items():
         parts.append(f'<h2 id="cmd-{name}"><code>bonsai {esc(name)}</code></h2>')
@@ -585,7 +585,7 @@ def config_page(mods, targets) -> Page:
         profile_rows.append(
             f"<tr><td><code>{p.family}</code></td><td><code>{p.name}</code></td><td>{p.context:,}</td><td>{p.kv}</td><td>{p.output:,}</td>"
             f"<td>{p.reasoning_budget:,}</td><td>~{p.wired_gb:.1f} GB</td><td>{esc(p.decode)}</td>"
-            f"<td>{harness.get('pi').room(p):,}</td><td>{harness.get('kilo').room(p):,}</td>"
+            f"<td>{harness.current().room(p):,}</td>"
             f"<td>{'<em>experimental</em>; ' if p.experimental else ''}"
             f"{esc(p.use)}</td></tr>")
     pfields = [f for c in mods["config"].classes if c.name == "Profile" for f in c.fields]
@@ -598,8 +598,8 @@ def config_page(mods, targets) -> Page:
             env.setdefault(var, []).append((m.name, line))
     env_meaning = {
         "HOME": "your home folder (all default paths hang off it)",
-        "XDG_CONFIG_HOME": "base for ~/.config (bonsai-mac's and Kilo's config)",
-        "XDG_STATE_HOME": "base for ~/.local/state (bonsai-mac's state, Kilo's daemon file)",
+        "XDG_CONFIG_HOME": "base for ~/.config (bonsai-mac's config)",
+        "XDG_STATE_HOME": "base for ~/.local/state (bonsai-mac's state)",
         "XDG_DATA_HOME": "base for ~/.local/share (the downloaded model)",
         "BONSAI_CONFIG_DIR": "use this folder instead of ~/.config/bonsai",
         "BONSAI_STATE_DIR": "use this folder instead of ~/.local/state/bonsai (also moves the logs on macOS)",
@@ -613,7 +613,9 @@ def config_page(mods, targets) -> Page:
         "NO_COLOR": "turns colour off",
         "FORCE_COLOR": "turns colour on even without a terminal",
         "TERM": "dumb turns colour off",
-        "KILO_REMOTE": "Kilo's remote mode; bonsai-mac only reports it",
+        "BONSAI_CLOUD_URL": "address of the cloud models' service (setting cloud_url)",
+        "BONSAI_CLOUD_KEY": "the key for that service, whichever it is",
+        "OPENROUTER_API_KEY": "the key for OpenRouter; only sent there",
     }
     env_rows = "".join(
         f"<tr><td><code>{v}</code></td><td>{esc(env_meaning.get(v, ''))}</td><td>"
@@ -651,16 +653,15 @@ values given)</td></tr></tbody></table>
 <code>default_profile</code> and <code>task_profile</code> name one of the chosen model's (<code>model</code>, or
 <code>-m</code> for one command). Entries in the older flat form (<code>"qwen4-fast": {{…}}</code>) are still read
 into their model's, and <code>bonsai profile</code> rewrites them. Changes reach the server at the next
-<code>bonsai start --restart</code> and reach Kilo the next time a command needs the profile
-({link(targets, 'preflight.sync_kilo_profiles')}).</p>
+<code>bonsai start --restart</code>.</p>
 
 <h2 id="profiles">Built-in profiles</h2>
 <p>From {link(targets, 'config.PROFILES')}, each model's apart: <code>-m qwen4 -p fast</code> is Qwen4's fast,
 <code>-p fast</code> the chosen model's. <em>room</em> is {link(targets, 'harness.Harness.room')}: where a
-task session ends ({link(targets, 'harness.Harness.context_limit')}) minus the harness's own prompt, ~{harness.PI_PROMPT_TOKENS:,}
-tokens for Pi and ~{cfg.KILO_PROMPT_TOKENS:,} for Kilo.</p>
+task session ends ({link(targets, 'harness.Harness.context_limit')}) minus Pi's own prompt, ~{harness.PI_PROMPT_TOKENS:,}
+tokens.</p>
 <table><thead><tr><th>model</th><th>name</th><th>context</th><th>KV</th><th>output</th><th>reasoning cap</th><th>wired</th>
-<th>decode</th><th>room (Pi)</th><th>room (Kilo)</th><th>use</th></tr></thead><tbody>{''.join(profile_rows)}</tbody></table>
+<th>decode</th><th>room</th><th>use</th></tr></thead><tbody>{''.join(profile_rows)}</tbody></table>
 <h3>Profile fields</h3>
 <table><thead><tr><th>field</th><th>type</th><th>default</th><th>note</th></tr></thead><tbody>{pfield_rows}</tbody></table>
 
@@ -678,11 +679,12 @@ tokens for Pi and ~{cfg.KILO_PROMPT_TOKENS:,} for Kilo.</p>
 <tr><td><code>~/.local/state/bonsai/git-trust.json</code></td><td>program-running git settings accepted per project</td><td>{link(targets, 'task.trust_git_config')}</td></tr>
 <tr><td><code>~/.local/state/bonsai/model-verified.json</code></td><td>model files already checked against the pinned SHA-256</td><td>{link(targets, 'install.remember_verified')}</td></tr>
 <tr><td><code>~/.local/state/bonsai/bench/</code></td><td><code>bonsai bench</code> results</td><td>{link(targets, 'bench.run')}</td></tr>
-<tr><td><code>~/Library/Logs/bonsai/</code> (macOS) or <code>~/.local/state/bonsai/logs/</code></td><td><code>server.log</code>, <code>setup.log</code></td><td>{link(targets, 'config.log_dir')}</td></tr>
+<tr><td><code>~/Library/Logs/bonsai/</code> (macOS) or <code>~/.local/state/bonsai/logs/</code></td><td><code>server.log</code>, <code>cloud.log</code>, <code>setup.log</code></td><td>{link(targets, 'config.log_dir')}</td></tr>
 <tr><td><code>~/.local/share/bonsai/models/</code></td><td>the downloaded GGUF</td><td><code>bonsai setup</code></td></tr>
 <tr><td><code>~/Library/LaunchAgents/{esc('dev.bonsai.server')}.plist</code></td><td>login item (before 0.6.0)</td><td>{link(targets, 'server.autostart_off')}</td></tr>
-<tr><td><code>~/.config/kilo/config.json</code></td><td><code>provider.bonsai</code> and <code>sandbox</code> keys (the rest is yours)</td><td>{link(targets, 'kilo.write_provider')}, {link(targets, 'kilo.enable_sandbox')}</td></tr>
-<tr><td><code>~/.config/kilo/agent/bonsai-task.md</code>, <code>command/bonsai-next.md</code></td><td>the agent and slash command</td><td>{link(targets, 'kilo.install_agent_files')}</td></tr>
+<tr><td><code>~/.local/state/bonsai/pi/</code></td><td>Pi's settings, one folder per project, written again before every session; <code>bonsai code</code>'s sessions</td><td>{link(targets, 'harness.ensure_pi_config')}</td></tr>
+<tr><td><code>~/.local/state/bonsai/cloud-key.json</code></td><td>the key for cloud models, readable only by you</td><td>{link(targets, 'cloud.save_key')}</td></tr>
+<tr><td><code>~/.local/state/bonsai/cloud-models.json</code></td><td>window and price of the cloud models asked about last</td><td>{link(targets, 'cloud.look_up')}</td></tr>
 <tr><td><code>&lt;project&gt;/.bonsai/</code></td><td>a task plan, its logs and lock</td><td>see <a href="plan-files.html">The plan in .bonsai/</a></td></tr>
 </tbody></table>
 

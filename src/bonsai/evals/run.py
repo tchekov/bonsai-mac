@@ -12,14 +12,15 @@ import re
 import shutil
 import subprocess
 import time
+from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from .. import __version__, runners, server, ui
+from .. import __version__, cloud, runners, server, ui
 from .. import config as cfg
 from .. import harness as harnesses
 from ..config import Settings
-from ..preflight import ensure_target, is_local, memory_notes, resolve_target
+from ..preflight import ensure_target, memory_notes, require_cloud, resolve_target
 from ..proc import keep_awake
 from ..session import log_event, run_session, status_interval, tool_limit
 from ..summary import session_details, session_summary
@@ -29,13 +30,13 @@ from .collection import (BUILD_NOISE, BUILD_NOISE_FILES, EvalError, _write_info,
 from .report import finalize
 
 
-MODEL_SLUG_MAX = 28   # run ids stay readable: <date>-<time>-<machine>-<problem>-<mode>-<model>[-<profile>]
+MODEL_SLUG_MAX = 28   # run ids stay readable: <date>-<time>-<machine>-<problem>-<mode>-pi-<model>[-<profile>]
 
 
 def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profile_name: str = "",
         variant: str = "high", dry_run: bool = False, model: str = "", max_minutes: float = 0,
         suite: str = "", suite_entry: str = "", suite_run: str = "", unsafe: bool = False,
-        harness: str = "", verbose: bool = False, no_compact: bool = False) -> int:
+        verbose: bool = False, no_compact: bool = False) -> int:
     """One run of `problem`. `unsafe`: without the harness sandbox and the check sandbox.
     `no_compact` (single mode): end the session at a full context instead of compacting, so a
     run stops for its window and the time limit can be generous."""
@@ -44,27 +45,16 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         raise EvalError("--mode must be single or multi")
     if no_compact and mode != "single":
         raise EvalError("--no-compact is for --mode single: task sessions never compact")
-    try:
-        h = harnesses.choose(harness, settings, local=is_local(settings, model))
-    except harnesses.HarnessError as exc:
-        raise EvalError(str(exc)) from None
-    harness = h.name
+    h = harnesses.current()
     h.require()
-    k = cfg.find_kilo()
-    target = resolve_target(settings, k, profile_name, model,
-                            default_profile=spec.get("profile") or settings.task_profile_for(harness))
-    if h.supports(target):
-        raise EvalError(h.supports(target))
+    target = resolve_target(settings, profile_name, model,
+                            default_profile=spec.get("profile") or settings.default_task_profile())
     prompt = (pdir / spec.get("prompt", "PROMPT.md")).read_text()
     # A local run: model and profile ("qwen4-fast", "bonsai-fast"); else the cloud model's id.
-    slug = target.profile.slug if target.profile else re.sub(r"[^a-z0-9.]+", "-", target.name.lower()).strip("-")
-    if len(slug) > MODEL_SLUG_MAX and not target.profile:   # openrouter/vendor/model-…: the model's own name
-        slug = re.sub(r"[^a-z0-9.]+", "-", target.name.lower().rsplit("/", 1)[-1]).strip("-")
+    slug = target.profile.slug if target.profile else cloud.slug(target.name)
     slug = slug[:MODEL_SLUG_MAX].rstrip("-.")
     tag = cfg.machine_tag()
-    if harness != "kilo":      # runs of both harnesses sit side by side; Kilo's ids predate Pi
-        slug = f"{harness}-{slug}"
-    run_id = f"{datetime.now():%Y-%m-%d-%H%M}-{tag}-{problem}-{mode}-{slug}"
+    run_id = f"{datetime.now():%Y-%m-%d-%H%M}-{tag}-{problem}-{mode}-{h.name}-{slug}"
     rdir = root / "runs" / run_id
     n = 2
     while rdir.exists():  # two runs of the same setup within a minute (e.g. one failed right away)
@@ -75,19 +65,20 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
 
     limit = float(max_minutes or spec.get("max_minutes") or cfg.EVAL_MAX_MINUTES)
     ui.title(f"eval {problem}")
-    ui.kv([("run", run_id), ("mode", mode), ("harness", harness), *target.banner_rows(),
+    ui.kv([("run", run_id), ("mode", mode), ("harness", h.name), *target.banner_rows(),
            ("time limit", ui.time_limit(limit) + " for the whole run (--max-minutes)"),
            ("source", f"{spec['repo']} @ {spec['commit']}"),
            ("checks", ", ".join(c["name"] for c in spec.get("checks", [])) or "none")])
     if dry_run:
         ui.hint("dry run: nothing cloned or started")
         return 0
+    require_cloud(settings, target)
     if not h.check_sandbox(root, settings, unsafe):
         return 1
     if not runners.local_model_free(target, exclusive=True):
         return 1
 
-    memory_notes(target.profile, harness)
+    memory_notes(target.profile)
     rdir.mkdir(parents=True, exist_ok=False)
     try:
         baseline = clone_problem(spec, pdir, repo)
@@ -97,8 +88,8 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
 
     (rdir / "prompt.md").write_text(prompt)
     info = {
-        "id": run_id, "problem": problem, "mode": mode, "harness": harness,
-        # model: short ("bonsai", "qwen4"; a cloud model's provider/model), model_name in full,
+        "id": run_id, "problem": problem, "mode": mode, "harness": h.name,
+        # model: short ("bonsai", "qwen4"; a cloud model's id), model_name in full,
         # quant the file's quantization ("PTQ1_0"), profile without the model ("fast"). Before 0.7, model was the harness's provider/model
         # (bonsai/bonsai-qwen4-fast) and profile the full name (qwen4-fast): evals/info.py reads both.
         "model": target.model, "model_name": target.profile.family_name if target.profile else None,
@@ -111,8 +102,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         "repo": spec["repo"], "commit": spec["commit"], "baseline": baseline,
         "started": datetime.now().isoformat(timespec="seconds"), "status": "running",
         "pid": os.getpid(), "bonsai": __version__,
-        "kilo": _tool_version([str(k), "--version"]) if harness == "kilo" and k else None,
-        "pi": h.version() if harness == "pi" else None,
+        h.name: h.version(),
         "machine": _machine(), "machine_tag": tag, "macos": cfg.macos_version() or None,
         "llama_server": llama_version(settings, target.profile) if target.profile else None,
     }
@@ -124,6 +114,9 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
             info["attn_rot"] = False
     if target.profile and target.profile.cpu_moe:
         info["cpu_moe"] = target.profile.cpu_moe
+    if target.cloud:
+        info["service"] = cloud.host(settings)
+        info["price"] = asdict(target.cloud.price) if target.cloud.price else None
     if no_compact:
         info["no_compact"] = True
     if problems_version(root):
@@ -141,8 +134,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         if mode == "multi":
             opts = TaskOptions(directory=repo, goal=prompt, variant=variant,
                                profile=target.profile.name if target.profile else "",
-                               model="" if target.profile else target.model_ref,
-                               harness=harness, commit=True, max_iter=int(spec.get("max_iter", 30)),
+                               model="" if target.profile else target.name, commit=True, max_iter=int(spec.get("max_iter", 30)),
                                max_minutes=limit, verbose=verbose,
                                unsafe_no_sandbox=unsafe, quiet_preflight=True,
                                label=run_id)   # every working copy is called repo/
@@ -153,17 +145,13 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
             if opts.stop_reason and status != "complete":
                 info["stop_reason"] = opts.stop_reason
         else:
-            if not h.check_sandbox(repo, settings, unsafe, quiet=True):   # the clone's own kilo.json too
-                raise EvalError(f"{h.title}'s sandbox is required for auto-approved runs")
             runners.register(repo, local=target.profile is not None,
-                             profile=target.profile.tag if target.profile else "", kind="single",
-                             harness=harness)
-            ensure_target(settings, target, sync_kilo=harness == "kilo")
+                             profile=target.profile.tag if target.profile else "", kind="single")
+            ensure_target(settings, target)
             log = rdir / "logs" / "iter-01.jsonl"
             launch = h.single_session(repo, settings, target, variant=variant, title=f"eval {run_id}",
-                                      prompt=prompt, agent=spec.get("agent", "code"), unsafe=unsafe,
-                                      compact=not no_compact)
-            cguard = ContextGuard.for_profile(target.profile, h, resume=False) if no_compact else None
+                                      prompt=prompt, unsafe=unsafe, compact=not no_compact)
+            cguard = ContextGuard(h.context_limit(target.window), resume=False) if no_compact else None
             caffeinate = keep_awake()
             mguard = MemoryGuard(resume=False) if target.profile is not None else None
             try:
@@ -171,7 +159,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
                                   label="single session", deadline=start + limit * 60,
                                   status_every=status_interval(settings), verbose=verbose,
                                   memory_log=log.with_name("memory-01.jsonl"),
-                                  harness=harness, memory_guard=mguard, should_end=cguard,
+                                  memory_guard=mguard, should_end=cguard,
                                   tool_limit=tool_limit(settings))
             finally:
                 if caffeinate:
@@ -199,6 +187,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
     except KeyboardInterrupt:
         status = "interrupted"
     finally:
+        target.close()
         runners.unregister()
     info.pop("pid", None)   # only a run that is going on keeps it
     info.update(status=status, finished=datetime.now().isoformat(timespec="seconds"),
@@ -340,15 +329,6 @@ def llama_version(settings: Settings, profile=None) -> str:
     build, commit = parse_llama_version(res.stdout + res.stderr)
     text = f"{build or '?'} ({commit})" if commit else (str(build) if build else "")
     return f"{runtime} {text}".strip() if runtime != "upstream" else text
-
-
-def _tool_version(cmd: list[str]) -> str:
-    try:
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=20).stdout
-        m = re.search(r"\d+\.\d+\.\d+", out)
-        return m.group(0) if m else ""
-    except (OSError, subprocess.SubprocessError):
-        return ""
 
 
 def _append_iteration(rdir: Path, n: int, result, target) -> None:

@@ -104,7 +104,7 @@ def steps(rdir: Path) -> list[dict]:
                 cur = out.pop()         # Pi reports a step's tool calls after its step_finish
                 cur["reopened"] = True
             elif kind == "step_start" or cur is None:
-                # Kilo opens each step with step_start; Pi's translated events have none
+                # old Kilo logs open each step with step_start; Pi's translated events have none
                 cur = {"session": p.stem, "reasoning": 0, "text": 0, "budget": False, "tools": 0,
                        "tool_errors": 0, "tool_s": 0.0}
                 if kind == "step_start":

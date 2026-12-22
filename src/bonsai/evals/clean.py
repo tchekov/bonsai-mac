@@ -8,9 +8,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from .. import kilo, ui
-from .. import config as cfg
-from .collection import DEV, EvalError, _tracked, effective_info, read_info, resolve_run
+from .. import ui
+from .collection import DEV, EvalError, _tracked, effective_info, resolve_run
 from .report import _run_sessions
 
 
@@ -55,7 +54,7 @@ def _repo_hint(root: Path) -> None:
 
 def clean(root: Path, refs: list[str], force: bool = False, assume_yes: bool = False) -> int:
     """`bonsai eval clean`: delete failed and interrupted runs and leftover run folders,
-    or the runs named, with their working copies and their Kilo sessions."""
+    or the runs named, with their working copies and the sessions in them."""
     runs_dir = root / "runs"
     found = []    # (folder, status)
     if refs:
@@ -108,17 +107,9 @@ def clean(root: Path, refs: list[str], force: bool = False, assume_yes: bool = F
         ui.info("nothing deleted" + ("" if sys.stdin.isatty() else " (-y deletes without asking)"))
         return 0
     tracked = _tracked(root, [f for f, _ in found])
-    k = cfg.find_kilo()
     gone = failed = 0
     with ui.Spinner("deleting runs") as sp:
         for folder, _ in found:
-            try:
-                harness = read_info(folder).get("harness") or "kilo"
-            except (OSError, ValueError):
-                harness = "kilo"
-            if k and harness == "kilo":
-                for sid in sessions[folder]:
-                    kilo.delete_session(k, sid)   # a Pi run's sessions are in its repo/ and go with it
             try:
                 _remove_tree(folder)
                 gone += 1
@@ -128,8 +119,6 @@ def clean(root: Path, refs: list[str], force: bool = False, assume_yes: bool = F
         sp.update(text=f"deleted {gone} run{'s' if gone != 1 else ''}, {ui.size(sum(sizes.values()))}")
     from .. import harness as harnesses
     harnesses.prune_config_roots()      # the Pi settings folders of the clones just deleted
-    if not k and any(sessions.values()):
-        ui.hint("Kilo isn't installed here, so the runs' Kilo sessions were left alone")
     if tracked:
         ui.hint(f"{tracked} of them were committed to git; commit the deletion too: "
                 f"git add -A {ui.home_path(runs_dir)}")

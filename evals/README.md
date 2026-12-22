@@ -62,8 +62,7 @@ bonsai eval run parson-array-find --mode single --no-compact --max-minutes 240
                                                    # one session that stops at a full context
 bonsai eval run parson-json-pointer -p lite        # another profile
 bonsai eval run parson-json-pointer -m qwen4       # another local model
-bonsai eval run parson-json-pointer --harness kilo # the other harness (default: Pi if installed)
-bonsai eval run parson-json-pointer -m kilo/qwen/qwen3.8-27b   # a cloud model, through Kilo
+bonsai eval run parson-json-pointer -m qwen/qwen3.8-27b   # a cloud model (needs `bonsai cloud --key`)
 ```
 
 - **One local run at a time.** Two runs would swap profiles under each other
@@ -116,8 +115,8 @@ the same command carries on where it stopped (`--new` runs them all again).
 **One pass per model.** Lines without `-m` run on the chosen model (`bonsai
 model`), so each model gets passes of its own, whose ids end in `-bonsai` or
 `-qwen4`. A line that names its model (`-m qwen4 -p fast`) runs on it in
-every pass. A line without `--harness` runs on the harness its pass started
-with (Pi if installed); a cloud `-m` runs on Kilo.
+every pass. Runs are on Pi; `--harness kilo` in an older suite marks lines whose
+runs were made on Kilo, before 0.8.0, and those can't run again.
 
 Each suite answers one question, and a run line is in one suite only. One run
 is one sample, so a suite doesn't repeat its lines: another pass is the repeat.
@@ -139,7 +138,7 @@ of the lines' time limits. The `16g-` suites are made for a 16 GB Mac; a Mac
 with more memory gets its own (`24g-…`, `32g-…`; see
 [Sharing your results](#sharing-your-results)). The cloud suites cost money,
 need no local model and can run in a second terminal; runs on them send
-prompts, code and command output to that provider.
+prompts, code and command output to OpenRouter and the provider that serves the model.
 
 **Retired suites.** A suite that has runs is never renamed or deleted: it moves
 to `suites/legacy/`, whose first comment line says what replaced it. Its
@@ -147,7 +146,9 @@ unfinished pass can still be finished, but no new pass starts. `bonsai eval
 list` and `report` still take its name; Tab no longer offers it. Retired in
 0.7.1: `16g-repeats` (the second samples are in), `16g-profile-design` (its
 cells became the built-in profiles), `16g-profile-design-debug` and `16g-muse`
-(the Muse trial's pass is complete).
+(the Muse trial's pass is complete). Retired in 0.8.0: `cloud-qwen3.8-27b-kilo`,
+which ran on Kilo and was called `cloud-qwen3.8-27b` until then; that is now the suite
+on Pi.
 
 A suite can define profiles for its own runs, and the price of a cloud model
 for the cost estimate. A `bench` line measures a profile instead of running the
@@ -157,7 +158,7 @@ so they are the better instrument for speed and memory.
 
 ```
 profile fast36 {"context": 36864, "kv": "f16", "wired_gb": 12.5}
-price kilo/deepseek/deepseek-v4.1-flash-1017 {"input": 0.30, "output": 1.20, "cache_read": 0.006}
+price deepseek/deepseek-v4.1-flash-1017@deepinfra/fp8 {"input": 0.098, "output": 0.294, "cache_read": 0.00294}
 bench -p long --sizes 4000,32000,90000      # --max-tokens 128 by default
 ```
 
@@ -180,7 +181,7 @@ never touches it (examples in `passes/dev/`). Check claims against the logs
 before acting on them, a model's especially.
 
 The hidden checks aren't tamper-proof: the agent's sandbox doesn't restrict
-reads outside your home folder (Kilo's restricts none). So the report scans
+reads outside your home folder. So the report scans
 every tool call for the problem's folder, `reference.patch` and other runs, and
 lists hits under "Possible access to hidden checks".
 
@@ -287,8 +288,7 @@ problem, writes only to the working copy and a temp folder. `repo` can also be a
 folder in the problem, such as `source/`, which bonsai commits with fixed names
 and dates so that `commit` pins its content. `allowed_files` takes paths or glob
 patterns (`shop/*.py`). A `"profile"` key pins a profile; without one, a run
-takes `bonsai task`'s default for its harness (`fast` with Pi, `long` with
-Kilo), as every problem here does. A problem's checks are shell commands: only
+takes `bonsai task`'s default (`fast`), as every problem here does. A problem's checks are shell commands: only
 run problems you trust.
 
 ## Problems

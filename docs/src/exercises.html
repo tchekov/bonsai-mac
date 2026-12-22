@@ -8,7 +8,7 @@ you, follow its links.</p>
 <details><summary>1. Why does bonsai-mac give each task a fresh session instead of one long session?</summary>
 <p>The window is small compared with a real job, and when it fills, the harness compacts: a slow, lossy summary
 written by a 2-bit model. Fresh sessions start empty and read what they need from <code>.bonsai/</code>; the price is
-the start-up prefill of the harness's prompt (Pi ~4K tokens, Kilo ~15K). See <a href="concepts.html#why-task">Why <code>bonsai task</code> exists</a>.</p></details>
+the start-up prefill of Pi's prompt (~4K tokens). See <a href="concepts.html#why-task">Why <code>bonsai task</code> exists</a>.</p></details>
 
 <details><summary>2. The agent forgets to update <code>next_task_id</code>. What happens?</summary>
 <p>Nothing bad: [[plan.Plan.normalize]] recomputes it (and the plan status) from the task list before every session,
@@ -23,9 +23,9 @@ different task ends the session immediately.</p></details>
 <code>ended_early</code> from <code>failed</code>; only failures count towards the "two failed sessions in a row"
 stop.</p></details>
 
-<details><summary>5. How do <code>bonsai-long</code> in Kilo and the <code>long</code> profile stay in sync?</summary>
-<p>Both are generated from the same table: [[kilo.provider_block]] and [[server.swap_config]] read
-[[config.PROFILES]] plus your overrides; [[preflight.sync_kilo_profiles]] rewrites Kilo's entry before a run if it changed.</p></details>
+<details><summary>5. How do <code>bonsai-long</code> in Pi and the <code>long</code> profile stay in sync?</summary>
+<p>Both are generated from the same table: [[harness.ensure_pi_config]] and [[server.swap_config]] read
+[[config.PROFILES]] plus your overrides, and Pi's settings are written again before every session.</p></details>
 
 <details><summary>6. The sandbox stops the agent writing outside the project. So why does bonsai-mac need gitsafe?</summary>
 <p>Because bonsai-mac itself runs git in the project <em>outside</em> the sandbox, and git executes programs named in
@@ -33,9 +33,11 @@ stop.</p></details>
 the checks in [[task._loop]], the agent's sandboxed write becomes an unsandboxed command. See
 <a href="security.html#example">One attack, end to end</a>.</p></details>
 
-<details><summary>7. Why does the runner check Kilo's sandbox before <em>every</em> session?</summary>
-<p>A project <code>kilo.json</code> is inside the project, so one session can edit it and switch the sandbox off for
-the next session. [[kilo.safety_snapshot]] is compared each time; a change stops the run.</p></details>
+<details><summary>7. A cloud run needs a key that costs money. Why can't the agent spend it on something else?</summary>
+<p>It never sees it. The agent talks to a [[cloud.Gateway]] on localhost with a key that is good for that gateway
+only, which serves one model and ends with the run. The service's key was in the gateway's config, in a folder the
+agent can't read, and that file is deleted once it has been read. Still, a run can spend what its own requests cost:
+give the key a spending limit at the service.</p></details>
 
 <details><summary>8. Why does <code>bonsai stop</code> look at process names?</summary>
 <p>It finds processes by port and by an old pid file; either can belong to an unrelated program (another dev server,

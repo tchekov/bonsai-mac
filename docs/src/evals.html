@@ -41,11 +41,10 @@ their progress, the newest run) and the first commands to try, starting with a <
                                      // repository, or a plain folder such as "source"
   "commit": "ec53fb6",
   "prompt": "PROMPT.md",
-  // "profile": "lite",              // pin a profile (default: the task default for the harness)
+  // "profile": "lite",              // pin a profile (default: the task default)
   "allowed_files": ["parson.c", "parson.h", "tests.c"],   // paths or globs: "tests/test_*.py"
   "max_iter": 40,                    // sessions, multi mode (default 30)
   // "max_minutes": 1440,            // whole run (default EVAL_MAX_MINUTES)
-  // "agent": "code",                // Kilo agent for single mode
   "checks": [
     {"name": "make test", "run": "make test &gt;/dev/null &amp;&amp; out=$(./test); printf '%s\\n' \"$out\"; printf '%s\\n' \"$out\" | grep -q '^Tests failed: 0$'", "timeout": 300},
     {"name": "hidden pointer tests", "run": "sh \"$PROBLEM_DIR/check/run.sh\"", "timeout": 120}
@@ -89,7 +88,7 @@ feature checks must fail, and with <code>check/reference.patch</code> applied ev
     and the final <code>run.json</code>.</li>
 </ol>
 <p><code>bonsai eval clean</code> ([[evals.clean.clean]]) deletes failed and interrupted runs and run folders without
-<code>run.json</code>, or the runs it is given by name, including their harness sessions. The working copies hold files the
+<code>run.json</code>, or the runs it is given by name, including their agent sessions. The working copies hold files the
 agent wrote, so [[evals.clean._remove_tree]] removes links instead of following them, and makes folders the agent made
 read-only writable again (never through a link).</p>
 <p><code>bonsai eval report &lt;run&gt;</code> ([[evals.report.report_cmd]]) reruns steps 6–7 on an existing run; <code>bonsai eval report</code> without a run ([[evals.report.report_all]]) does it for every finished run that has no <code>report.md</code> yet, or with <code>--force</code> for every finished run. Every report also rewrites the page of all runs (below).</p>
@@ -105,7 +104,7 @@ summary line such as <code>12 passed, 0 failed</code> is picked out for the repo
 
 <h2 id="integrity">Integrity: did the agent peek?</h2>
 <p>The hidden checks and the reference solution sit next to the working copy, and the agent's sandbox doesn't prevent
-reading them (Pi's hides your home folder, but the collection may be elsewhere; Kilo's restricts no reads). So [[evals.checks.hidden_access]] scans every tool call's input and output for [[evals.checks.integrity_markers]]: the problem
+reading them (it hides your home folder, but the collection may be elsewhere). So [[evals.checks.hidden_access]] scans every tool call's input and output for [[evals.checks.integrity_markers]]: the problem
 folder's path, <code>reference.patch</code>, <code>evals/problems</code> (and the old <code>evals/tasks</code>), the runs folder. Hits go into
 <code>report.md</code> under "Possible access to hidden checks": the result may not be a fair measurement.</p>
 
@@ -155,8 +154,8 @@ request would change it; it is rewritten after results are merged.</p>
     second. The result goes to <code>benches/&lt;suite&gt;/</code> as JSON, with the server flags and idle memory, and
     counts as that line's finished run.</li>
   <li><strong>Validation up front.</strong> Each run line is parsed with a small argument parser; an unknown problem or
-    profile, or a model Kilo doesn't list ([[evals.suites._kilo_models]], one <code>kilo models</code> call), marks the line
-    invalid instead of failing hours later.</li>
+    profile marks the line invalid instead of failing hours later. A pass with cloud lines first asks the service for
+    each model and its price ([[cloud.look_up]]), and doesn't start without them or without a key.</li>
   <li><strong>Models.</strong> A line without <code>-m</code> runs on the chosen model, so each model gets passes of its
     own, with ids ending in the model (<code>…-m1pro-16g-qwen4</code>); <code>bonsai eval run &lt;suite&gt; -m qwen4</code>
     starts or continues Qwen4's. A line that names its model (<code>-m qwen4 -p fast</code>) runs on it in every pass,
@@ -168,7 +167,8 @@ request would change it; it is rewritten after results are merged.</p>
     <code>--pass</code> selects one, and <code>bonsai eval list &lt;suite&gt;</code> lists them. Runs from before passes had
     ids form the <code>legacy</code> pass, so upgrading does not rerun everything.</li>
   <li><strong>Matching runs.</strong> Each line gets a canonical key ([[evals.suites.Entry.key]]), and runs remember the
-    suite, pass and key in <code>run.json</code>. Only lines without a finished run in the pass
+    suite, pass and key in <code>run.json</code>. A line may say <code>--harness kilo</code>: runs from when bonsai also
+    ran on Kilo still count for it, but it can't run again ([[evals.suites.pass_harness]]). Only lines without a finished run in the pass
     (<code>complete</code>, <code>timeout</code> or <code>stopped</code>; [[evals.suites.DONE]]) run again, and a line
     listed twice needs two finished runs. A <code>failed</code> run ends its line for the pass
     ([[evals.suites.FAILED]]), so the next pass tries it again. A run still marked <code>running</code> whose process is
@@ -179,14 +179,14 @@ request would change it; it is rewritten after results are merged.</p>
     ([[evals.suites.suite_file]]) and an unfinished pass can be finished, but [[evals.suites.run]] starts no new pass.
     A test checks that every suite a run or benchmark names has a file.</li>
 </ul>
-<p>A line <code>price &lt;model&gt; {"input": …, "output": …, "cache_read": …}</code> ([[evals.suites.Price]], dollars per
-million tokens) lets the suite estimate its cloud runs ([[evals.suites.estimates]]). Kilo puts a <code>cost</code> on every
-<code>step_finish</code> event, which [[events.Stats]] adds up per session and [[evals.report.metrics]] per run. A pending
+<p>A line <code>price &lt;model&gt; {"input": …, "output": …, "cache_read": …}</code> ([[cloud.Price]], dollars per
+million tokens) lets the suite estimate its cloud runs ([[evals.suites.estimates]]) until the service has said its price
+itself. Pi puts a <code>cost</code> on every step, what OpenRouter billed or the tokens at the listed price, which [[events.Stats]] adds up per session and [[evals.report.metrics]] per run. A pending
 line on a model that already has finished, priced runs of the same problem and mode is estimated at what those cost;
 otherwise from the tokens of any finished run of that problem and mode ([[evals.report.token_volume]]): every prompt token at
 the input price for the high end, and for the low end only each session's largest context at the input price and the
 rest at the cache price.</p>
-<p>[[evals.suites.run]] then checks each harness the lines use, and its sandbox, once, prints [[evals.suites.plan_summary]] (runs left, time limits,
+<p>[[evals.suites.run]] then checks Pi and its sandbox once, prints [[evals.suites.plan_summary]] (runs left, time limits,
 local vs cloud, the cost estimate) and asks once (<code>-y</code> skips it). With cloud runs the default answer is no,
 and without a terminal only <code>-y</code> starts it. It writes the pass's record
 ([[evals.suites.write_pass]]) and keeps the Mac awake, runs the lines one by one, and stops after two runs in a

@@ -83,7 +83,7 @@ class Plan:
             if not self.wanted(sdir.name):
                 continue
             try:
-                follows = suites.follows_model(suites.parse(self.evals, sdir.name, settings, check_models=False))
+                follows = suites.follows_model(suites.parse(self.evals, sdir.name, settings))
             except Exception as exc:     # a suite file gone or unreadable: its passes stay as they are
                 self.notes.append(f"passes of {sdir.name}: left as they are ({exc})")
                 continue

@@ -1,7 +1,7 @@
 # Working on bonsai-mac
 
 bonsai runs Ternary Bonsai 2.5 27B (and Qwen4 35B-A3B, Muse Glimmer 1.5 30B) on a
-16 GB Mac behind Pi or Kilo; see README.md. Evals live in evals/ (evals/README.md),
+16 GB Mac behind Pi, which also takes cloud models; see README.md. Evals live in evals/ (evals/README.md),
 measurements and design notes in docs/measurements.md, the HTML docs in docs/src/
 (built by tools/gendocs.py), the write-up's figures in tools/figures/.
 
@@ -20,7 +20,7 @@ library only.
 
 ## Changing the task setup
 
-The worker prompt (src/bonsai/data/kilo-agent.md), the nudge and the task loop
+The worker prompt (src/bonsai/data/worker.md), the nudge and the task loop
 decide how runs go, and small wording changes have moved results a lot. Change
 them only with evidence from runs, and keep them general: the system is for
 any project, not the eval problems.
@@ -81,7 +81,7 @@ says if their runs were repeated. Prompts say what to deliver, not how to work.
   older runs and prefer a general rule. What a prompt can't fix goes under known
   limitations.
 - Console output goes through `ui.wrap`, with tests at 60 and 80 columns.
-- Tests pass on CI's macOS runner (long temp paths, no Kilo) and in a real Mac
-  checkout (.DS_Store files, Kilo on PATH).
+- Tests pass on CI's macOS runner (long temp paths, no Pi) and in a real Mac
+  checkout (.DS_Store files, Pi on PATH).
 - The repo is public and anonymous: no personal names, user names, emails or home
   paths in files, commit messages or commit identities. Write "the maintainer".

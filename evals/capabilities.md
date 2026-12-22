@@ -99,7 +99,7 @@ runs were not repeated on it ([what changed](problems/CHANGELOG.md)).
 
 - **What the compression costs.** Qwen3.8 27B, the full-precision model Bonsai
   2.5 is compressed from, did the three parson problems in one session each in
-  the cloud (`cloud-qwen3.8-27b`, through Kilo): 15/15, 44/44 and 124/124 in 3,
+  the cloud (`cloud-qwen3.8-27b-kilo`, on Kilo, which bonsai used then): 15/15, 44/44 and 124/124 in 3,
   7 and 20 minutes. Bonsai 2 and DeepSeek V4.1 Flash haven't run yet.
 - **Muse Glimmer 1.5 30B** (a trial, `16g-muse`): 44/44 on json-pointer in 1.6 h
   at 6.9 tokens per second, but 13.8 GB wired at the peak, at the edge of a 16 GB

@@ -5,8 +5,9 @@ the code.</p>
 
 <h2 id="processes">The running system</h2>
 <p>During <code>bonsai task</code>, four kinds of process are involved. bonsai-mac itself never talks to the model: it
-starts agent sessions and watches what they report. The agent is Pi (the default) inside bonsai's own Seatbelt fence,
-or <code>kilo run</code> inside Kilo's sandbox (see <a href="harnesses.html">Harnesses</a>).</p>
+starts agent sessions and watches what they report. The agent is Pi inside bonsai's own Seatbelt fence (see
+<a href="harness.html">The harness</a>). With a cloud model, a second llama-swap takes the place of the model server and
+passes the requests on (see <a href="harness.html#cloud">Cloud models</a>).</p>
 
 <svg class="diagram" viewBox="0 0 900 330" role="img" aria-label="Processes during a bonsai task run">
   <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
@@ -20,7 +21,7 @@ or <code>kilo run</code> inside Kilo's sandbox (see <a href="harnesses.html">Har
   <rect class="zone" x="290" y="46" width="250" height="128" rx="12"/>
   <text x="304" y="66" class="small">sandbox: writes in project, no network</text>
   <rect class="box" x="315" y="78" width="200" height="80" rx="10"/>
-  <text x="415" y="106" text-anchor="middle" class="title">pi or kilo run</text>
+  <text x="415" y="106" text-anchor="middle" class="title">pi</text>
   <text x="415" y="126" text-anchor="middle" class="small">one session per task</text>
   <text x="415" y="144" text-anchor="middle" class="small">tools: read, edit, bash …</text>
   <rect class="box" x="620" y="60" width="240" height="96" rx="10"/>
@@ -53,9 +54,8 @@ or <code>kilo run</code> inside Kilo's sandbox (see <a href="harnesses.html">Har
   <li><strong>bonsai-mac</strong> (Python, this repository) is a supervisor. It starts and stops the other processes,
     generates their configuration, and in <code>bonsai task</code> runs the loop that starts one agent session per
     task.</li>
-  <li><strong>pi</strong> (or <strong>kilo run</strong>) is the agent. It runs inside a sandbox (Seatbelt around Pi,
-    or Kilo's own) and acts without asking. Its JSON events on stdout are bonsai-mac's only view of what it does;
-    Pi's are translated to Kilo's shape on the way in ([[harness.PiAdapter]]).</li>
+  <li><strong>pi</strong> is the agent. It runs inside a sandbox (Seatbelt) and acts without asking. Its JSON events on
+    stdout are bonsai-mac's only view of what it does; [[harness.PiAdapter]] translates them on the way in.</li>
   <li><strong>llama-swap</strong> and <strong>llama-server</strong> serve the model on localhost. They don't know about
     bonsai-mac or the agent; they answer HTTP requests that carry the server's key.</li>
   <li>The <strong>project folder</strong> is shared: the agent writes it, bonsai-mac reads it between sessions. Treating
@@ -84,12 +84,12 @@ one. Within the commands layer, the [[evals]] package reuses the task loop from 
   <rect class="box" x="634" y="142" width="246" height="44" rx="8"/><text x="757" y="169" text-anchor="middle">summary.py  (numbers, trends)</text>
   <text x="20" y="232" class="small">systems</text>
   <rect class="box" x="120" y="206" width="186" height="44" rx="8"/><text x="213" y="233" text-anchor="middle">server.py  (llama-swap)</text>
-  <rect class="box" x="314" y="206" width="186" height="44" rx="8"/><text x="407" y="233" text-anchor="middle">kilo.py  (Kilo CLI)</text>
+  <rect class="box" x="314" y="206" width="186" height="44" rx="8"/><text x="407" y="233" text-anchor="middle">cloud.py  (cloud models)</text>
   <rect class="box" x="508" y="206" width="186" height="44" rx="8"/><text x="601" y="233" text-anchor="middle">runners.py  (runs now)</text>
   <rect class="box" x="702" y="206" width="178" height="44" rx="8"/><text x="791" y="233" text-anchor="middle">sandbox.py  (checks)</text>
   <text x="20" y="296" class="small">domain</text>
   <rect class="box" x="120" y="270" width="200" height="44" rx="8"/><text x="220" y="297" text-anchor="middle">plan.py  (.bonsai/ files)</text>
-  <rect class="box" x="328" y="270" width="200" height="44" rx="8"/><text x="428" y="297" text-anchor="middle">events.py  (Kilo events)</text>
+  <rect class="box" x="328" y="270" width="200" height="44" rx="8"/><text x="428" y="297" text-anchor="middle">events.py  (agent events)</text>
   <rect class="box" x="536" y="270" width="160" height="44" rx="8"/><text x="616" y="297" text-anchor="middle">gitsafe.py</text>
   <rect class="box" x="704" y="270" width="176" height="44" rx="8"/><text x="792" y="297" text-anchor="middle">secretscan.py</text>
   <text x="20" y="360" class="small">foundation</text>
@@ -102,16 +102,16 @@ one. Within the commands layer, the [[evals]] package reuses the task loop from 
 <tr><td>[[cli.py]]</td><td>argument parsing and dispatch; each command is a small <code>cmd_*</code> function</td><td>[[cli.main]], [[cli.build_parser]]</td></tr>
 <tr><td>[[clihelp.py]]</td><td>every <code>--help</code>, and what an incomplete command shows</td><td>[[clihelp.help_lines]]</td></tr>
 <tr><td>[[task.py]]</td><td><code>bonsai task</code>: the session loop and its guards</td><td>[[task.run_task]], [[task._loop]]</td></tr>
-<tr><td>[[harness.py]]</td><td>Pi and Kilo behind one interface: which one runs, its sandbox, where a session ends, the command for a session; Pi's event adapter</td><td>[[harness.choose]], [[harness.Harness]], [[harness.PiAdapter]]</td></tr>
-<tr><td>[[preflight.py]]</td><td>before a run: target model known, server up and loaded; Kilo's setup and sandbox checks</td><td>[[preflight.resolve_target]], [[preflight.ensure_server]]</td></tr>
+<tr><td>[[harness.py]]</td><td>Pi: its settings and sandbox, where a session ends, the command for a session, its event adapter</td><td>[[harness.Harness]], [[harness.ensure_pi_config]], [[harness.PiAdapter]]</td></tr>
+<tr><td>[[preflight.py]]</td><td>before a run: target model known, server up and loaded, or a cloud model's gateway up</td><td>[[preflight.resolve_target]], [[preflight.ensure_server]]</td></tr>
 <tr><td>[[session.py]]</td><td>one agent session: live view, log, statistics, ending it on request</td><td>[[session.run_session]]</td></tr>
 <tr><td>[[steer.py]]</td><td><code>bonsai steer</code>: the inbox a running Pi session reads</td><td>[[steer.inbox]]</td></tr>
 <tr><td>[[summary.py]]</td><td>the numbers after a session and at the end of a run</td><td>[[summary.session_details]], [[summary.print_run_report]]</td></tr>
 <tr><td>[[runners.py]]</td><td>which runs are going on now, so nothing cuts them off</td><td>[[runners.running_tasks]], [[runners.local_model_free]]</td></tr>
 <tr><td>[[watch.py]], [[clean.py]]</td><td><code>bonsai watch</code>; deleting a task run's harness sessions</td><td>[[watch.watch]], [[clean.tidy]]</td></tr>
 <tr><td>[[plan.py]]</td><td>the plan files in <code>.bonsai/</code>: create, read, normalise, checkpoint, lock; link-proof writes</td><td>[[plan.Plan]], [[plan.open_dir]]</td></tr>
-<tr><td>[[events.py]]</td><td>parse the harness's JSON events (Kilo's shape), keep statistics, render the live view</td><td>[[events.Stats.add]], [[events.render]]</td></tr>
-<tr><td>[[kilo.py]]</td><td>Kilo's config (provider, agent files, sandbox), the daemon, sessions</td><td>[[kilo.write_provider]], [[kilo.ensure_daemon]]</td></tr>
+<tr><td>[[events.py]]</td><td>parse the agent's JSON events, keep statistics, render the live view</td><td>[[events.Stats.add]], [[events.render]]</td></tr>
+<tr><td>[[cloud.py]]</td><td>cloud models: the service's address and key, what it says about a model, the gateway in front of it</td><td>[[cloud.look_up]], [[cloud.Gateway]]</td></tr>
 <tr><td>[[server.py]]</td><td>llama-swap config and API key, start/stop, memory readings, removing the old login item</td><td>[[server.swap_config]], [[server.start_detached]]</td></tr>
 <tr><td>[[config.py]]</td><td>paths, user settings, the models and their profiles, finding binaries and model files</td><td>[[config.Settings.load]], [[config.MODELS]], [[config.PROFILES]]</td></tr>
 <tr><td>[[profileedit.py]]</td><td><code>bonsai profile add</code> and <code>edit</code>: asking for and checking each value</td><td>[[profileedit.ask_values]]</td></tr>
@@ -130,8 +130,7 @@ one. Within the commands layer, the [[evals]] package reuses the task loop from 
 <h2 id="principles">Design decisions worth knowing</h2>
 <h3>One source of truth for profiles</h3>
 <p>The profile table in [[config.PROFILES]] (one table per model, plus your overrides) generates llama-swap's YAML
-([[server.swap_config]]), Kilo's provider entry ([[kilo.provider_block]]) and Pi's model list
-([[harness.ensure_pi_config]]). Nothing is kept in sync by hand: add a profile to <code>config.json</code>, and the
+([[server.swap_config]]) and Pi's model list ([[harness.ensure_pi_config]]). Nothing is kept in sync by hand: add a profile to <code>config.json</code>, and the
 next <code>bonsai start</code> and the next task run pick it up.</p>
 
 <h3>Files are the memory, the runner is the boss</h3>

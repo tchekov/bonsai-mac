@@ -1,10 +1,9 @@
 """Deleting the agent sessions a task run leaves behind.
 
 bonsai's own logs keep every event of a session, so the harness's own copy (Pi's
-session folder in .bonsai/harness/pi/, or Kilo's session list) is only needed while
-it runs. A task run deletes a failed session right away and the others when it ends,
-but the newest, which `bonsai watch --tui` can still show. Eval runs delete all of
-theirs when they are collected (evals.report.drop_sessions).
+session folder in .bonsai/harness/pi/) is only needed while it runs. A task run
+deletes a failed session right away and the others when it ends, but the newest.
+Eval runs delete all of theirs when they are collected (evals.report.drop_sessions).
 """
 from __future__ import annotations
 
@@ -32,7 +31,7 @@ def tidy(plan: Plan, keep: int = 1) -> int:
     sessions = [r for r in records if r.get("session_id") and not r.get("session_deleted")]
     deleted = set()
     for r in sessions[:-keep] if keep > 0 else sessions:
-        if harnesses.get(r.get("harness") or "kilo").delete_session(plan.project, r["session_id"]):
+        if harnesses.current().delete_session(plan.project, r["session_id"]):
             deleted.add(r["session_id"])
     if deleted:
         for r in records:

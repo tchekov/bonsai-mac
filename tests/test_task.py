@@ -1,4 +1,4 @@
-"""The task loop, driven end to end by a fake `kilo` (tests/fake_kilo.py)."""
+"""The task loop, driven end to end by a fake `pi` (tests/fake_pi.py)."""
 import json
 import os
 import subprocess
@@ -8,9 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from helpers import FAKE_KILO, IsolatedTest, flat, terminal, too_wide
+from helpers import FAKE_PI, IsolatedTest, flat, terminal, too_wide
 
-from bonsai import clean, events, kilo, preflight, proc, runners, session, summary, task
+from bonsai import clean, cloud, events, harness, preflight, proc, runners, session, summary, task
 from bonsai import config as cfg
 from bonsai.config import Settings
 from bonsai.plan import Plan
@@ -40,34 +40,32 @@ json.dump(d, open(p, 'w'), indent=2)
 """
 
 
-def step(*shell, exit=0, events=None):
-    evs = events if events is not None else [
-        {"type": "step_start", "part": {"type": "step-start"}},
-        {"type": "tool_use", "part": {"tool": "bash", "state": {"status": "completed",
-                                                              "input": {"command": "bonsai checkpoint"},
-                                                              "metadata": {"exit": 0}}}},
-        {"type": "step_finish", "part": {"type": "step-finish", "tokens": {"total": 16000, "input": 15900,
-                                                                            "output": 100}}},
-    ]
-    return {"shell": list(shell), "events": evs, "exit": exit}
+def step(*shell, exit=0, turns=None, **more):
+    """One scripted session: commands the agent runs, then its steps (tests/fake_pi.py)."""
+    return {"shell": list(shell), "exit": exit, **({"turns": turns} if turns else {}), **more}
+
+
+FULL = [{"total": 90000}]        # one step that ends past what the default profile holds
 
 
 def pin_windows() -> None:
-    """The windows these tests were written for: long at 96K (Kilo's task default) and fast at
-    48K (Pi's), whatever the built-in profiles are now."""
+    """The windows these tests were written for, whatever the built-in profiles are now: fast,
+    the default of a task, at 48K, and long at 96K."""
     path = Settings.path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"profiles": {"long": {"context": 98304}, "fast": {"context": 49152}}}))
 
 
 class TaskLoopTests(IsolatedTest):
+    """No sandbox: Linux has none for Pi, and the fake needs none."""
+
     def setUp(self):
         super().setUp()
         pin_windows()
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
-        (self.bin / "kilo").symlink_to(FAKE_KILO)
-        FAKE_KILO.chmod(0o755)
+        FAKE_PI.chmod(0o755)
+        (self.bin / "pi").symlink_to(FAKE_PI)
         (self.bin / "bonsai").write_text(
             f"#!/bin/sh\nPYTHONPATH={SRC} exec {sys.executable} -m bonsai \"$@\"\n")
         (self.bin / "bonsai").chmod(0o755)
@@ -75,42 +73,48 @@ class TaskLoopTests(IsolatedTest):
         (self.tmp / "forgetful.py").write_text(FORGETFUL_T0)
         self._path = os.environ["PATH"]
         os.environ["PATH"] = f"{self.bin}:{self._path}"
-        os.environ["FAKE_KILO_LOG"] = str(self.tmp / "kilo.log")
-        os.environ["FAKE_KILO_SCRIPT"] = str(self.tmp / "script.json")
+        self.fake = self.home / ".fake-pi"
+        self.fake.mkdir()
         self.project = self.tmp / "proj"
         self.project.mkdir()
         self.settings = Settings.load()
-        kilo.write_provider(self.settings)
-        kilo.install_agent_files(self.settings)
-        patches = [mock.patch.object(preflight, "ensure_server"),
-                   mock.patch.object(task.server, "is_up", return_value=True),
-                   mock.patch.object(proc, "keep_awake", return_value=None)]
-        for p in patches:
+        for p in (mock.patch.object(preflight, "ensure_server"),
+                  mock.patch.object(task.server, "is_up", return_value=True),
+                  mock.patch.object(task.server, "api_key", return_value="sk-test"),
+                  mock.patch.object(proc, "keep_awake", return_value=None)):
             p.start()
             self.addCleanup(p.stop)
 
     def tearDown(self):
         os.environ["PATH"] = self._path
-        for k in ("FAKE_KILO_LOG", "FAKE_KILO_SCRIPT"):
-            os.environ.pop(k, None)
         super().tearDown()
 
     def script(self, *steps):
-        (self.tmp / "script.json").write_text(json.dumps(list(steps)))
+        (self.fake / "script.json").write_text(json.dumps(list(steps)))
+        (self.fake / "script.json.n").unlink(missing_ok=True)
 
-    def run_task(self, goal="", **kw):
-        opts = task.TaskOptions(directory=self.project, goal=goal, **kw)
+    def run_task(self, goal="", unsafe_no_sandbox=True, **kw):
+        opts = task.TaskOptions(directory=self.project, goal=goal, unsafe_no_sandbox=unsafe_no_sandbox, **kw)
         return self.capture(task.run_task, opts, self.settings)
 
-    def kilo_runs(self):
+    def runs(self):
+        """The arguments of every session."""
         try:
-            calls = [json.loads(l) for l in (self.tmp / "kilo.log").read_text().splitlines()]
+            calls = [json.loads(l) for l in (self.fake / "pi.log").read_text().splitlines()]
         except FileNotFoundError:
             return []
-        return [c for c in calls if c[:1] == ["run"]]
+        return [c for c in calls if "--mode" in c]
+
+    def prompts(self):
+        """The message every session started with, on one line each."""
+        return (self.fake / "prompts.txt").read_text().splitlines()
 
     def titles(self):
-        return [c[c.index("--title") + 1] for c in self.kilo_runs()]
+        return [c[c.index("--name") + 1] for c in self.runs()]
+
+    def records(self):
+        path = self.project / ".bonsai/logs/iterations.jsonl"
+        return [json.loads(l) for l in path.read_text().splitlines()]
 
     def test_happy_path(self):
         add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
@@ -123,17 +127,21 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.titles(), ["proj #01 T0: Break the goal into small tasks",
                                          "proj #02 T1: task T1", "proj #03 T2: task T2"])
-        run = self.kilo_runs()[1]
-        self.assertIn("--format", run)
-        self.assertEqual(run[run.index("--agent") + 1], "bonsai-task")
-        self.assertEqual(run[run.index("--model") + 1], "bonsai/bonsai-long")
-        self.assertNotIn("--attach", run)  # the fake daemon is unavailable → standalone
-        self.assertIn("This session's task: T1", run[-1])
+        run = self.runs()[1]
+        self.assertEqual(run[:2], ["--mode", "rpc"])      # the prompt goes in on stdin
+        for flag in ("--no-extensions", "--no-mcp", "--no-skills", "--no-context-files", "--offline"):
+            self.assertIn(flag, run)
+        self.assertEqual(run[-2:], ["--thinking", "high"])
+        self.assertEqual(run[run.index("--model") + 1], "bonsai/bonsai-fast")
+        agent = Path(run[run.index("--agent-dir") + 1])
+        self.assertNotIn(self.project.resolve(), agent.parents)          # Pi's config is outside the project
+        self.assertIn("This session's task: T1", self.prompts()[1])
         self.assertIn("plan complete", out)
         self.assertIn("T0 produced only 2 tasks", out)  # coarse plans are flagged
-        records = (self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()
+        records = self.records()
         self.assertEqual(len(records), 3)
-        self.assertEqual(json.loads(records[0])["session_id"], "ses_test0")
+        self.assertEqual([r["harness"] for r in records], ["pi"] * 3)
+        self.assertEqual(records[0]["session_id"], self.runs()[0][self.runs()[0].index("--session-id") + 1])
         self.assertIsNone(Plan(self.project).lock_owner())
 
     def test_a_run_fits_a_narrow_terminal(self):
@@ -141,12 +149,10 @@ class TaskLoopTests(IsolatedTest):
         and the end of the run, at the narrowest width bonsai lays out for."""
         add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
         said = "a sentence the model wrote that goes on for longer than any terminal is wide " * 2
-        talk = step()["events"] + [{"type": "reasoning", "part": {"text": said}},
-                                   {"type": "text", "part": {"text": f"{said}\n- {said}"}}]
-        err = [{"type": "error", "error": {"name": "APIError", "data": {"message": "Connection refused " * 8}}}]
+        talk = [{"thinking": said, "text": f"{said}\n- {said}", "command": "bonsai checkpoint"}]
         self.script(
-            step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done --result '2 tasks'", events=talk),
-            step(exit=1, events=err),
+            step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done --result '2 tasks'", turns=talk),
+            step(exit=1, error="Connection refused " * 8),
             step("bonsai checkpoint --task T1 --status done --command true --result ok"),
             step("bonsai checkpoint --task T2 --status done --command true --result ok"),
         )
@@ -168,13 +174,11 @@ class TaskLoopTests(IsolatedTest):
 
     def test_session_is_ended_when_the_agent_keeps_going(self):
         add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        finish = {"type": "step_finish", "part": {"tokens": {"total": 16000}}}
-        next_task = {"type": "tool_use", "part": {"tool": "bash", "state": {
-            "status": "completed", "input": {"command": "bonsai checkpoint --task T2 --next 'go on'"}}}}
+        turns = [{}, {"command": "bonsai checkpoint --task T2 --next 'go on'"}, {}, {}]
         self.script(
             step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"),
             # T1 is marked done, then the agent carries on into T2 in the same session
-            step("bonsai checkpoint --task T1 --status done", events=[finish, next_task, finish, finish]),
+            step("bonsai checkpoint --task T1 --status done", turns=turns),
             step("bonsai checkpoint --task T2 --status done"),
         )
         rc, out = self.run_task("Build it")
@@ -196,22 +200,27 @@ class TaskLoopTests(IsolatedTest):
 
     def test_context_guard(self):
         from bonsai.task import ContextGuard
-        long = self.settings.profile("long")                      # 96K, 8K output reserve
-        guard = ContextGuard.for_profile(long)
-        self.assertEqual(guard.limit, 98304 - 8192 - 2048)
+        pi = harness.current()
+        long = self.settings.profile("long")                      # 96K, 2K reasoning and 2K answer reserved
+        self.assertEqual(pi.context_limit(long), 98304 - (2048 + 2048) - 2048)
+        # nothing caps a cloud model's reasoning: a whole answer has to fit
+        self.assertEqual(pi.context_limit(cloud.CloudModel("a/b", context=128000, output=32000)),
+                         128000 - 32000 - 2048)
+        guard = ContextGuard(pi.context_limit(long))
         finish = lambda total: {"type": "step_finish", "part": {"tokens": {"total": total}}}
         self.assertEqual(guard(finish(60000)), "")
         self.assertFalse(guard.fired)
-        self.assertIn("context is nearly full (88.1K)", guard(finish(88064)))
+        self.assertIn("context is nearly full (92.2K)", guard(finish(92160)))
         self.assertTrue(guard.fired)
         # a single session has no next one to resume
-        single = ContextGuard.for_profile(long, resume=False)
-        self.assertEqual(single(finish(88064)), "the context is nearly full (88.1K)")
-        # other models: window unknown, but a compaction still ends the session
-        other = ContextGuard.for_profile(None)
-        self.assertEqual(other(finish(500000)), "")
-        compaction = {"type": "text", "part": {"synthetic": True, "text": events.COMPACTION_TEXT}}
-        self.assertIn("compacted the context", other(compaction))
+        single = ContextGuard(pi.context_limit(long), resume=False)
+        self.assertEqual(single(finish(92160)), "the context is nearly full (92.2K)")
+        # a request the server refused as too long counts as full, another error doesn't
+        refused = ContextGuard(pi.context_limit(long))
+        self.assertEqual(refused({"type": "error", "error": {"data": {"message": "fetch failed"}}}), "")
+        self.assertIn("the context is full", refused({"type": "error", "error": {"data": {"message":
+                      "400 the request exceeds the available context size, try increasing it"}}}))
+        self.assertTrue(refused.fired)
 
     def test_context_nudge_once_past_its_share_with_the_verify_command(self):
         from bonsai.task import ContextNudge
@@ -243,89 +252,23 @@ class TaskLoopTests(IsolatedTest):
                       ContextNudge(40000, fresh, "T0")(finish(35000)))
         self.assertEqual(ContextNudge(0, p, "T1")(finish(10 ** 6)), "")   # window unknown
 
-    def test_pi_context_guard_ends_later_and_takes_an_overflow_as_full(self):
-        from bonsai import harness
-        from bonsai.task import ContextGuard
-        long = self.settings.profile("long")
-        guard = ContextGuard.for_profile(long, harness.get("pi"))
-        self.assertEqual(guard.limit, 98304 - (2048 + 2048) - 2048)
-        refused = {"type": "error", "error": {"data": {"message":
-                   "400 the request exceeds the available context size, try increasing it"}}}
-        self.assertIn("the context is full", guard(refused))
-        self.assertTrue(guard.fired)
-        other = ContextGuard.for_profile(long, harness.get("pi"))
-        self.assertEqual(other({"type": "error", "error": {"data": {"message": "fetch failed"}}}), "")
-
     def test_full_context_ends_the_session_and_resumes_the_task(self):
         add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        full = [{"type": "step_finish", "part": {"tokens": {"total": 90000}}}]
         self.script(
             step(f"{add} T1", "bonsai checkpoint --task T0 --status done"),
-            step("bonsai checkpoint --task T1 --next 'part 2'", events=full),
+            step("bonsai checkpoint --task T1 --next 'part 2'", turns=FULL),
             step("bonsai checkpoint --task T1 --status done"),
         )
         rc, out = self.run_task("Build it")
         self.assertEqual(rc, 0, out)
         self.assertIn("ending the session: the context is nearly full (90.0K)", out)
         self.assertIn("context full", out)
-        runs = self.kilo_runs()
-        self.assertNotIn("filled its context", runs[1][-1])
-        self.assertIn("The previous session on T1 filled its context", runs[2][-1])
-        recs = [json.loads(l) for l in (self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()]
+        runs = self.prompts()
+        self.assertNotIn("filled its context", runs[1])
+        self.assertIn("The previous session on T1 filled its context", runs[2])
+        recs = self.records()
         self.assertEqual([r["context_full"] for r in recs], [False, True, False])
         self.assertGreater(recs[0]["first_step_s"], 0)
-
-    def test_date_guard(self):
-        from datetime import date
-        from bonsai.task import DateGuard
-        days = {"now": date(2026, 12, 2)}
-        guard = DateGuard(min_context=32768, today=lambda: days["now"])
-        start = {"type": "step_start", "part": {}}
-        finish = lambda total: {"type": "step_finish", "part": {"tokens": {"total": total}}}
-        self.assertEqual(guard(start), "")
-        self.assertEqual(guard(finish(60000)), "")                 # same day
-        guard(start)
-        days["now"] = date(2026, 12, 3)                            # midnight during the step
-        self.assertIn("a new day began", guard(finish(60000)))
-        self.assertIn("60.0K tokens", guard(finish(60000)))
-        self.assertTrue(guard.fired)
-        # a small session is cheap to process again; a request already sent today saves nothing
-        small = DateGuard(today=lambda: days["now"])
-        days["now"] = date(2026, 12, 4)
-        self.assertEqual(small(finish(20000)), "")
-        late = DateGuard(today=lambda: days["now"])
-        late(start)
-        self.assertEqual(late(finish(60000)), "")
-
-    def test_midnight_ends_a_long_session_and_resumes_the_task(self):
-        from datetime import date
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        long = [{"type": "step_start", "part": {}},
-                {"type": "step_finish", "part": {"tokens": {"total": 50000}}}]
-        self.script(
-            step(f"{add} T1", "bonsai checkpoint --task T0 --status done"),
-            step("bonsai checkpoint --task T1 --next 'part 2'", events=long),
-            step("bonsai checkpoint --task T1 --status done"),
-        )
-        calls = {"n": 0}
-
-        def today():   # T0: guard, step_start, step_finish; T1: guard, step_start, then a new day
-            calls["n"] += 1
-            return date(2026, 12, 2) if calls["n"] <= 5 else date(2026, 12, 3)
-
-        with mock.patch.object(task, "_today", today):
-            rc, out = self.run_task("Build it")
-        self.assertEqual(rc, 0, out)
-        self.assertIn("ending the session: a new day began", out)
-        self.assertIn("ended at midnight", out)
-        runs = self.kilo_runs()
-        self.assertEqual(len(runs), 3)
-        self.assertIn("The previous session on T1 was ended at midnight", runs[2][-1])
-        self.assertNotIn("split the task", runs[2][-1])
-        recs = [json.loads(l) for l in (self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()]
-        self.assertEqual([r["date_changed"] for r in recs], [False, True, False])
-        self.assertEqual([r["context_full"] for r in recs], [False, False, False])
-        self.assertEqual(summary.session_result(recs[1]), "midnight")
 
     def test_memory_guard_needs_strikes_in_a_row(self):
         from bonsai.server import Memory
@@ -350,16 +293,16 @@ class TaskLoopTests(IsolatedTest):
     def test_memory_notes_name_the_wallpaper_and_the_profile_to_use_meanwhile(self):
         big = cfg.profile_override({}, "big", {"wired_gb": 13.3})     # at the cliff
         with mock.patch.object(task.server, "video_memory", return_value=3.9):
-            _, out = self.capture(preflight.memory_notes, big, "pi")
+            _, out = self.capture(preflight.memory_notes, big)
         self.assertIn("moving wallpaper or screen saver holds 3.9 GB", out)
         self.assertIn("still wallpaper", out)
         self.assertIn("use `-p lite` while you work", out)
         with mock.patch.object(task.server, "video_memory", return_value=0.1):
-            _, out = self.capture(preflight.memory_notes, big, "kilo")
+            _, out = self.capture(preflight.memory_notes, big)
         self.assertNotIn("wallpaper", out)
-        self.assertIn("use `-p long` while you work", out)
+        self.assertIn("close browsers", out)
         with mock.patch.object(task.server, "video_memory", return_value=0.0):
-            _, out = self.capture(preflight.memory_notes, self.settings.profile("lite"), "pi")
+            _, out = self.capture(preflight.memory_notes, self.settings.profile("lite"))
         self.assertEqual(out.strip(), "")
 
     def test_running_out_of_memory_pauses_the_server_and_resumes_the_task(self):
@@ -385,52 +328,50 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(stops, [1])
         self.assertIn("ending the session: wired memory is at 15.5 of 16 GB", out)
         self.assertIn("the Mac is running out of memory (pause 1 of 3)", out)
-        runs = self.kilo_runs()
+        runs = self.prompts()
         self.assertEqual(len(runs), 3)
-        self.assertIn("was ended because the Mac ran out of memory", runs[2][-1])
-        recs = [json.loads(l) for l in (self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()]
+        self.assertIn("was ended because the Mac ran out of memory", runs[2])
+        recs = self.records()
         self.assertEqual([r["memory_full"] for r in recs], [False, True, False])
 
     def test_task_that_never_fits_is_replanned_then_stops_the_run(self):
         add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        full = [{"type": "step_finish", "part": {"tokens": {"total": 90000}}}]
         self.script(step(f"{add} T1", "bonsai checkpoint --task T0 --status done"),
-                    *[step(f"bonsai checkpoint --task T1 --next 'try {i}'", events=full) for i in range(7)])
+                    *[step(f"bonsai checkpoint --task T1 --next 'try {i}'", turns=FULL) for i in range(7)])
         rc, out = self.run_task("Build it")
         self.assertEqual(rc, 2)                              # stopped, not failed
-        runs = self.kilo_runs()
+        runs = self.prompts()
         # T0, two full sessions, the re-plan (its own full context doesn't count), two more full ones
         self.assertEqual(len(runs), 6)
-        self.assertIn("This session re-plans T1", runs[3][-1])
-        self.assertIn("Do not edit source files", runs[3][-1])
-        self.assertNotIn("re-plans", runs[4][-1])
-        self.assertNotIn("filled its context", runs[4][-1])   # the re-plan left a fresh checkpoint
-        self.assertIn("The previous session on T1 filled its context", runs[5][-1])
+        self.assertIn("This session re-plans T1", runs[3])
+        self.assertIn("Do not edit source files", runs[3])
+        self.assertNotIn("re-plans", runs[4])
+        self.assertNotIn("filled its context", runs[4])   # the re-plan left a fresh checkpoint
+        self.assertIn("The previous session on T1 filled its context", runs[5])
         self.assertIn("T1 filled the context 2 sessions in a row after it was re-planned", out)
-        recs = [json.loads(l) for l in (self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()]
+        recs = self.records()
         self.assertEqual([r["replan"] for r in recs], [False, False, False, True, False, False])
 
     def test_task_that_never_gets_done_stops_the_run_however_its_sessions_end(self):
         # Ornith's json-pointer run: sessions that ended by themselves, between
         # context-full ones, kept the streak from ever reaching the stop, for 7 sessions on T1.
         add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        full = [{"type": "step_finish", "part": {"tokens": {"total": 90000}}}]
         self.script(step(f"{add} T1", "bonsai checkpoint --task T0 --status done"),
                     step("bonsai checkpoint --task T1 --next 'a'"),
-                    step("bonsai checkpoint --task T1 --next 'b'", events=full),
+                    step("bonsai checkpoint --task T1 --next 'b'", turns=FULL),
                     step("bonsai checkpoint --task T1 --next 'c'"),
                     step("bonsai checkpoint --task T1 --next 'still failing'"),   # the re-plan
-                    step("bonsai checkpoint --task T1 --next 'd'", events=full),
+                    step("bonsai checkpoint --task T1 --next 'd'", turns=FULL),
                     step("bonsai checkpoint --task T1 --next 'e'"),
                     *[step("bonsai checkpoint --task T1 --next 'more'") for _ in range(3)])
         rc, out = self.run_task("Build it")
         self.assertEqual(rc, 2, out)                         # stopped, not failed
-        runs = self.kilo_runs()
+        runs = self.prompts()
         self.assertEqual(len(runs), 7)                       # T0, three on T1, the re-plan, two more
-        self.assertIn("T1 is not done after 3 sessions; their file edits are kept", runs[4][-1])
+        self.assertIn("T1 is not done after 3 sessions; their file edits are kept", runs[4])
         self.assertIn("T1 is not done after 3 sessions: this session only re-plans it", out)
         self.assertIn("T1 is still not done 2 sessions after it was re-planned", out)
-        recs = [json.loads(l) for l in (self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()]
+        recs = self.records()
         self.assertEqual([r["replan"] for r in recs], [False, False, False, False, True, False, False])
 
     def test_a_task_that_hands_over_to_its_split_runs_it_first(self):
@@ -444,10 +385,10 @@ class TaskLoopTests(IsolatedTest):
                     step("bonsai checkpoint --task T2 --status done"))
         rc, out = self.run_task("Build it")
         self.assertEqual(rc, 0, out)
-        runs = self.kilo_runs()
+        runs = self.prompts()
         self.assertEqual(len(runs), 5)
-        self.assertIn("This session's task: T1b", runs[2][-1])
-        self.assertIn("This session's task: T1 ", runs[3][-1])
+        self.assertIn("This session's task: T1b", runs[2])
+        self.assertIn("This session's task: T1 ", runs[3])
 
     def test_a_task_done_in_its_third_session_needs_no_replan(self):
         add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
@@ -459,14 +400,13 @@ class TaskLoopTests(IsolatedTest):
         rc, out = self.run_task("Build it")
         self.assertEqual(rc, 0, out)
         self.assertNotIn("re-plans", out)
-        self.assertEqual(len(self.kilo_runs()), 5)
+        self.assertEqual(len(self.runs()), 5)
 
     def test_a_replan_that_finds_the_task_done_lets_the_run_go_on(self):
         add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        full = [{"type": "step_finish", "part": {"tokens": {"total": 90000}}}]
         self.script(step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"),
-                    step("bonsai checkpoint --task T1 --next 'a'", events=full),
-                    step("bonsai checkpoint --task T1 --next 'b'", events=full),
+                    step("bonsai checkpoint --task T1 --next 'a'", turns=FULL),
+                    step("bonsai checkpoint --task T1 --next 'b'", turns=FULL),
                     step("bonsai checkpoint --task T1 --status done"),       # the re-plan: verify passes
                     step("bonsai checkpoint --task T2 --status done"))
         rc, out = self.run_task("Build it")
@@ -475,60 +415,20 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("plan complete", out)
 
     def test_two_failures_stop_and_clean_up_sessions(self):
-        err = [{"type": "error", "error": {"name": "APIError", "data": {"message": "Connection refused"}}}]
-        self.script(step(exit=1, events=err), step(exit=1, events=err))
+        self.script(*[step(exit=1, error="Connection refused")] * 2)
         rc, out = self.run_task("Build it")
         self.assertEqual(rc, 1)
         self.assertIn("two failed sessions in a row", out)
         self.assertIn("Connection refused", out)
-        calls = [json.loads(l) for l in (self.tmp / "kilo.log").read_text().splitlines()]
-        self.assertIn(["session", "delete", "ses_test0"], calls)
-
-    def _daemons(self, *urls):
-        """kilo.ensure_daemon answering with these daemons in turn (the last one from then on)."""
-        made = [kilo.Daemon(url=u, username="kilo", password=f"pw-{u}", started=time.time() + 3600) for u in urls]
-        calls = []
-
-        def ensure(_k):
-            calls.append(1)
-            return made[min(len(calls), len(made)) - 1]
-        return mock.patch.object(task.kilo, "ensure_daemon", side_effect=ensure)
-
-    def test_a_restarted_daemon_is_reconnected_and_the_session_repeated(self):
-        lost = [{"type": "error", "error": {"name": "UnknownError", "data": {
-            "message": "ECONNRESET: The socket connection was closed unexpectedly."}}}]
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(exit=1, events=lost),
-                    step(f"{add} T1", "bonsai checkpoint --task T0 --status done"),
-                    step("bonsai checkpoint --task T1 --status done"))
-        # start, session 1 (same daemon), then it was restarted: a new address and password
-        with self._daemons("http://127.0.0.1:1", "http://127.0.0.1:1", "http://127.0.0.1:2"):
-            rc, out = self.run_task("Build it")
-        self.assertEqual(rc, 0, out)
-        self.assertIn("lost its Kilo daemon", out)
-        self.assertIn("reconnected", out)
-        attach = [r[r.index("--attach") + 1] for r in self.kilo_runs()]
-        self.assertEqual(attach, ["http://127.0.0.1:1", "http://127.0.0.1:2", "http://127.0.0.1:2"])
-
-    def test_a_daemon_that_keeps_going_away_fails_the_run(self):
-        lost = [{"type": "error", "error": {"name": "UnknownError", "data": {"message": "Session not found"}}}]
-        self.script(*[step(exit=1, events=lost)] * 5)
-        with self._daemons("http://127.0.0.1:1"):
-            rc, out = self.run_task("Build it")
-        self.assertEqual(rc, 1)
-        self.assertEqual(len(self.kilo_runs()), 2 + 2)           # two repeats, then two failures
-        self.assertIn("two failed sessions in a row", out)
+        self.assertEqual(list(harness.session_dir(self.project).rglob("*.jsonl")), [])
 
     def test_colour_codes_in_errors_are_not_printed(self):
-        err = [{"type": "error", "error": {"name": "E", "data": {"message": "\x1b[91m\x1b[1mError: \x1b[0mbroken"}}}]
-        self.script(step(exit=1, events=err), step(exit=1, events=err))
+        self.script(*[step(exit=1, error="\x1b[91m\x1b[1mError: \x1b[0mbroken")] * 2)
         rc, out = self.run_task("Build it")
         self.assertIn("failed: Error: broken", out)
 
     def test_a_dead_model_process_is_explained(self):
-        gone = [{"type": "error", "error": {"name": "E", "data": {
-            "message": "unspecific error: upstream command exited prematurely"}}}]
-        self.script(step(exit=1, events=gone), step(exit=1, events=gone))
+        self.script(*[step(exit=1, error="unspecific error: upstream command exited prematurely")] * 2)
         with mock.patch.object(preflight, "explain_server_failure") as explain:
             rc, out = self.run_task("Build it")
         self.assertEqual(rc, 1)
@@ -538,7 +438,7 @@ class TaskLoopTests(IsolatedTest):
         self.script(step(), step(), step())
         rc, out = self.run_task("Build it")
         self.assertEqual(rc, 1)
-        self.assertEqual(len(self.kilo_runs()), 2)
+        self.assertEqual(len(self.runs()), 2)
         self.assertIn("no progress", out)
 
     def test_max_iter(self):
@@ -548,12 +448,11 @@ class TaskLoopTests(IsolatedTest):
         rc, out = self.run_task("Build it", max_iter=2)
         self.assertEqual(rc, 2)
         self.assertIn("--max-sessions 2", out)
-        recs = [json.loads(x) for x in (self.project / ".bonsai" / "logs" / "iterations.jsonl").read_text().splitlines()]
+        recs = self.records()
         self.assertEqual([bool(r.get("session_deleted")) for r in recs], [True, False])   # the newest stays
         # resuming continues the numbering and the plan
         self.script(step("bonsai checkpoint --task T2 --status done"),
                     step("bonsai checkpoint --task T3 --status done"))
-        (self.tmp / "script.json.n").unlink()
         rc, out = self.run_task()
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.titles()[-2:], ["proj #03 T2: task T2", "proj #04 T3: task T3"])
@@ -572,54 +471,29 @@ class TaskLoopTests(IsolatedTest):
 
     def test_refuses_to_auto_approve_without_the_sandbox(self):
         self.script(step("bonsai checkpoint --task T0 --status done"))
-        for sandbox, reason in (('{"enabled": false}', "sandbox is off"),
-                                ('{}', "sandbox is off"),
-                                ('{"enabled": true, "network": "allow"}', "allows network")):
-            os.environ["FAKE_KILO_SANDBOX"] = sandbox
-            try:
-                rc, out = self.run_task("Build it")
-            finally:
-                del os.environ["FAKE_KILO_SANDBOX"]
-            self.assertEqual(rc, 1, sandbox)
-            self.assertIn(reason, out)
-            self.assertEqual(self.kilo_runs(), [])
-            self.assertFalse(Plan(self.project).exists())  # nothing created before the check
+        with mock.patch.object(harness, "sandbox_for", return_value=None):
+            rc, out = self.run_task("Build it", unsafe_no_sandbox=False)
+            self.assertEqual(rc, 1)
+            self.assertIn("Pi has no sandbox this system can use", out)
+            self.assertEqual(self.runs(), [])
+            self.assertFalse(Plan(self.project).exists())         # nothing created before the check
+            rc, out = self.run_task("Build it", unsafe_no_sandbox=True)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("running anyway (--unsafe-no-sandbox)", out)
 
-    def test_custom_profile_reaches_kilo_without_setup(self):
-        from bonsai.config import Settings as S
-        path = S.path()
-        data = json.loads(path.read_text()) if path.exists() else {}
+    def test_a_custom_profile_needs_no_setup(self):
+        path = Settings.path()
+        data = json.loads(path.read_text())
         data["profiles"] = {"fast36": {"context": 36864, "kv": "f16", "wired_gb": 12.5}}
-        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data))
-        self.settings = S.load()
+        self.settings = Settings.load()
         self.script(step("bonsai checkpoint --task T0 --status done"))
         rc, out = self.run_task("Build it", profile="fast36")
-        self.assertIn("updated Kilo's bonsai provider", out)
-        models = json.loads(kilo.config_file().read_text())["provider"]["bonsai"]["models"]
-        self.assertEqual(models["bonsai-fast36"]["limit"]["context"], 36864)
-        self.assertEqual(self.kilo_runs()[0][self.kilo_runs()[0].index("--model") + 1], "bonsai/bonsai-fast36")
-
-    def test_any_kilo_model_skips_the_local_server(self):
-        self.script(step("bonsai checkpoint --task T0 --status done"))
-        rc, out = self.run_task("Build it", model="cloud/big-model")
         self.assertEqual(rc, 0, out)
-        run = self.kilo_runs()[0]
-        self.assertEqual(run[run.index("--model") + 1], "cloud/big-model")
-        preflight.ensure_server.assert_not_called()
-        self.assertIn("go to that model's provider", out)
-        rec = json.loads((self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()[0])
-        self.assertEqual(rec["model"], "cloud/big-model")
-        self.assertIsNone(rec["profile"])
-
-    def test_unknown_or_conflicting_model(self):
-        with self.assertRaises(SystemExit) as cm:
-            self.run_task("Build it", model="cloud/nope")
-        self.assertEqual(cm.exception.code, 1)
-        with self.assertRaises(SystemExit) as cm:
-            self.run_task("Build it", model="cloud/big-model", profile="lite")
-        self.assertEqual(cm.exception.code, 2)
-        self.assertEqual(self.kilo_runs(), [])
+        run = self.runs()[0]
+        self.assertEqual(run[run.index("--model") + 1], "bonsai/bonsai-fast36")
+        models = json.loads((harness.agent_dir(self.project) / "models.json").read_text())
+        self.assertIn(36864, [m["contextWindow"] for m in models["providers"]["bonsai"]["models"]])
 
     def test_local_model_id_maps_back_to_its_profile(self):
         self.script(step("bonsai checkpoint --task T0 --status done"))
@@ -627,29 +501,9 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(rc, 0, out)
         preflight.ensure_server.assert_called()
 
-    def test_remote_mode_is_announced(self):
-        self.script(step("bonsai checkpoint --task T0 --status done"))
-        os.environ["FAKE_KILO_REMOTE"] = "1"
-        try:
-            rc, out = self.run_task("Build it")
-        finally:
-            del os.environ["FAKE_KILO_REMOTE"]
-        self.assertEqual(rc, 0, out)
-        self.assertIn("Kilo remote mode is on", out)
-
-    def test_unsafe_flag_runs_without_the_sandbox(self):
-        self.script(step("bonsai checkpoint --task T0 --status done"))
-        os.environ["FAKE_KILO_SANDBOX"] = '{"enabled": false}'
-        try:
-            rc, out = self.run_task("Build it", unsafe_no_sandbox=True)
-        finally:
-            del os.environ["FAKE_KILO_SANDBOX"]
-        self.assertEqual(rc, 0, out)
-        self.assertIn("running anyway (--unsafe-no-sandbox)", out)
-
     def test_time_limit_stops_a_running_session(self):
         import time as _time
-        self.script(dict(step("bonsai checkpoint --task T0 --next 'keep going'"), sleep=60))
+        self.script(step("bonsai checkpoint --task T0 --next 'keep going'", sleep=60))
         start = _time.monotonic()
         rc, out = self.run_task("Build it", max_minutes=0.03)  # 1.8 s
         self.assertLess(_time.monotonic() - start, 20)
@@ -657,15 +511,14 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("ending the session: the time limit was reached", out)
         self.assertIn("reached --max-minutes 0.03 during T0", out)
         self.assertIn("limit   1s, until", out)  # announced in the banner
-        rec = json.loads((self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()[-1])
-        self.assertTrue(rec["timed_out"])
+        self.assertTrue(self.records()[-1]["timed_out"])
 
     def test_goal_with_existing_plan_is_refused(self):
         Plan(self.project).create("old goal")
         rc, out = self.run_task("new goal")
         self.assertEqual(rc, 1)
         self.assertIn("already has a plan", out)
-        self.assertEqual(self.kilo_runs(), [])
+        self.assertEqual(self.runs(), [])
 
     def test_restart_archives_old_plan(self):
         Plan(self.project).create("old goal")
@@ -686,7 +539,7 @@ class TaskLoopTests(IsolatedTest):
         p.checkpoint(task_id="T0", status="blocked", result="need an API key")
         rc, out = self.run_task()
         self.assertEqual(rc, 2)
-        self.assertEqual(self.kilo_runs(), [])
+        self.assertEqual(self.runs(), [])
 
     def test_commit_after_each_session(self):
         subprocess.run(["git", "init", "-q", str(self.project)], check=True)
@@ -737,12 +590,12 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("core.fsmonitor, filter.x.clean", out)
         self.assertIn("the agent changed the project's git configuration", out)
         self.assertFalse(marker.exists())
-        self.assertEqual(len(self.kilo_runs()), 1)  # no further session
+        self.assertEqual(len(self.runs()), 1)  # no further session
         # resuming does not quietly accept what the agent planted
         rc, out = self.run_task()
         self.assertEqual(rc, 1, out)
         self.assertIn("appeared in this project since bonsai last ran here", out)
-        self.assertEqual(len(self.kilo_runs()), 1)
+        self.assertEqual(len(self.runs()), 1)
         self.assertFalse(marker.exists())
 
     def test_existing_git_settings_of_the_user_are_fine(self):
@@ -786,16 +639,89 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("hard link", out)
         self.assertEqual(victim.read_text(), "keep\n")
 
-    def test_project_config_turning_the_sandbox_off_stops_the_run(self):
+    def test_an_overflow_resumes_the_task(self):
         add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        off = "echo '{\"sandbox\": {\"enabled\": false}}' > kilo.json"
-        self.script(step(f"{add} T1", off, "bonsai checkpoint --task T0 --status done"),
+        self.script(step(f"{add} T1", "bonsai checkpoint --task T0 --status done"),
+                    step("bonsai checkpoint --task T1 --next 'part 2'", exit=1,
+                         error="400 the request exceeds the available context size, try increasing it"),
                     step("bonsai checkpoint --task T1 --status done"))
         rc, out = self.run_task("Build it")
-        self.assertEqual(rc, 1, out)
-        self.assertIn("sandbox or remote settings for this project changed", out)
-        self.assertEqual(len(self.kilo_runs()), 1)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(len(self.runs()), 3)
+        self.assertIn("context is full", out)                             # the overflow ended the session ...
+        self.assertNotIn("T1 failed", out)                                # ... and it was not a failure
+        self.assertTrue(self.records()[1]["context_full"])
 
+    def test_a_steering_message_reaches_the_running_session(self):
+        from bonsai import steer
+        self.script(
+            {"shell": [f"{sys.executable} {self.tmp / 'add_tasks.py'} T1",
+                       "bonsai checkpoint --task T0 --status done"]},
+            {"shell": ["bonsai checkpoint --task T1 --status done"], "await_steer": True},
+        )
+        steer.send(self.project, "left over from an earlier run")     # dropped when the run starts
+
+        def typed_meanwhile():       # `bonsai steer` from another terminal while T1 works
+            for _ in range(200):
+                if (self.fake / "waiting").exists():
+                    steer.send(self.project, "the tests are in tests/")
+                    return
+                time.sleep(0.05)
+        import threading
+        threading.Thread(target=typed_meanwhile, daemon=True).start()
+        rc, out = self.run_task("Build it")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual((self.fake / "steered.txt").read_text().strip(), "the tests are in tests/")
+        self.assertIn("↪ you:", out)
+        self.assertIn("the tests are in tests/", out)
+        self.assertIn('bonsai steer "…"', out)
+
+    def test_a_tool_call_that_never_ends_ends_the_session_and_resumes_the_task(self):
+        # sqlite-reports, 2026-12-17: a recursive CTE that never ended held the session for
+        # 8 minutes until Ctrl-C, with the run's limit at 480. Pi's bash has no default timeout.
+        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
+        self.script(
+            {"shell": [f"{add} T1", "bonsai checkpoint --task T0 --status done"]},
+            {"shell": ["bonsai checkpoint --task T1 --next 'run the report'"], "hang": True},
+            {"shell": ["bonsai checkpoint --task T1 --status done"]},
+        )
+        with mock.patch.object(task.session, "tool_limit", return_value=1.0):
+            rc, out = self.run_task("Build it")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("ending the session: bash `sqlite3 velo.db < reports/03_revenue_by_month.sql` ran 1s "
+                      "without finishing", " ".join(out.split()))
+        self.assertEqual(json.loads((self.fake / "commands.txt").read_text())["type"], "abort")
+        pid = int((self.fake / "hung.pid").read_text())
+        from bonsai.proc import pid_alive
+        self.assertFalse(pid_alive(pid))                                  # the hung command is gone
+        prompts = self.prompts()
+        self.assertEqual(len(prompts), 3)
+        self.assertIn("was ended because a command ran 1s without finishing: bash `sqlite3 velo.db < "
+                      "reports/03_revenue_by_month.sql`", prompts[2])     # the next session is told
+        self.assertIn("give a command that could hang a timeout", prompts[2])
+        self.assertNotIn("without finishing", prompts[1])
+        records = self.records()
+        self.assertIn("without finishing", records[1]["ended_early"])
+        self.assertEqual(records[1]["tool_errors"], 0)                    # the runner's abort is no failure
+        log = [json.loads(l) for l in (self.project / ".bonsai/logs/iter-02.jsonl").read_text().splitlines()]
+        self.assertIn("tool_start", [e["type"] for e in log])            # the log shows what was running
+
+    def test_a_nearly_full_context_tells_the_agent_to_wrap_up(self):
+        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
+        self.script(
+            {"shell": [f"{add} T1", "bonsai checkpoint --task T0 --status done"]},
+            # past 80% of fast's limit (~43K for Pi), while T1 is still in progress
+            {"shell": ["bonsai checkpoint --task T1 --next 'tests'"], "total": 36000, "await_steer": True},
+            {"shell": ["bonsai checkpoint --task T1 --status done"]},
+        )
+        rc, out = self.run_task("Build it")
+        self.assertEqual(rc, 0, out)
+        steered = (self.fake / "steered.txt").read_text()
+        self.assertTrue(steered.startswith("[bonsai] Your context holds 36.0K tokens"), steered)
+        self.assertIn("If T1 is finished", steered)
+        self.assertIn("↪ bonsai:", out)
+        records = self.records()
+        self.assertEqual([r["nudged"] for r in records], [False, True, False])
 
     # -- status lines during sessions, stats after them --
 
@@ -810,32 +736,27 @@ class TaskLoopTests(IsolatedTest):
     def test_status_lines_and_session_stats(self):
         os.environ["BONSAI_HEARTBEAT_SECS"] = "1"
         self.addCleanup(os.environ.pop, "BONSAI_HEARTBEAT_SECS", None)
-        script = step("bonsai checkpoint --task T0 --status done", events=[
-            {"type": "step_finish", "part": {"tokens": {"total": 30000, "input": 29000, "output": 900},
-                                             "metrics": {"generation": 7.0}}},
-            {"type": "step_finish", "part": {"tokens": {"total": 41000, "input": 40000, "output": 1000},
-                                             "metrics": {"generation": 6.0}}}])
-        script["sleep"] = 2.5
-        self.script(script)
+        self.script(step("bonsai checkpoint --task T0 --status done", sleep=2.5, turns=[
+            {"total": 30000, "input": 29000, "output": 900}, {"total": 41000, "input": 40000, "output": 1000}]))
         from bonsai import server
         with self.fake_memory(), mock.patch.object(session, "MEMORY_SAMPLE_SECS", 0.5), \
                 mock.patch.object(server, "power", return_value=server.Power(31.5, "adapter")):
-            rc, out = self.run_task("Build it")
+            rc, out = self.run_task("Build it", profile="long")
         self.assertEqual(rc, 0, out)
         self.assertIn("⏱", out)                                       # periodic line, also without a TTY
         self.assertIn("wired 12.6 GB, 0.8 GB free", out)                # the short form fits 120 columns
-        self.assertIn("ctx 41.0K/86K (46%)", out)    # against where the session ends (long: 96K less 10K)
+        self.assertIn("ctx 41.0K/90K (44%)", out)    # against where the session ends (long: 96K less 6K)
         self.assertIn("pressure warn", out)
-        self.assertIn("6.5 t/s average", out)                          # after the session
+        self.assertIn("t/s average", out)                              # after the session
         self.assertIn("wired peak 12.6 GB", out)
         self.assertIn("swap +0.5 GB", out)
         memlog = [json.loads(l) for l in (self.project / ".bonsai/logs/memory-01.jsonl").read_text().splitlines()]
         self.assertGreaterEqual(len(memlog), 1)                         # a reading a minute, the first at once
         self.assertEqual((memlog[0]["s"], memlog[0]["wired_gb"]), (0, 11.0))
         self.assertEqual((memlog[0]["power_w"], memlog[0]["power_from"]), (31.5, "adapter"))
-        rec = json.loads((self.project / ".bonsai" / "logs" / "iterations.jsonl").read_text().splitlines()[-1])
+        rec = self.records()[-1]
         self.assertEqual((rec["peak_wired_gb"], rec["min_available_gb"], rec["swap_growth_gb"],
-                          rec["memory_pressure"], rec["avg_tok_per_s"]), (12.6, 0.8, 0.5, "warn", 6.5))
+                          rec["memory_pressure"]), (12.6, 0.8, 0.5, "warn"))
         self.assertIn("memory", out)                                   # run totals at the end
         self.assertIn("wired peak 12.6 GB", out.split("tasks done")[-1])
         self.assertEqual((rec["peak_power_w"], rec["avg_power_w"]), (31.5, 31.5))
@@ -919,7 +840,13 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(rows["tokens"], "context peak 60.0K of 96K (61%) · 1.2M in (1.2M from cache) · 8.0K out")
         self.assertEqual(rows["speed"], "5.7 t/s average · 5.4–6.0 per session")
         self.assertEqual(rows["memory"], "wired peak 12.2 GB · available ≥ 0.7 GB · swap +3.3 GB · pressure warn")
+        self.assertNotIn("cost", rows)
         self.assertEqual(summary.run_summary([], 98304), [])
+        paid = [dict(recs[0], cost=0.0246), dict(recs[1], cost=0.31)]
+        self.assertEqual(dict(summary.run_summary(paid, 98304))["cost"], "$0.33")
+        self.assertEqual(dict(summary.run_summary(paid[:1], 98304))["cost"], "$0.0246")
+        # recorded by an earlier version, which ended long cloud sessions at midnight
+        self.assertEqual(summary.session_result({"rc": -15, "date_changed": True, "ended_early": "x"}), "midnight")
 
     def test_our_own_abort_is_not_an_error(self):
         st = events.Stats()
@@ -964,7 +891,8 @@ class TaskHeaderTests(IsolatedTest):
 
     def test_an_oversized_task_is_noted_without_a_number(self):
         plan = Plan(self.tmp)
-        notes = task.preflight_notes(self.make(est=30), plan, mock.Mock(profile=None))
+        notes = task.preflight_notes(self.make(est=30), plan,
+                                     mock.Mock(window=cloud.CloudModel("a/b", context=128_000)))
         self.assertEqual(len(notes), 1)
         self.assertIn("split it first", notes[0])
         self.assertNotIn("%", notes[0])
@@ -978,9 +906,8 @@ class ReadNoteTests(IsolatedTest):
         (self.tmp / "parson.c").write_text("x" * 90_000)        # ≈30K tokens
         tk = Task(id="T2", title="t", status="pending", effort="small", estimate_pct=8,
                   read_files=["parson.c"], raw={"read_ranges": ranges})
-        target = mock.Mock(profile=mock.Mock())
-        h = mock.Mock(room=mock.Mock(return_value=90_000))
-        return task.preflight_notes(tk, Plan(self.tmp), target, h)
+        target = mock.Mock(window=cloud.CloudModel("a/b", context=128_000))      # room for 90K
+        return task.preflight_notes(tk, Plan(self.tmp), target)
 
     def test_a_big_file_read_in_ranges_is_fine(self):
         self.assertEqual(self.note(["parson.c:150-205", "parson.c:163"]), [])
@@ -991,147 +918,6 @@ class ReadNoteTests(IsolatedTest):
         self.assertIn("parson.c", notes[0])
         self.assertIn("without line ranges", notes[0])
         self.assertEqual(self.note(["tests.c:1-40"]), notes)   # ranges of another file
-
-
-class PiTaskLoopTests(IsolatedTest):
-    """The same loop on Pi, driven by tests/fake_pi.py (no sandbox: Linux has none for Pi)."""
-
-    def setUp(self):
-        super().setUp()
-        os.environ["BONSAI_HARNESS"] = "pi"
-        self.bin = self.tmp / "bin"
-        self.bin.mkdir()
-        fake = Path(__file__).parent / "fake_pi.py"
-        fake.chmod(0o755)
-        (self.bin / "pi").symlink_to(fake)
-        (self.bin / "bonsai").write_text(
-            f"#!/bin/sh\nPYTHONPATH={SRC} exec {sys.executable} -m bonsai \"$@\"\n")
-        (self.bin / "bonsai").chmod(0o755)
-        (self.tmp / "add_tasks.py").write_text(ADD_TASKS)
-        self._path = os.environ["PATH"]
-        os.environ["PATH"] = f"{self.bin}:{self._path}"
-        self.fake = self.home / ".fake-pi"
-        self.fake.mkdir()
-        self.project = self.tmp / "proj"
-        self.project.mkdir()
-        pin_windows()
-        self.settings = Settings.load()
-        for p in (mock.patch.object(preflight, "ensure_server"),
-                  mock.patch.object(task.server, "is_up", return_value=True),
-                  mock.patch.object(task.server, "api_key", return_value="sk-test"),
-                  mock.patch.object(proc, "keep_awake", return_value=None)):
-            p.start()
-            self.addCleanup(p.stop)
-
-    def tearDown(self):
-        os.environ["PATH"] = self._path
-        super().tearDown()
-
-    def runs(self):
-        return [json.loads(l) for l in (self.fake / "pi.log").read_text().splitlines()]
-
-    def test_tasks_run_on_pi_and_an_overflow_resumes_the_task(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        (self.fake / "script.json").write_text(json.dumps([
-            {"shell": [f"{add} T1", "bonsai checkpoint --task T0 --status done"]},
-            {"shell": ["bonsai checkpoint --task T1 --next 'part 2'"],
-             "error": "400 the request exceeds the available context size, try increasing it", "exit": 1},
-            {"shell": ["bonsai checkpoint --task T1 --status done"]},
-        ]))
-        rc, out = self.capture(task.run_task, task.TaskOptions(directory=self.project, goal="Build it",
-                                                               unsafe_no_sandbox=True), self.settings)
-        self.assertEqual(rc, 0, out)
-        runs = self.runs()
-        self.assertEqual(len(runs), 3)
-        first = runs[0]
-        self.assertEqual(first[:2], ["--mode", "rpc"])      # the prompt goes in on stdin
-        for flag in ("--no-extensions", "--no-mcp", "--no-skills", "--no-context-files", "--offline"):
-            self.assertIn(flag, first)
-        agent = Path(first[first.index("--agent-dir") + 1])
-        self.assertNotIn(self.project.resolve(), agent.parents)          # Pi's config is outside the project
-        self.assertIn("context is full", out)                             # the overflow ended the session ...
-        self.assertNotIn("T1 failed", out)                                # ... and it was not a failure
-        self.assertEqual(runs[2][-2:], ["--thinking", "high"])   # the message is not in argv
-        records = [json.loads(l) for l in (self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()]
-        self.assertEqual([r["harness"] for r in records], ["pi"] * 3)
-        self.assertTrue(records[1]["context_full"])
-        self.assertIn("harness Pi", out.replace("  ", " ").replace("  ", " "))
-
-    def test_a_steering_message_reaches_the_running_session(self):
-        from bonsai import steer
-        (self.fake / "script.json").write_text(json.dumps([
-            {"shell": [f"{sys.executable} {self.tmp / 'add_tasks.py'} T1",
-                       "bonsai checkpoint --task T0 --status done"]},
-            {"shell": ["bonsai checkpoint --task T1 --status done"], "await_steer": True},
-        ]))
-        steer.send(self.project, "left over from an earlier run")     # dropped when the run starts
-
-        def typed_meanwhile():       # `bonsai steer` from another terminal while T1 works
-            import time
-            for _ in range(200):
-                if (self.fake / "waiting").exists():
-                    steer.send(self.project, "the tests are in tests/")
-                    return
-                time.sleep(0.05)
-        import threading
-        threading.Thread(target=typed_meanwhile, daemon=True).start()
-        rc, out = self.capture(task.run_task, task.TaskOptions(directory=self.project, goal="Build it",
-                                                               unsafe_no_sandbox=True), self.settings)
-        self.assertEqual(rc, 0, out)
-        self.assertEqual((self.fake / "steered.txt").read_text().strip(), "the tests are in tests/")
-        self.assertIn("↪ you:", out)
-        self.assertIn("the tests are in tests/", out)
-        self.assertIn('bonsai steer "…"', out)
-
-
-    def test_a_tool_call_that_never_ends_ends_the_session_and_resumes_the_task(self):
-        # sqlite-reports, 2026-12-17: a recursive CTE that never ended held the session for
-        # 8 minutes until Ctrl-C, with the run's limit at 480. Pi's bash has no default timeout.
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        (self.fake / "script.json").write_text(json.dumps([
-            {"shell": [f"{add} T1", "bonsai checkpoint --task T0 --status done"]},
-            {"shell": ["bonsai checkpoint --task T1 --next 'run the report'"], "hang": True},
-            {"shell": ["bonsai checkpoint --task T1 --status done"]},
-        ]))
-        with mock.patch.object(task.session, "tool_limit", return_value=1.0):
-            rc, out = self.capture(task.run_task, task.TaskOptions(directory=self.project, goal="Build it",
-                                                                   unsafe_no_sandbox=True), self.settings)
-        self.assertEqual(rc, 0, out)
-        self.assertIn("ending the session: bash `sqlite3 velo.db < reports/03_revenue_by_month.sql` ran 1s "
-                      "without finishing", " ".join(out.split()))
-        self.assertEqual(json.loads((self.fake / "commands.txt").read_text())["type"], "abort")
-        pid = int((self.fake / "hung.pid").read_text())
-        from bonsai.proc import pid_alive
-        self.assertFalse(pid_alive(pid))                                  # the hung command is gone
-        prompts = (self.fake / "prompts.txt").read_text().splitlines()
-        self.assertEqual(len(prompts), 3)
-        self.assertIn("was ended because a command ran 1s without finishing: bash `sqlite3 velo.db < "
-                      "reports/03_revenue_by_month.sql`", prompts[2])     # the next session is told
-        self.assertIn("give a command that could hang a timeout", prompts[2])
-        self.assertNotIn("without finishing", prompts[1])
-        records = [json.loads(l) for l in (self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()]
-        self.assertIn("without finishing", records[1]["ended_early"])
-        self.assertEqual(records[1]["tool_errors"], 0)                    # the runner's abort is no failure
-        log = [json.loads(l) for l in (self.project / ".bonsai/logs/iter-02.jsonl").read_text().splitlines()]
-        self.assertIn("tool_start", [e["type"] for e in log])            # the log shows what was running
-
-    def test_a_nearly_full_context_tells_the_agent_to_wrap_up(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        (self.fake / "script.json").write_text(json.dumps([
-            {"shell": [f"{add} T1", "bonsai checkpoint --task T0 --status done"]},
-            # past 80% of fast's limit (~43K for Pi), while T1 is still in progress
-            {"shell": ["bonsai checkpoint --task T1 --next 'tests'"], "total": 36000, "await_steer": True},
-            {"shell": ["bonsai checkpoint --task T1 --status done"]},
-        ]))
-        rc, out = self.capture(task.run_task, task.TaskOptions(directory=self.project, goal="Build it",
-                                                               unsafe_no_sandbox=True), self.settings)
-        self.assertEqual(rc, 0, out)
-        steered = (self.fake / "steered.txt").read_text()
-        self.assertTrue(steered.startswith("[bonsai] Your context holds 36.0K tokens"), steered)
-        self.assertIn("If T1 is finished", steered)
-        self.assertIn("↪ bonsai:", out)
-        records = [json.loads(l) for l in (self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()]
-        self.assertEqual([r["nudged"] for r in records], [False, True, False])
 
 
 class ActiveRunTests(IsolatedTest):
@@ -1163,7 +949,7 @@ class ActiveRunTests(IsolatedTest):
         other.acquire_lock()                 # held by this (live) process
         runners.register(other.project, local=True)
         try:
-            with mock.patch.object(preflight, "require_kilo_setup", return_value=Path("/bin/false")):
+            with mock.patch.object(harness.PI, "require", return_value=Path("/bin/false")):
                 rc, out = self.capture(task.run_task, task.TaskOptions(directory=self.tmp / "p", goal="g"),
                                        Settings.load())
             # a run on another model doesn't use the local server: it doesn't count
@@ -1178,10 +964,9 @@ class ActiveRunTests(IsolatedTest):
         self.assertFalse(Plan(self.tmp / "p").exists())
 
     def test_registry_is_cleared_after_a_run(self):
-        with mock.patch.object(preflight, "require_kilo_setup", return_value=Path("/bin/false")), \
-                mock.patch.object(preflight, "require_sandbox", return_value=True), \
+        with mock.patch.object(harness.PI, "require", return_value=Path("/bin/false")), \
+                mock.patch.object(harness.PI, "check_sandbox", return_value=True), \
                 mock.patch.object(preflight, "ensure_server"), mock.patch.object(proc, "keep_awake"), \
-                mock.patch.object(task.kilo, "ensure_daemon", return_value=None), \
                 mock.patch.object(task, "_loop", side_effect=lambda *a: (self.assertIsNotNone(runners.active_project()), 0)[1]):
             rc, out = self.capture(task.run_task, task.TaskOptions(directory=self.tmp / "p", goal="g"),
                                    Settings.load())
@@ -1197,33 +982,13 @@ class CleanTests(IsolatedTest):
         p.logs.mkdir(parents=True)
         recs = [{"n": i, "task": f"T{i}", "title": "t", "session_id": f"ses_{i}"} for i in range(3)]
         (p.logs / "iterations.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
-        with mock.patch.object(task.kilo, "require_kilo", return_value=Path("/bin/kilo")), \
-                mock.patch("bonsai.config.find_kilo", return_value=Path("/bin/kilo")), \
-                mock.patch.object(task.kilo, "delete_session", return_value=True) as delete:
+        with mock.patch.object(harness.PI, "delete_session", return_value=True) as delete:
             self.assertEqual(clean.tidy(p), 2)
             self.assertEqual(clean.tidy(p), 0)                        # recorded: not asked again
         self.assertEqual([c.args[1] for c in delete.call_args_list], ["ses_0", "ses_1"])
         kept = [json.loads(x) for x in (p.logs / "iterations.jsonl").read_text().splitlines()]
         self.assertEqual([r.get("session_deleted", False) for r in kept], [True, True, False])
 
-    def test_session_list_from_kilo(self):
-        from helpers import FIXTURES
-        sessions = task.kilo.parse_session_list((FIXTURES / "kilo-session-list.txt").read_text())
-        self.assertEqual(len(sessions), 9)
-        self.assertEqual(sessions[1].title, "eval 2026-12-02-1324-parson-array-find-single-long")
-        self.assertEqual(sessions[-1].status, "busy")
-        as_json = task.kilo.parse_session_list('[{"id": "ses_a1", "title": "x #01 T0: y", "status": "idle"}, '
-                                               '{"id": "nope"}]')
-        self.assertEqual([(x.id, x.title) for x in as_json], [("ses_a1", "x #01 T0: y")])
-        # the JSON form may give the status as an object; only a running one counts as running
-        as_json = task.kilo.parse_session_list('[{"id": "ses_a", "title": "t", "status": {"type": "idle"}}, '
-                                               '{"id": "ses_b", "title": "t", "status": {"type": "busy"}}, '
-                                               '{"id": "ses_c", "title": "t"}]')
-        self.assertEqual([x.running for x in as_json], [False, True, False])
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class RunnerRegisterTests(IsolatedTest):
@@ -1236,21 +1001,12 @@ class RunnerRegisterTests(IsolatedTest):
         (runners.runners_dir() / f"{pid}.json").write_text(json.dumps({"project": str(project), "pid": pid, **info}))
         return project
 
-    def test_running_tasks_and_the_daemon_restart(self):
-        live = self._runner("a", 4242, daemon=True, local=False)
-        self._runner("b", 4343, daemon=True)                       # its process is gone
+    def test_a_run_whose_process_is_gone_is_dropped(self):
+        live = self._runner("a", 4242, local=False)
+        self._runner("b", 4343)
         with mock.patch.object(Plan, "lock_owner", lambda plan: 4242 if plan.project == live.resolve() else None):
             self.assertEqual([r["project"] for r in runners.running_tasks()], [str(live)])
-            self.assertFalse((runners.runners_dir() / "4343.json").exists())   # stale entry removed
-            with mock.patch.object(task.kilo, "restart_daemon_if_running", return_value=True) as restart:
-                rc, out = self.capture(runners.restart_daemon_when_free, Path("/bin/kilo"), "so it sees them")
-            restart.assert_not_called()
-            self.assertIn("not restarting the Kilo daemon so it sees them", out)
-            # nothing uses it any more: restart
-            with mock.patch.object(runners, "running_tasks", return_value=[]), \
-                    mock.patch.object(task.kilo, "restart_daemon_if_running", return_value=True) as restart:
-                rc, out = self.capture(runners.restart_daemon_when_free, Path("/bin/kilo"), "so it sees them")
-            restart.assert_called_once()
+        self.assertFalse((runners.runners_dir() / "4343.json").exists())
 
     def test_single_eval_runs_count_while_their_process_lives(self):
         runners.runners_dir().mkdir(parents=True, exist_ok=True)
@@ -1274,7 +1030,7 @@ class RunnerRegisterTests(IsolatedTest):
             self.assertTrue(rc)                                    # the same model: shared, slower
             rc, out = self.capture(runners.local_model_free, max_, True)
             self.assertFalse(rc)                                   # an eval run wants it alone
-            self.assertTrue(runners.local_model_free(preflight.Target.other("cloud/x"), True))
+            self.assertTrue(runners.local_model_free(preflight.Target.of_cloud(cloud.CloudModel("a/b", context=1), settings), True))
             qwen4_max = preflight.Target.local(settings.profile("max", "qwen4"))
             self.assertFalse(self.capture(runners.local_model_free, qwen4_max, False)[0])   # same name, another model
 
@@ -1431,35 +1187,6 @@ class WatchTests(IsolatedTest):
             os.chdir(old)
         self.assertEqual(watch.session_label(log, rdir / "repo", True), "single session")
 
-    def test_tui_opens_the_session_and_hides_kilos_abort_error(self):
-        from bonsai import watch
-        project = self.tmp / "proj"
-        Plan(project).create("g")
-        self._log(project / ".bonsai" / "logs", session="ses_live")
-        daemon = kilo.Daemon("http://127.0.0.1:4097", "kilo", "pw")
 
-        def fake_call(argv, env=None, stderr=None):
-            stderr.write("AbortError: The operation was aborted.\nDOMException {\n")
-            return 1
-
-        with mock.patch.object(preflight, "require_kilo_setup", return_value=Path("/bin/kilo")), \
-                mock.patch.object(kilo, "ensure_daemon", return_value=daemon), \
-                mock.patch.object(kilo, "list_sessions", return_value=[kilo.Session("ses_live", "t", "busy")]), \
-                mock.patch.object(watch, "_attach_has_session", return_value=True), \
-                mock.patch.object(watch.subprocess, "call", side_effect=fake_call) as call:
-            rc, out = self.capture(watch.watch_tui, project, Settings.load())
-        self.assertEqual(rc, 0, out)
-        argv = call.call_args.args[0]
-        self.assertEqual(argv[argv.index("--session") + 1], "ses_live")
-        self.assertIn("opening the last session 1", out)
-        self.assertNotIn("AbortError", out)
-        # a session Kilo doesn't have: the list, with a reason
-        with mock.patch.object(preflight, "require_kilo_setup", return_value=Path("/bin/kilo")), \
-                mock.patch.object(kilo, "ensure_daemon", return_value=daemon), \
-                mock.patch.object(kilo, "list_sessions", return_value=[kilo.Session("ses_other", "t", "idle")]), \
-                mock.patch.object(watch, "_attach_has_session", return_value=True), \
-                mock.patch.object(watch.subprocess, "call", return_value=0) as call:
-            rc, out = self.capture(watch.watch_tui, project, Settings.load())
-        self.assertNotIn("--session", call.call_args.args[0])
-        self.assertIn("ctrl+x l", out)
-        self.assertIn("Kilo doesn't have it", out)
+if __name__ == "__main__":
+    unittest.main()

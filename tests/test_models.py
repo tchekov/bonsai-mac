@@ -6,7 +6,7 @@ from unittest import mock
 
 from helpers import IsolatedTest, flat
 
-from bonsai import bench, install, kilo, server
+from bonsai import bench, install, server
 from bonsai import config as cfg
 from bonsai import profileedit as pe
 
@@ -88,13 +88,6 @@ class ModelTableTests(IsolatedTest):
         self.assertEqual(cfg.find_model(s, "qwen4"), target)
         self.assertIsNone(cfg.find_model(s))                      # Bonsai is still missing
 
-    def test_kilo_names_the_model(self):
-        self.assertNotIn("bonsai-qwen4-fast", kilo.provider_block(cfg.Settings.load())["models"])   # not downloaded
-        make_qwen4()
-        names = {m: v["name"] for m, v in kilo.provider_block(cfg.Settings.load())["models"].items()}
-        self.assertTrue(names["bonsai-fast"].startswith("Bonsai 27B · fast"))
-        self.assertTrue(names["bonsai-qwen4-fast"].startswith("Qwen4 35B-A3B · fast"))
-
 
 class ServerTests(IsolatedTest):
     def test_starting_a_moe_profile_without_its_file_says_how_to_get_it(self):
@@ -137,7 +130,7 @@ class SetupTests(IsolatedTest):
         with mock.patch.object(install, "download", return_value=True) as dl, \
                 mock.patch.object(install, "brew_install", return_value=False), \
                 mock.patch.object(install, "install_prismml", return_value=None), \
-                mock.patch.object(install, "choose_harness", return_value=0):
+                mock.patch.object(install, "install_pi", return_value=True):
             self.capture(install.setup, assume_yes=True, download=("qwen4",))
         calls = [c.args for c in dl.call_args_list]
         self.assertIn((m.url, cfg.model_path(None, "qwen4"), m.sha256, m.size), calls)
@@ -166,7 +159,7 @@ class SetupTests(IsolatedTest):
         with mock.patch.object(install, "download", return_value=False) as dl, \
                 mock.patch.object(install, "brew_install", return_value=False), \
                 mock.patch.object(install, "install_prismml", return_value=None), \
-                mock.patch.object(install, "choose_harness", return_value=0):
+                mock.patch.object(install, "install_pi", return_value=True):
             rc, out = self.capture(install.setup, skip_model=True)
         dl.assert_not_called()
         self.assertIn("bonsai setup --model qwen4", " ".join(out.split()))

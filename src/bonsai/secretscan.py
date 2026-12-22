@@ -1,8 +1,8 @@
 """A small, high-signal secret scanner for artifacts that may be published.
 
-The agent can read files outside its project (Kilo's sandbox restricts writes and
-network, not reads), so keys can end up in logs, patches or plan files. This is
-a safety net, not a guarantee: it only knows common token formats.
+The agent can read some files outside its project (all of them without its
+sandbox), so keys can end up in logs, patches or plan files. This is a safety
+net, not a guarantee: it only knows common token formats.
 """
 from __future__ import annotations
 

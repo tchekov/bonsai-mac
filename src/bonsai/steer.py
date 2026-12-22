@@ -8,7 +8,7 @@ takes it from there within a fraction of a second and hands it to Pi. A message
 that arrives between sessions goes to the next one.
 
 The inbox lives in bonsai's state folder, not in the project, so the agent
-can't steer itself. Kilo sessions are steered by typing into `bonsai watch --tui`.
+can't steer itself.
 """
 from __future__ import annotations
 

@@ -9,8 +9,7 @@ each). Everything the model can "see" at once (the system prompt, the conversati
 every command output) has to fit in its <strong>context window</strong>, measured in tokens. bonsai-mac's profiles
 use windows from 48K to 192K tokens (K = 1,024).</p>
 <p>A coding agent fills the window quickly: its harness's own instructions and tool definitions take about 4,000
-tokens with Pi ([[harness.PI_PROMPT_TOKENS]]) and 15,000 with Kilo ([[config.KILO_PROMPT_TOKENS]]) before you have
-said anything, and reading one 4,000-line C file can take 40,000 more. When the window is full, something has to
+tokens ([[harness.PI_PROMPT_TOKENS]]) before you have said anything, and reading one 4,000-line C file can take 40,000 more. When the window is full, something has to
 give. That one fact drives most of bonsai-mac's design.</p>
 
 <h2 id="prefill-decode">Prefill and decode</h2>
@@ -19,11 +18,10 @@ give. That one fact drives most of bonsai-mac's design.</p>
 <tr><td><strong>prefill</strong></td><td>the model reads the whole prompt</td><td>~50–55 tokens/s</td></tr>
 <tr><td><strong>decode</strong></td><td>it writes the answer, one token at a time</td><td>~10–15 tokens/s (Qwen4: ~20)</td></tr>
 </tbody></table>
-<p>So a session that must prefill Kilo's 15K-token prompt from scratch waits about four minutes for its first
-token, Pi's 4K about a minute. Later turns reuse the already-processed prefix, and so do later sessions while the
+<p>So a session that must prefill Pi's 4K-token prompt from scratch waits about a minute for its first token. Later turns reuse the already-processed prefix, and so do later sessions while the
 harness's prompt is still in the server's slot, which is the normal case in a task run. bonsai-mac shows cached
 prompt tokens as "N in (M from cache)", measures "session start-up" separately (<code>first_step_s</code> in
-[[events.Stats]]), and gives Kilo a provider timeout of 90 minutes ([[kilo.provider_block]]).</p>
+[[events.Stats]]).</p>
 
 <h2 id="kv">The KV cache, and why context costs memory</h2>
 <p>To avoid re-reading the prompt for every new token, the server keeps a <strong>KV cache</strong>: per token, the
@@ -59,30 +57,28 @@ field of each request (<code>bonsai-lite</code>, <code>bonsai-long</code>, …),
 command if it isn't the one running, and unloads it after a period of idle time. bonsai-mac writes llama-swap's config
 from the profile table on every start ([[server.swap_config]]).</p>
 
-<h2 id="agent">Coding agents: Pi and Kilo</h2>
+<h2 id="agent">Coding agents and Pi</h2>
 <p>A coding agent is a loop around a model: the model answers with either text or a <strong>tool call</strong>
 (read a file, search, edit, run a shell command); the agent runs the tool and feeds the result back; repeat. One
 round trip is a <strong>step</strong>; a conversation is a <strong>session</strong>. The program that runs the loop
-is the <strong>harness</strong>: bonsai-mac works with Pi (the default) and Kilo. Both have a scriptable mode that
-prints one JSON event per line; bonsai-mac reads Kilo's events ([[events.py]]) and translates Pi's into the same
-shape ([[harness.PiAdapter]]).</p>
+is the <strong>harness</strong>: bonsai-mac runs on Pi, which has a scriptable mode that prints one
+JSON event per line. bonsai-mac translates them ([[harness.PiAdapter]]) into the shape its logs and guards read
+([[events.py]]).</p>
 <p>Words you will meet in the code:</p>
 <ul>
-  <li><strong>provider / model</strong>: where the harness sends requests. bonsai-mac registers a provider
-    <code>bonsai</code> with one model per profile, so Kilo names them <code>bonsai/bonsai-fast</code> and so on.</li>
+  <li><strong>provider / model</strong>: where the harness sends requests. bonsai-mac gives Pi a provider
+    <code>bonsai</code> with the profile as its model, <code>bonsai/bonsai-fast</code>, or <code>openrouter</code> with
+    a cloud model.</li>
   <li><strong>worker prompt</strong>: the instructions every task session follows,
-    <code>src/bonsai/data/kilo-agent.md</code>; Kilo gets it as the agent <code>bonsai-task</code>, Pi as an
-    appended system prompt.</li>
-  <li><strong><code>--auto</code></strong>: approve every tool call without asking. Convenient, and the reason the
-    sandbox matters.</li>
-  <li><strong>sandbox</strong>: an OS-level fence: writes only inside the project, no network but the model. Kilo has
-    its own; bonsai-mac wraps Pi in macOS Seatbelt. It refuses to auto-approve without one
+    <code>src/bonsai/data/worker.md</code>, which Pi gets as an appended system prompt.</li>
+  <li><strong>auto-approve</strong>: every tool call runs without asking. Convenient, and the reason the sandbox
+    matters.</li>
+  <li><strong>sandbox</strong>: an OS-level fence: writes only inside the project, no network but the model.
+    bonsai-mac wraps Pi in macOS Seatbelt, and refuses to run it without
     ([[harness.Harness.check_sandbox]]).</li>
   <li><strong>variant</strong>: reasoning effort (<code>low</code>/<code>medium</code>/<code>high</code>), bonsai's
     <code>--effort</code>. The bundled
-    chat template maps Kilo's <code>high</code> to the model's <code>xhigh</code>.</li>
-  <li><strong>daemon</strong>: a background Kilo server. Kilo task sessions run inside it, so a Kilo TUI attached to
-    it (<code>bonsai watch --tui</code>) shows them live. Pi has none.</li>
+    chat template maps <code>high</code> to the model's <code>xhigh</code>.</li>
   <li><strong>compaction</strong>: when a session's context is nearly full, the harness asks the model to summarise the
     conversation and continues from the summary. With a small local model the summary is slow and lossy.</li>
 </ul>

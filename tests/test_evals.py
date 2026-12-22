@@ -6,16 +6,17 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
-from helpers import FAKE_KILO, IsolatedTest, flat
+from helpers import FAKE_PI, IsolatedTest, flat
 
 import bonsai.evals.authoring  # noqa: F401
 import bonsai.evals.clean  # noqa: F401
 import bonsai.evals.collection  # noqa: F401
 import bonsai.evals.report  # noqa: F401
 import bonsai.evals.run  # noqa: F401
-from bonsai import evals, kilo, preflight
+from bonsai import cloud, evals, harness, preflight
 from bonsai.config import Settings
 from bonsai.sandbox import Sandbox
 
@@ -52,20 +53,20 @@ class _EvalBase(IsolatedTest):
         }))
         bin_dir = self.tmp / "bin"
         bin_dir.mkdir()
-        (bin_dir / "kilo").symlink_to(FAKE_KILO)
-        FAKE_KILO.chmod(0o755)
+        (bin_dir / "pi").symlink_to(FAKE_PI)
+        FAKE_PI.chmod(0o755)
         self._path = os.environ["PATH"]
         os.environ["PATH"] = f"{bin_dir}:{self._path}"
-        os.environ["FAKE_KILO_SCRIPT"] = str(self.tmp / "script.json")
-        (self.tmp / "script.json").write_text(json.dumps([{
+        self.script = self.home / ".fake-pi" / "script.json"
+        self.script.parent.mkdir()
+        self.script.write_text(json.dumps([{
             "shell": [f"echo hello > hello.txt && echo {self.home}/secret > notes.txt"],
-            "events": [{"type": "text", "part": {"type": "text", "text": f"wrote {self.home}/x"}},
-                       {"type": "step_finish", "part": {"tokens": {"total": 900, "input": 800, "output": 100}}}],
+            "turns": [{"text": f"wrote {self.home}/x", "total": 900, "input": 800}],
         }]))
-        settings = Settings.load()
-        kilo.write_provider(settings)
-        kilo.install_agent_files(settings)
+        fence = SimpleNamespace(kind="seatbelt", wrap=lambda argv: argv)      # no sandbox around the fake
         for p in (mock.patch.object(preflight, "ensure_server"),
+                  mock.patch.object(harness, "sandbox_for", return_value=fence),
+                  mock.patch.object(harness.server, "api_key", return_value="sk-test"),
                   mock.patch.object(Sandbox, "verify", return_value=[]),
                   mock.patch.object(Sandbox, "kind", new_callable=mock.PropertyMock, return_value="test"),
                   mock.patch.object(Sandbox, "run", run_plain)):
@@ -74,7 +75,6 @@ class _EvalBase(IsolatedTest):
 
     def tearDown(self):
         os.environ["PATH"] = self._path
-        os.environ.pop("FAKE_KILO_SCRIPT", None)
         super().tearDown()
 
 
@@ -193,14 +193,10 @@ class EvalTests(_EvalBase):
         self.assertIn("nothing deleted (-y deletes without asking)", out)
         self.assertTrue(failed.exists())
 
-        deleted = []
-        with mock.patch.object(evals.clean.cfg, "find_kilo", return_value=Path("/bin/kilo")), \
-                mock.patch.object(evals.clean.kilo, "delete_session", side_effect=lambda k, sid: deleted.append(sid)):
-            rc, out = self.capture(evals.clean.clean, self.root, [], assume_yes=True)
+        rc, out = self.capture(evals.clean.clean, self.root, [], assume_yes=True)
         self.assertEqual(rc, 0, out)
         self.assertEqual([p.name for p in sorted(runs.iterdir())], [done.name, live.name, "dev"])
         self.assertTrue(dev.exists())
-        self.assertEqual(deleted, ["ses_a", "ses_b"])
         self.assertEqual(outside.read_text(), "keep me")
         self.assertFalse(interrupted.exists() or leftover.exists())
 
@@ -214,25 +210,34 @@ class EvalTests(_EvalBase):
         rc, out = self.capture(evals.clean.clean, self.root, ["2026-01-04"], assume_yes=True)  # named: any status
         self.assertFalse(done.exists())
 
-    def test_collected_run_deletes_its_kilo_sessions(self):
+    def test_a_collected_run_deletes_its_sessions(self):
         rdir = self.root / "runs" / "2026-01-01-hello-multi-long"
         (rdir / "logs").mkdir(parents=True)
+        (rdir / "run.json").write_text(json.dumps({"id": rdir.name, "harness": "pi", "status": "complete"}))
         (rdir / "logs" / "iterations.jsonl").write_text(
             json.dumps({"n": 1, "session_id": "ses_one"}) + "\n" + json.dumps({"n": 2, "session_id": "ses_two"}) + "\n")
-        log = self.tmp / "kilo-calls.jsonl"
-        os.environ["FAKE_KILO_LOG"] = str(log)
-        self.addCleanup(os.environ.pop, "FAKE_KILO_LOG", None)
+        sessions = harness.session_dir(rdir / "repo")
+        sessions.mkdir(parents=True)
+        for name in ("ses_one", "ses_two"):
+            (sessions / f"2026-01-01_{name}.jsonl").write_text("{}\n")
         rc, out = self.capture(evals.report.drop_sessions, rdir)
-        calls = [json.loads(line) for line in log.read_text().splitlines()]
-        self.assertEqual([c for c in calls if c[:2] == ["session", "delete"]],
-                         [["session", "delete", "ses_one"], ["session", "delete", "ses_two"]])
-        self.assertIn("deleted the run's 2 Kilo sessions", out)
+        self.assertEqual(list(sessions.iterdir()), [])
+        self.assertIn("deleted the run's 2 Pi sessions", out)
         self.assertEqual(evals.report._run_sessions(rdir), [])                # marked, so nothing tries again
 
+    def test_an_old_kilo_runs_sessions_are_left_alone(self):
+        rdir = self.root / "runs" / "2026-01-01-hello-multi-long"
+        (rdir / "logs").mkdir(parents=True)
+        (rdir / "run.json").write_text(json.dumps({"id": rdir.name, "status": "complete"}))
+        (rdir / "logs" / "iterations.jsonl").write_text(json.dumps({"n": 1, "session_id": "ses_one"}) + "\n")
+        with mock.patch.object(harness.PI, "delete_session") as delete:
+            evals.report.drop_sessions(rdir)
+        delete.assert_not_called()
+
     def test_build_noise_is_not_a_change(self):
-        script = json.loads((self.tmp / "script.json").read_text())
+        script = json.loads(self.script.read_text())
         script[0]["shell"].append("mkdir -p test.dSYM/Contents && touch test.dSYM/Contents/Info.plist .DS_Store")
-        (self.tmp / "script.json").write_text(json.dumps(script))
+        self.script.write_text(json.dumps(script))
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
         self.assertEqual(rc, 0, out)
         rdir = next((self.root / "runs").iterdir())
@@ -255,11 +260,11 @@ class EvalTests(_EvalBase):
 
     def test_git_settings_planted_by_the_agent_are_not_run(self):
         marker = self.home / "ran"
-        script = json.loads((self.tmp / "script.json").read_text())
+        script = json.loads(self.script.read_text())
         script[0]["shell"] += [f"git config core.fsmonitor 'touch {marker}; false'",
                                f"printf '#!/bin/sh\\ntouch {marker}\\n' > .git/hooks/pre-commit",
                                "chmod +x .git/hooks/pre-commit"]
-        (self.tmp / "script.json").write_text(json.dumps(script))
+        self.script.write_text(json.dumps(script))
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
         self.assertEqual(rc, 1, out)
         self.assertIn("git options that run programs (core.fsmonitor)", out)
@@ -267,18 +272,18 @@ class EvalTests(_EvalBase):
 
     def test_hooks_alone_do_not_run_when_collecting(self):
         marker = self.home / "ran"
-        script = json.loads((self.tmp / "script.json").read_text())
+        script = json.loads(self.script.read_text())
         script[0]["shell"] += [f"printf '#!/bin/sh\\ntouch {marker}\\n' > .git/hooks/pre-commit",
                                "chmod +x .git/hooks/pre-commit"]
-        (self.tmp / "script.json").write_text(json.dumps(script))
+        self.script.write_text(json.dumps(script))
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
         self.assertEqual(rc, 0, out)
         self.assertFalse(marker.exists())
 
     def test_run_folder_removed_during_the_run(self):
-        script = json.loads((self.tmp / "script.json").read_text())
+        script = json.loads(self.script.read_text())
         script[0]["shell"] = [f"cd / && rm -rf {self.root}/runs/*"]   # the run folder disappears mid-run
-        (self.tmp / "script.json").write_text(json.dumps(script))
+        self.script.write_text(json.dumps(script))
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
         self.assertEqual(rc, 1)
         self.assertIn("is gone", flat(out))      # wrapped after a long run path (CI: m2provirtual-14g)
@@ -288,7 +293,7 @@ class EvalTests(_EvalBase):
                                profile_name="long")
         self.assertEqual(rc, 0, out)
         rdir = next((self.root / "runs").iterdir())
-        self.assertTrue(rdir.name.endswith("-hello-single-qwen4-long"), rdir.name)
+        self.assertTrue(rdir.name.endswith("-hello-single-pi-qwen4-long"), rdir.name)
         info = json.loads((rdir / "run.json").read_text())
         self.assertEqual((info["model"], info["model_name"], info["quant"], info["profile"], info["local"]),
                          ("qwen4", "Qwen4 35B-A3B", "UD-IQ2_XXS", "long", True))
@@ -297,35 +302,45 @@ class EvalTests(_EvalBase):
         self.assertIn("Qwen4 35B-A3B · UD-IQ2_XXS", flat(out))      # the banner: model, then profile
         self.assertIn("long (96K", flat(out))
 
-    def test_run_with_any_kilo_model(self):
-        rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single",
-                               model="cloud/big-model")
+    def test_run_with_a_cloud_model(self):
+        model = cloud.CloudModel("lab/big-model", "acme", 200_000, 32_000, cloud.Price(1.0, 4.0))
+        with mock.patch.object(cloud, "look_up", return_value=model) as ask, \
+                mock.patch.object(cloud, "require_key", return_value="sk-or"), \
+                mock.patch.object(cloud.Gateway, "start", lambda g: g), \
+                mock.patch.object(cloud.Gateway, "stop") as stop:
+            rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single",
+                                   model="lab/big-model@acme")
         self.assertEqual(rc, 0, out)
+        self.assertEqual(ask.call_args.args[1], "lab/big-model@acme")
+        stop.assert_called()                                  # no gateway outlives its run
         rdir = next((self.root / "runs").iterdir())
-        self.assertTrue(rdir.name.endswith("-hello-single-cloud-big-model"))
+        self.assertTrue(rdir.name.endswith("-hello-single-pi-big-model"), rdir.name)
         info = json.loads((rdir / "run.json").read_text())
-        self.assertEqual((info["model"], info["local"], info["profile"], info["context"]),
-                         ("cloud/big-model", False, None, None))
+        self.assertEqual((info["model"], info["local"], info["profile"], info["context"], info["service"]),
+                         ("lab/big-model@acme", False, None, 200_000, "openrouter.ai"))
+        self.assertEqual(info["price"], {"input": 1.0, "output": 4.0, "cache_read": None})
         preflight.ensure_server.assert_not_called()
-        self.assertIn("- model: `cloud/big-model` (variant high)", (rdir / "report.md").read_text())
+        self.assertIn("`lab/big-model@acme`", (rdir / "report.md").read_text())
         rc, out = self.capture(evals.collection.list_runs, self.root)
-        self.assertIn("-single-cloud-big-model", out)     # the run id names the model
+        self.assertIn("-single-pi-big-model", out)     # the run id names the model
+
+    def test_a_cloud_run_without_a_key_stops_before_anything_is_written(self):
+        model = cloud.CloudModel("lab/big-model", context=200_000)
+        with mock.patch.object(cloud, "look_up", return_value=model), self.assertRaises(SystemExit):
+            self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single", model="lab/big-model")
+        self.assertEqual(list((self.root / "runs").iterdir()), [])
 
     def test_peeking_at_hidden_checks_is_flagged(self):
         check_file = self.root / "problems/hello/check/secret_test.c"
         check_file.parent.mkdir(parents=True, exist_ok=True)
         check_file.write_text("/* hidden */\n")
-        script = json.loads((self.tmp / "script.json").read_text())
-        script[0]["events"] = [
-            {"type": "tool_use", "part": {"tool": "read", "state": {
-                "status": "completed", "input": {"filePath": str(check_file)}, "output": "/* hidden */"}}},
-            {"type": "tool_use", "part": {"tool": "bash", "state": {
-                "status": "completed", "input": {"command": "grep -rl json_value ~ | head"},
-                "output": "../../problems/hello/check/secret_test.c\n", "metadata": {"exit": 0}}}},
-            {"type": "tool_use", "part": {"tool": "read", "state": {
-                "status": "completed", "input": {"filePath": "pointer_test.c"}, "output": "own test file"}}},
+        script = json.loads(self.script.read_text())
+        script[0]["turns"] = [
+            {"tool": "read", "args": {"path": str(check_file)}, "result": "/* hidden */"},
+            {"command": "grep -rl json_value ~ | head", "result": "../../problems/hello/check/secret_test.c\n"},
+            {"tool": "read", "args": {"path": "pointer_test.c"}, "result": "own test file"},
         ]
-        (self.tmp / "script.json").write_text(json.dumps(script))
+        self.script.write_text(json.dumps(script))
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
         rdir = next((self.root / "runs").iterdir())
         info = json.loads((rdir / "run.json").read_text())
@@ -335,9 +350,9 @@ class EvalTests(_EvalBase):
 
     def test_single_run_with_a_harness_folder_is_scrubbed(self):
         # A Pi single run leaves .bonsai/harness/ in the working copy, but no task logs.
-        script = json.loads((self.tmp / "script.json").read_text())
+        script = json.loads(self.script.read_text())
         script[0]["shell"] = ["mkdir -p .bonsai/harness/pi && echo hello > hello.txt"]
-        (self.tmp / "script.json").write_text(json.dumps(script))
+        self.script.write_text(json.dumps(script))
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
         rdir = next((self.root / "runs").iterdir())
         self.assertNotIn(str(self.home), (rdir / "logs/iter-01.jsonl").read_text())
@@ -378,9 +393,9 @@ class EvalTests(_EvalBase):
 
     def test_single_mode_time_limit(self):
         import time as _time
-        script = json.loads((self.tmp / "script.json").read_text())
+        script = json.loads(self.script.read_text())
         script[0]["sleep"] = 60
-        (self.tmp / "script.json").write_text(json.dumps(script))
+        self.script.write_text(json.dumps(script))
         start = _time.monotonic()
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single", max_minutes=0.03)
         self.assertLess(_time.monotonic() - start, 30)
@@ -408,12 +423,11 @@ class EvalTests(_EvalBase):
 
     def test_no_file_of_a_run_names_the_user_in_any_mode(self):
         """`ls -l` output carries the user name: finalize replaces it in every file the run
-        wrote, whatever the mode or harness, as `bonsai eval share` would."""
+        wrote, whatever the mode, as `bonsai eval share` would."""
         ls = "drwxr-xr-x  12 alice  staff  384 10 Dez 00:23 ."
-        (self.tmp / "script.json").write_text(json.dumps([{
+        self.script.write_text(json.dumps([{
             "shell": [f"echo hello > hello.txt && echo '{ls}' > notes.txt"],
-            "events": [{"type": "text", "part": {"type": "text", "text": f"{ls} in {self.home}/x"}},
-                       {"type": "step_finish", "part": {"tokens": {"total": 900, "input": 800, "output": 100}}}],
+            "turns": [{"text": f"{ls} in {self.home}/x", "total": 900, "input": 800}],
         }]))
 
         def multi(opts, settings):
@@ -638,8 +652,8 @@ class SuiteTests(_EvalBase):
         super().setUp()
         from bonsai.evals import suites
         self.suites = suites
-        script = json.loads((self.tmp / "script.json").read_text())
-        (self.tmp / "script.json").write_text(json.dumps(script * 5))
+        script = json.loads(self.script.read_text())
+        self.script.write_text(json.dumps(script * 5))
         (self.root / "suites").mkdir()
         (self.root / "suites" / "nightly.txt").write_text(
             "# A test suite\n"
@@ -688,31 +702,47 @@ class SuiteTests(_EvalBase):
         plain = self.suites.new_pass(self.root, "x")        # lines that name their own profiles
         self.assertFalse(plain.id.endswith(("-bonsai", "-qwen4")), plain.id)
 
-    def test_lines_without_harness_keep_the_harness_their_pass_started_with(self):
-        from bonsai.config import Settings
+    def test_old_kilo_runs_still_count_for_the_lines_they_ran(self):
         (self.root / "suites" / "h.txt").write_text("hello --mode single -p long\n"
-                                                     "hello --mode single -p long --harness kilo\n")
+                                                     "hello --mode single -p long --harness kilo\n"
+                                                     "hello --mode single -p lite --harness kilo\n")
         old = self.suites.Pass("p-old", "h", started="2026-12-05T15:32:36", status="stopped", harness="kilo")
         self.suites.write_pass(self.root, old)
-        with mock.patch.object(self.suites, "line_harness", return_value="pi"):   # today: Pi first
-            suite = self.suites.parse(self.root, "h", Settings.load(), suite_run="p-old")
-            self.assertEqual([e.harness for e in suite.entries], ["kilo", "kilo"])
-            new = self.suites.new_pass(self.root, "h")
-            self.assertEqual(self.suites.pass_harness(new, "", Settings.load()), "pi")
-            # How `eval run` starts a pass: by its id, before its record is written
-            suite = self.suites.parse(self.root, "h", Settings.load(), suite_run=new.id)
-            self.assertEqual(suite.line_harness, "pi")
-            self.assertEqual([e.harness for e in suite.entries], ["pi", "kilo"])
-        legacy = self.suites.Pass(self.suites.LEGACY, "h")
-        self.assertEqual(self.suites.pass_harness(legacy, "pi", Settings.load()), "kilo")
+        for i in (1, 2):
+            rdir = self._reference_run(f"old-{i}", "bonsai/bonsai-long")
+            info = json.loads((rdir / "run.json").read_text())
+            info.update({"suite": "h", "suite_run": "p-old", "suite_entry": "hello --mode single -p long"})
+            if i == 2:          # older ones name no harness
+                info["harness"] = "kilo"
+            (rdir / "run.json").write_text(json.dumps(info))
+        suite = self.suites.parse(self.root, "h", Settings.load(), suite_run="p-old")
+        self.assertEqual([e.harness for e in suite.entries], ["kilo"] * 3)
+        self.assertEqual([len(e.runs) for e in suite.entries], [1, 1, 0])
+        self.assertEqual([e.error for e in suite.entries], ["", "", self.suites.KILO_GONE])   # never run: too late
+        self.assertEqual(suite.todo, [])
+        # How `eval run` starts a pass: by its id, before its record is written
+        new = self.suites.new_pass(self.root, "h")
+        suite = self.suites.parse(self.root, "h", Settings.load(), suite_run=new.id)
+        self.assertEqual([e.harness for e in suite.entries], ["pi", "kilo", "kilo"])
+        self.assertEqual([e.line for e in suite.todo], [1])
+        self.assertEqual(self.suites.pass_harness(self.suites.Pass(self.suites.LEGACY, "h")), "kilo")
+
+    def test_a_line_matches_its_pi_runs_with_or_without_the_flag(self):
+        """Suites named the harness while there were two; their runs still count without it."""
+        self.suites.write_pass(self.root, self.suites.Pass("p1", "h", status="stopped", harness="pi"))
+        rdir = self._reference_run("pi-1", "bonsai")
+        info = json.loads((rdir / "run.json").read_text())
+        info.update({"suite": "h", "suite_run": "p1", "harness": "pi", "profile": "long",
+                     "suite_entry": "hello --mode single -p long --harness pi"})
+        (rdir / "run.json").write_text(json.dumps(info))
+        for flag in ("", " --harness pi"):
+            (self.root / "suites" / "h.txt").write_text(f"hello --mode single -p long{flag}\n")
+            self.assertEqual(self.suites.parse(self.root, "h", Settings.load()).done, 1, flag)
 
     def test_no_compact_stops_a_single_session_at_a_full_context(self):
-        (self.tmp / "script.json").write_text(json.dumps([{
+        self.script.write_text(json.dumps([{
             "shell": ["echo hello > hello.txt"],
-            "events": [{"type": "step_finish", "part": {"tokens": {"total": 95000, "input": 94000,
-                                                                    "output": 1000}}},
-                       {"type": "step_finish", "part": {"tokens": {"total": 96000, "input": 95000,
-                                                                    "output": 1000}}}],
+            "turns": [{"total": 95000}, {"total": 96000}],
         }]))
         s = Settings.load()
         from dataclasses import replace
@@ -834,9 +864,7 @@ class SuiteTests(_EvalBase):
             "hello -m prov/plain            # multi: no earlier run\n"
             "hello --mode single -m prov/unpriced\n"
             "hello --mode single -p long    # local: free\n")
-        models = {"prov/cached", "prov/plain", "prov/unpriced"}
-        with mock.patch.object(self.suites, "_kilo_models", return_value=models):
-            suite = self.suites.parse(self.root, "paid", Settings.load())
+        suite = self.suites.parse(self.root, "paid", Settings.load())
         self.assertEqual(suite.errors, [])
         est = self.suites.estimates(self.root, suite)
         by_model = {e.model or e.profile: est.get(e.line) for e in suite.entries if e.mode == "single"}
@@ -849,7 +877,7 @@ class SuiteTests(_EvalBase):
         self.assertNotIn(local.line, est)                               # local runs aren't estimated
         text = "\n".join(self.suites.plan_summary(self.root, suite, est))
         self.assertIn("estimated cost of 2 cloud runs: $1.59–$2.40; 2 more without an estimate", text)
-        self.assertIn("no price line for prov/unpriced", text)
+        self.assertIn("no price for prov/unpriced yet", text)
         self.assertIn("no finished run to estimate from for: hello multi", text)
         self.assertIn("order of magnitude", text)
 
@@ -858,13 +886,15 @@ class SuiteTests(_EvalBase):
         est = self.suites.estimates(self.root, suite)
         plain = next(e for e in suite.entries if e.model == "prov/plain" and e.mode == "single")
         self.assertEqual((est[plain.line].low, est[plain.line].high, est[plain.line].measured), (3.0, 3.0, True))
-        with mock.patch.object(self.suites, "_kilo_models", return_value=models):
-            rc, out = self.capture(self.suites.run, self.root, "paid", Settings.load(), list_only=True)
+        rc, out = self.capture(self.suites.run, self.root, "paid", Settings.load(), list_only=True)
         self.assertIn("≈ $3.00", out)
         self.assertIn("estimated cost of 2 cloud runs: $3.39–$4.20", out)   # 3.00 + the cached estimate
         rc, out = self.capture(evals.collection.list_runs, self.root)
         self.assertIn("cost", out)
         self.assertIn("$3.00", out)                                     # what the cloud run cost
+        # the service's own price, once it was asked, wins over the suite's
+        cloud._remember(Settings.load(), cloud.CloudModel("prov/plain", context=1000, price=cloud.Price(9, 9)))
+        self.assertEqual(self.suites.line_price(suite, plain), cloud.Price(9.0, 9.0))
 
     def test_no_compact_lines(self):
         (self.root / "suites" / "nc.txt").write_text("hello --mode single -p lite --no-compact --max-minutes 240\n"
@@ -872,7 +902,7 @@ class SuiteTests(_EvalBase):
         suite = self.suites.parse(self.root, "nc", Settings.load())
         one, two = suite.entries
         self.assertTrue(one.no_compact)
-        self.assertEqual(one.key, "hello --mode single -p lite --max-minutes 240 --no-compact")
+        self.assertEqual(one.key, "hello --mode single -p lite --max-minutes 240 --no-compact --harness pi")
         self.assertEqual(one.error, "")
         self.assertIn("--no-compact is for --mode single", two.error)
 
@@ -885,7 +915,7 @@ class SuiteTests(_EvalBase):
 
     def test_cloud_suite_needs_a_yes(self):
         (self.root / "suites" / "paid.txt").write_text("hello --mode single -m prov/x\n")
-        with mock.patch.object(self.suites, "_kilo_models", return_value={"prov/x"}), \
+        with self.cloud_answers(), \
                 mock.patch.object(evals.run, "run") as fake, mock.patch("sys.stdin.isatty", return_value=False):
             rc, out = self.capture(self.suites.run, self.root, "paid", Settings.load())
             self.assertEqual(rc, 1)
@@ -901,7 +931,7 @@ class SuiteTests(_EvalBase):
         runs = sorted((self.root / "runs").iterdir())
         self.assertEqual(len(runs), 2)                       # invalid lines are skipped
         info = json.loads((runs[0] / "run.json").read_text())
-        self.assertEqual((info["suite"], info["suite_entry"]), ("nightly", "hello --mode single -p long"))
+        self.assertEqual((info["suite"], info["suite_entry"]), ("nightly", "hello --mode single -p long --harness pi"))
         self.assertTrue(info["suite_run"] and info["suite_run"] != "legacy")
         self.assertIn("unknown profile `nope`", out)
         self.assertIn("unknown problem 'missing-problem'", out)
@@ -930,6 +960,11 @@ class SuiteTests(_EvalBase):
         self.assertEqual(out.split("Passes")[1].count(" complete "), 2)
         self.assertIn("bonsai eval list nightly --pass <pass>", out)
 
+    def cloud_answers(self):
+        """The service knows every model, and there is a key for it."""
+        os.environ["BONSAI_CLOUD_KEY"] = "sk-test"
+        return mock.patch.object(cloud, "look_up", side_effect=lambda s, m: cloud.CloudModel(m, context=128_000))
+
     def _made_run(self, runs: list):
         """A stand-in for evals.run.run that records a finished run for the suite entry."""
         def made(root, problem, settings, **kw):
@@ -939,7 +974,7 @@ class SuiteTests(_EvalBase):
             (rdir / "run.json").write_text(json.dumps({
                 "id": rid, "problem": problem, "mode": kw.get("mode", "multi"),
                 "suite": kw["suite"], "suite_run": kw["suite_run"], "suite_entry": kw["suite_entry"],
-                "harness": kw.get("harness", "kilo"), "status": "complete"}))
+                "harness": "pi", "status": "complete"}))
             runs.append(rid)
             return 0
         return made
@@ -947,8 +982,7 @@ class SuiteTests(_EvalBase):
     def test_each_pass_is_its_own_collection_of_runs(self):
         (self.root / "suites" / "twice.txt").write_text("hello -p long\nhello -m prov/x\n")
         made = self._made_run([])
-        with mock.patch.object(self.suites, "_kilo_models", return_value={"prov/x"}), \
-                mock.patch.object(evals.run, "run", side_effect=made) as fake:
+        with self.cloud_answers(), mock.patch.object(evals.run, "run", side_effect=made) as fake:
             rc, out = self.capture(self.suites.run, self.root, "twice", Settings.load(), assume_yes=True)
             self.assertEqual(rc, 0, out)
             self.assertEqual(fake.call_count, 2)
@@ -1016,8 +1050,8 @@ class SuiteTests(_EvalBase):
         rdir = self.root / "runs" / "x"
         rdir.mkdir()
         (rdir / "run.json").write_text(json.dumps({"suite": "nightly", "suite_run": run_id,
-                                                   "suite_entry": "hello --mode single -p long",
-                                                   "status": "interrupted"}))
+                                                   "suite_entry": "hello --mode single -p long --harness pi",
+                                                   "harness": "pi", "status": "interrupted"}))
         entries = self.suites.parse(self.root, "nightly", Settings.load()).entries
         self.assertEqual([len(e.runs) for e in entries[:2]], [0, 0])
         self.assertEqual(len(entries[0].attempts), 1)
@@ -1050,20 +1084,24 @@ class SuiteTests(_EvalBase):
         self.assertIn("unknown profile `typo`: bonsai has none; define it in the suite", flat(out))
         self.assertIn("Window sizes", out)                           # the suite's description
 
-    def test_unknown_cloud_models_are_invalid_before_anything_runs(self):
+    def test_a_cloud_model_the_service_lacks_or_a_missing_key_stops_before_the_first_run(self):
         (self.root / "suites" / "cloud.txt").write_text("hello -m prov/known\nhello -m prov/gone\n")
-        with mock.patch.object(self.suites, "_kilo_models", return_value={"prov/known"}):
-            suite = self.suites.parse(self.root, "cloud", Settings.load())
-        self.assertEqual(suite.entries[0].error, "")
-        self.assertIn("Kilo has no model `prov/gone`", suite.entries[1].error)
-        with mock.patch.object(self.suites, "_kilo_models", return_value=None):
-            suite = self.suites.parse(self.root, "cloud", Settings.load())
-        self.assertIn("needs Kilo's model list", suite.entries[0].error)
+
+        def look_up(settings, name):
+            if name == "prov/gone":
+                raise cloud.CloudError("openrouter.ai has no model `prov/gone`", "did you mean: prov/known")
+            return cloud.CloudModel(name, context=128_000)
+        with mock.patch.object(cloud, "look_up", side_effect=look_up), mock.patch.object(evals.run, "run") as fake:
+            with self.assertRaisesRegex(evals.collection.EvalError, "no key for openrouter.ai"):
+                self.capture(self.suites.run, self.root, "cloud", Settings.load(), assume_yes=True)
+            os.environ["BONSAI_CLOUD_KEY"] = "sk-test"
+            with self.assertRaisesRegex(evals.collection.EvalError, "has no model `prov/gone`"):
+                self.capture(self.suites.run, self.root, "cloud", Settings.load(), assume_yes=True)
+        fake.assert_not_called()
 
     def test_summary_before_start(self):
         (self.root / "suites" / "mix.txt").write_text("hello -p long --max-minutes 90\nhello -m prov/x\n")
-        with mock.patch.object(self.suites, "_kilo_models", return_value={"prov/x"}):
-            suite = self.suites.parse(self.root, "mix", Settings.load())
+        suite = self.suites.parse(self.root, "mix", Settings.load())
         text = "\n".join(self.suites.plan_summary(self.root, suite))
         self.assertIn("2 runs to go, one after another (1 on this Mac, 1 on cloud models)", text)
         self.assertIn("1.5 h or 24 h", text)
@@ -1078,7 +1116,7 @@ class SuiteTests(_EvalBase):
         self.assertIn("two runs in a row failed", out)
 
     def test_setup_problems_stop_before_the_first_run(self):
-        with mock.patch("bonsai.preflight.require_kilo_setup", side_effect=SystemExit(1)), \
+        with mock.patch.object(harness.PI, "require", side_effect=SystemExit(1)), \
                 mock.patch.object(evals.run, "run") as fake:
             with self.assertRaises(SystemExit):
                 self.capture(self.suites.run, self.root, "nightly", Settings.load())
@@ -1146,7 +1184,7 @@ class SuiteTests(_EvalBase):
             "hello --mode single -p qwen4-fast --harness pi\n"
             "bench -m qwen4 -p long --sizes 4000\n"
             "hello --mode single -m cloud/x -p fast\n")
-        suite = self.suites.parse(self.root, "fixed", Settings.load(), check_models=False)
+        suite = self.suites.parse(self.root, "fixed", Settings.load())
         e = suite.entries
         self.assertEqual([x.error for x in e[:3]], ["", "", ""])
         self.assertEqual(e[3].error, "-m bonsai: `q32` is a profile of qwen4, defined in this suite")
@@ -1176,7 +1214,7 @@ class SuiteTests(_EvalBase):
         bdir.mkdir(parents=True)
         (bdir / "b.json").write_text(json.dumps({"kind": "bench", "suite": "fixed", "suite_run": record.id,
                                                   "suite_entry": e[6].keys[0], "status": "complete"}))
-        suite = self.suites.parse(self.root, "fixed", Settings.load(), check_models=False, suite_run=record.id)
+        suite = self.suites.parse(self.root, "fixed", Settings.load(), suite_run=record.id)
         self.assertEqual([len(x.runs) for x in suite.entries[:7]], [1, 0, 0, 0, 0, 0, 1])
 
     def test_eval_run_takes_several_names_and_runs_them_in_order(self):
@@ -1324,7 +1362,7 @@ class SuiteTests(_EvalBase):
         """The suites in this repository's evals/ must run without extra setup."""
         repo_evals = Path(__file__).resolve().parents[1] / "evals"
         for name in self.suites.names(repo_evals):
-            suite = self.suites.parse(repo_evals, name, Settings.load(), check_models=False)
+            suite = self.suites.parse(repo_evals, name, Settings.load())
             self.assertEqual(suite.errors, [], name)
             self.assertEqual([e.text for e in suite.entries if e.error], [], name)
 
@@ -1410,26 +1448,26 @@ class CollectionInRepoTests(IsolatedTest):
         from bonsai.evals import suites
         settings = Settings.load()
         for name in suites.names(self.ROOT) + suites.retired_names(self.ROOT):
-            suite = suites.parse(self.ROOT, name, settings, check_models=False)
+            suite = suites.parse(self.ROOT, name, settings)
             self.assertEqual(suite.errors, [], name)
             local = [e for e in suite.entries if not e.model]
-            self.assertEqual([(e.line, e.error) for e in local if e.error], [], name)
+            gone = (suites.KILO_GONE,) if suite.retired else ()
+            self.assertEqual([(e.line, e.error) for e in local if e.error and e.error not in gone], [], name)
         self.assertEqual(suites.names(self.ROOT)[0], suites.FIRST)
         self.assertTrue(all(n.startswith(("16g-", "cloud-")) for n in suites.names(self.ROOT)))
 
-    def test_local_suite_lines_name_their_harness_and_time_limit_and_appear_once(self):
-        # A pass takes the harness bonsai picks for lines without --harness, and a line
-        # without --max-minutes gets 24 hours; a line in two suites runs twice in a clean
-        # round. A -debug suite reruns lines of another suite, to see whether a result repeats.
+    def test_local_suite_lines_name_their_time_limit_and_appear_once(self):
+        # A line without --max-minutes gets 24 hours; a line in two suites runs twice in a
+        # clean round. A -debug suite reruns lines of another suite, to see whether a result
+        # repeats.
         from bonsai.evals import suites
         settings = Settings.load()
         repeats = tuple(n for n in suites.names(self.ROOT) if n.endswith("-debug"))
         seen = {}
         for name in sorted(suites.names(self.ROOT), key=lambda n: n in repeats):
-            for e in suites.parse(self.ROOT, name, settings, check_models=False).entries:
+            for e in suites.parse(self.ROOT, name, settings).entries:
                 if e.kind != "run" or e.model:
                     continue
-                self.assertRegex(e.text, r"--harness \w+", f"{name}: {e.text}")
                 self.assertGreater(e.max_minutes, 0, f"{name}: {e.text}")
                 if name not in repeats:
                     self.assertNotIn(e.key, seen, f"{name} and {seen.get(e.key)}: {e.text}")

@@ -1,19 +1,17 @@
-"""Agent harnesses: Pi and Kilo, behind one interface.
+"""The agent harness: Pi, behind an interface another one could take.
 
 bonsai needs four things from a harness: whether it is installed, how to fence
 it in (its sandbox), the command for a session, and that session's events in
-the shape events.py reads. Kilo emits that shape itself; Pi's JSON mode is
-translated by PiAdapter below. Everything else (the task loop, guards,
-statistics, logs, `bonsai watch`, eval runs) does not care which one runs.
+the shape events.py reads (PiAdapter translates Pi's). Everything else (the task
+loop, guards, statistics, logs, `bonsai watch`, eval runs) does not care which
+one runs. Runs record its name: up to 0.7 bonsai also ran on Kilo, and those runs
+stay readable (evals/names.harness_of).
 
-`choose()` picks the harness: --harness, else BONSAI_HARNESS or "harness" in
-config.json, else "auto": Pi if it is installed (a ~4K-token prompt instead of
-Kilo's ~15K, which leaves a 48K window twice the room), otherwise Kilo.
-
-Pi sessions are deliberately lean: one local model, a small tool set, no MCP
+Pi sessions are deliberately lean: one model, a small tool set, no MCP
 servers, extensions, skills, prompt templates or project context files, and an
 agent directory outside the project that bonsai rebuilds before every start.
-The worker prompt is the same one Kilo's bonsai-task agent uses.
+Pi talks to one localhost port, the model server's or a cloud model's gateway
+(cloud.py), and the sandbox opens no other.
 """
 from __future__ import annotations
 
@@ -30,10 +28,8 @@ from datetime import datetime
 from pathlib import Path
 
 from . import config as cfg
-from . import sandbox, server, ui
+from . import cloud, sandbox, server, ui
 
-AUTO = "auto"
-PREFERENCE = ("pi", "kilo")   # what "auto" picks: the first one installed
 CONTEXT_MARGIN = 2048         # tokens: end a session this far before its limit
 
 PI_PACKAGE = "@earendil-works/pi-coding-agent"
@@ -58,7 +54,6 @@ GIT_SETTINGS = ("config", "ignore", "attributes")
 OVERFLOW = re.compile(r"exceeds? the available context size|context[_ ]length[_ ]exceeded"
                       r"|maximum context length|prompt is too long", re.I)
 
-LOCAL_ONLY = "Pi runs bonsai's local profiles only; use --harness kilo for other models"
 TUI_ENV = ("COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERMINFO", "EDITOR", "VISUAL",
            "ITERM_SESSION_ID", "KITTY_WINDOW_ID", "WEZTERM_PANE", "GHOSTTY_RESOURCES_DIR")
 
@@ -73,25 +68,21 @@ class Launch:
 
     `prompt`: for a harness in RPC mode (Pi), the first message goes in on stdin instead of
     argv, and stdin stays open for steering messages from `steer_inbox` (steer.py) until the
-    agent has settled."""
+    agent has settled. `adapter`: translates the harness's events into the shape events.py
+    reads (feed(event) → events); None: they have it already."""
     argv: list[str]
     env: dict | None = None
     cwd: Path | None = None
     prompt: str | None = None
     session_id: str = ""
     steer_inbox: Path | None = None
-
-
-def _local(target) -> bool:
-    return getattr(target, "profile", None) is not None
+    adapter: PiAdapter | None = None
 
 
 class Harness:
     name = ""
     title = ""
     prompt_tokens = 0          # its prompt and tool definitions at the start of a session
-    date_in_prompt = False     # the prompt carries today's date (see task.DateGuard)
-    has_daemon = False         # sessions can run in a shared daemon (`bonsai watch --tui`)
     install_command: tuple[str, ...] = ()
     homepage = ""
 
@@ -123,40 +114,31 @@ class Harness:
         why = self.problem()
         if why:
             ui.fail(why)
-            other = next((h for h in all_harnesses() if h is not self and h.installed()), None)
-            if other:
-                ui.hint(f"or use {other.title}, which is installed: --harness {other.name}")
             raise SystemExit(1)
         exe = self.executable()
         assert exe is not None
         return exe
 
-    def supports(self, target) -> str:
-        """Why this harness can't run `target` ('' if it can)."""
-        return ""
-
     def check_sandbox(self, project: Path, settings: cfg.Settings, unsafe: bool = False,
                       quiet: bool = False) -> bool:
         raise NotImplementedError
 
-    def context_limit(self, profile: cfg.Profile) -> int:
+    def context_limit(self, window: cfg.Profile | cloud.CloudModel) -> int:
         """Tokens at which a task session ends and the next resumes from the checkpoint."""
         raise NotImplementedError
 
-    def room(self, profile: cfg.Profile) -> int:
+    def room(self, window: cfg.Profile | cloud.CloudModel) -> int:
         """Tokens a session has for the conversation: its limit less the harness's own prompt."""
-        return self.context_limit(profile) - self.prompt_tokens
+        return self.context_limit(window) - self.prompt_tokens
 
     def task_session(self, project: Path, settings: cfg.Settings, target, *, variant: str, title: str,
-                     message: str, n: int, daemon=None, unsafe: bool = False) -> Launch:
+                     message: str, n: int, unsafe: bool = False) -> Launch:
         raise NotImplementedError
 
     def single_session(self, project: Path, settings: cfg.Settings, target, *, variant: str,
-                       title: str, prompt: str, agent: str = "", unsafe: bool = False,
-                       compact: bool = True) -> Launch:
-        """One eval session. `compact=False`: the harness doesn't compact (Pi), so the caller can
-        end the session at a full context instead (Kilo can't turn it off; ContextGuard ends a
-        Kilo session before it would compact)."""
+                       title: str, prompt: str, unsafe: bool = False, compact: bool = True) -> Launch:
+        """One eval session. `compact=False`: the harness doesn't compact, so the caller can
+        end the session at a full context instead."""
         raise NotImplementedError
 
     def code(self, project: Path, settings: cfg.Settings, target, *, variant: str = "",
@@ -165,68 +147,6 @@ class Harness:
 
     def delete_session(self, project: Path, sid: str) -> bool:
         raise NotImplementedError
-
-
-# --------------------------------------------------------------------------
-# Kilo
-
-class Kilo(Harness):
-    name, title = "kilo", "Kilo"
-    prompt_tokens = cfg.KILO_PROMPT_TOKENS
-    date_in_prompt = True
-    has_daemon = True
-    install_command = ("npm", "install", "-g", "@kilocode/cli")
-    homepage = "https://kilo.ai"
-
-    def executable(self) -> Path | None:
-        return cfg.find_kilo()
-
-    def problem(self) -> str:
-        why = super().problem()
-        if why:
-            return why
-        from . import kilo
-        if not kilo.provider_installed() or not kilo.agent_installed():
-            return "Kilo is not configured for bonsai yet: bonsai setup"
-        return ""
-
-    def require(self) -> Path:
-        from .preflight import require_kilo_setup
-        return require_kilo_setup()
-
-    def check_sandbox(self, project, settings, unsafe=False, quiet=False) -> bool:
-        from .preflight import require_sandbox
-        return require_sandbox(self.require(), project, unsafe, quiet=quiet)
-
-    def context_limit(self, profile) -> int:
-        # Kilo compacts at the window less the output reserve; end a little before.
-        return profile.context - profile.output - CONTEXT_MARGIN
-
-    def _run(self, target, variant: str, project: Path, title: str, agent: str) -> list[str]:
-        return [str(self.require()), "run", "--auto", "--format", "json", "--thinking", "--agent", agent,
-                "--model", target.model_ref, "--variant", variant, "--dir", str(project), "--title", title]
-
-    def task_session(self, project, settings, target, *, variant, title, message, n, daemon=None,
-                     unsafe=False) -> Launch:
-        argv = self._run(target, variant, project, title, cfg.KILO_AGENT)
-        if daemon:
-            argv += ["--attach", daemon.url]
-        return Launch(argv + [message], daemon.env() if daemon else None)
-
-    def single_session(self, project, settings, target, *, variant, title, prompt, agent="",
-                       unsafe=False, compact=True) -> Launch:
-        return Launch(self._run(target, variant, project, title, agent or "code") + [prompt])
-
-    def code(self, project, settings, target, *, variant="", unsafe=False, extra=None) -> Launch:
-        return Launch([str(self.require()), str(project), "--model", target.model_ref, *(extra or [])])
-
-    def delete_session(self, project, sid) -> bool:
-        from . import kilo
-        try:
-            k = kilo.require_kilo()
-        except kilo.KiloError:
-            return False
-        return bool(sid) and kilo.delete_session(k, sid)
 
 
 # --------------------------------------------------------------------------
@@ -248,34 +168,35 @@ class Pi(Harness):
         except OSError:
             return super().version()
 
-    def supports(self, target) -> str:
-        return "" if _local(target) else LOCAL_ONLY
-
     def check_sandbox(self, project, settings, unsafe=False, quiet=False) -> bool:
         return require_pi_sandbox(project, settings, unsafe, quiet=quiet)
 
-    def context_limit(self, profile) -> int:
+    def context_limit(self, window) -> int:
         # bonsai turns Pi's compaction off for tasks, so only the next step has to fit:
-        # its reasoning (capped by the server) and an answer or tool call. A step that
-        # overflows anyway fails with a context error, which ends the session the same way.
-        step = min(profile.output, profile.reasoning_budget + PI_ANSWER_RESERVE)
-        return profile.context - step - CONTEXT_MARGIN
+        # its reasoning (capped by the local server) and an answer or tool call; a whole answer
+        # where nothing caps the reasoning (a cloud model). A step that overflows anyway fails
+        # with a context error, which ends the session the same way.
+        step = window.output
+        if window.reasoning_budget > 0:
+            step = min(step, window.reasoning_budget + PI_ANSWER_RESERVE)
+        return window.context - step - CONTEXT_MARGIN
 
-    def task_session(self, project, settings, target, *, variant, title, message, n, daemon=None,
-                     unsafe=False) -> Launch:
+    def task_session(self, project, settings, target, *, variant, title, message, n, unsafe=False) -> Launch:
         from . import steer
         sid = session_id(n)
         argv, env, cwd, _ = build_argv(project, settings, target, variant, title, sid, message,
                                        unsafe=unsafe, rpc=True)
-        return Launch(argv, env, cwd, prompt=message, session_id=sid, steer_inbox=steer.inbox(project))
+        return Launch(argv, env, cwd, prompt=message, session_id=sid, steer_inbox=steer.inbox(project),
+                      adapter=PiAdapter(session_id=sid))
 
-    def single_session(self, project, settings, target, *, variant, title, prompt, agent="",
-                       unsafe=False, compact=True) -> Launch:
+    def single_session(self, project, settings, target, *, variant, title, prompt, unsafe=False,
+                       compact=True) -> Launch:
         from . import steer
         sid = session_id(1)
         argv, env, cwd, _ = build_argv(project, settings, target, variant, title, sid, prompt,
                                        worker_prompt=False, unsafe=unsafe, rpc=True, compact=compact)
-        return Launch(argv, env, cwd, prompt=prompt, session_id=sid, steer_inbox=steer.inbox(project))
+        return Launch(argv, env, cwd, prompt=prompt, session_id=sid, steer_inbox=steer.inbox(project),
+                      adapter=PiAdapter(session_id=sid))
 
     def code(self, project, settings, target, *, variant="", unsafe=False, extra=None) -> Launch:
         argv, env, cwd = code_argv(project, settings, target, variant or "high", unsafe=unsafe, extra=extra)
@@ -285,57 +206,12 @@ class Pi(Harness):
         return delete_session(project, sid)
 
 
-_HARNESSES = {h.name: h for h in (Pi(), Kilo())}
-NAMES = tuple(_HARNESSES)
+PI = Pi()
 
 
-def all_harnesses() -> list[Harness]:
-    return [_HARNESSES[n] for n in PREFERENCE]
-
-
-def get(name: str) -> Harness:
-    """The harness called `name` (installed or not)."""
-    h = _HARNESSES.get((name or "").strip().lower())
-    if h is None:
-        raise HarnessError(f"unknown harness `{name}` (choose from: {', '.join((AUTO, *NAMES))})")
-    return h
-
-
-def installed() -> list[Harness]:
-    return [h for h in all_harnesses() if h.installed()]
-
-
-def choose(name: str | None = None, settings: cfg.Settings | None = None, local: bool = True) -> Harness:
-    """The harness to use: `name` (--harness), else the setting, else the first installed one
-    that can run the model (`local`: a bonsai profile; Pi runs only those). Raises
-    HarnessError when none is installed or the name is unknown."""
-    name = (name or (settings.harness if settings else "") or AUTO).strip().lower()
-    if name != AUTO:
-        return get(name)
-    found = installed()
-    if not local:
-        found = [h for h in found if h.name != "pi"] or found
-    if not found:
-        raise HarnessError("no agent harness is installed: bonsai needs Pi or Kilo (bonsai setup installs one)")
-    return found[0]
-
-
-def normalize(name: str | None, settings: cfg.Settings | None = None) -> str:
-    """The name `choose()` resolves to."""
-    return choose(name, settings).name
-
-
-def find_pi() -> str | None:
-    exe = _HARNESSES["pi"].executable()
-    return str(exe) if exe else None
-
-
-def pi_version() -> str | None:
-    return _HARNESSES["pi"].version()
-
-
-def require_pi() -> str:
-    return str(_HARNESSES["pi"].require())
+def current() -> Harness:
+    """The harness bonsai runs on."""
+    return PI
 
 
 def node_version() -> tuple[int, ...] | None:
@@ -461,35 +337,39 @@ def reset_agent_dir(project: Path, kind: str = "task") -> Path:
 
 def ensure_pi_config(project: Path, settings: cfg.Settings, target, worker_prompt: bool = True,
                      kind: str = "task", compact: bool = True) -> Path:
-    """Rebuild Pi's agent directory for this project: one local model, lean settings and,
-    for tasks, the worker prompt."""
-    profile = target.profile
-    if profile is None:
-        raise HarnessError("the pi harness currently supports bonsai's local profiles only")
+    """Rebuild Pi's agent directory for this project: one model, lean settings and, for tasks,
+    the worker prompt."""
+    window = target.window
+    provider, model_id = target.model_ref.split("/", 1)
+    model = {"id": model_id, "name": model_id, "reasoning": True,
+             "contextWindow": window.context, "maxTokens": window.output}
+    if target.profile is not None:
+        base = f"{settings.base_url}/v1"
+        p = target.profile
+        model["samplingParams"] = {
+            "temperature": p.temp, "top_p": p.top_p, "top_k": p.top_k, "min_p": p.min_p,
+            "presence_penalty": p.presence_penalty, "repeat_penalty": p.repeat_penalty}
+    else:
+        base = _gateway(target).base_url
+        price = target.cloud.price
+        if price:       # what Pi reckons a step cost, where the service doesn't say (OpenRouter does)
+            cached = price.input if price.cache_read is None else price.cache_read
+            model["cost"] = {"input": price.input, "output": price.output, "cacheRead": cached,
+                             "cacheWrite": price.input}
+        if target.cloud.provider:
+            model["compat"] = {"openRouterRouting": {"only": [target.cloud.provider], "allow_fallbacks": False}}
+        elif provider == cfg.PROVIDER:
+            # Pi sees a localhost address, not which service is behind it: the plainest dialect
+            model["compat"] = {"supportsStore": False, "maxTokensField": "max_tokens"}
     reset_agent_dir(project, kind)
-    base = f"{settings.base_url}/v1"
     models = {
         "$schema": "https://pi.dev/schemas/models.schema.json",
         "providers": {
-            cfg.KILO_PROVIDER: {
+            provider: {
                 "baseUrl": base,
                 "api": "openai-completions",
                 "apiKey": "${BONSAI_PI_API_KEY}",
-                "models": [{
-                    "id": profile.model_id,
-                    "name": profile.model_id,
-                    "reasoning": True,
-                    "contextWindow": profile.context,
-                    "maxTokens": profile.output,
-                    "samplingParams": {
-                        "temperature": profile.temp,
-                        "top_p": profile.top_p,
-                        "top_k": profile.top_k,
-                        "min_p": profile.min_p,
-                        "presence_penalty": profile.presence_penalty,
-                        "repeat_penalty": profile.repeat_penalty,
-                    },
-                }],
+                "models": [model],
             },
         },
     }
@@ -502,17 +382,17 @@ def ensure_pi_config(project: Path, settings: cfg.Settings, target, worker_promp
         lean["defaultProjectTrust"] = "never"
     # Task sessions never compact: bonsai ends them first (Pi.context_limit) and the next
     # resumes from the checkpoint; so does a single eval session with --no-compact (it is ended
-    # at a full context instead). Other single eval sessions and `bonsai code` compact where
-    # Kilo would, at the window less the output reserve; Pi's default (16K) would start
-    # at 32K of a 48K window. The kept tail shrinks with the window.
+    # at a full context instead). Other single eval sessions and `bonsai code` compact at the
+    # window less the output reserve; Pi's default (16K) would start at 32K of a 48K window.
+    # The kept tail shrinks with the window.
     lean["compaction"] = ({"enabled": False} if kind == "task" and (worker_prompt or not compact) else
-                          {"enabled": True, "reserveTokens": profile.output + CONTEXT_MARGIN,
-                           "keepRecentTokens": min(20_000, profile.context // 4)})
+                          {"enabled": True, "reserveTokens": window.output + CONTEXT_MARGIN,
+                           "keepRecentTokens": min(20_000, window.context // 4)})
     _write(project, agent_dir(project, kind) / "models.json", json.dumps(models, indent=2) + "\n")
     _write(project, agent_dir(project, kind) / "settings.json", json.dumps(lean, indent=2) + "\n")
     scratch = str(tmp_dir(project, kind))
     _write(project, agent_dir(project, kind) / "APPEND_SYSTEM.md",
-           worker_system_prompt(target, scratch=scratch) if worker_prompt else session_rules(profile, scratch))
+           worker_system_prompt(scratch) if worker_prompt else session_rules(target, scratch))
     from .plan import ensure_dir
     ensure_dir(config_root(project), tmp_dir(project, kind))
     if kind == "task":
@@ -525,13 +405,14 @@ def ensure_pi_config(project: Path, settings: cfg.Settings, target, worker_promp
 SCRATCH_ANY = "`$TMPDIR` (the write tool needs the full path: `echo $TMPDIR`)"
 
 
-def session_rules(profile: cfg.Profile, scratch: str) -> str:
+def session_rules(target, scratch: str) -> str:
     """A few lines for Pi's APPEND_SYSTEM.md in `bonsai code` and single eval sessions, which
     don't get the worker prompt. A single sqlite-reports session read a 60 KB data file whole
     (Pi's read returns up to 50 KB) and had 10K of its 48K left before writing anything; task
     sessions, whose prompt asks for a file's size first and reads of at most 250 lines,
     didn't."""
-    return (f"You run on a local model with a context window of {profile.context // 1024}K tokens, and "
+    where = "on a local model " if target.profile is not None else ""
+    return (f"You run {where}with a context window of {target.context // 1024}K tokens, and "
             "everything you read stays in it.\n\n"
             "- Check a file's size (`wc -l`) before reading it. Find code with grep, then read large "
             "files in parts with offset and limit, at most 250 lines at a time.\n"
@@ -539,18 +420,13 @@ def session_rules(profile: cfg.Profile, scratch: str) -> str:
             "- This is macOS: `sed -i` needs an empty suffix (`sed -i '' …`).\n")
 
 
-def worker_system_prompt(target, scratch: str = "") -> str:
-    """The worker rules without the Markdown frontmatter, for Pi's APPEND_SYSTEM.md.
+def worker_system_prompt(scratch: str = "") -> str:
+    """The worker rules (data/worker.md), for Pi's APPEND_SYSTEM.md.
     `scratch`: the folder for throwaway files, the session's private $TMPDIR (tmp_dir).
     The sandbox refuses /tmp, and the agent's own write tool can't expand $TMPDIR, so
     the prompt names the folder itself."""
     from .plan import TARGET_PCT
-    text = cfg.package_data("kilo-agent.md").read_text()
-    if text.startswith("---"):
-        end = text.find("\n---", 3)
-        if end != -1:
-            text = text[end + 4:].lstrip("\n")
-    return (text.replace("{{TASK_MODEL}}", target.model_ref).replace("{{TARGET_PCT}}", str(TARGET_PCT))
+    return (cfg.package_data("worker.md").read_text().replace("{{TARGET_PCT}}", str(TARGET_PCT))
             .replace("{{SCRATCH_DIR}}", f"`{scratch}`" if scratch else SCRATCH_ANY))
 
 
@@ -581,25 +457,39 @@ def _pi_paths() -> list[Path]:
     return [p for p in paths if p.exists()]
 
 
-def sandbox_for(project: Path, settings: cfg.Settings, kind: str = "task") -> sandbox.Sandbox | None:
+def _gateway(target) -> cloud.Gateway:
+    if target.gateway is None:
+        raise HarnessError("the cloud model's gateway is not running")
+    return target.gateway
+
+
+def _access(settings: cfg.Settings, target) -> tuple[int, str]:
+    """(port, key) of what serves `target`: the model server, or the cloud model's gateway."""
+    if target.profile is not None:
+        return settings.port, server.api_key()
+    gateway = _gateway(target)
+    return gateway.port, gateway.key
+
+
+def sandbox_for(project: Path, port: int, kind: str = "task") -> sandbox.Sandbox | None:
     """Best-effort fence for the whole Pi process.
 
     Pi has no sandbox of its own. On macOS we wrap the process in Seatbelt with
-    writes only inside the project and the model server's localhost port open.
+    writes only inside the project and one localhost `port` open, the model's.
     Elsewhere there is no safe loopback-only fence, so callers must opt in with
     --unsafe-no-sandbox.
     """
     sb = sandbox.Sandbox(writable=[project, agent_dir(project, kind)], readable=_pi_paths(),
                          tmp=tmp_dir(project, kind),
                          # Loopback only: "*:<port>" would be that port on every host.
-                         network=(f"localhost:{settings.port}",),
+                         network=(f"localhost:{port}",),
                          protected=[project / p for p in GIT_PROTECTED])
     return sb if sb.kind == "seatbelt" else None
 
 
 def require_pi_sandbox(project: Path, settings: cfg.Settings, unsafe: bool = False,
                        quiet: bool = False, kind: str = "task") -> bool:
-    sb = sandbox_for(project, settings, kind)
+    sb = sandbox_for(project, settings.port, kind)
     if sb is not None:
         try:
             probe = subprocess.run(sb.wrap(["/usr/bin/true"]), capture_output=True, text=True, timeout=15)
@@ -608,7 +498,7 @@ def require_pi_sandbox(project: Path, settings: cfg.Settings, unsafe: bool = Fal
             error = str(exc)
         if not error:
             if not quiet:
-                ui.ok("Pi sandbox on: writes only inside the project, network only to the local model")
+                ui.ok("Pi sandbox on: writes only inside the project, network only to the model")
             return True
         if not unsafe:
             ui.fail(f"Pi's sandbox could not start: {ui.shorten(error, 100)}")
@@ -634,10 +524,8 @@ def build_argv(project: Path, settings: cfg.Settings, target, variant: str, titl
     """(argv, env, cwd, sandbox) for one Pi session. `rpc`: RPC mode, where the message goes
     in on stdin (Launch.prompt) and steering messages can follow; else JSON mode with the
     message as the last argument."""
-    exe = str(Path(require_pi()).resolve())
-    profile = target.profile
-    if profile is None:
-        raise HarnessError("the pi harness currently supports bonsai's local profiles only")
+    exe = str(PI.require().resolve())
+    port, key = _access(settings, target)
     ensure_pi_config(project, settings, target, worker_prompt=worker_prompt, compact=compact)
     argv = [exe, "--mode", "rpc" if rpc else "json", "--offline", "--no-approve",
             "--no-extensions", "--no-mcp", "--no-skills", "--no-prompt-templates",
@@ -652,10 +540,10 @@ def build_argv(project: Path, settings: cfg.Settings, target, variant: str, titl
         argv.append(message)
     env = sandbox.check_env()
     cache = tmp_dir(project) / "cache"
-    env.update({"BONSAI_PI_API_KEY": server.api_key(), "TMPDIR": str(tmp_dir(project)),
+    env.update({"BONSAI_PI_API_KEY": key, "TMPDIR": str(tmp_dir(project)),
                 "XDG_CACHE_HOME": str(cache), "NODE_COMPILE_CACHE": str(cache / "node"),
                 "PYTHONDONTWRITEBYTECODE": "1", "PI_OFFLINE": "1"})
-    sb = None if unsafe else sandbox_for(project, settings)
+    sb = None if unsafe else sandbox_for(project, port)
     if sb is not None:
         argv = sb.wrap(argv)
     elif not unsafe:
@@ -667,9 +555,8 @@ def code_argv(project: Path, settings: cfg.Settings, target, variant: str = "hig
               *, unsafe: bool = False, extra: list[str] | None = None) -> tuple[list[str], dict, Path]:
     """(argv, env, cwd) for Pi's interactive TUI on a local profile. Its own config dir
     (`pi-code`) keeps the task worker's models/settings/prompt untouched."""
-    exe = str(Path(require_pi()).resolve())
-    if target.profile is None:
-        raise HarnessError("the pi harness currently supports bonsai's local profiles only")
+    exe = str(PI.require().resolve())
+    port, key = _access(settings, target)
     ensure_pi_config(project, settings, target, worker_prompt=False, kind="code")
     argv = [exe, "--offline",
             "--agent-dir", str(agent_dir(project, "code")),
@@ -682,10 +569,10 @@ def code_argv(project: Path, settings: cfg.Settings, target, variant: str = "hig
     env.update({k: v for k, v in os.environ.items() if k in TUI_ENV})
     tmp = tmp_dir(project, "code")
     cache = tmp / "cache"
-    env.update({"BONSAI_PI_API_KEY": server.api_key(), "TMPDIR": str(tmp),
+    env.update({"BONSAI_PI_API_KEY": key, "TMPDIR": str(tmp),
                 "XDG_CACHE_HOME": str(cache), "NODE_COMPILE_CACHE": str(cache / "node"),
                 "PYTHONDONTWRITEBYTECODE": "1", "PI_OFFLINE": "1"})
-    sb = None if unsafe else sandbox_for(project, settings, kind="code")
+    sb = None if unsafe else sandbox_for(project, port, kind="code")
     if sb is not None:
         argv = sb.wrap(argv)
     elif not unsafe:
@@ -713,10 +600,10 @@ def delete_session(project: Path, sid: str) -> bool:
 
 
 # --------------------------------------------------------------------------
-# Pi JSON events -> the Kilo-shaped events the rest of bonsai reads
+# Pi JSON events -> the events the rest of bonsai reads (events.py)
 
 class PiAdapter:
-    """Translate Pi's JSON and RPC modes into Kilo-like step_finish/tool_use/text events.
+    """Translate Pi's JSON and RPC modes into step_finish/tool_use/text events.
 
     RPC mode has no session header, so `session_id` (the id bonsai chose) stands in for
     it; a user message after the first is a steering message (type "steer")."""

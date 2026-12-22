@@ -102,8 +102,8 @@ FINAL_SUITES = ("16g-defaults", "16g-vague-prompt", "16g-single-session", "16g-v
 NEW_QUANTS = ("PTQ1_0", "UD-IQ2_XXS")
 MODEL_NAMES = {"bonsai": "Bonsai", "qwen4": "Qwen4"}
 # Qwen3.8 27B, the full-precision model Bonsai compresses, ran the parson problems in the
-# cloud (suite cloud-qwen3.8-27b): figure 17 sets it next to the Mac's two models
-CLOUD_SUITE, CLOUD_NAME = "cloud-qwen3.8-27b", "Qwen3.8 27B (cloud)"
+# cloud (suite cloud-qwen3.8-27b-kilo): figure 17 sets it next to the Mac's two models
+CLOUD_SUITE, CLOUD_NAME = "cloud-qwen3.8-27b-kilo", "Qwen3.8 27B (cloud)"
 THREE_SCALE = {"domain": ["Bonsai", "Qwen4", CLOUD_NAME], "range": [BONSAI, QWEN4, QWEN38]}
 PARSON = ("parson-array-find", "parson-json-pointer", "parson-json-patch")
 SHORT_PROBLEM = {

@@ -1,4 +1,4 @@
-"""One agent session: run Pi or Kilo, show it live, end it when told to.
+"""One agent session: run Pi, show it live, end it when told to.
 
 The task loop (task.py) and single-session eval runs run their sessions
 through run_session(). It tees the events to a log, renders them
@@ -19,7 +19,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import events, harness as harnesses, server, steer, ui
+from . import events, server, steer, ui
 from .config import Settings
 from .plan import PlanError, ensure_dir, open_for_write
 
@@ -104,16 +104,15 @@ def log_event(log_path: Path, ev: dict, root: Path | None = None) -> None:
 
 def run_session(launch, log_path: Path, *, root: str = "",
                 context_limit: int = 0, verbose: bool = False, label: str = "working",
-                should_end=None, abort=None, deadline: float | None = None,
+                should_end=None, deadline: float | None = None,
                 log_root: Path | None = None, status_every: float | None = None,
-                memory_log: Path | None = None, harness: str = "kilo", nudge=None,
+                memory_log: Path | None = None, nudge=None,
                 memory_guard=None, ends_at: int = 0, tool_limit: float = 0) -> RunResult:
     """Start `launch` (a harness.Launch, or a plain argv list), tee its JSON events to
     `log_path`, render a live view.
 
     `should_end(event)` may return a reason to end the session early (the
-    process is terminated and the run is not counted as failed). `abort(session_id)`
-    is called first when the session runs inside a daemon, so it stops there too.
+    process is terminated and the run is not counted as failed).
     `deadline` (a time.monotonic() value) ends the session the same way.
     `log_root`: a folder the agent can write to that contains the log; the logs are
     then opened without following links planted below it (see plan.open_for_write).
@@ -122,7 +121,6 @@ def run_session(launch, log_path: Path, *, root: str = "",
     Memory and power are sampled every MEMORY_SAMPLE_SECS for the session's peaks (macOS).
     `memory_log`: also write a reading a minute there (JSON lines), to see memory grow
     over a session, not just its peak.
-    `harness`: "kilo" (raw events already in Kilo's shape) or "pi" (translated on the way in).
     `nudge(event)` may return a message for the agent, sent like `bonsai steer` (Pi in RPC
     mode; elsewhere it is not called). One that can't be delivered any more is dropped: it
     was about this session.
@@ -135,10 +133,10 @@ def run_session(launch, log_path: Path, *, root: str = "",
     RunResult.hung_tool naming the call. 0 = no limit.
     """
     if isinstance(launch, list):
-        argv, env, cwd, prompt, sid, inbox = launch, None, None, None, "", None
+        argv, env, cwd, prompt, inbox, adapter = launch, None, None, None, None, None
     else:
         argv, env, cwd = launch.argv, launch.env, launch.cwd
-        prompt, sid, inbox = launch.prompt, launch.session_id, launch.steer_inbox
+        prompt, inbox, adapter = launch.prompt, launch.steer_inbox, launch.adapter
     if status_every is None:
         status_every = status_interval()
     if log_root is None:
@@ -164,7 +162,6 @@ def run_session(launch, log_path: Path, *, root: str = "",
             if memlog is not None:
                 memlog.close()
             raise
-        adapter = harnesses.PiAdapter(session_id=sid) if harness == "pi" else None
         log_lock = threading.Lock()
         stdin_lock = threading.Lock()
 
@@ -256,8 +253,6 @@ def run_session(launch, log_path: Path, *, root: str = "",
             the agent was asked to stop and gets ABORT_GRACE_SECS to do so (see stop_by)."""
             if why:
                 ui.say(f"    {ui.warn_text('↳')} {ui.muted('ending the session: ' + why)}")
-                if abort and stats.session_id:
-                    abort(stats.session_id)
                 if terminate:
                     _terminate(proc)
             return why
@@ -360,9 +355,7 @@ def run_session(launch, log_path: Path, *, root: str = "",
             # harness (in its own process group) running the agent unattended.
             previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
             try:
-                spinner.update(text=f"stopping {'Pi' if harness == 'pi' else 'Kilo'} (a few seconds)…")
-                if abort and stats.session_id:
-                    abort(stats.session_id)
+                spinner.update(text="stopping the agent (a few seconds)…")
                 _terminate(proc)
             finally:
                 signal.signal(signal.SIGINT, previous)

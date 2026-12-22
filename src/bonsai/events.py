@@ -1,6 +1,8 @@
-"""Read `kilo run --format json` event streams: render them and collect stats.
+"""Read a session's event stream: render it and collect stats.
 
-Kilo prints one JSON object per line:
+One JSON object per line. The shape is that of `kilo run --format json`, the first agent
+bonsai ran on (up to 0.7); harness.PiAdapter translates Pi's events to it, so the logs of
+all runs read the same:
   step_start / step_finish (tokens, tok/s) / tool_use / text / error
 A compaction shows up as a synthetic text part with metadata.compaction_continue.
 The same renderer drives the live view in `bonsai task` and `bonsai watch`.
@@ -54,13 +56,13 @@ def error_message(ev: dict) -> str:
     if isinstance(err, str):
         return ui.safe(ui.strip_ansi(err))
     data = err.get("data") or {}
-    # Kilo colours some messages ("\x1b[91mError: …"); the codes go before printing
+    # an agent may colour its messages ("\x1b[91mError: …"); the codes go before printing
     return ui.safe(ui.strip_ansi(str(data.get("message") or err.get("message") or err.get("name") or "unknown error")))
 
 
 @dataclass
 class Stats:
-    """Aggregates for one `kilo run` (one iteration)."""
+    """Aggregates for one session (one iteration)."""
     session_id: str = ""
     label: str = ""            # what the runner called this session (task title, "single session")
     context_limit: int = 0     # the session's context window, from the runner
@@ -79,7 +81,7 @@ class Stats:
     first_compaction: dict | None = None   # where the session was when context first overflowed
     first_step_s: float = 0.0  # session start to the first finished step: mostly the cold prefill
     cache_read_tokens: int = 0  # prompt tokens served from the server's cache (not prefilled again)
-    cost: float = 0.0          # US dollars as Kilo prices the steps (0 for local models)
+    cost: float = 0.0          # US dollars, as the harness reports the steps (0 for local models)
     speed_sum: float = 0.0     # sum and count of per-step generation speeds, for the average
     speed_n: int = 0
     # Memory, sampled by the runner while the session runs (macOS; 0 / "" elsewhere)
@@ -254,7 +256,7 @@ def _first_line(text: str) -> str:
 
 
 def _tool_seconds(part: dict) -> float | None:
-    """How long the tool took, from Kilo's state.time or a harness's duration."""
+    """How long the tool took, from its state.time (Kilo) or duration (Pi)."""
     state = part.get("state") or {}
     t = state.get("time") or {}
     try:

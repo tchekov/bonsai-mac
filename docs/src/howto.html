@@ -18,8 +18,8 @@ for each value and writes it to <code>~/.config/bonsai/config.json</code>, under
   <li>Add a [[config.Profile]] to its model's table in [[config.PROFILES]] with the measured <code>wired_gb</code> and
     <code>decode</code>.</li>
   <li>Add the numbers to <code>docs/measurements.md</code> and the profile tables in <code>docs/src/guide.html</code>.</li>
-  <li>Nothing else: llama-swap's config ([[server.swap_config]]), Kilo's provider ([[kilo.provider_block]]) and Pi's
-    model list are generated from the table. The tests in <code>tests/test_server.py</code> check that every profile
+  <li>Nothing else: llama-swap's config ([[server.swap_config]]) and Pi's model list
+    ([[harness.ensure_pi_config]]) are generated from the table. The tests in <code>tests/test_server.py</code> check that every profile
     appears.</li>
 </ol>
 
@@ -46,12 +46,11 @@ for each value and writes it to <code>~/.config/bonsai/config.json</code>, under
 </ol>
 
 <h2 id="agent-prompt">Change how task sessions behave</h2>
-<p>Most behaviour comes from the worker prompt, <code>src/bonsai/data/kilo-agent.md</code> (both harnesses use it),
-and the per-session message, [[task.session_message]]. The next task run installs a changed prompt. Measure the effect
+<p>Most behaviour comes from the worker prompt, <code>src/bonsai/data/worker.md</code>, and the per-session message, [[task.session_message]]. The next task run uses a changed prompt. Measure the effect
 with an eval suite before and after: small wording changes have moved results a lot, and changes that look obviously
 better often aren't (AGENTS.md).</p>
 <p>Runner-side behaviour (when a session ends) lives in the guards: [[task.OneTaskGuard]], [[task.ContextGuard]],
-[[task.ContextNudge]], [[task.MemoryGuard]], [[task.DateGuard]] and the stop conditions in [[task._loop]]. Each has
+[[task.ContextNudge]], [[task.MemoryGuard]] and the stop conditions in [[task._loop]]. Each has
 tests in <code>tests/test_task.py</code>.</p>
 
 <h2 id="eval-problem">Add an eval problem</h2>

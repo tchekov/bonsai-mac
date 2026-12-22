@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- **Kilo is gone; the agent is Pi.** Breaking, so the next release is 0.8.0.
+  Pi leaves ~39K of a 48K window for the work against Kilo's ~24K, and passed 3
+  of 3 runs of `harness-16g` against 1 of 2. Removed: `--harness`, the `harness`
+  setting, `BONSAI_HARNESS`, `bonsai watch --tui`, Kilo's part of `setup`,
+  `status` and `uninstall`. `bonsai task` always defaults to `fast` (Kilo's was
+  `long`).
+  - Runs made on Kilo still show in lists and reports and count for their suite
+    lines, but can't run again. Their cloud suite is now `cloud-qwen3.8-27b-kilo`,
+    in `suites/legacy/`; `cloud-qwen3.8-27b` is the same three problems on Pi. The
+    two other cloud suites, which have no runs yet, use OpenRouter's model ids.
+  - bonsai leaves what it set up for Kilo in place. To remove it, delete
+    `provider.bonsai` from `~/.config/kilo/config.json`, and
+    `agent/bonsai-task.md` and `command/bonsai-next.md` in that folder.
+- **Cloud models run on Pi**, in the same sandbox: `-m qwen/qwen3.8-27b` for
+  `code`, `task` and `eval run`, from OpenRouter by default. `-m
+  qwen/qwen3.8-27b@crusoe/bf16` allows only that provider. The new `bonsai cloud`
+  saves the key (`--key`), shows a model's window, price and providers (`bonsai
+  cloud qwen/qwen3.8-27b`) and switches to another OpenAI-compatible service
+  (`--url`, setting `cloud_url`). The agent never gets the key: a second
+  llama-swap serves the one model to it and adds the key.
+- **What a cloud run costs** is in its summary, `eval list` and `report.md`, as
+  the service billed it.
 - **`bonsai eval analyze` is gone**, with its bundles (`analysis-prompt.md`) and the
   sending of one to a cloud model. The analyses it wrote stay in `evals/runs/dev/`.
   A pass's `analysis.md` is still yours to write; bonsai never touched it.

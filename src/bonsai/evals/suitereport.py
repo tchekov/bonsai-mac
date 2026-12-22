@@ -110,8 +110,8 @@ def build(root: Path, suite) -> str:
             m = run_report.metrics(rdir) if (rdir / "logs" / "iterations.jsonl").exists() else (
                 info.get("metrics") or {})
             mem = _memory(rdir)
-            versions.add(f"bonsai {info.get('bonsai')}, {info.get('harness') or 'kilo'} "
-                         f"{info.get(info.get('harness') or 'kilo') or '?'}, "
+            harness = names.harness_of(info)
+            versions.add(f"bonsai {info.get('bonsai')}, {harness} {info.get(harness) or '?'}, "
                          f"problems v{names.problems_of(info)}")
             if info.get("machine"):
                 machines.add(info["machine"])
@@ -177,7 +177,7 @@ def write(root: Path, name: str, settings: Settings, run_ref: str = "") -> int:
     from . import suites   # suites imports this module's caller; avoid a cycle at import time
     try:
         full = suites.resolve_pass(root, name, ref=run_ref)[0].id if run_ref else ""
-        suite = suites.parse(root, name, settings, check_models=False, suite_run=full)
+        suite = suites.parse(root, name, settings, suite_run=full)
     except EvalError as exc:
         ui.fail(str(exc))
         return 1

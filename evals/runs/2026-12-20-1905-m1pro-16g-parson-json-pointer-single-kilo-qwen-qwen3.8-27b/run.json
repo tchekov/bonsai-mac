@@ -26,7 +26,7 @@
   "machine_tag": "m1pro-16g",
   "macos": "26.7.3",
   "llama_server": null,
-  "suite": "cloud-qwen3.8-27b",
+  "suite": "cloud-qwen3.8-27b-kilo",
   "suite_entry": "parson-json-pointer --mode single -m kilo/qwen/qwen3.8-27b",
   "suite_run": "2026-12-20-1902-m1pro-16g",
   "finished": "2026-12-20T19:12:15",

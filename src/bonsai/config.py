@@ -65,7 +65,6 @@ class Model:
     repo: str = MODEL_REPO
     revision: str = MODEL_REVISION
     name: str = "Ternary Bonsai 2.5 27B"   # the model, for the server's list
-    short: str = "Bonsai 27B"              # the model, for Kilo's model picker
     template: str = "chat_template.jinja"  # bonsai's own (in data/); "": the one in the GGUF
     kv_kib: int = 64             # KV cache a token at f16, KiB (only full-attention layers keep one)
     moe_layers: int = 0          # layers with experts, which a profile's cpu_moe may move; 0: dense
@@ -143,7 +142,7 @@ MODELS: dict[str, Model] = {m.key: m for m in (
           revision="85a51187d937d87d799be9a10fa30732ee31432c", folder="UD-IQ2_XXS",
           parts=(("Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf",
                   "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4", 11_520_258_240),),
-          name="Qwen4 35B-A3B", short="Qwen4 35B-A3B", template="", kv_kib=20, moe_layers=40,
+          name="Qwen4 35B-A3B", template="", kv_kib=20, moe_layers=40,
           expert_gib=0.23, family="qwen4", effort="high", min_build=12969,
           # Every Unsloth quant carries Qwen4's MTP head (this upload: the 4 December one, before
           # Unsloth's 7 December update of the head). Upstream llama.cpp drafts with it; builds
@@ -163,7 +162,7 @@ MODELS: dict[str, Model] = {m.key: m for m in (
           "e47bd96abd79f277b86a73869b8cdcd29236b8a3a292940aff608cf5ea921339", 10_740_580_128,
           "Muse UD-IQ2_XXS", repo="unsloth/Muse-Glimmer-1.5-30B-GGUF",
           revision="2f2d818a542e31d00203291df69713c8fbbf11bf",
-          name="Muse Glimmer 1.5 30B", short="Muse Glimmer 30B", template="", kv_kib=13,
+          name="Muse Glimmer 1.5 30B", template="", kv_kib=13,
           family="muse", effort="high"),
 )}
 # The file a profile loads unless it names another: PTQ1_0, the smallest packing. It decodes
@@ -195,10 +194,8 @@ FAMILIES: dict[str, Family] = {f.key: f for f in (
 DEFAULT_FAMILY = "bonsai"
 
 DEFAULT_PORT = 1235
-KILO_PROVIDER = "bonsai"
-KILO_AGENT = "bonsai-task"
-# Kilo's system prompt plus tool definitions, measured on Kilo 7.x.
-KILO_PROMPT_TOKENS = 15_000
+DEFAULT_CLOUD_URL = "https://openrouter.ai/api/v1"
+PROVIDER = "bonsai"     # what the agent calls the model server: bonsai/bonsai-qwen4-fast
 
 # Default time limits in minutes: `bonsai task` per call (an overnight run), eval runs in total.
 TASK_MAX_MINUTES = 720
@@ -244,10 +241,6 @@ def keep_private() -> None:
             pass        # read-only here (inside a sandbox): the next command outside does it
 
 
-def kilo_config_dir() -> Path:
-    return _xdg("XDG_CONFIG_HOME", ".config") / "kilo"
-
-
 def package_data(name: str) -> Path:
     return Path(__file__).resolve().parent / "data" / name
 
@@ -263,7 +256,7 @@ class Profile:
     name: str               # "fast"; never the model's ("qwen4-fast" is no profile name)
     context: int
     kv: str                 # KV cache type for K (and for V unless kv_v is set)
-    output: int             # tokens a step may generate, reasoning included (Kilo's output reserve)
+    output: int             # tokens a step may generate, reasoning included
     reasoning_budget: int   # server-side thinking cap
     wired_gb: float         # measured or estimated system wired memory, 16 GB M1 Pro
     decode: str             # measured decode speed, short → long context
@@ -284,8 +277,8 @@ class Profile:
                                  # for accuracy at some decode cost; false sets LLAMA_ATTN_ROT_DISABLE=1
                                  # for the profile's server. No effect on an f16 cache.
     # Sampling: the model card's recommendation for thinking mode
-    # (huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF). Kilo sends none of
-    # these, so the server's values are what the model uses.
+    # (huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF). The server's
+    # values apply to any client that sends none of its own.
     temp: float = 1.0
     top_p: float = 0.95
     top_k: int = 20
@@ -337,8 +330,8 @@ class Profile:
 
     @property
     def model_ref(self) -> str:
-        """provider/model, as both harnesses name it ("bonsai" is the provider bonsai writes)."""
-        return f"{KILO_PROVIDER}/{self.model_id}"
+        """provider/model, as the harness names it ("bonsai" is the provider bonsai writes)."""
+        return f"{PROVIDER}/{self.model_id}"
 
     @property
     def family(self) -> str:
@@ -440,14 +433,14 @@ PROFILES: dict[str, dict[str, Profile]] = _by_model(
     # fast was 64K for a day: the same JSON-pointer task took 4h15m there against 1h42m at
     # 48K, its sessions ran to 59.6K at 9.5 tok/s and memory stayed at "warn", and the
     # deeper window did not finish the hard task sooner (16g-profile-design, day 2). lite
-    # keeps the window (Kilo's prompt needs 48K) and saves ~2 GB on a q4_0 cache instead,
+    # keeps the window (Kilo's prompt needed 48K) and saves ~2 GB on a q4_0 cache instead,
     # as Qwen4's lite does with more experts on the CPU; decode from the 64K q4_0 bench.
     Profile("lite", 49152, "q4_0", 8192, 2048, 9.6, "13.0 → 7.0 tok/s",
             "leaves ~6 GB for a browser; slower when deep", ubatch=256),
     Profile("fast", 49152, "f16", 8192, 2048, 11.7, "14.6 → 10.2 tok/s",
             "the task default: 48K at f16; close browsers and big apps", ubatch=256),
     Profile("long", 131072, "q4_0", 8192, 2048, 10.7, "13.0 → 4.6 tok/s",
-            "tasks that outgrow 64K; Kilo's task default; slow when full"),
+            "tasks that outgrow 64K; slow when full"),
     Profile("max", 196608, "q4_0", 8192, 2048, 12.7, "13.0 → 1.9 tok/s",
             "largest window; very slow when full, can stall a 16 GB Mac", experimental=True),
     # Qwen4-35B-A3B (MODELS["qwen4"]). Its n-gram table and the experts on the CPU are
@@ -462,7 +455,7 @@ PROFILES: dict[str, dict[str, Profile]] = _by_model(
     Profile("fast", 49152, "f16", 8192, 2048, 12.2, "22.8 → 20.8 tok/s",
             "the task default; experts of 10 layers on the CPU", model="qwen4", cpu_moe=10, min_p=0.01),
     Profile("long", 98304, "q4_0", 8192, 2048, 10.9, "15.7 → 14.9 tok/s",
-            "96K, Kilo's task default; experts of 14 layers on the CPU", model="qwen4", cpu_moe=14,
+            "96K; experts of 14 layers on the CPU", model="qwen4", cpu_moe=14,
             min_p=0.01),
     Profile("max", 196608, "q4_0", 8192, 2048, 11.2, "12.3 → 11.0 tok/s",
             "192K; experts of 18 layers on the CPU", experimental=True, model="qwen4", cpu_moe=18,
@@ -485,7 +478,7 @@ PROFILES: dict[str, dict[str, Profile]] = _by_model(
             "the task default: 48K at f16; close browsers and big apps", ubatch=256, model="muse",
             top_k=64, min_p=0.01),
     Profile("long", 131072, "q4_0", 8192, 2048, 12.7, "6.5 → 4.4 tok/s",
-            "128K on a q4_0 cache, Kilo's task default; tight when full", ubatch=256,
+            "128K on a q4_0 cache; tight when full", ubatch=256,
             model="muse", top_k=64, min_p=0.01),
     Profile("max", 196608, "q4_0", 8192, 2048, 13.0, "not measured",
             "192K on a q4_0 cache; 256K failed on 16 GB", experimental=True, ubatch=256,
@@ -497,13 +490,8 @@ SAMPLING_KEYS = ("temp", "top_p", "top_k", "min_p", "presence_penalty", "repeat_
 DEFAULT_PROFILE = "lite"
 # `bonsai task`, the category: each model's fast. On Bonsai, f16 decodes 20-50% faster than
 # q4_0 at the depths task sessions reach and passed in 2.2 and 3.9 h where `long` took 5.9-8.5
-# h (harness-16g, local-16g, Pi; Q2_0 at 48K then). Kilo's ~15K prompt leaves too little of
-# a 48K window (debug-16g: `fast` and `lite` restarted tasks at full context), so with Kilo
-# the default is `long`. config.json's "task_profile" overrides both.
+# h (harness-16g, local-16g; Q2_0 at 48K then). config.json's "task_profile" overrides it.
 DEFAULT_TASK_PROFILE = "fast"
-KILO_TASK_PROFILE = "long"
-HARNESSES = ("auto", "pi", "kilo")   # auto: Pi if installed, else Kilo (see harness.choose)
-DEFAULT_HARNESS = "auto"
 
 # Host-RAM caches of llama-server, which are not wired and so end up in swap. The model is
 # a hybrid: its 48 linear-attention layers keep a fixed state that cannot be rolled back,
@@ -511,7 +499,7 @@ DEFAULT_HARNESS = "auto"
 # Defaults: up to 32 checkpoints a slot (4.7 GiB) plus a prompt cache of 8 GiB, which keeps
 # each finished session (KV + its checkpoints, 4.4-6.3 GiB). With the model wired, a 16 GB
 # Mac has about 3 GB left for everything else, so that ran 7-11 GB into swap overnight.
-CTX_CHECKPOINTS = 6   # 0.9 GiB; enough to step back one turn when Kilo drops old reasoning
+CTX_CHECKPOINTS = 6   # 0.9 GiB; enough to step back one turn
 SERVER_FLAGS = [
     "-ngl", "99", "-fa", "on", "-np", "1",
     "--jinja",
@@ -519,7 +507,7 @@ SERVER_FLAGS = [
     "--reasoning-format", "auto",
     "--no-reasoning-preserve",
     "--no-mmproj",
-    # A new session shares only Kilo's prompt with the last one, and the live slot already
+    # A new session shares only the agent's prompt with the last one, and the live slot already
     # holds that: the prompt cache was written ~once a session and never read back.
     "--cache-ram", "0",
     "--ctx-checkpoints", str(CTX_CHECKPOINTS),
@@ -608,12 +596,14 @@ class Settings:
     model_dir: str = ""         # the one folder models are looked for in and downloaded to; empty = models_dir()
     model: str = DEFAULT_FAMILY  # a key of FAMILIES: whose profiles -p names (`bonsai model`; -m for one command)
     default_profile: str = DEFAULT_PROFILE
-    task_profile: str = ""      # empty: DEFAULT_TASK_PROFILE, or KILO_TASK_PROFILE on Kilo
-    harness: str = DEFAULT_HARNESS  # "auto", "pi" or "kilo"
+    task_profile: str = ""      # empty: DEFAULT_TASK_PROFILE
+    cloud_url: str = DEFAULT_CLOUD_URL  # the service cloud models run on (cloud.py; its key is not kept here)
     prismml_server: str = ""    # PrismML's llama-server; empty = the one `bonsai setup` downloads
     idle_unload_minutes: int = 60
     status_minutes: int = 10     # a status line during long sessions (speed, context, memory); 0 = off
     tool_minutes: int = 10       # a tool call running longer ends the session (Pi; an endless loop, say); 0 = off
+    # What a service doesn't say about a model: {"<id>": {"context": 128000, "output": 8192, "price": {…}}}
+    cloud_models: dict[str, dict] = field(default_factory=dict)
     profiles: dict[str, dict[str, Profile]] = field(        # each model's, as PROFILES
         default_factory=lambda: {key: dict(table) for key, table in PROFILES.items()})
 
@@ -632,13 +622,14 @@ class Settings:
                 raw = json.loads(p.read_text())
             except (OSError, ValueError) as exc:
                 raise ConfigError(f"cannot read {p}: {exc}") from None
-        for key in ("llama_server", "llama_swap", "model_dir", "default_profile", "task_profile", "prismml_server"):
+        for key in ("llama_server", "llama_swap", "model_dir", "default_profile", "task_profile", "prismml_server",
+                    "cloud_url"):
             if isinstance(raw.get(key), str):
                 setattr(s, key, raw[key])
         if raw.get("model") in FAMILIES:
             s.model = raw["model"]
-        if raw.get("harness") in HARNESSES:
-            s.harness = raw["harness"]
+        if isinstance(raw.get("cloud_models"), dict):
+            s.cloud_models = {k: v for k, v in raw["cloud_models"].items() if isinstance(v, dict)}
         for key in ("port", "idle_unload_minutes", "status_minutes", "tool_minutes"):
             if isinstance(raw.get(key), int) and not isinstance(raw.get(key), bool):
                 setattr(s, key, raw[key])
@@ -655,7 +646,7 @@ class Settings:
                 except ValueError:
                     continue
         # Environment wins over the file, but is never written back by save().
-        s._file_values = {k: getattr(s, k) for k in ("port", "llama_server", "llama_swap", "model_dir", "harness",
+        s._file_values = {k: getattr(s, k) for k in ("port", "llama_server", "llama_swap", "model_dir", "cloud_url",
                                                      "prismml_server", "model")}
         env = os.environ
         if env.get("BONSAI_PORT", "").isdigit():
@@ -666,8 +657,7 @@ class Settings:
         s.prismml_server = env.get("BONSAI_PRISMML_SERVER", s.prismml_server)
         if env.get("BONSAI_MODEL") in FAMILIES:
             s.model = env["BONSAI_MODEL"]
-        if env.get("BONSAI_HARNESS") in HARNESSES:
-            s.harness = env["BONSAI_HARNESS"]
+        s.cloud_url = env.get("BONSAI_CLOUD_URL", s.cloud_url)
         return s
 
     def save(self) -> Path:
@@ -683,17 +673,19 @@ class Settings:
         file_values = getattr(self, "_file_values", {})
         env_keys = {"port": "BONSAI_PORT", "llama_server": "BONSAI_LLAMA_SERVER",
                     "llama_swap": "BONSAI_LLAMA_SWAP", "model_dir": "BONSAI_MODEL_DIR",
-                    "harness": "BONSAI_HARNESS", "prismml_server": "BONSAI_PRISMML_SERVER",
+                    "cloud_url": "BONSAI_CLOUD_URL", "prismml_server": "BONSAI_PRISMML_SERVER",
                     "model": "BONSAI_MODEL"}
         raw.pop("weights", None)    # another packing for every profile: the models took its place
+        raw.pop("harness", None)    # "pi" or "kilo", while bonsai ran on both
         for key in ("port", "llama_server", "llama_swap", "model_dir", "model", "default_profile", "task_profile",
-                    "harness", "idle_unload_minutes", "prismml_server"):
+                    "cloud_url", "idle_unload_minutes", "prismml_server"):
             value = getattr(self, key)
             env_value = os.environ.get(env_keys.get(key, ""), None)
             if key in env_keys and env_value is not None and str(value) == env_value:
                 value = file_values.get(key, value)  # came from the environment: keep the file's value
-            if key in ("prismml_server", "model_dir") and not value and key not in raw:
-                continue    # new keys: written only once set
+            if key not in raw and (key in ("prismml_server", "model_dir") and not value
+                                   or key == "cloud_url" and value == DEFAULT_CLOUD_URL):
+                continue    # written only once set
             raw[key] = value
         p.write_text(json.dumps(raw, indent=2) + "\n")
         return p
@@ -746,11 +738,9 @@ class Settings:
         table = self.profiles_of(family)
         return [table[c] for c in CATEGORIES if c in table]
 
-    def task_profile_for(self, harness: str = "") -> str:
-        """The profile `bonsai task` uses on `harness` ("pi", "kilo") unless -p names one."""
-        if self.task_profile:
-            return self.task_profile
-        return KILO_TASK_PROFILE if harness == "kilo" else DEFAULT_TASK_PROFILE
+    def default_task_profile(self) -> str:
+        """The profile `bonsai task` uses unless -p names one."""
+        return self.task_profile or DEFAULT_TASK_PROFILE
 
     def profile_for_model(self, model: str) -> Profile | None:
         """The profile a harness's model id names (bonsai/bonsai-qwen4-fast), or None."""
@@ -817,11 +807,6 @@ def find_model(settings: Settings, key: str = DEFAULT_MODEL) -> Path | None:
     except OSError:
         pass
     return None
-
-
-def find_kilo() -> Path | None:
-    p = shutil.which("kilo")
-    return Path(p) if p else None
 
 
 def chat_template_path(key: str = DEFAULT_MODEL) -> Path | None:

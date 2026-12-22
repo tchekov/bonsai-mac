@@ -53,8 +53,8 @@ def _machine_order(tag: str) -> tuple:
 
 
 def _setup(info: dict) -> str:
-    """'bonsai · fast · pi', 'kilo/qwen/qwen3.8-27b · kilo', with the effort when it isn't high."""
-    bits = [names.setup(info), info.get("harness") or "kilo"]
+    """'bonsai · fast · pi', 'qwen/qwen3.8-27b@crusoe/bf16 · pi', with the effort when it isn't high."""
+    bits = [names.setup(info), names.harness_of(info)]
     if info.get("variant") and info.get("variant") != "high":
         bits.append(f"effort {info['variant']}")
     if info.get("no_compact"):

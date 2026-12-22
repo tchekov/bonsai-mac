@@ -38,7 +38,7 @@ since power logging began (17 Dec) as measured and fills in older ones from each
 measured average draw. Figure 14 splits bash calls by the programs they ran (`commands`
 in steps.csv; a call running several counts for each). Figure 17 sets Qwen3.8 27B,
 the full-precision model Bonsai is compressed from, next to the Mac's models: its runs are
-in the cloud (`cloud-qwen3.8-27b`), with the Kilo harness instead of Pi, in one session. Figure 18 is the
+in the cloud (`cloud-qwen3.8-27b-kilo`), with the Kilo harness instead of Pi, in one session. Figure 18 is the
 scoreboard: hidden tests passed and time taken for every cell of the final round.
 
 Figures 6 and 22 split a run's output by the length of its text: thinking, messages, and

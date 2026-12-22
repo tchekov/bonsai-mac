@@ -1,7 +1,4 @@
-"""`bonsai watch`: follow the running task from any terminal, in bonsai's view or Kilo's TUI.
-
-The terminal view works for both harnesses (it reads bonsai's own logs); --tui
-attaches Kilo's TUI to its daemon, which only Kilo runs have.
+"""`bonsai watch`: follow the running task from any terminal, from bonsai's own logs.
 
 What it follows: a `bonsai task` loop, or a single-session eval run (its log is in the run
 folder, next to repo/). With nothing running, it shows where the last session stopped.
@@ -10,13 +7,11 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
 
-from . import config as cfg
-from . import events, harness as harnesses, kilo, runners, ui
+from . import events, runners, ui
 from .config import Settings
 from .plan import Plan, PlanError
 
@@ -102,13 +97,11 @@ def _header(path: Path, project: Path, running: bool) -> None:
 NEXT_RUN_WAIT = 15 * 60    # an eval suite's next run starts after the checks and report of the last
 
 
-def watch(directory: Path, settings: Settings, tui: bool = False, replay: int = 30, follow: bool = False,
+def watch(directory: Path, settings: Settings, replay: int = 30, follow: bool = False,
           verbose: bool = False) -> int:
     """`follow`: when the run ends, wait for the next one (e.g. in an eval suite) and watch that.
     `verbose`: every thought line, the whole tool command, its output and diffs."""
     project = Path(directory).resolve()
-    if tui:
-        return watch_tui(project, settings)
     current = newest_log(project)
     if current is None:
         ui.fail(f"no bonsai sessions in {ui.home_path(project)}")
@@ -234,88 +227,3 @@ def show_last(project: Path, log: Path, root: str, replay: int, verbose: bool = 
         ui.hint("the plan and its progress:  bonsai status        resume it:  bonsai task")
     ui.say("")
     return 0
-
-
-# --------------------------------------------------------------------------
-# Kilo's TUI
-
-def _attach_has_session(k: Path) -> bool:
-    try:
-        res = subprocess.run([str(k), "attach", "--help"], capture_output=True, text=True, timeout=20)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return "--session" in res.stdout + res.stderr
-
-
-def harness_of(project: Path) -> str:
-    """Which harness the run in `project` uses: its run.json, else its newest session record."""
-    for info in (project / "run.json", project.parent / "run.json"):
-        try:
-            return json.loads(info.read_text()).get("harness") or "kilo"
-        except (OSError, ValueError, AttributeError):
-            continue
-    for d in log_dirs(project):
-        try:
-            lines = (d / "iterations.jsonl").read_text().splitlines()
-            return json.loads(lines[-1]).get("harness") or "kilo"
-        except (OSError, ValueError, IndexError, AttributeError):
-            continue
-    return ""
-
-
-def watch_tui(project: Path, settings: Settings) -> int:
-    if harness_of(project) == "pi":
-        ui.fail("--tui attaches Kilo's TUI to its daemon; this run uses Pi, which has none")
-        ui.hint("bonsai watch --verbose shows every thought, command, output and diff of a Pi session")
-        return 1
-    k = harnesses.get("kilo").require()
-    daemon = kilo.ensure_daemon(k)
-    if not daemon:
-        ui.fail("could not start the Kilo daemon (`kilo daemon start`)")
-        return 1
-    workdir = project / "repo" if (project / "run.json").exists() else project
-    argv = [str(k), "attach", daemon.url, "--dir", str(workdir)]
-    log = newest_log(project)
-    running = runner_of(project) is not None
-    label = session_label(log, project, running) if log else ""
-    sid = events.read_log(log)[1].session_id if log else ""
-    known = {s.id for s in kilo.list_sessions(k) or []} if sid else set()
-    if sid and sid in known and _attach_has_session(k):
-        argv += ["--session", sid]
-        ui.info(f"opening {'the running' if running else 'the last'} {label} in Kilo's TUI "
-                f"{ui.muted(f'(attached to the daemon at {daemon.url})')}")
-        if running:
-            ui.hint("the task's next session appears in the session list (ctrl+x l); closing the TUI doesn't stop it")
-    else:
-        ui.info(f"opening Kilo's TUI {ui.muted(f'(attached to the daemon at {daemon.url})')}")
-        if not log:
-            ui.hint(f"no bonsai session in {ui.home_path(project)}; pick one in the session list (ctrl+x l)")
-        else:
-            why = ("Kilo doesn't have it (failed sessions are deleted)" if sid and known
-                   else "the log names no session yet" if not sid
-                   else "this Kilo can't open a session directly (kilo attach has no --session)")
-            ui.hint(f"couldn't open {label} by itself: {why}")
-            ui.hint("pick it in the session list: ctrl+x l")
-        if running:
-            ui.hint("closing the TUI doesn't stop the task")
-    # Kilo prints an AbortError and its stack when the TUI is closed with Ctrl-D: keep its
-    # stderr in a file and show it only if something else went wrong.
-    err_path = cfg.log_dir() / "kilo-attach.log"
-    try:
-        err_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(err_path, "w") as err:
-            rc = subprocess.call(argv, env=daemon.env(), stderr=err)
-    except KeyboardInterrupt:
-        return 130
-    try:
-        text = err_path.read_text(errors="replace")
-    except OSError:
-        text = ""
-    noise = not text.strip() or "AbortError" in text or "The operation was aborted" in text
-    if rc not in (0, 130) and not noise:
-        tail = [ui.safe(l) for l in text.splitlines() if l.strip()][-3:]
-        ui.warn(f"Kilo's TUI ended with exit code {rc}")
-        for line in tail:
-            ui.hint(ui.shorten(line, ui.width() - 4))
-        ui.hint(f"all of it: {ui.home_path(err_path)}")
-    return 0 if noise else rc

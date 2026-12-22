@@ -290,7 +290,7 @@ def overview(root: Path, settings: Settings) -> int:
     suite_bits = []
     for name in suites.names(root):
         try:
-            suite = suites.parse(root, name, settings, check_models=False)
+            suite = suites.parse(root, name, settings)
             suite_bits.append(f"{name} {ui.muted(f'{suite.done}/{len(suite.entries)}')}")
         except EvalError:
             suite_bits.append(name)

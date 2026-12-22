@@ -7,6 +7,10 @@ so the fake finds its files through HOME):
 
     {"shell": ["bonsai checkpoint …"],   # commands run in the working directory first
      "total": 16000,                      # the context after the assistant's step
+     "turns": [{…}],                      # the assistant's steps, instead of one checkpoint call:
+                                          # total, input, output, thinking, text, and a call:
+                                          # command (bash), or tool + args; result: its output
+     "sleep": 0,                          # seconds of silence after them, or until a record comes
      "error": "",                         # an assistant message that failed with this text
      "await_steer": false,                # RPC mode: wait for a steer record after the tool call
      "hang": false,                       # RPC mode: then start a bash call that never ends, until
@@ -27,9 +31,8 @@ import time
 args = sys.argv[1:]
 home = os.path.join(os.environ["HOME"], ".fake-pi")
 log = os.path.join(home, "pi.log")
-if log:
-    with open(log, "a") as fh:
-        fh.write(json.dumps(args) + "\n")
+with open(log, "a") as fh:
+    fh.write(json.dumps(args) + "\n")
 if args[:1] == ["--version"]:
     print("1.8.0")
     sys.exit(0)
@@ -51,6 +54,10 @@ for cmd in step.get("shell", []):
     subprocess.run(cmd, shell=True, check=False)
 
 sid = args[args.index("--session-id") + 1] if "--session-id" in args else f"s{n}"
+if "--session-dir" in args:      # Pi keeps every session in a file
+    folder = args[args.index("--session-dir") + 1]
+    os.makedirs(folder, exist_ok=True)
+    open(os.path.join(folder, f"2026-12-07_{sid}.jsonl"), "w").close()
 now = int(time.time() * 1000)
 
 
@@ -62,15 +69,23 @@ if not rpc:
     emit({"type": "session", "id": sid, "timestamp": "2026-12-07T10:00:00Z"})
 emit({"type": "message_end", "message": {"role": "user", "content": [{"type": "text", "text": "prompt"}]}})
 total = int(step.get("total", 16000))
-emit({"type": "message_start", "message": {"role": "assistant"}})
-emit({"type": "message_end", "message": {
-    "role": "assistant", "timestamp": now, "stopReason": "toolUse",
-    "content": [{"type": "thinking", "thinking": "plan"}],
-    "usage": {"input": 100, "output": 100, "cacheRead": total - 200, "cacheWrite": 0, "totalTokens": total}}})
-emit({"type": "tool_execution_start", "toolCallId": "c1", "toolName": "bash",
-      "args": {"command": "bonsai checkpoint"}})
-emit({"type": "tool_execution_end", "toolCallId": "c1", "toolName": "bash", "isError": False,
-      "result": {"content": [{"type": "text", "text": "ok"}], "details": {"exitCode": 0}}, "timestamp": now})
+for i, turn in enumerate(step.get("turns") or [{"thinking": "plan", "command": "bonsai checkpoint"}]):
+    total = int(turn.get("total", total))
+    given, answer = turn.get("input", 100), turn.get("output", 100)
+    emit({"type": "message_start", "message": {"role": "assistant"}})
+    emit({"type": "message_end", "message": {
+        "role": "assistant", "timestamp": now, "stopReason": "toolUse" if turn.get("command") or turn.get("tool") else "stop",
+        "content": [{"type": kind, kind: turn[kind]} for kind in ("thinking", "text") if turn.get(kind)],
+        "usage": {"input": given, "output": answer, "cacheRead": total - given - answer, "cacheWrite": 0,
+                  "totalTokens": total}}})
+    if turn.get("command") or turn.get("tool"):
+        call = {"toolCallId": f"c1{i}", "toolName": turn.get("tool", "bash")}
+        emit({"type": "tool_execution_start", **call, "args": turn.get("args") or {"command": turn["command"]}})
+        emit({"type": "tool_execution_end", **call, "isError": False, "timestamp": now, "result": {
+            "content": [{"type": "text", "text": turn.get("result", "ok")}], "details": {"exitCode": 0}}})
+if step.get("sleep"):
+    import select
+    select.select([sys.stdin], [], [], step["sleep"])
 if rpc and step.get("await_steer"):
     import select
     open(os.path.join(home, "waiting"), "w").close()

@@ -1,41 +1,58 @@
 """What every run checks and prepares before its first session.
 
-Shared by `bonsai code`, `bonsai task`, eval runs and suites: the harness is set
-up (harness.py), its sandbox holds, the target model is known, and for a local profile the model
-server runs, serves that profile and has it loaded. When the model can't load,
+Shared by `bonsai code`, `bonsai task`, eval runs and suites: the target model is known,
+and for a local profile the model server runs, serves that profile and has it loaded; for a
+cloud model its gateway is up (cloud.py). When a local model can't load,
 explain_server_failure() shows why, as far as bonsai can tell.
 """
 from __future__ import annotations
 
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
 from . import config as cfg
-from . import kilo, runners, server, ui
+from . import cloud, runners, server, ui
 from .config import Profile, Settings
+
 
 @dataclass
 class Target:
-    """What a run talks to: a local bonsai profile, or any other model configured in Kilo."""
+    """What a run talks to: a local bonsai profile, or a cloud model (cloud.py)."""
     model_ref: str                # provider/model as the harness names it, e.g. bonsai/bonsai-qwen4-fast
-    name: str                     # model and profile ("qwen4 · fast"), or provider/model
-    label: str                    # the model in the banner: "Qwen4 35B-A3B · UD-IQ2_XXS", "anthropic/… (via Kilo; …)"
-    context: int = 0              # 0 = unknown (other models)
+    name: str                     # model and profile ("qwen4 · fast"), or the cloud model's id
+    label: str                    # the model in the banner: "Qwen4 35B-A3B · UD-IQ2_XXS", "qwen/… on openrouter.ai"
+    context: int = 0
     profile: Profile | None = None
+    cloud: cloud.CloudModel | None = None
+    gateway: cloud.Gateway | None = None     # up between ensure_target and close
 
     @classmethod
     def local(cls, p: Profile) -> "Target":
         return cls(p.model_ref, p.tag, f"{p.family_name} {cfg.DOT} {p.quant}", p.context, p)
 
     @classmethod
-    def other(cls, model: str) -> "Target":
-        return cls(model, model, f"{model} (via Kilo; not a local model)")
+    def of_cloud(cls, m: cloud.CloudModel, settings: Settings) -> "Target":
+        # Pi takes OpenRouter's billed cost and its reasoning setting from this provider name
+        provider = "openrouter" if cloud.is_openrouter(settings) else cfg.PROVIDER
+        return cls(f"{provider}/{m.id}", m.name, f"{m.name} on {cloud.host(settings)}", m.context, cloud=m)
+
+    @property
+    def window(self) -> Profile | cloud.CloudModel:
+        """What says how much a session holds: `context`, `output` and `reasoning_budget`."""
+        found = self.profile or self.cloud
+        assert found is not None
+        return found
+
+    def close(self) -> None:
+        """End a cloud model's gateway, if one is up."""
+        if self.gateway is not None:
+            self.gateway.stop()
+            self.gateway = None
 
     @property
     def model(self) -> str:
-        """The model, short: "bonsai", "qwen4", or a cloud model's provider/model."""
-        return self.profile.family if self.profile else self.model_ref
+        """The model, short: "bonsai", "qwen4", or a cloud model's id."""
+        return self.profile.family if self.profile else self.name
 
     @property
     def profile_label(self) -> str:
@@ -44,64 +61,77 @@ class Target:
 
     def banner_rows(self) -> list[tuple[str, str]]:
         """("model", "Ternary Bonsai 2.5 27B · PTQ1_0"), ("profile", "fast (48K · f16 KV)")."""
-        return [("model", self.label)] + ([("profile", self.profile_label)] if self.profile else [])
+        rows = [("model", self.label)]
+        if self.profile:
+            rows.append(("profile", self.profile_label))
+        elif self.cloud:
+            price = self.cloud.price
+            rows.append(("window", ui.ctx(self.context) + (
+                f" {cfg.DOT} ${price.input:g} in, ${price.output:g} out per million tokens" if price else "")))
+        return rows
 
 
-def is_local(settings: Settings, model: str = "") -> bool:
-    """Does --model (if any) name one of bonsai's local profiles?"""
-    return not model or settings.profile_for_model(model) is not None
-
-
-def resolve_target(settings: Settings, k: Path | None, profile: str = "", model: str = "",
-                   default_profile: str = "", announce: bool = True) -> Target:
-    """--model wins (validated against `kilo models`), else a local profile."""
+def resolve_target(settings: Settings, profile: str = "", model: str = "", default_profile: str = "",
+                   announce: bool = True) -> Target:
+    """--model wins (a local one, or a cloud model the service knows), else a local profile."""
     if model and profile:
-        ui.fail("use either --profile (local model) or --model (any Kilo model), not both")
+        ui.fail("use either --profile (local model) or --model with a cloud model, not both")
         raise SystemExit(2)
     if not model:
-        return Target.local(settings.profile(profile or default_profile or settings.task_profile_for()))
+        return Target.local(settings.profile(profile or default_profile or settings.default_task_profile()))
     if settings.profile_for_model(model):
         return Target.local(settings.profile_for_model(model))
-    if k is None:
-        ui.fail(f"`{model}` is not a local bonsai profile; other models run through Kilo, "
-                "which is not installed")
-        raise SystemExit(1)
-    known = kilo.list_models(k)
-    if known and model not in known:      # the list may be an hour old: ask Kilo again
-        known = kilo.list_models(k, fresh=True)
-    if known and model not in known:
-        ui.fail(f"Kilo has no model '{model}'")
-        close = [m for m in sorted(known) if model.split("/")[-1] in m][:5]
-        if close:
-            ui.hint("did you mean: " + ", ".join(close))
-        if "/" not in model:
-            ui.hint("local models: " + ", ".join(cfg.FAMILIES) + "; a cloud model's id names its provider, "
-                    "e.g. anthropic/claude-sonnet-4-5")
-        ui.hint("list them with: kilo models")
-        raise SystemExit(1)
+    try:
+        target = Target.of_cloud(cloud.look_up(settings, model), settings)
+    except cloud.CloudError as exc:
+        raise _stop(exc) from None
     if announce:
-        ui.info(f"using {model}: prompts, code and command output go to that model's provider, "
-                "and the run may cost money")
-    return Target.other(model)
+        ui.info(f"using {model}: prompts, code and command output go to {cloud.host(settings)} and the "
+                "model's provider, and the run costs money")
+    return target
 
 
-def ensure_target(settings: Settings, target: Target, sync_kilo: bool = True) -> None:
+def _stop(exc: cloud.CloudError) -> SystemExit:
+    ui.fail(str(exc))
+    if exc.hint:
+        ui.hint(exc.hint)
+    return SystemExit(1)
+
+
+def require_cloud(settings: Settings, target: Target) -> None:
+    """A cloud run needs the service's key: stop before anything starts if there is none."""
+    if target.cloud is not None:
+        try:
+            cloud.require_key(settings)
+        except cloud.CloudError as exc:
+            raise _stop(exc) from None
+
+
+def ensure_target(settings: Settings, target: Target) -> None:
+    """The model answers: the local server runs with the profile loaded, or a cloud model's
+    gateway is up (Target.close ends it)."""
     if target.profile is not None:
         if target.profile.experimental:
             warn_experimental(target.profile)
-        if sync_kilo:
-            sync_kilo_profiles(settings)
         ensure_server(settings, target.profile)
+    elif target.cloud is not None:
+        if target.gateway is not None and target.gateway.is_up():
+            return
+        target.close()
+        try:
+            target.gateway = cloud.Gateway(settings, target.cloud).start()
+        except cloud.CloudError as exc:
+            raise _stop(exc) from None
 
 
 VIDEO_WARN_GB = 0.5   # the wallpaper's video decoding holds this much or more: say so
 
 
-def memory_notes(profile: Profile | None, harness: str = "pi") -> None:
+def memory_notes(profile: Profile | None) -> None:
     """Before a local run: what could push wired memory over the cliff. A profile that wires
     13 GB or more needs an otherwise idle Mac, and a moving wallpaper's video buffers alone
-    took two runs past 14 GB on a 16 GB Mac (server.VIDEO_PROGRAMS). The profile to use while
-    working: `lite` with Pi, `long` with Kilo, whose prompt leaves too little of 48K."""
+    took two runs past 14 GB on a 16 GB Mac (server.VIDEO_PROGRAMS). `lite` is
+    the profile to use while working."""
     if profile is None:
         return
     video = server.video_memory()
@@ -111,7 +141,7 @@ def memory_notes(profile: Profile | None, harness: str = "pi") -> None:
                 "a fullscreen app in front; the model needs that memory")
     if profile.wired_gb >= 13:
         ui.hint(f"{profile.tag} wires ~{profile.wired_gb:.1f} GB: close browsers and other big apps"
-                + (f", or use `-p {'long' if harness == 'kilo' else 'lite'}` while you work on this Mac"
+                + (", or use `-p lite` while you work on this Mac"
                    if not profile.experimental else ""))
 
 
@@ -120,27 +150,6 @@ def warn_experimental(profile: Profile) -> None:
             "little for macOS and the agent")
     ui.hint("on a 16 GB Mac expect swap and slowdowns, and possibly a stall; close other apps, "
             "or use `long` for unattended runs")
-
-
-def sync_kilo_profiles(settings: Settings) -> None:
-    """Profiles added or changed in config.json, and a new version's worker prompt, reach Kilo
-    without rerunning setup."""
-    try:
-        _, changed = kilo.write_provider(settings)
-    except kilo.KiloError as exc:
-        ui.warn(str(exc))
-        return
-    if changed:
-        ui.ok("updated Kilo's bonsai provider (profiles, server address and key)")
-    if kilo.agent_installed():
-        agents = [path.name for path, new in kilo.install_agent_files(settings) if new]
-        if agents:
-            ui.ok("updated bonsai's Kilo agent files (" + ", ".join(agents) + ")")
-            changed = True
-    if changed:
-        k = cfg.find_kilo()
-        if k:
-            runners.restart_daemon_when_free(k, "so it sees them")
 
 
 def ensure_server(settings: Settings, profile: Profile, load: bool = True) -> None:
@@ -233,55 +242,3 @@ def restart_server(settings: Settings, problem: str, result: str) -> None:
             sp.failed(str(exc))
             raise SystemExit(1)
         sp.update(text=f"model server restarted {result}")
-
-
-def require_kilo_setup() -> Path:
-    try:
-        k = kilo.require_kilo()
-    except kilo.KiloError as exc:
-        ui.fail(str(exc))
-        if shutil.which("pi"):
-            ui.hint("or use Pi, which is installed: --harness pi")
-        raise SystemExit(1)
-    if not kilo.provider_installed() or not kilo.agent_installed():
-        ui.fail("Kilo is not configured for Bonsai yet")
-        ui.hint("run: bonsai setup")
-        raise SystemExit(1)
-    return k
-
-
-def require_sandbox(k: Path, project: Path, unsafe: bool = False, quiet: bool = False) -> bool:
-    """Auto-approved runs need Kilo's sandbox (no writes outside the project, no network).
-
-    Returns True if it is safe to continue. With `unsafe`, problems are only warned about.
-    """
-    data = kilo.resolved_config(k, project)     # one `kilo debug config`: it takes a while
-    sb = None if data is None else (data.get("sandbox") if isinstance(data.get("sandbox"), dict) else {})
-    problems = []
-    if sb is None:
-        problems.append("could not read Kilo's configuration (`kilo debug config`)")
-    elif sb.get("enabled") is not True:
-        problems.append("Kilo's sandbox is off")
-    elif sb.get("network", "deny") != "deny":
-        problems.append("Kilo's sandbox allows network access (sandbox.network is not \"deny\")")
-    if not problems:
-        if quiet:
-            return True
-        extra = sb.get("writable_paths") or []
-        ui.ok("Kilo sandbox on: no network, writes only inside the project"
-              + (f" and {', '.join(map(str, extra))}" if extra else ""))
-        if kilo.remote_enabled(k, project, data):
-            ui.info("Kilo remote mode is on: these sessions are relayed to the Kilo app, and anyone "
-                    "signed in to your Kilo account can message this agent")
-        return True
-    if unsafe:
-        for p in problems:
-            ui.warn(f"{p}; running anyway (--unsafe-no-sandbox)")
-        return True
-    for p in problems:
-        ui.fail(p)
-    ui.hint("bonsai task approves every action of the agent automatically. Without the sandbox that")
-    ui.hint("means full access to your files and the internet, steered by whatever text the model reads.")
-    ui.hint("turn it on:  bonsai setup   (or \"sandbox\": {\"enabled\": true} in your Kilo config)")
-    ui.hint("--unsafe-no-sandbox skips this check; only use it in a VM or a throwaway user account")
-    return False

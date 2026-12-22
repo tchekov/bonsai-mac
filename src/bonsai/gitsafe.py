@@ -1,6 +1,6 @@
 """Run git in a working copy the agent can write to.
 
-The agent runs inside Kilo's sandbox, but bonsai runs git on the same folder
+The agent runs inside a sandbox, but bonsai runs git on the same folder
 afterwards, outside it (stall detection, `--commit`, eval results). Everything
 under `.git/` is inside the project, so the agent can write it, and git runs
 programs named there: hooks, `core.fsmonitor`, filter and diff drivers,

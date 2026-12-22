@@ -1,10 +1,10 @@
 """Which bonsai runs are going on right now, on this machine.
 
 Every `bonsai task` loop and every single-session eval run keeps a small file in
-~/.local/state/bonsai/runners/<pid>.json while it runs. Whatever could cut a run
-off (restarting the model server or Kilo's daemon, another run on a different
-profile) asks here first, and `bonsai watch` and `bonsai status` find the running
-task from any folder. Entries whose process is gone are dropped when read.
+~/.local/state/bonsai/runners/<pid>.json while it runs. Whatever could cut a run off
+(restarting the model server, another run on a different profile) asks here first, and
+`bonsai watch` and `bonsai status` find the running task from any folder. Entries whose
+process is gone are dropped when read.
 """
 from __future__ import annotations
 
@@ -14,23 +14,22 @@ import time
 from pathlib import Path
 
 from . import config as cfg
-from . import kilo, ui
+from . import ui
 from .plan import Plan
 from .proc import pid_alive
+
 
 def runners_dir() -> Path:
     return cfg.state_dir() / "runners"
 
 
-def register(project: Path, local: bool, daemon: bool = False, profile: str = "", kind: str = "task",
-             harness: str = "") -> dict:
+def register(project: Path, local: bool, profile: str = "", kind: str = "task") -> dict:
     """Note this process as running sessions in `project`.
 
     kind "task": a `bonsai task` loop, which holds the plan lock; "single": a single-session
-    eval run, which has no plan. `local`: it uses the local model server; `daemon`: its
-    sessions live in Kilo's daemon; `harness`: pi or kilo (`bonsai steer` needs to know)."""
-    info = {"project": str(project), "pid": os.getpid(), "local": local, "daemon": daemon, "profile": profile,
-            "kind": kind, "harness": harness, "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    eval run, which has no plan. `local`: it uses the local model server."""
+    info = {"project": str(project), "pid": os.getpid(), "local": local, "profile": profile,
+            "kind": kind, "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
     runners_dir().mkdir(parents=True, exist_ok=True)
     (runners_dir() / f"{os.getpid()}.json").write_text(json.dumps(info) + "\n")
     return info
@@ -122,20 +121,4 @@ def local_model_free(target, exclusive: bool) -> bool:
     else:
         ui.hint("an eval run measures the model alone; sharing it would skew time and speed")
     ui.hint(f"wait for it to end, or stop it (Ctrl-C in its terminal, or: kill {other['pid']})")
-    return False
-
-
-def restart_daemon_when_free(k: Path, why: str) -> bool:
-    """Restart Kilo's daemon so it reads the new config, unless a running task's sessions live
-    in it: restarting kills them. Returns True if it was restarted."""
-    users = [r for r in running_tasks() if r.get("daemon", True)]
-    if users:
-        where = ", ".join(ui.home_path(r["project"]) for r in users[:2]) + (" …" if len(users) > 2 else "")
-        ui.warn(f"not restarting the Kilo daemon {why}: a running bonsai task uses it ({where})")
-        ui.hint("its sessions would end; once the run is over: kilo daemon restart")
-        ui.hint("until then, new runs use standalone sessions with the new config")
-        return False
-    if kilo.restart_daemon_if_running(k):
-        ui.ok(f"restarted the Kilo daemon {why}")
-        return True
     return False

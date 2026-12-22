@@ -4,7 +4,7 @@
 
 <h1 align="center">bonsai-mac</h1>
 <p align="center">A local coding agent for a 16 GB Mac: Ternary Bonsai 2.5 27B on llama.cpp,
-driven by Pi or Kilo, with memory-safe profiles and a runner for long tasks.</p>
+driven by Pi, with memory-safe profiles and a runner for long tasks.</p>
 
 > [!WARNING]
 > **AI-generated project.** AI coding agents wrote almost all of the code and docs. A human
@@ -15,7 +15,7 @@ driven by Pi or Kilo, with memory-safe profiles and a runner for long tasks.</p>
 
 **bonsai-mac** runs [Ternary Bonsai 2.5 27B](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF),
 a 27B model trained to 2 bits, as a coding agent on an Apple Silicon Mac with 16 GB of memory.
-Everything stays on your machine. The command is `bonsai`.
+With a local model, everything stays on your machine. The command is `bonsai`.
 
 ## What it does
 
@@ -26,11 +26,15 @@ Everything stays on your machine. The command is `bonsai`.
   pick up later.
 - **Steer and watch from any terminal.** `bonsai steer "the tests are in tests/"` reaches the
   agent after its current tool call, and `bonsai watch` follows the run.
-- **Your choice of agent:** [Pi](https://pi.dev) (recommended) or [Kilo](https://kilo.ai).
+- **A small agent.** [Pi](https://pi.dev)'s prompt is about 4K tokens, which leaves most of the
+  window for the work.
 - **Sandboxed.** When the agent works without asking, it runs in a sandbox: it can write only
-  inside the project, and the only thing it can reach on the network is the local model.
+  inside the project, and the only thing it can reach on the network is the model.
 - **Other local models.** Qwen4 35B-A3B decodes about twice as fast (`bonsai model qwen4`), and
   Muse Glimmer 1.5 30B is available as a trial.
+- **Cloud models too.** `-m qwen/qwen3.8-27b` runs the same agent, sandbox and task loop on a
+  model from [OpenRouter](https://openrouter.ai) or another OpenAI-compatible service. Your
+  prompts and code then go to that service, and it costs money.
 - **Built-in benchmarks and evals.** `bonsai bench` measures each profile on your Mac, and
   `bonsai eval` runs real coding problems unattended and scores them with hidden tests.
 
@@ -47,7 +51,7 @@ bonsai setup
 
 `bonsai setup` asks before it changes anything and is safe to run again. It installs llama-swap
 and PrismML's build of llama.cpp, downloads the model from a pinned commit, verifies its SHA-256,
-and installs the agent you pick. Models are stored in `~/.local/share/bonsai/models`, or wherever
+and installs Pi. Models are stored in `~/.local/share/bonsai/models`, or wherever
 `--model-dir` points; a model that is already there is verified instead of downloaded again.
 
 Then, in a project:
@@ -83,10 +87,10 @@ parson-json-pointer eval, and bonsai's own code prints every line.</sub>
 - **Tasks sized to one session.** The model reads about 55 tokens per second and writes 10 to
   15. A task that takes one session (10 to 40 minutes, with one check) fits the context window
   and is cheap to redo if it fails. One function with tests should be 2 to 4 tasks, not 10.
-- **Pi by default.** Pi's prompt is about 4K tokens and Kilo's about 15K, which leaves roughly
-  39K and 24K of a 48K window for the work. In the `harness-16g` eval, Pi passed every hidden test
-  in 3 of 3 runs and Kilo in 1 of 2, with overlapping run times.
-- **Speed over a bigger window.** With Pi, `bonsai task` uses the `fast` profile: a 48K window
+- **Pi as the agent.** bonsai began on Kilo, whose prompt is about 15K tokens against Pi's 4K:
+  roughly 24K of a 48K window left for the work instead of 39K. In the `harness-16g` eval, Pi
+  passed every hidden test in 3 of 3 runs and Kilo in 1 of 2, with overlapping run times.
+- **Speed over a bigger window.** `bonsai task` uses the `fast` profile: a 48K window
   with an f16 cache, which wires about 11.7 GB and decodes 1.5 to 2 times as fast as a 4-bit cache
   at the depths sessions reach. A 64K window took 4.3 hours on a job that 48K finished in 1.7.
 - **One model in memory at a time.** [llama-swap](https://github.com/mostlygeek/llama-swap) loads
@@ -149,18 +153,31 @@ are a single run, so treat them as examples rather than success rates
   that stays on the SSD) and makes it the default. `bonsai model bonsai` switches back, and
   `-m qwen4` uses it for a single command.
 
+## Cloud models
+
+```sh
+bonsai cloud --key                    # save your OpenRouter key; give the key a spending limit
+bonsai cloud qwen/qwen3.8-27b         # its window and price, and who serves it
+bonsai code -m qwen/qwen3.8-27b       # or bonsai task, or bonsai eval run
+```
+
+`bonsai cloud --url https://…/v1` switches to another service, or to a server of your own. The
+agent never sees your key. The [user guide](https://tchekov.github.io/bonsai-mac/guide.html#cloud)
+has the details.
+
 ## Commands
 
 <img src="docs/images/help.svg" alt="bonsai's overview of its commands" width="720">
 
 | command | what it does |
 |---|---|
-| `bonsai setup` | install the runtime, the model and an agent |
-| `bonsai code [dir]` | open the agent on the local model (`-p fast`, `--harness kilo`) |
+| `bonsai setup` | install the runtime, the model and Pi |
+| `bonsai code [dir]` | open the agent (`-p fast`, `-m qwen4`) |
 | `bonsai task ["goal"]` | plan a big job and work through it; with no goal, resume |
 | `bonsai steer "…"` | tell the working agent something without stopping it |
 | `bonsai watch` · `status` | follow the running task · show the server, memory and the task in this folder |
 | `bonsai model [name]` | list the models or pick the one bonsai uses; `-m` for a single command |
+| `bonsai cloud [model]` | save the key for cloud models, or show what one costs |
 | `bonsai profile` · `bench` | list the profiles with their memory and speed (`profile add` for your own) · measure them on your Mac |
 | `bonsai eval list` · `run` · `report` · `share` | list problems and suites · run them unattended · write a report · share results as a pull request ([evals/](evals/README.md)) |
 | `bonsai start` · `stop` | start the model server (`code` and `task` do this themselves) · free its memory |
@@ -183,13 +200,13 @@ The [runs summary](evals/runs/README.md) shows what exists for each machine.
    `bonsai eval share` checks your runs for personal details and keys, then opens a pull request.
 
 New eval problems (`bonsai eval new`, then [Adding a problem](evals/README.md#adding-a-problem)),
-support for other harnesses, fixes, docs, and reports of what worked or broke on your Mac are
+fixes, docs, and reports of what worked or broke on your Mac are
 welcome too.
 
 ## Learn more
 
 - [User guide](https://tchekov.github.io/bonsai-mac/guide.html): long tasks, models and profiles,
-  harnesses, configuration, security, troubleshooting and uninstalling.
+  cloud models, configuration, security, troubleshooting and uninstalling.
 - [Security model](https://tchekov.github.io/bonsai-mac/security.html): what the agent can reach,
   and which code stops it.
 - [How it works](https://tchekov.github.io/bonsai-mac/): the architecture, a guided task run and
@@ -202,6 +219,6 @@ The tests need only the standard library: `python3 -m unittest discover -s tests
 ## License
 
 MIT. The model is made by [Prism ML](https://huggingface.co/prism-ml). This independent project
-only downloads and runs it, and is not affiliated with Prism ML, Pi, Kilo or Apple. The bundled
+only downloads and runs it, and is not affiliated with Prism ML, Pi, OpenRouter or Apple. The bundled
 `chat_template.jinja` comes from the model's repository with one change: it maps `high`
 reasoning effort to `xhigh`.

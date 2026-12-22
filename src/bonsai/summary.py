@@ -44,6 +44,10 @@ def power_totals(records: list[dict]) -> tuple[float | None, float | None, float
     return peak, (round(wh / hours, 1) if hours else None), (round(wh, 3) if measured else None)
 
 
+def cost_text(dollars: float) -> str:
+    return f"${dollars:.2f}" if dollars >= 0.1 else f"${dollars:.4f}"
+
+
 def session_details(stats: events.Stats, window: int) -> list[tuple[str, str]]:
     """The lines under a finished session's outcome: work, tokens, speed, memory."""
     work = [f"{stats.steps} step" + ("" if stats.steps == 1 else "s"),
@@ -65,6 +69,8 @@ def session_details(stats: events.Stats, window: int) -> list[tuple[str, str]]:
         tok.append(ui.warn_text(f"compacted ×{stats.compactions}"))
     if tok:
         rows.append(("tokens", " · ".join(tok)))
+    if stats.cost:
+        rows.append(("cost", cost_text(stats.cost)))
     if stats.avg_tok_per_s:
         rows.append(("speed", f"{stats.avg_tok_per_s:.1f} t/s average · {stats.tok_per_s:.1f} at the end"))
     mem = memory_bits(stats)
@@ -78,7 +84,7 @@ def session_details(stats: events.Stats, window: int) -> list[tuple[str, str]]:
 
 
 def session_summary(seconds: float, compactions: int = 0, context_full: bool = False,
-                    ended: datetime | None = None, midnight: bool = False) -> str:
+                    ended: datetime | None = None) -> str:
     """What goes on the outcome line itself: how long and when (if `ended` is given), and anything unusual."""
     bits = [ui.duration(seconds)]
     if ended is not None:
@@ -87,8 +93,6 @@ def session_summary(seconds: float, compactions: int = 0, context_full: bool = F
         bits.append(ui.warn_text(f"compacted ×{compactions}"))
     if context_full:
         bits.append(ui.warn_text("context full"))
-    if midnight:
-        bits.append(ui.warn_text("ended at midnight"))
     return ui.muted(f" {ui.DOT} ").join(bits)
 
 
@@ -140,6 +144,10 @@ def run_summary(records: list[dict], window: int, seconds: float | None = None) 
     if tok:
         rows.append(("tokens", " · ".join(tok)))
 
+    cost = sum(r.get("cost") or 0 for r in records)
+    if cost:
+        rows.append(("cost", cost_text(cost)))
+
     speeds = [r["avg_tok_per_s"] for r in records if r.get("avg_tok_per_s")]
     if speeds:
         speed = f"{sum(speeds) / len(speeds):.1f} t/s average"
@@ -184,7 +192,7 @@ def session_result(rec: dict) -> str:
         return "failed"
     if rec.get("context_full"):
         return "context full"
-    if rec.get("date_changed"):
+    if rec.get("date_changed"):     # Kilo runs, up to 0.7: its prompt carried the date
         return "midnight"
     return {"done": "done", "blocked": "blocked", "split": "split"}.get(rec.get("task_status"), "continues")
 

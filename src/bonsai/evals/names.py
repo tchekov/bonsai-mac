@@ -20,6 +20,12 @@ def is_local(info: dict) -> bool:
     return bool(info.get("profile")) or info.get("kind") == "bench"
 
 
+def harness_of(info: dict) -> str:
+    """The agent a run or session used. Up to 0.7 bonsai also ran on Kilo; records from before
+    there was a choice name none, and were Kilo's."""
+    return info.get("harness") or "kilo"
+
+
 def _old_family(info: dict) -> str:
     """The model of a record from before 0.7: its file's, else the one its profile names."""
     weights = info.get("weights") or ""
@@ -36,7 +42,7 @@ def _old_family(info: dict) -> str:
 
 
 def model_of(info: dict) -> str:
-    """Short: "bonsai", "qwen4", or a cloud model's provider/model ("" if unknown)."""
+    """Short: "bonsai", "qwen4", or a cloud model's id ("" if unknown)."""
     model = info.get("model") or ""
     if not is_local(info):
         return model
@@ -57,7 +63,7 @@ def profile_of(info: dict) -> str:
 
 
 def model_name_of(info: dict) -> str:
-    """In full: "Ternary Bonsai 2.5 27B"; a cloud model's provider/model."""
+    """In full: "Ternary Bonsai 2.5 27B"; a cloud model's id."""
     if info.get("model_name"):
         return info["model_name"]
     model = model_of(info)
@@ -94,7 +100,7 @@ def model_text(info: dict) -> str:
 
 
 def setup(info: dict) -> str:
-    """For tables: "qwen4 UD-IQ2_XXS · fast", or a cloud model's provider/model."""
+    """For tables: "qwen4 UD-IQ2_XXS · fast", or a cloud model's id."""
     if not is_local(info):
         return model_of(info) or "?"
     model, quant, profile = model_of(info), quant_of(info), profile_of(info)

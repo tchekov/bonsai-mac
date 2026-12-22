@@ -1,6 +1,6 @@
 <!-- title: How the tests work | nav: Learn | order: 90 -->
 <h1>How the tests work</h1>
-<p class="lede">The tests run in seconds, need no model, no network, no Pi and no Kilo, and still exercise the
+<p class="lede">The tests run in seconds, need no model, no network and no Pi, and still exercise the
 whole task loop end to end. This page explains the tricks that make that possible, so you can write your own.</p>
 
 <pre><code>python3 -m unittest discover -s tests          # everything
@@ -10,18 +10,19 @@ python3 -m unittest discover -s tests -p test_plan.py -v</code></pre>
 <h2 id="isolation">An isolated home folder for every test</h2>
 <p><code>tests/helpers.py</code> puts <code>src/</code> on the import path, turns colour and the live spinner off, and
 defines <code>IsolatedTest</code>. Each test gets a fresh temporary <code>HOME</code> (with <code>BONSAI_STATE_DIR</code>
-inside it) and the original environment back afterwards. So bonsai-mac's config, Kilo's config, the state folder and the
+inside it) and the original environment back afterwards. So bonsai-mac's config, the state folder and the
 "home folder" secrets the sandbox tests plant all live in a throwaway directory.
 <code>self.capture(fn, …)</code> runs a function and returns its result together with everything it printed.</p>
 
-<h2 id="fake-kilo">A fake kilo and a fake pi</h2>
-<p><code>tests/fake_kilo.py</code> stands in for the <code>kilo</code> CLI. Tests put a symlink named
-<code>kilo</code> to it first on <code>PATH</code>. For <code>kilo run</code> it replays one scripted session per
-call from <code>$FAKE_KILO_SCRIPT</code>:</p>
+<h2 id="fake-pi">A fake pi</h2>
+<p><code>tests/fake_pi.py</code> stands in for the <code>pi</code> CLI. Tests put a symlink named <code>pi</code> to it
+first on <code>PATH</code>. In Pi's RPC mode it reads the prompt from stdin and replays one scripted session per call
+from <code>~/.fake-pi/script.json</code> (Pi gets a filtered environment, so the fake finds its files through
+<code>HOME</code>):</p>
 <pre><code>[
   {"shell": ["echo hi &gt; a.txt",
-             "bonsai checkpoint --task T0 --status done"],   // run in --dir, like the agent's tool calls
-   "events": [ {"type": "step_finish", "part": {"tokens": {"total": 16000}}} ],
+             "bonsai checkpoint --task T0 --status done"],   // run in the project, like the agent's tool calls
+   "turns": [ {"thinking": "plan", "command": "make test", "total": 16000} ],
    "exit": 0},
   …
 ]</code></pre>
@@ -29,20 +30,15 @@ call from <code>$FAKE_KILO_SCRIPT</code>:</p>
   <li>The <code>shell</code> commands run in the project folder, so a scripted "agent" really edits files, really runs
     <code>bonsai checkpoint</code> (a wrapper script runs this checkout's code) and can really attempt an attack
     (<code>ln -s ~/.zshrc .bonsai/logs/iterations.jsonl</code>).</li>
-  <li>The <code>events</code> are printed as Kilo would print them; a <code>sleep</code> key simulates a session that
-    runs too long.</li>
-  <li>Every invocation's arguments are appended to <code>$FAKE_KILO_LOG</code>, so tests can assert which sessions
-    started and with what titles and models.</li>
-  <li><code>kilo debug config</code> answers with the sandbox from <code>$FAKE_KILO_SANDBOX</code> (default on), merged
-    with a <code>kilo.json</code> in the working directory, like a project config. <code>kilo daemon</code> fails, so
-    the runner falls back to standalone sessions.</li>
+  <li>The <code>turns</code> are printed as Pi would print them: a step's text, tool call and token counts. Other keys
+    make a session fail, run too long, wait for a steering message, or start a command that never ends.</li>
+  <li>Every invocation's arguments go to <code>~/.fake-pi/pi.log</code> and every prompt to <code>prompts.txt</code>, so
+    tests can assert which sessions started and with what titles, models and instructions.</li>
 </ul>
-<p><code>tests/fake_pi.py</code> does the same for Pi, in its RPC mode: it reads the prompt from stdin, replays a
-scripted session from <code>~/.fake-pi/script.json</code> (Pi gets a filtered environment, so the fake finds its files
-through <code>HOME</code>), and can wait for a steering message or start a command that never ends, to test
-<code>bonsai steer</code> and the tool-call limit.</p>
-<p>The model server is patched out (<code>task.ensure_server</code>, <code>server.is_up</code>,
-<code>task.keep_awake</code>), so nothing tries to load a model.</p>
+<p>For cloud models, <code>tests/test_cloud.py</code> runs a small HTTP server in place of the service and a script in
+place of llama-swap, and kills bonsai to see that the gateway goes with it.</p>
+<p>The model server is patched out (<code>preflight.ensure_server</code>, <code>server.is_up</code>,
+<code>proc.keep_awake</code>), so nothing tries to load a model.</p>
 
 <h2 id="example">Reading a task-loop test</h2>
 <pre><code>def test_happy_path(self):
@@ -61,9 +57,10 @@ builds one scripted session with a default event sequence. The assertions check 
 got which task), not the agent's.</p>
 
 <h2 id="fixtures">Real event streams</h2>
-<p><code>tests/fixtures/kilo-*.jsonl</code> are event streams captured from real Kilo runs: a normal run, one with
-thinking, one that errors, one that compacts. <code>tests/test_events.py</code> checks that statistics and rendering
-match them, so a format change in Kilo shows up as a failing test rather than as wrong numbers.</p>
+<p><code>tests/fixtures/kilo-*.jsonl</code> are event streams captured from real runs on Kilo, whose shape
+bonsai's logs keep ([[harness.PiAdapter]]): a normal run, one with thinking, one that errors, one that compacts.
+<code>tests/test_events.py</code> checks that statistics and rendering match them, and
+<code>tests/test_harness.py</code> that Pi's events are translated into the same shape.</p>
 
 <h2 id="real-sandbox">Real sandboxes</h2>
 <p><code>tests/test_sandbox.py</code> checks the profiles' shape everywhere and, where the tool exists

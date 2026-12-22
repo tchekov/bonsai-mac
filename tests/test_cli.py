@@ -73,35 +73,19 @@ class CliTests(IsolatedTest):
             parser = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction)).choices[w]
         return parser
 
-    def test_code_takes_the_task_model_and_harness_options(self):
+    def test_code_takes_the_task_model_options(self):
         parser = self._parser(["code"])
         options = {o for a in parser._actions for o in a.option_strings}
-        for option in ("--harness", "--model", "--effort", "--unsafe-no-sandbox"):
+        for option in ("--model", "--effort", "--unsafe-no-sandbox"):
             self.assertIn(option, options)
-
-    def test_code_kilo_gets_the_model_and_extra_args(self):
-        from types import SimpleNamespace as N
-        target = N(profile=None, model_ref="kilo/deepseek/x")
-        a = N(dir=".", profile=None, model="kilo/deepseek/x", harness="kilo", variant=None,
-              unsafe_no_sandbox=False, extra_args=["--continue"])
-        with mock.patch("bonsai.preflight.require_kilo_setup", return_value=Path("/bin/kilo")), \
-                mock.patch("bonsai.preflight.resolve_target", return_value=target), \
-                mock.patch("bonsai.preflight.ensure_target"), \
-                mock.patch.object(cli.os, "execv") as run:
-            self.capture(cli.cmd_code, a, cli.Settings.load())
-        argv = run.call_args.args[1]
-        self.assertEqual(argv[:3], ["/bin/kilo", str(Path(".").resolve()), "--model"])
-        self.assertEqual(argv[3], "kilo/deepseek/x")
-        self.assertEqual(argv[-1], "--continue")
 
     def test_code_pi_uses_the_pi_tui_and_its_own_config(self):
         from types import SimpleNamespace as N
-        target = N(profile=mock.Mock(), model_ref="bonsai/bonsai-lite")
-        a = N(dir=".", profile=None, model="", harness="pi", variant="low",
+        target = N(profile=mock.Mock(), cloud=None, gateway=None, model_ref="bonsai/bonsai-lite")
+        a = N(dir=".", profile=None, model="", variant="low",
               unsafe_no_sandbox=False, extra_args=[])
         cwd = Path(".").resolve()
         with mock.patch("bonsai.harness.Pi.require", return_value=Path("/bin/pi")), \
-                mock.patch("bonsai.config.find_kilo", return_value=None), \
                 mock.patch("bonsai.preflight.resolve_target", return_value=target), \
                 mock.patch("bonsai.harness.require_pi_sandbox", return_value=True) as sandbox, \
                 mock.patch("bonsai.preflight.ensure_target") as ensure, \
@@ -201,11 +185,11 @@ class CliTests(IsolatedTest):
             self.assertIn("16 GB Mac", out)         # nothing cut off
 
     def test_a_single_dash_long_option_says_to_use_two(self):
-        rc, out = self.capture(cli.main, ["code", "-harness", "pi"])
+        rc, out = self.capture(cli.main, ["code", "-effort", "low"])
         self.assertEqual(rc, 2)
-        self.assertIn("unknown option '-harness'", out)
-        self.assertIn("did you mean:  --harness", out)
-        rc, out = self.capture(cli.main, ["code", "-model", "kilo/deepseek/x"])
+        self.assertIn("unknown option '-effort'", out)
+        self.assertIn("did you mean:  --effort", out)
+        rc, out = self.capture(cli.main, ["code", "-model", "deepseek/x"])
         self.assertEqual(rc, 2)
         self.assertIn("did you mean:  --model", out)
 
@@ -291,7 +275,6 @@ class CliTests(IsolatedTest):
                 mock.patch.object(server, "memory", return_value=mem), \
                 mock.patch.object(server, "autostart_enabled", return_value=False), \
                 mock.patch.object(cli.cfg, "is_mac", return_value=True), \
-                mock.patch.object(cli.cfg, "find_kilo", return_value=None), \
                 mock.patch.object(runners, "active_project", return_value=proj):
             for cols in ("120", "100", "80"):
                 with mock.patch.dict("os.environ", {"COLUMNS": cols}):
@@ -323,18 +306,11 @@ class SteerTests(IsolatedTest):
         self.assertEqual(rc, 1)
         self.assertIn("no task or eval run is going on", out)
 
-    def test_a_kilo_run_points_to_its_tui(self):
-        run = {"project": str(self.tmp), "pid": 1, "kind": "task", "harness": "kilo", "daemon": True}
-        with mock.patch("bonsai.watch.runner_of", return_value=run):
-            rc, out = self.run_steer("-d", str(self.tmp), "hello")
-        self.assertEqual(rc, 1)
-        self.assertIn("bonsai watch --tui", out)
-
-    def test_a_pi_run_gets_the_message(self):
+    def test_a_run_gets_the_message(self):
         from bonsai import steer
         project = self.tmp / "proj"
         project.mkdir()
-        run = {"project": str(project), "pid": 1, "kind": "task", "harness": "pi"}
+        run = {"project": str(project), "pid": 1, "kind": "task"}
         with mock.patch("bonsai.watch.runner_of", return_value=run):
             rc, out = self.run_steer("-d", str(project), "use", "util.c")
         self.assertEqual(rc, 0, out)

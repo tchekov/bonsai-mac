@@ -25,7 +25,7 @@ whose profiles also add <code>--n-cpu-moe</code> (experts on the CPU) and their 
 <tr><td><code>--cache-ram 0 --ctx-checkpoints 6</code></td><td>llama-server's caches in ordinary memory, which swaps:
   no prompt cache (bonsai's sessions never reused it) and 6 instead of 32 copies of the model's 150 MiB
   linear-attention state ([[config.CTX_CHECKPOINTS]]; <a href="https://github.com/tchekov/bonsai-mac/blob/main/docs/measurements.md#host-memory-prompt-cache-and-context-checkpoints">measurements</a>)</td></tr>
-<tr><td>sampling flags</td><td>the harnesses send none, so the server's values are what the model uses ([[config.Profile.sampling_args]])</td></tr>
+<tr><td>sampling flags</td><td>Pi sends the same ones per request; for any other client the server's values are what the model uses ([[config.Profile.sampling_args]])</td></tr>
 <tr><td><code>--chat-template-file</code></td><td>Bonsai's own template with one change: <code>high</code> effort maps to the model's <code>xhigh</code> (the stock template rejects <code>high</code>); other models use their GGUF's template</td></tr>
 <tr><td><code>-ub 256</code></td><td>a smaller GPU batch for <code>lite</code> and <code>fast</code>: smaller compute buffers at no cost in prefill</td></tr>
 <tr><td><code>--reasoning-budget</code></td><td>caps thinking so it can't eat the whole output limit</td></tr>
@@ -87,8 +87,7 @@ harness, and the model. It asks before each install.</p>
 <code>curl</code>, a progress line, then a SHA-256 check against [[config.MODEL_SHA256]]. A file that doesn't match is
 deleted; a server that announces a different hash isn't downloaded from at all. Models are looked for in one folder only, [[config.models_dir]] (the
 <code>model_dir</code> setting, else the data folder), so a model you put there yourself is hashed once by
-[[install.verify_model]] and the result remembered. Setup then saves settings and, if Kilo is installed, writes Kilo's
-provider and agent files and makes sure Kilo's sandbox is on ([[install.ensure_sandbox]]).</p>
+[[install.verify_model]] and the result remembered.</p>
 <p><code>bonsai uninstall</code> ([[install.uninstall]]) is careful about what it deletes: only folders that are
 clearly bonsai-mac's ([[install.safe_to_delete]]: named <code>bonsai</code> or directly inside one, never your home folder
 or a parent of it), and the model only after a separate question. A <code>model_dir</code> outside bonsai's data folder is never

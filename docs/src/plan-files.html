@@ -79,10 +79,18 @@ handoff section. It is for people and for the agent's orientation; <code>state.j
 disagree.</p>
 
 <h2 id="logs">logs/</h2>
-<p><code>iter-NN.jsonl</code> is what <code>kilo run --format json</code> printed, or Pi's events translated into
-the same shape ([[harness.PiAdapter]]), plus bonsai's own status lines: the input for <code>bonsai watch</code> and
-for eval metrics. <code>NN</code> continues across resumes
-([[task.next_iteration_number]]).</p>
+<p><code>iter-NN.jsonl</code> is the session's event stream: Pi's events in bonsai's shape
+([[harness.PiAdapter]]), plus bonsai's own status lines. It is the input for <code>bonsai watch</code> and for eval
+metrics. <code>NN</code> continues across resumes ([[task.next_iteration_number]]). One JSON object per line; the
+types, all handled in [[events.py]]:</p>
+<table><thead><tr><th>type</th><th>carries</th><th>used for</th></tr></thead><tbody>
+<tr><td><code>step_finish</code></td><td><code>part.tokens.total/input/output/cache</code>, <code>metrics.generation</code> (tok/s), <code>cost</code> (dollars, cloud models)</td><td>context size, peak, speed, cost; [[task.ContextGuard]]</td></tr>
+<tr><td><code>tool_start</code>, <code>tool_use</code></td><td><code>part.tool</code>, <code>part.state.input/output/metadata.exit/status</code></td><td>the <code>$ bash …</code> lines, error counts, [[task.OneTaskGuard]], [[session.tool_limit]], integrity checks in evals</td></tr>
+<tr><td><code>text</code></td><td>assistant text, or the mark of a compaction</td><td>the <code>│</code> lines, compaction count ([[events.is_compaction]])</td></tr>
+<tr><td><code>reasoning</code></td><td>thinking text</td><td>the <code>∴</code> lines (first and last two)</td></tr>
+<tr><td><code>steer</code></td><td>a message sent to the running session</td><td>the <code>↪</code> lines</td></tr>
+<tr><td><code>error</code></td><td>an error message</td><td>failure reasons</td></tr>
+</tbody></table>
 <p><code>iterations.jsonl</code> holds one record per session, written by [[task.record_iteration]]:</p>
 <table><thead><tr><th>field</th><th>meaning</th></tr></thead><tbody>
 <tr><td><code>n</code>, <code>task</code>, <code>title</code>, <code>profile</code>, <code>started</code>, <code>seconds</code></td><td>which session, for what, on which model, when, how long</td></tr>

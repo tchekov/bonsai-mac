@@ -27,6 +27,6 @@ Qwen4) because a v2.0 is planned.
 
 The problems of every run whose `run.json` names no version, including the final
 round of Bonsai and Qwen4, `16g-repeats`, the Muse trial and
-`cloud-qwen3.8-27b`. The hints were the same for every model, so they don't
+`cloud-qwen3.8-27b-kilo`. The hints were the same for every model, so they don't
 favour one, but the scores may be higher than without them. Development runs
 (`runs/dev/`) partly used earlier wordings.

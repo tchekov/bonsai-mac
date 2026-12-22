@@ -1,0 +1,33 @@
+# Retired in 0.8.0 with Kilo, which it ran on. It was called `cloud-qwen3.8-27b`, now the
+# name of the suite on Pi. `--harness kilo` names what its runs ran on.
+#
+# Qwen3.8 27B via Kilo: the three parson problems, one session each.
+#
+# The full-precision model that Ternary Bonsai 2.5 27B compresses: next to the
+# same problems in `16g-defaults`, it shows what the ternary compression costs. Costs money.
+#
+# Start or continue:  bonsai eval run cloud-qwen3.8-27b-kilo
+# It needs no local model, so it can run in a second terminal while `16g-defaults` runs.
+#
+# Prompts, code and command output go to the model's provider. Check the price
+# first: a multi-session run can take up to max_iter sessions. Before it starts,
+# the suite estimates the cost from your earlier runs of the same problems at
+# the price below (and shows it with `--list`); see evals/README.md.
+
+# Kilo Gateway list price in US dollars per million tokens (December 2026;
+# check kilo.ai/models before a long suite). Used only for the estimate:
+# Kilo reports what each run actually cost, in report.md and `bonsai eval list`.
+# No cache-read price is listed for this model: if cached prompt tokens are billed
+# in full, every request pays for the whole conversation at the input price. That
+# likely makes this the most expensive cloud suite, though the per-token price
+# looks moderate.
+price kilo/qwen/qwen3.8-27b {"input": 0.425, "output": 2.55}
+
+# 1. Easy: one function (15 hidden tests)
+parson-array-find --mode single -m kilo/qwen/qwen3.8-27b --harness kilo
+
+# 2. Medium: the reference job, JSON Pointer (44)
+parson-json-pointer --mode single -m kilo/qwen/qwen3.8-27b --harness kilo
+
+# 3. Hard: JSON Pointer and JSON Patch (124): how far one session gets
+parson-json-patch --mode single -m kilo/qwen/qwen3.8-27b --harness kilo

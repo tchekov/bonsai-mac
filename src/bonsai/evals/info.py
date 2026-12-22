@@ -74,7 +74,7 @@ def _hidden_total(runs: list[tuple[Path, dict]]) -> dict[str, int]:
 def _who(info: dict) -> str:
     who = names.setup(info)
     note = names.problems_note(info)
-    return f"{who} · {info.get('harness') or 'kilo'}" + (f" · {note}" if note else "")
+    return f"{who} · {names.harness_of(info)}" + (f" · {note}" if note else "")
 
 
 def _passed_all(info: dict) -> bool:
@@ -112,7 +112,7 @@ def _used_by(root: Path, name: str, settings: Settings) -> list[str]:
     out = []
     for s in suites.names(root):
         try:
-            suite = suites.parse(root, s, settings, check_models=False)
+            suite = suites.parse(root, s, settings)
         except EvalError:
             continue
         lines = [e for e in suite.entries if e.problem == name]

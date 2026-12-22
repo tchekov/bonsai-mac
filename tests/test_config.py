@@ -19,13 +19,12 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(cfg.PROFILES["qwen4"]["long"].model_id, "bonsai-qwen4-long")   # ids stay unique
         self.assertEqual(len({p.model_id for p in EVERY}), len(EVERY))
         from bonsai import harness
-        self.assertEqual(harness.get("kilo").room(long), long.context - 8192 - 2048 - cfg.KILO_PROMPT_TOKENS)
+        self.assertEqual(harness.current().room(long), long.context - 4096 - 2048 - harness.PI_PROMPT_TOKENS)
 
-    def test_every_profile_fits_kilos_prompt(self):
+    def test_every_profile_fits_the_agents_prompt(self):
         from bonsai import harness
         for p in EVERY:
-            self.assertGreater(harness.get("kilo").room(p), 20_000, p.name)
-            self.assertGreater(harness.get("pi").room(p), harness.get("kilo").room(p), p.name)
+            self.assertGreater(harness.current().room(p), 20_000, p.name)
             self.assertLess(p.wired_gb, 13.8, f"{p.name} would cross the measured wired-memory cliff")
 
     def test_every_description_fits_its_column(self):
@@ -35,28 +34,24 @@ class ProfileTests(unittest.TestCase):
 
     def test_defaults_exist(self):
         for key, table in cfg.PROFILES.items():     # every model has them: they are names, not profiles
-            for name in (cfg.DEFAULT_PROFILE, cfg.DEFAULT_TASK_PROFILE, cfg.KILO_TASK_PROFILE):
+            for name in (cfg.DEFAULT_PROFILE, cfg.DEFAULT_TASK_PROFILE):
                 self.assertIn(name, table, key)
             self.assertTrue(all(p.family == key for p in table.values()), key)
 
-    def test_task_default_depends_on_the_harness(self):
-        s = cfg.Settings()
-        self.assertEqual(s.task_profile_for("pi"), cfg.DEFAULT_TASK_PROFILE)
-        self.assertEqual(s.task_profile_for(), cfg.DEFAULT_TASK_PROFILE)
-        self.assertEqual(s.task_profile_for("kilo"), cfg.KILO_TASK_PROFILE)
+    def test_the_task_default_leaves_the_work_30k_tokens(self):
         from bonsai import harness
-        for name in ("pi", "kilo"):    # the default leaves the work at least 30K tokens
-            for table in cfg.PROFILES.values():
-                self.assertGreater(harness.get(name).room(table[s.task_profile_for(name)]), 30_000)
-        s.task_profile = "max"          # config.json's "task_profile" wins on both
-        self.assertEqual((s.task_profile_for("pi"), s.task_profile_for("kilo")), ("max", "max"))
+        s = cfg.Settings()
+        self.assertEqual(s.default_task_profile(), cfg.DEFAULT_TASK_PROFILE)
+        for table in cfg.PROFILES.values():
+            self.assertGreater(harness.current().room(table[s.default_task_profile()]), 30_000)
+        s.task_profile = "max"          # config.json's "task_profile" wins
+        self.assertEqual(s.default_task_profile(), "max")
 
     def test_defaults_are_never_experimental(self):
         for table in cfg.PROFILES.values():
             self.assertTrue(table["max"].experimental)
             self.assertFalse(table[cfg.DEFAULT_PROFILE].experimental)
             self.assertFalse(table[cfg.DEFAULT_TASK_PROFILE].experimental)
-            self.assertFalse(table[cfg.KILO_TASK_PROFILE].experimental)
         # a config.json can still change the flag, like any other profile key
         changed = cfg.profile_override(BONSAI, "max", {"experimental": False})
         self.assertFalse(changed.experimental)
@@ -133,6 +128,12 @@ class SettingsTests(IsolatedTest):
         self.assertIsNone(s.profile_for_model("bonsai/bonsai-huge"))
         with self.assertRaises(cfg.ConfigError):
             s.profile("huge")
+
+    def test_the_harness_setting_of_earlier_versions_is_dropped(self):
+        self.write({"harness": "kilo", "mine": 1})
+        cfg.Settings.load().save()
+        self.assertEqual(json.loads(cfg.Settings.path().read_text()).get("harness", "gone"), "gone")
+        self.assertEqual(json.loads(cfg.Settings.path().read_text())["mine"], 1)
 
     def test_save_keeps_unknown_keys(self):
         self.write({"profiles": {"bonsai": {"lite": {"context": 65536}}}})

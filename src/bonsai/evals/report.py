@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .. import config as cfg
 from .. import ui
 from . import names
+from ..cloud import OPENROUTER
 from ..plan import Plan
 from ..secretscan import scan_tree
 from ..summary import power_text, power_totals, session_result, session_table
@@ -160,9 +160,10 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
         f"- problem: `{info['problem']}` ({info.get('mode', '?')}-session)",
         (f"- model: {names.model_text(info)} (`{names.model_of(info)}`), profile `{names.profile_of(info)}` "
          if names.is_local(info) else f"- model: `{names.model_of(info)}` ")
-        + (f"({info['context'] // 1024}K, {info['kv']} KV, " if info.get("context") else "(")
+        + "(" + (f"{info['context'] // 1024}K, " if info.get("context") else "")
+        + (f"{info['kv']} KV, " if info.get("kv") else "")
         + f"variant {info.get('variant')})",
-        f"- harness: {info.get('harness', 'kilo')}",
+        f"- harness: {names.harness_of(info)}",
         f"- source: {info['repo']} @ `{info['commit']}`, problems v{names.problems_of(info)}",
         f"- status: **{info.get('status')}**" + (f" ({info['stop_reason']})" if info.get("stop_reason") else "")
         + (f", {ui.duration(seconds)} wall clock" if seconds else ""),
@@ -191,7 +192,7 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
             f"- compactions: {m.get('compactions', 0)}" + _first_compaction_text(m.get("first_compaction")),
         ]
         if m.get("cost"):
-            lines.append(f"- cost: ${m['cost']:.2f}, as Kilo priced the requests")
+            lines.append(f"- cost: ${m['cost']:.2f}, {_cost_source(info)}")
         if info.get("mode") == "multi":
             lines.append(f"- sessions ended at full context: {m.get('context_full', 0)}")
         if m.get("startup_seconds"):
@@ -365,23 +366,29 @@ def finalize(rdir: Path, root: Path, unsafe: bool = False) -> None:
     scrub_personal([rdir])
 
 
+def _cost_source(info: dict) -> str:
+    if names.harness_of(info) == "kilo":
+        return "as Kilo priced the requests"
+    if info.get("service") == OPENROUTER:
+        return "as OpenRouter billed it"
+    return "at the listed prices"
+
+
 def drop_sessions(rdir: Path) -> None:
     """Delete the run's agent sessions once its logs are collected: logs/ keeps
     everything that happened in them, and no eval session is ever resumed. A Pi run's
     settings folder goes too."""
     from .. import harness as harnesses
     try:
-        name = read_info(rdir).get("harness") or "kilo"
+        if names.harness_of(read_info(rdir)) == "kilo":
+            return      # an old run's: Kilo keeps its sessions in a list of its own
     except (OSError, ValueError):
-        name = "kilo"
-    if name == "pi":
-        harnesses.forget_project(rdir / "repo")
+        return
+    harnesses.forget_project(rdir / "repo")
     sessions = _run_sessions(rdir)
     if not sessions:
         return
-    h = harnesses.get(name)
-    if name == "kilo" and not cfg.find_kilo():
-        return
+    h = harnesses.current()
     deleted = {sid for sid in sessions if h.delete_session(rdir / "repo", sid)}
     path = rdir / "logs" / "iterations.jsonl"
     if deleted and path.exists():

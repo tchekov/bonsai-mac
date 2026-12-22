@@ -1,14 +1,13 @@
 """`bonsai task`: finish a big job one small task per fresh agent session.
 
-Each iteration starts a new session of the harness (Pi or Kilo, see harness.py)
-with the worker prompt and names exactly one task from .bonsai/state.json. The plan, journal and git diff carry
-everything between sessions, so no session ever needs the whole history.
+Each iteration starts a new session of the harness (Pi, see harness.py) with the
+worker prompt and names exactly one task from .bonsai/state.json. The plan, journal
+and git diff carry everything between sessions, so no session ever needs the whole history.
 
-The loop (_loop) ends a session when its task is done (OneTaskGuard), its
-context is nearly full (ContextGuard) or a long session would cross midnight
-(DateGuard), and stops the run when the plan is done
+The loop (_loop) ends a session when its task is done (OneTaskGuard) or its
+context is nearly full (ContextGuard), and stops the run when the plan is done
 or blocked, on limits, repeated failures, no progress, or anything that looks
-like the agent reaching past its sandbox (gitsafe, kilo.safety_snapshot).
+like the agent reaching past its sandbox (gitsafe).
 """
 from __future__ import annotations
 
@@ -19,12 +18,12 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import datetime
 from pathlib import Path
 
 from . import config as cfg
-from . import events, gitsafe, harness as harnesses, kilo, preflight, proc, runners, sandbox, server, session, summary, ui
-from .config import Profile, Settings
+from . import events, gitsafe, harness as harnesses, preflight, proc, runners, sandbox, server, session, steer, summary, ui
+from .config import Settings
 from .plan import MAX_PCT, Plan, PlanError, Task, ensure_dir, open_for_write
 
 CONTEXT_FULL_REPLAN = 2   # the same task filling the context this often in a row gets a re-plan session
@@ -33,18 +32,6 @@ TASK_SESSIONS_AFTER_REPLAN = 2   # after its re-plan, this many more sessions wi
                           # Edits don't count as progress here: Ornith's json-pointer run
                           # spent 7 sessions on T1, committing small fixes, and two that ended by
                           # themselves broke the context-full streak. Bonsai's tasks took at most 3.
-DATE_CHANGE_MIN_CONTEXT = 32768   # past this, a fresh session is cheaper than processing the old one again
-
-# What a session reports when the Kilo daemon it runs in went away (restarted or stopped)
-DAEMON_LOST = ("ECONNRESET", "ECONNREFUSED", "socket connection was closed", "Session not found",
-               "fetch failed", "Unable to connect")
-DAEMON_RETRIES = 2   # sessions repeated in a row after losing the daemon, before it counts as failing
-
-
-def lost_daemon(stats, result) -> bool:
-    """Did the session fail because its daemon went away, not because of the agent or model?"""
-    text = " ".join(map(str, [*stats.errors, *(result.stderr_tail or [])]))
-    return any(marker in text for marker in DAEMON_LOST)
 
 
 @dataclass
@@ -53,8 +40,7 @@ class TaskOptions:
     goal: str = ""
     restart: bool = False
     profile: str = ""
-    model: str = ""         # any Kilo model instead of a local profile
-    harness: str = ""       # pi, kilo or auto; empty: config.json's "harness" (default auto)
+    model: str = ""         # a cloud model instead of a local profile
     variant: str = "high"
     max_iter: int = 30
     max_minutes: float = cfg.TASK_MAX_MINUTES
@@ -63,13 +49,12 @@ class TaskOptions:
     unsafe_no_sandbox: bool = False
     assume_yes: bool = False        # start even if another local run uses the model server
     quiet_preflight: bool = False   # the caller (bonsai eval) already showed these checks
-    label: str = ""                 # names the sessions in Kilo (default: the project folder's name)
+    label: str = ""                 # names the sessions (default: the project folder's name)
     stop_reason: str = ""           # set by the loop: why the run ended (bonsai eval records it)
 
 
 RESUME_NOTE = {
     "context": "filled its context and was ended",
-    "date": "was ended at midnight",
     "memory": "was ended because the Mac ran out of memory",
     "tool": "was ended because a command ran {limit} without finishing: {hung}",
 }
@@ -82,7 +67,7 @@ MEMORY_PAUSES_MAX = 3      # pauses in one run before it stops
 
 def session_message(task: Task, resumed: str = "", hung: str = "", limit: float = 0) -> str:
     """The prompt of a session. `resumed`: why the last session on this task was ended
-    early, "context" (ContextGuard), "date" (DateGuard), "memory" (MemoryGuard) or "tool"
+    early, "context" (ContextGuard), "memory" (MemoryGuard) or "tool"
     (a tool call ran past session.tool_limit: `hung` names it, `limit` is the limit in seconds)."""
     if task.id == "T0":
         return ("Continue the plan in .bonsai/. This session's task: T0 — break the goal into small "
@@ -180,24 +165,15 @@ class ContextGuard:
 
     A compaction summary written by the local model is lossy and slow; the
     checkpoint in .bonsai/ is exact. So `bonsai task` never compacts: the
-    session ends a little before the harness's limit (Harness.context_limit:
-    Kilo compacts at the window less its output reserve; Pi, whose compaction is
-    off, only needs room for the next step), and the next session resumes the
-    task from its newest checkpoint. A compaction that happens anyway (unknown
-    window, one huge tool result) or a request the server refuses as too long
-    ends the session too.
+    session ends while there is room for one more step (Harness.context_limit), and the
+    next session resumes the task from its newest checkpoint. A compaction that happens
+    anyway or a request the server refuses as too long ends the session too.
     """
 
     def __init__(self, limit: int = 0, resume: bool = True):
-        self.limit = limit      # tokens; 0 = window unknown, only compactions end the session
+        self.limit = limit      # tokens; 0: only compactions and refused requests end the session
         self.resume = resume    # a task session (the next one resumes), not a single session
         self.fired = False
-
-    @classmethod
-    def for_profile(cls, profile: Profile | None, harness=None, resume: bool = True) -> "ContextGuard":
-        if profile is None:
-            return cls(0, resume)
-        return cls((harness or harnesses.get("kilo")).context_limit(profile), resume)
 
     def __call__(self, ev: dict) -> str:
         reason = ""
@@ -328,43 +304,6 @@ class ContextNudge:
                 "--files \"…\"` so the next session continues from there.")
 
 
-def _today() -> date:
-    return date.today()   # Kilo puts the local date in its prompt
-
-
-class DateGuard:
-    """Ends a long session at its first step after midnight.
-
-    Kilo's system prompt carries today's date. The first request of a new day
-    therefore differs from the server's cached prompt right after Kilo's prompt
-    (~15K tokens in), and llama-server processes the whole session again: 22
-    minutes at 62K tokens in one run, ~45 near 128K. A new session costs Kilo's
-    prompt and some re-reading, so the guard ends sessions that hold at least
-    `min_context` tokens. It fires at the step whose request went out the day
-    before: the next request would be the first with the new date. After a request
-    that already carried the new date, there is nothing left to save.
-    """
-
-    def __init__(self, min_context: int = DATE_CHANGE_MIN_CONTEXT, today=None):
-        self.min_context, self.today = min_context, today or _today
-        self.sent_on = self.today()     # the day the current step's request went out
-        self.fired = False
-
-    def __call__(self, ev: dict) -> str:
-        kind = ev.get("type")
-        if kind == "step_start":
-            self.sent_on = self.today()
-            return ""
-        if kind != "step_finish" or self.today() == self.sent_on:
-            return ""
-        total = int(((ev.get("part") or {}).get("tokens") or {}).get("total") or 0)
-        if total < self.min_context:
-            return ""
-        self.fired = True
-        return (f"a new day began: Kilo's prompt carries the date, so the next request would process "
-                f"all {ui.tokens(total)} tokens again; the next session resumes from the checkpoint")
-
-
 def first_of(*guards):
     """Combine `should_end` callbacks: the first one that answers wins."""
     def check(ev: dict) -> str:
@@ -386,7 +325,7 @@ def next_iteration_number(plan: Plan) -> int:
     return max(nums, default=0) + 1
 
 
-def preflight_notes(task: Task, plan: Plan, target: preflight.Target, harness=None) -> list[str]:
+def preflight_notes(task: Task, plan: Plan, target: preflight.Target) -> list[str]:
     notes = []
     if task.id == "T0":
         return notes
@@ -394,10 +333,8 @@ def preflight_notes(task: Task, plan: Plan, target: preflight.Target, harness=No
     # tokens it does not count, and tasks used 2-3.5x their estimate. So no number is shown.
     if task.effort in ("medium", "large") or (task.estimate_pct or 0) > MAX_PCT:
         notes.append(f"{task.id} is planned bigger than one session should take; the agent will split it first")
-    if target.profile is None:
-        return notes  # window unknown for other models
     big = []
-    room = (harness or harnesses.get("kilo")).room(target.profile)
+    room = harnesses.current().room(target.window)
     for name, tok in planned_reads(task, plan.project):
         pct = tok * 100 // max(1, room)
         if pct >= MAX_PCT:
@@ -465,7 +402,7 @@ def task_header(task: Task, n: int) -> str:
     return ui.rule(head + ui.shorten(task.title, max(20, room)), right)
 
 
-def print_banner(plan: Plan, state: dict, target: preflight.Target, daemon: kilo.Daemon | None, opts: TaskOptions) -> None:
+def print_banner(plan: Plan, state: dict, target: preflight.Target, opts: TaskOptions) -> None:
     done, total = Plan.counts(state)
     room = ui.width() - ui.TREE_WIDTH - 8        # beside the tree
     goal = ui.shorten(state.get("goal", ""), room - 8)
@@ -476,18 +413,13 @@ def print_banner(plan: Plan, state: dict, target: preflight.Target, daemon: kilo
         "",
         f"{ui.muted('goal    ')}{goal}",
         *(f"{ui.muted(key.ljust(8))}{ui.shorten(value, room - 8)}" for key, value in target.banner_rows()),
-        f"{ui.muted('harness ')}{harnesses.get(opts.harness).title if opts.harness in harnesses.NAMES else opts.harness}",
         f"{ui.muted('plan    ')}{ui.num(done)}/{ui.num(total)} tasks done {status}",
         f"{ui.muted('limit   ')}{ui.time_limit(opts.max_minutes)}"
         + ui.muted(f"   (--max-minutes; {opts.max_iter} sessions max)"),
         f"{ui.muted('logs    ')}{ui.short_path(logs, room - 8)}" + (ui.muted("  in the project") if logs != plan.logs else ""),
-        f"{ui.muted('watch   ')}bonsai watch" + (" [--tui]" if daemon else "")
-        + ui.muted("   (from any other terminal)"),
+        f"{ui.muted('watch   ')}bonsai watch" + ui.muted("   (from any other terminal)"),
+        f"{ui.muted('steer   ')}bonsai steer \"…\"" + ui.muted("   (tell the agent something)"),
     ]
-    if opts.harness == "pi":
-        lines.append(f"{ui.muted('steer   ')}bonsai steer \"…\"" + ui.muted("   (tell the agent something)"))
-    elif daemon:
-        lines.append(f"{ui.muted('steer   ')}type into bonsai watch --tui")
     ui.logo([ui.clip(line, room) for line in lines])
 
 
@@ -610,23 +542,13 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
         ui.hint("follow it with: bonsai watch")
         return 1
 
-    try:
-        h = harnesses.choose(opts.harness, settings, local=preflight.is_local(settings, opts.model))
-    except harnesses.HarnessError as exc:
-        ui.fail(str(exc))
-        return 2
-    opts.harness = h.name
+    h = harnesses.current()
     h.require()
-    k = cfg.find_kilo()
-    target = preflight.resolve_target(settings, k, opts.profile, opts.model,
-                                     default_profile=settings.task_profile_for(h.name),
-                                     announce=not opts.quiet_preflight)
+    target = preflight.resolve_target(settings, opts.profile, opts.model, announce=not opts.quiet_preflight)
+    preflight.require_cloud(settings, target)
     profile = target.profile
-    if h.supports(target):
-        ui.fail(h.supports(target))
-        return 2
 
-    # Runs on other models don't touch the local server, so they can run alongside.
+    # Runs on cloud models don't touch the local server, so they can run alongside.
     other = runners.active_project(local_only=True) if profile is not None else None
     if other and other != plan.project:
         ui.warn(f"another task is already running in {ui.home_path(other)}")
@@ -646,13 +568,19 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
         ui.info(f"profile {profile.name} has a {profile.context // 1024}K window: a session ends near "
                 f"{ui.tokens(h.context_limit(profile))} tokens and the next resumes from the checkpoint")
     if not opts.quiet_preflight:     # bonsai eval shows them itself
-        preflight.memory_notes(profile, h.name)
+        preflight.memory_notes(profile)
 
     # 2. Server and model.
     if not runners.local_model_free(target, exclusive=False):
         return 1
-    preflight.ensure_target(settings, target, sync_kilo=h.name == "kilo")
+    try:
+        preflight.ensure_target(settings, target)
+        return _run_plan(opts, settings, plan, project, target)
+    finally:
+        target.close()
 
+
+def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, target: preflight.Target) -> int:
     # 3. Plan creation / lock.
     try:
         plan.check_links()
@@ -666,32 +594,15 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
     except PlanError as exc:
         ui.fail(str(exc))
         return 1
-    runners.register(plan.project, local=profile is not None,
-                     daemon=h.has_daemon,
-                     profile=profile.tag if profile else "", harness=h.name)
-    if h.name == "pi":
-        from . import steer
-        steer.clear(plan.project)       # messages for a run that is over are stale
+    runners.register(plan.project, local=target.profile is not None,
+                     profile=target.profile.tag if target.profile else "")
+    steer.clear(plan.project)       # messages for a run that is over are stale
 
     caffeinate = proc.keep_awake()
-    daemon = None
-    if h.has_daemon:
-        with ui.Spinner("connecting to the Kilo daemon") as sp:
-            daemon = kilo.ensure_daemon(k)
-            if daemon and daemon.stale:
-                sp.failed("the Kilo daemon started before your Kilo config last changed and may not "
-                          "enforce the current sandbox settings; using standalone sessions")
-                ui.hint("to watch in Kilo's TUI again, restart it when nothing uses it: kilo daemon restart")
-                daemon = None
-            elif daemon:
-                sp.update(text=f"Kilo daemon {daemon.url}")
-            else:
-                sp.failed("Kilo daemon unavailable; running sessions standalone "
-                          "(bonsai watch still works)")
     try:
         state = plan.normalize()
-        print_banner(plan, state, target, daemon, opts)
-        return _loop(opts, settings, plan, project, target, k, daemon)
+        print_banner(plan, state, target, opts)
+        return _loop(opts, settings, plan, project, target)
     except PlanError as exc:
         ui.fail(str(exc))
         ui.hint("bonsai stopped without running git or writing there; inspect .bonsai/ before resuming")
@@ -708,12 +619,11 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
             caffeinate.terminate()
 
 
-def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, target: preflight.Target,
-          k: Path | None, daemon: kilo.Daemon | None) -> int:
-    h = harnesses.get(opts.harness)
+def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, target: preflight.Target) -> int:
+    h = harnesses.current()
     started = time.monotonic()
     identity = folder_identity(plan.project)
-    iterations = stalls = fails = lost = 0
+    iterations = stalls = fails = 0
     full_task, full_count = "", 0   # the same task filling the context session after session
     replan_for, replanned = "", set()   # a task due for a re-plan session; tasks that had one
     replan_why = ""                     # why it is due, as the re-plan message says it
@@ -722,9 +632,8 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
     resume_task, resume_why = "", ""   # the last session on this task was ended early, and why
     hung_tool = ""                     # resume_why "tool": the call that ran too long
     exit_code, reason = 1, ""
-    # The agent can edit the project's kilo.json and .git/config. Remember how they were
-    # before it ran, and check again around every session (see gitsafe, kilo.safety_snapshot).
-    safety = None if opts.unsafe_no_sandbox or h.name != "kilo" else kilo.safety_snapshot(k, plan.project)
+    # The agent can edit the project's .git/config. Remember how it was before it ran, and
+    # check again after every session (see gitsafe).
     git_baseline = gitsafe.snapshot(plan.project)   # accepted by check_git_config in run_task
 
     while True:
@@ -754,28 +663,14 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
         n = next_iteration_number(plan)
         ui.say("")
         ui.say(task_header(task, n))
-        for note in preflight_notes(task, plan, target, h):
+        for note in preflight_notes(task, plan, target):
             ui.warn(note)
-
-        if safety is not None and kilo.safety_snapshot(k, plan.project) != safety:
-            ui.fail("Kilo's sandbox or remote settings for this project changed since the run started")
-            ui.hint("a project kilo.json(c) is inside the project, where the agent can write; check it, then resume")
-            exit_code, reason = 1, "Kilo's sandbox settings changed during the run"
-            break
 
         if target.profile is not None and not server.is_up(settings):
             ui.warn("the model server stopped; starting it again")
             preflight.ensure_server(settings, target.profile)
-
-        if daemon:
-            # Someone may have restarted the daemon (new address and password) or stopped it.
-            fresh = kilo.ensure_daemon(k)
-            if fresh is None or fresh.stale:
-                ui.warn("the Kilo daemon is gone or runs an older Kilo config; sessions run standalone from here")
-                daemon = None
-            elif (fresh.url, fresh.password) != (daemon.url, daemon.password):
-                ui.info(f"the Kilo daemon was restarted; reconnected {ui.muted(fresh.url)}")
-                daemon = fresh
+        elif target.cloud is not None:
+            preflight.ensure_target(settings, target)       # its gateway, should it have ended
 
         title = f"{project} #{n:02d} {task.id}: {task.title}"[:100]
         if replan_for != task.id:
@@ -790,26 +685,22 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
                                       hung=hung_tool, limit=session.tool_limit(settings))
         try:
             launch = h.task_session(plan.project, settings, target, variant=opts.variant, title=title,
-                                    message=message, n=n, daemon=daemon, unsafe=opts.unsafe_no_sandbox)
+                                    message=message, n=n, unsafe=opts.unsafe_no_sandbox)
         except (harnesses.HarnessError, sandbox.SandboxError) as exc:
             ui.fail(str(exc))
             exit_code, reason = 1, f"{h.title} could not start"
             break
         before = plan.fingerprint()
         log_path = plan.logs / f"iter-{n:02d}.jsonl"
-        cguard = ContextGuard.for_profile(target.profile, h)
-        # Only the local server re-processes a changed prompt at prefill speed.
-        dguard = DateGuard() if target.profile is not None and h.date_in_prompt else None
-        guards = [OneTaskGuard(plan, task.id), cguard] + ([dguard] if dguard else [])
+        cguard = ContextGuard(h.context_limit(target.window))
         nudge = ContextNudge(cguard.limit, plan, task.id)
         mguard = MemoryGuard() if target.profile is not None else None
         result = session.run_session(launch, log_path, root=str(plan.project), context_limit=target.context,
                           verbose=opts.verbose, label=f"{task.id} · {ui.shorten(task.title, 40)}",
-                          should_end=first_of(*guards),
+                          should_end=first_of(OneTaskGuard(plan, task.id), cguard),
                           deadline=started + opts.max_minutes * 60,
-                          abort=(lambda sid2: kilo.abort_session(daemon, sid2, str(plan.project))) if daemon else None,
                           log_root=plan.project, status_every=session.status_interval(settings),
-                          memory_log=plan.logs / f"memory-{n:02d}.jsonl", harness=h.name, nudge=nudge,
+                          memory_log=plan.logs / f"memory-{n:02d}.jsonl", nudge=nudge,
                           memory_guard=mguard, ends_at=cguard.limit, tool_limit=session.tool_limit(settings))
         iterations += 1
         if folder_moved(plan.project, identity):
@@ -840,7 +731,7 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             "started": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - result.seconds)),
             "seconds": round(result.seconds, 1), "rc": result.rc, "interrupted": result.interrupted,
             "ended_early": result.ended_early, "timed_out": result.timed_out, "context_full": cguard.fired,
-            "date_changed": bool(dguard and dguard.fired), "replan": replanning, "memory_full": bool(mguard and mguard.fired), "nudged": bool(nudge.note and launch.steer_inbox),
+            "replan": replanning, "memory_full": bool(mguard and mguard.fired), "nudged": bool(nudge.note and launch.steer_inbox),
             "task_status": after_task.status if after_task else "split",
             "plan_status": after_state.get("status"), "next": nxt.id if nxt else None,
             **s.as_dict(),
@@ -854,18 +745,8 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             ui.hint("resume with: bonsai task")
             return 130
 
-        took = summary.session_summary(result.seconds, s.compactions, cguard.fired, ended=datetime.now(),
-                                       midnight=bool(dguard and dguard.fired))
+        took = summary.session_summary(result.seconds, s.compactions, cguard.fired, ended=datetime.now())
 
-        if result.failed and daemon and lost_daemon(s, result) and lost < DAEMON_RETRIES:
-            lost += 1
-            ui.warn(f"{task.id}: the session lost its Kilo daemon (restarted or stopped?) after "
-                    f"{ui.duration(result.seconds)}; reconnecting and running {task.id} again")
-            ui.hint(f"log: {ui.home_path(log_path)}")
-            if s.session_id:
-                kilo.delete_session(k, s.session_id)
-            continue
-        lost = 0 if not result.failed else lost
         if result.failed:
             fails += 1
             why = s.errors[-1] if s.errors else (result.stderr_tail[-1] if result.stderr_tail else f"exit {result.rc}")
@@ -933,12 +814,11 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             if full_count >= CONTEXT_FULL_REPLAN:
                 replan_for = task.id
                 replan_why = f"filled its context {CONTEXT_FULL_REPLAN} sessions in a row"
-        elif not (dguard and dguard.fired):   # a midnight end neither counts nor breaks the streak
+        else:
             full_task, full_count = "", 0
         # However the sessions end, a task that doesn't get done stops the run in the end. Sessions
-        # ended by the date or the memory guard don't count: that was the Mac, not the task.
-        if not replanning and not done_now and after_task is not None \
-                and not memory_full and not (dguard and dguard.fired):
+        # ended by the memory guard don't count: that was the Mac, not the task.
+        if not replanning and not done_now and after_task is not None and not memory_full:
             tries[task.id] = tries.get(task.id, 0) + 1
             if task.id in replanned and tries[task.id] >= TASK_SESSIONS_AFTER_REPLAN:
                 exit_code, reason = 2, (f"{task.id} is still not done {tries[task.id]} sessions after it was "
@@ -949,11 +829,9 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
                 replan_why = f"is not done after {tries[task.id]} sessions"
         if replanning:
             resume_task, resume_why = "", ""
-        elif (cguard.fired or memory_full or (dguard and dguard.fired) or result.hung_tool) and not done_now \
-                and after_task is not None:
+        elif (cguard.fired or memory_full or result.hung_tool) and not done_now and after_task is not None:
             resume_task = task.id
-            resume_why = ("context" if cguard.fired else "memory" if memory_full else
-                          "tool" if result.hung_tool else "date")
+            resume_why = "context" if cguard.fired else "memory" if memory_full else "tool"
             hung_tool = result.hung_tool
         else:
             resume_task, resume_why = "", ""

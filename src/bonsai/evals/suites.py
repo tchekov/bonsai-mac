@@ -11,9 +11,10 @@ its lines and passes, `bonsai eval report <suite>` writes a pass's report.
 A line `profile <name> {json}` defines a profile for this suite's runs, with the
 same keys as "profiles" in config.json, so a suite that compares a custom window
 needs no setup. A line `price <model> {"input": 0.3, "output": 1.2, "cache_read": 0.01}`
-gives a cloud model's price in US dollars per million tokens; with it, the suite
-estimates what its runs will cost from earlier runs of the same problem and mode. The comment lines at the top describe the suite; they are shown
-before it starts.
+gives a cloud model's price in US dollars per million tokens, until bonsai has asked
+the service for it; with a price, the suite estimates what its runs will cost from
+earlier runs of the same problem and mode. The comment lines at the top describe the
+suite; they are shown before it starts.
 
 A line `bench -p <profile> --sizes 4000,32000` measures that profile the way
 `bonsai bench` does: one cold prompt per size, prefill and decode speed, wired
@@ -49,13 +50,15 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from .. import __version__, bench, kilo, runners, server, ui
+from .. import __version__, bench, cloud, runners, server, ui
 from .. import config as cfg
 from .. import harness as harnesses
+from ..cloud import Price
 from ..config import Settings
 from ..proc import keep_awake
 from . import run as eval_run
 from .collection import EvalError, effective_info, is_live, load_problem, read_info, short_ref
+from .names import harness_of
 from .report import token_volume
 
 DONE = ("complete", "timeout", "stopped")   # a run that took the entry
@@ -82,28 +85,19 @@ def _bench_parser() -> argparse.ArgumentParser:
     return p
 
 
-def line_harness(harness: str, settings: Settings, local: bool = True) -> str:
-    """The harness a new pass gives lines without --harness: --harness, config.json, else
-    the installed one, Pi first (Kilo for a cloud model); Kilo where none is installed, so
-    a suite can still be listed. A pass records it (Pass.harness), and lines of an existing
-    pass keep it: see pass_harness."""
-    try:
-        return harnesses.choose(harness, settings, local=local).name
-    except harnesses.HarnessError:
-        return "kilo"
+KILO_GONE = "it was for Kilo, which bonsai ran on up to 0.7: only its old runs count"
 
 
-def pass_harness(p: "Pass | None", harness: str, settings: Settings) -> str:
-    """The harness of lines without --harness in pass `p`: the one it recorded when it
-    started; Kilo for passes from before Pi (their runs were Kilo's); for a pass not yet
-    started, line_harness. An entry only counts runs of its own harness, so this keeps old
-    passes matching their runs whatever the default is today."""
+def pass_harness(p: "Pass | None") -> str:
+    """The harness of the lines in pass `p` that name none: the one the pass recorded when it
+    started; Kilo for passes from before Pi (their runs were Kilo's); Pi for a new one. An
+    entry only counts runs of its own harness, so old passes keep matching their runs."""
     if p is None or p.new:
-        return line_harness(harness, settings)
+        return harnesses.current().name
     return p.harness if p.id != LEGACY and p.harness else "kilo"
 
 
-def _parser(default_harness: str = "") -> argparse.ArgumentParser:
+def _parser() -> argparse.ArgumentParser:
     p = _LineParser(prog="suite line", add_help=False)
     p.add_argument("problem")
     p.add_argument("--mode", choices=("multi", "single"), default="multi")
@@ -111,7 +105,9 @@ def _parser(default_harness: str = "") -> argparse.ArgumentParser:
     p.add_argument("-m", "--model", default="")
     p.add_argument("--effort", dest="variant", default="high")
     p.add_argument("--max-minutes", type=float, default=0)
-    p.add_argument("--harness", choices=harnesses.NAMES, default=None)
+    # Up to 0.7 a line could run on Kilo. Lines with passes from then keep the flag: a pass that
+    # recorded "kilo" would take lines without it for Kilo's, and lose their runs.
+    p.add_argument("--harness", choices=("pi", "kilo"), default=None)
     p.add_argument("--no-compact", action="store_true")
     return p
 
@@ -123,11 +119,11 @@ class Entry:
     problem: str = ""
     mode: str = "multi"
     profile: str = ""
-    model: str = ""                            # a cloud model (-m provider/model)
+    model: str = ""                            # a cloud model (-m qwen/qwen3.8-27b@crusoe/bf16)
     local: str = ""                            # the local model -m names (FAMILIES); "": see line_model
     variant: str = "high"
     max_minutes: float = 0
-    harness: str = "kilo"
+    harness: str = "pi"
     no_compact: bool = False                   # single mode: stop at a full context
     error: str = ""                            # why this line can't run
     kind: str = "run"                          # "run" (an eval run) or "bench"
@@ -165,7 +161,7 @@ class Entry:
             parts += ["--max-minutes", f"{self.max_minutes:g}"]
         if self.no_compact:
             parts += ["--no-compact"]
-        if self.harness != "kilo":
+        if self.harness != "kilo":          # as runs recorded it while there were two
             parts += ["--harness", self.harness]
         return " ".join(parts)
 
@@ -395,7 +391,7 @@ class Suite:
     prices: dict = field(default_factory=dict)     # model -> Price, from `price` lines
     root: Path | None = None                         # the eval collection it belongs to
     run: Pass | None = None                       # the pass these entries are matched in
-    line_harness: str = "kilo"                    # for lines without --harness (pass_harness)
+    line_harness: str = "pi"                      # for lines without --harness (pass_harness)
     retired: bool = False                         # in suites/legacy/: no new passes
 
     @property
@@ -412,56 +408,7 @@ class Suite:
         return sum(1 for e in self.entries if e.failed)
 
 
-@dataclass
-class Price:
-    """US dollars per million tokens. cache_read None: the provider bills cached prompt
-    tokens like any other (or the suite doesn't say)."""
-    input: float
-    output: float
-    cache_read: float | None = None
-
-    @classmethod
-    def parse(cls, body: str) -> "Price":
-        try:
-            raw = json.loads(body or "null")
-        except ValueError as exc:
-            raise ValueError(f"not JSON: {exc}") from None
-        if not isinstance(raw, dict):
-            raise ValueError('write it as {"input": 0.3, "output": 1.2}, in dollars per million tokens')
-        unknown = sorted(set(raw) - {"input", "output", "cache_read"})
-        if unknown:
-            raise ValueError(f"unknown key `{unknown[0]}` (input, output, cache_read)")
-        for key in ("input", "output"):
-            if key not in raw:
-                raise ValueError(f"`{key}` is missing")
-        for key, value in raw.items():
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
-                raise ValueError(f"`{key}` must be a number of dollars per million tokens")
-        return cls(float(raw["input"]), float(raw["output"]),
-                   float(raw["cache_read"]) if "cache_read" in raw else None)
-
-
-_KILO_MODELS: set | None = None
-
-
-def _kilo_models(missing: str = "") -> set | None:
-    """Models Kilo knows (Kilo keeps the list for an hour; asked again once if `missing` isn't
-    in it); None if Kilo can't be asked."""
-    global _KILO_MODELS
-    k = cfg.find_kilo()
-    if _KILO_MODELS is None:
-        _KILO_MODELS = kilo.list_models(k) if k else set()
-    if k and missing and _KILO_MODELS and missing not in _KILO_MODELS and not _FRESH:
-        _FRESH.append(True)
-        _KILO_MODELS = kilo.list_models(k, fresh=True)
-    return _KILO_MODELS or None
-
-
-_FRESH: list = []
-
-
-def parse(root: Path, name: str, settings: Settings, check_models: bool = True,
-          harness: str = "", suite_run: str = "") -> Suite:
+def parse(root: Path, name: str, settings: Settings, suite_run: str = "") -> Suite:
     path = suite_file(root, name)
     if not path.exists():
         have = ", ".join(names(root)) or "none"
@@ -469,15 +416,15 @@ def parse(root: Path, name: str, settings: Settings, check_models: bool = True,
     lines = path.read_text().splitlines()
     suite = Suite(name, [], copy.copy(settings), _about(lines), root=root, retired=is_retired(root, name))
     runs = read_passes(root, name)
-    if suite_run:   # not recorded yet: a pass about to start, whose lines take today's harness
+    if suite_run:   # not recorded yet: a pass about to start
         suite.run = next((r for r in runs if r.id == suite_run), None) or Pass(suite_run, name, new=True)
     else:   # the latest pass, the chosen model's if it has one
         mine = [r for r in runs if (r.model or cfg.DEFAULT_FAMILY) == settings.model]
-        suite.run = (mine or runs)[0] if runs else Pass(LEGACY, name)
+        suite.run = (mine or runs)[0] if runs else Pass(LEGACY, name, new=not _legacy_runs(root, name))
     if suite.run.model in cfg.FAMILIES:
         suite.settings.model = suite.run.model     # `-p fast` means what it meant when the pass started
     suite.settings.profiles = {key: dict(table) for key, table in settings.profiles.items()}
-    suite.line_harness = pass_harness(suite.run, harness, settings)
+    suite.line_harness = pass_harness(suite.run)
     parser, bench_parser = _parser(), _bench_parser()
     # Profiles and prices first, so a line may use one defined further down.
     for n, raw in enumerate(lines, 1):
@@ -522,26 +469,20 @@ def parse(root: Path, name: str, settings: Settings, check_models: bool = True,
                 e.local, e.model = e.model, ""
             if e.no_compact and e.mode != "single":
                 e.error = "--no-compact is for --mode single"
-            local = not e.model or bool(suite.settings.profile_for_model(e.model))
-            e.harness = a.harness or (suite.line_harness if local else "kilo")
+            e.harness = a.harness or suite.line_harness
             if e.profile and e.model:
                 e.error = f"-m {e.model} is a cloud model; -p names a local model's profile"
-            if e.harness == "pi" and e.model and not settings.profile_for_model(e.model):
-                e.error = harnesses.LOCAL_ONLY
             load_problem(root, e.problem)
             if e.profile and not e.model and _unknown(suite, e):
                 e.error = _unknown(suite, e)
-            elif e.model and check_models and not settings.profile_for_model(e.model):
-                known = _kilo_models(e.model)
-                if known is None:
-                    e.error = "needs Kilo's model list (is Kilo installed? `bonsai setup`)"
-                elif e.model not in known:
-                    e.error = f"Kilo has no model `{e.model}` (sign in or add the provider; see `kilo models`)"
         except (EvalError, ValueError) as exc:
             e.error = str(exc)
         suite.entries.append(e)
     suite.run.entries = len(suite.entries)
     _match_runs(root, name, suite.run.id, suite.entries)
+    for e in suite.entries:
+        if e.harness == "kilo" and e.kind != "bench" and not e.runs and not e.failed and not e.error:
+            e.error = KILO_GONE
     return suite
 
 
@@ -643,15 +584,16 @@ def _match_runs(root: Path, name: str, run_id: str, entries: list[Entry]) -> Non
                 infos.append((r.stem, info, None))
     taken = set()
 
+    def of_line(info: dict, e: Entry) -> bool:
+        return info.get("suite_entry") in e.keys and (e.kind == "bench" or harness_of(info) == e.harness)
+
     def assign(entries_field: str, statuses: tuple) -> None:
         # duplicates: the first entry takes the first finished run in the pass, and so on
         for e in entries:
             if getattr(e, entries_field) or (entries_field == "failed" and e.runs):
                 continue
             for rid, info, _ in infos:
-                if (rid in taken or info.get("suite_entry") not in e.keys
-                        or (info.get("harness") or "kilo") != e.harness
-                        or info.get("status") not in statuses):
+                if rid in taken or not of_line(info, e) or info.get("status") not in statuses:
                     continue
                 getattr(e, entries_field).append((rid, info))
                 taken.add(rid)
@@ -663,8 +605,7 @@ def _match_runs(root: Path, name: str, run_id: str, entries: list[Entry]) -> Non
         if e.runs or e.failed:
             continue
         for rid, info, rdir in infos:
-            if (rid in taken or info.get("suite_entry") not in e.keys
-                    or (info.get("harness") or "kilo") != e.harness):
+            if rid in taken or not of_line(info, e):
                 continue
             e.attempts.append((rid, info))
             if info.get("status") == "running" and rdir is not None and is_live(rdir, live):
@@ -922,7 +863,7 @@ def list_suite(root: Path, name: str, settings: Settings, pass_ref: str = "") ->
         return 0
     rows = []
     for r in passes:
-        suite = parse(root, name, settings, check_models=False, suite_run=r.id)
+        suite = parse(root, name, settings, suite_run=r.id)
         seconds = sum(((info.get("metrics") or {}).get("seconds") or info.get("seconds") or 0)
                       for e in suite.entries for _, info in e.runs + e.failed)
         progress = f"{suite.done}/{len(suite.entries)} done"
@@ -941,7 +882,7 @@ def list_suite(root: Path, name: str, settings: Settings, pass_ref: str = "") ->
 
 def _about_suite(root: Path, name: str, settings: Settings, passes: list[Pass]) -> None:
     """What a whole pass of the suite takes, what it defines, and where it is written up."""
-    suite = parse(root, name, settings, check_models=False)
+    suite = parse(root, name, settings)
     facts = []
     runs = [e for e in suite.entries if e.kind != "bench" and not e.error]
     benches = [e for e in suite.entries if e.kind == "bench" and not e.error]
@@ -990,7 +931,7 @@ def is_cloud(suite: Suite, e: Entry) -> bool:
 
 def has_cloud_lines(root: Path, name: str, settings: Settings) -> bool:
     """Whether some line of the suite runs on a cloud model, which costs money."""
-    suite = parse(root, name, settings, check_models=False)
+    suite = parse(root, name, settings)
     return any(is_cloud(suite, e) for e in suite.entries)
 
 
@@ -1001,10 +942,15 @@ def money(est: Estimate) -> str:
     return lo if lo == hi else f"{lo}–{hi}"
 
 
+def line_price(suite: Suite, e: Entry) -> Price | None:
+    """What the service said last, else the suite's `price` line."""
+    return cloud.last_price(suite.settings, e.model) or suite.prices.get(e.model)
+
+
 def estimates(root: Path, suite: Suite) -> dict:
     """A cost estimate for each pending cloud entry, by line; None where there is no basis.
 
-    Best: what finished runs of the same problem, mode and model cost (Kilo reports it).
+    Best: what finished runs of the same problem, mode and model cost (the service bills it).
     Else: the tokens of finished runs of the same problem and mode on any model, local
     ones included, at the model's `price`. The high end bills every prompt token as
     input; the low end assumes the provider caches everything but each session's new
@@ -1036,7 +982,7 @@ def estimates(root: Path, suite: Suite) -> dict:
             c = sum(x[3] for x in paid) / len(paid)
             out[e.line] = Estimate(c, c, True, [x[0] for x in paid])
             continue
-        price = suite.prices.get(e.model)
+        price = line_price(suite, e)
         vols = [x[2] for x in same if x[2]]
         if not price or not vols:
             out[e.line] = None
@@ -1064,15 +1010,15 @@ def cost_lines(suite: Suite, est: dict) -> list[str]:
                      f"{'s' if len(known) != 1 else ''}: {money(total)}"
                      + (f"; {rest} more without an estimate" if rest else ""))
         if any(not x.measured for x in known):
-            lines.append("  from the tokens of earlier runs of the same problem and mode at the suite's prices")
+            lines.append("  from the tokens of earlier runs of the same problem and mode at the model's price")
             if any(x.low != x.high for x in known):
                 lines.append("  (low: the provider caches the repeated prompt; high: it bills all of it)")
             lines.append("  another model can need far more steps, and single-mode sessions on a bigger window")
             lines.append("  compact later, so take it as an order of magnitude, not a quote")
-    no_price = sorted({e.model for e in cloud if not est.get(e.line) and e.model not in suite.prices})
-    no_run = [e for e in cloud if not est.get(e.line) and e.model in suite.prices]
+    no_price = sorted({e.model for e in cloud if not est.get(e.line) and not line_price(suite, e)})
+    no_run = [e for e in cloud if not est.get(e.line) and line_price(suite, e)]
     if no_price:
-        lines.append(f"no price line for {', '.join(no_price)}, so no estimate (see `kilo models` for prices)")
+        lines.append(f"no price for {', '.join(no_price)} yet, so no estimate")
     if no_run:
         pairs = sorted({f"{e.problem} {e.mode}" for e in no_run})
         lines.append(f"no finished run to estimate from for: {', '.join(pairs)}")
@@ -1169,17 +1115,15 @@ def run_bench(root: Path, suite: Suite, e: Entry) -> int:
 
 
 def run(root: Path, name: str, settings: Settings, list_only: bool = False, assume_yes: bool = False,
-        unsafe: bool = False, harness: str = "", fresh: bool = False,
+        unsafe: bool = False, fresh: bool = False,
         run_ref: str = "", verbose: bool = False, model_flag: str = "") -> int:
     """`bonsai eval run <suite>`: work through the latest unfinished pass, else a new one
     (`fresh`: a new one anyway; `run_ref`: that pass). `list_only`: show it, start nothing.
     `model_flag`: the -m it was given (already in settings.model), to say when it changes nothing."""
-    wanted = harness
-    harness = line_harness(harness, settings)
     if list_only:   # show the latest pass (or --pass), never start one
         # --pass takes any unique part of a pass id; entries match the full one
         full = resolve_pass(root, name, ref=run_ref)[0].id if run_ref else ""
-        suite = parse(root, name, settings, harness=harness, suite_run=full)
+        suite = parse(root, name, settings, suite_run=full)
         est = estimates(root, suite)
         show(suite, about=True, est=est)
         for line in cost_lines(suite, est):
@@ -1190,10 +1134,9 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
         if suite.todo and not (suite.retired and (suite.run is None or suite.run.status == "complete")):
             again = f" --pass {suite.run.id}" if run_ref and suite.run else ""
             again += f" -m {model_flag}" if model_flag and not run_ref and follows_model(suite) else ""
-            ui.hint(f"start or continue:  bonsai eval run {name}{again}"
-                    + f"   (lines without --harness run on {suite.line_harness})")
+            ui.hint(f"start or continue:  bonsai eval run {name}{again}")
         return 0
-    probe = parse(root, name, settings, check_models=False, harness=harness)
+    probe = parse(root, name, settings)
     model = settings.model if follows_model(probe) else ""
     if model_flag and not model:
         ui.warn(f"-m {model_flag}: every line of {name} names its model, so it runs as written")
@@ -1202,11 +1145,14 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
         note = _about(suite_file(root, name).read_text().splitlines())[:1]
         raise EvalError(f"suite {name} is retired, so no new pass starts"
                         + (f" ({note[0].rstrip('.')})" if note else "") + "; the current suites: bonsai eval list")
-    suite = parse(root, name, settings, harness=harness, suite_run=target.id)
-    if wanted and not is_new and suite.line_harness != harness:
-        ui.warn(f"pass {target.id} runs lines without --harness on {suite.line_harness}, as it started; "
-                f"--new starts a pass on {harness}")
+    suite = parse(root, name, settings, suite_run=target.id)
     entries = suite.entries
+    try:        # what every cloud run needs: the key, a model the service has, its price
+        for model_id in sorted({e.model for e in suite.todo if is_cloud(suite, e)}):
+            cloud.require_key(settings)
+            cloud.look_up(settings, model_id)
+    except cloud.CloudError as exc:
+        raise EvalError(f"{exc}" + (f" ({exc.hint})" if exc.hint else "")) from None
     est = estimates(root, suite)
     show(suite, about=True, est=est)
     todo = suite.todo
@@ -1214,7 +1160,7 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
     def finish(status: str = "") -> None:
         """Write the pass's record; `complete` if nothing is left to do in it."""
         try:
-            left = parse(root, name, settings, check_models=False, harness=harness, suite_run=target.id).todo
+            left = parse(root, name, settings, suite_run=target.id).todo
         except EvalError:
             left = []
         target.status = status or ("complete" if not left else "stopped")
@@ -1222,7 +1168,7 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
         target.entries = len(entries)
         write_pass(root, target)
 
-    cloud = [e for e in todo if is_cloud(suite, e)]
+    paid = [e for e in todo if is_cloud(suite, e)]
     busy = live_pass(root, name)
     if busy:
         ui.fail(f"suite {name} is already going on (pass {busy}); `bonsai eval list {name}` shows it")
@@ -1240,8 +1186,8 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
                 finish("complete")
         return 0
     # Problems every run would hit: report them once instead of failing each run.
-    for used in sorted({e.harness for e in todo if e.kind != "bench"}):
-        h = harnesses.get(used)
+    if any(e.kind != "bench" for e in todo):
+        h = harnesses.current()
         h.require()
         if not h.check_sandbox(root, settings, unsafe):
             return 1
@@ -1264,7 +1210,7 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
             ui.hint("two at once load their models in turn and cut each other's sessions off")
             ui.hint(f"wait for it to end, or stop it (Ctrl-C in its terminal, or: kill {o['pid']})")
             return 1
-    if cloud and not assume_yes and not sys.stdin.isatty():
+    if paid and not assume_yes and not sys.stdin.isatty():
         ui.fail(f"suite {name} has cloud runs that cost money; start it with -y to confirm")
         return 1
     on = suite.settings.model if model or target.model else ""
@@ -1273,8 +1219,8 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
         ui.info(f"lines without -m run on {cfg.FAMILIES[on].name} in this pass "
                 + ui.muted(f"(another model has passes of its own: bonsai eval run {name} -m {other})"))
     question = f"Start suite {name}" + (" in a new pass" if is_new else "") + \
-               ("? Its cloud runs cost money." if cloud else "?")
-    if sys.stdin.isatty() and not ui.confirm(question, default=not cloud, assume_yes=assume_yes):
+               ("? Its cloud runs cost money." if paid else "?")
+    if sys.stdin.isatty() and not ui.confirm(question, default=not paid, assume_yes=assume_yes):
         return 0
     target.status, target.finished = "running", ""
     target.harness = suite.line_harness
@@ -1295,7 +1241,7 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
                 else:
                     rc = eval_run.run(root, e.problem, line_settings(suite, e), mode=e.mode, profile_name=e.profile,
                                       variant=e.variant, model=e.model, max_minutes=e.max_minutes, suite=name,
-                                      suite_entry=e.key, suite_run=target.id, unsafe=unsafe, harness=e.harness,
+                                      suite_entry=e.key, suite_run=target.id, unsafe=unsafe,
                                       verbose=verbose, no_compact=e.no_compact)
             except (EvalError, cfg.ConfigError) as exc:
                 ui.fail(str(exc))
@@ -1326,7 +1272,7 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
             caffeinate.terminate()
     finish()
     ui.say("")
-    show(parse(root, name, settings, harness=harness, suite_run=target.id))
+    show(parse(root, name, settings, suite_run=target.id))
     if target.status == "complete":
         ui.hint(f"its report:  bonsai eval report {name}      again (a new pass):  bonsai eval run {name}")
     ui.hint("to add the results to the shared ones (a pull request): bonsai eval share")

@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import __version__, kilo, server, ui
+from . import __version__, server, ui
 from . import config as cfg
 from .clihelp import ARGV, help_lines, incomplete_lines, name_rows
 from .config import Settings
@@ -14,7 +14,7 @@ from .plan import Plan, PlanError
 
 COMMANDS = [
     ("Work", [
-        ("setup", "install the runtime, the model and an agent (Pi or Kilo)"),
+        ("setup", "install the runtime, the model and the agent (Pi)"),
         ("code [dir]", "open the agent on the local model in a project"),
         ('task ["goal"]', "work through a big job, one small task per session; alone: resume"),
         ('steer "message"', "tell the working agent something, without stopping it"),
@@ -32,6 +32,7 @@ COMMANDS = [
         ("bench [profile…]", "speed and memory of each profile on this Mac"),
         ("start [profile]", "start the server (code and task start it themselves)"),
         ("stop", "stop the server and free the memory"),
+        ("cloud", "cloud models for -m (OpenRouter): the service and its key"),
     ]),
     ("More", [
         ("completion zsh|bash", "tab completion for your shell (setup offers it)"),
@@ -52,7 +53,7 @@ def print_help() -> None:
         f"{ui.style('bonsai', 'leaf', 'bold')} {ui.muted(__version__)}",
         "",
         "Ternary Bonsai 2.5 27B on your Mac,",
-        "driven by the Pi or Kilo coding agent.",
+        "driven by the Pi coding agent.",
         "",
         ui.muted("local · private · 16 GB is enough"),
     ])
@@ -76,7 +77,7 @@ def print_help() -> None:
 def cmd_setup(a, s: Settings) -> int:
     from .install import setup
     return setup(assume_yes=a.yes, model_dir=a.model_dir or "", skip_model=a.skip_model,
-                 harness=a.harness or "", model=a.model or "", download=tuple(a.download or ()))
+                 model=a.model or "", download=tuple(a.download or ()))
 
 
 def cmd_uninstall(a, s: Settings) -> int:
@@ -101,9 +102,6 @@ def cmd_start(a, s: Settings) -> int:
                   f"{ui.muted('(' + ('pinned to ' + mode if mode not in (None, 'all') else 'all profiles') + ')')}")
             mode = None
     if not server.is_up(s):
-        if kilo.provider_installed():           # Kilo needs the server's current address and key
-            from .preflight import sync_kilo_profiles
-            sync_kilo_profiles(s)
         with ui.Spinner("starting the model server") as sp:
             try:
                 pid = server.start_detached(s, pin)
@@ -141,26 +139,67 @@ def cmd_stop(a, s: Settings) -> int:
     with ui.Spinner("stopping the model server") as sp:
         stopped = server.stop(s)
         sp.update(text="server stopped; model memory freed" if stopped else "server was not running")
-    _stop_kilo_daemon()
     return 0
 
 
-def _stop_kilo_daemon() -> None:
-    """Kilo's daemon keeps task sessions for `bonsai watch --tui` and holds ~0.6 GB. Task
-    runs start it; `stop` ends it too, unless a running task's sessions live in it."""
-    from . import runners
-    k = cfg.find_kilo()
-    status = kilo.daemon_status(k) if k else None
-    if not (status and status.get("running")):
-        return
-    users = [r for r in runners.running_tasks() if r.get("daemon", True)]
-    if users:
-        ui.hint(f"Kilo's daemon keeps running: a bonsai task uses it ({ui.home_path(users[0]['project'])})")
-        return
-    with ui.Spinner("stopping Kilo's daemon") as sp:
-        stopped = kilo.stop_daemon(k)
-        sp.update(text="Kilo's daemon stopped (task runs start it again)" if stopped
-                  else "Kilo's daemon is still running (kilo daemon stop)")
+def cmd_cloud(a, s: Settings) -> int:
+    from . import cloud
+    try:
+        if a.url:
+            s.cloud_url = cloud.check_url(a.url)
+            s.save()
+            ui.ok(f"cloud models run on {cloud.host(s)} from now on")
+            if os.environ.get("BONSAI_CLOUD_URL"):
+                ui.warn("BONSAI_CLOUD_URL is set here and wins over it")
+        if a.key:
+            import getpass
+            key = (getpass.getpass(f"  key for {cloud.host(s)} (not shown; empty: cancel): ")
+                   if sys.stdin.isatty() else sys.stdin.readline()).strip()
+            if not key:
+                ui.info("no key saved")
+                return 1
+            ui.ok(f"key saved, readable only by you {ui.muted(ui.home_path(cloud.save_key(s, key)))}")
+        if a.forget_key:
+            cloud.save_key(s, "")
+            ui.ok("forgot the saved key")
+        cloud.check_url(s.cloud_url)
+        if a.model:
+            m = cloud.look_up(s, a.model)
+            p = m.price
+            ui.title(f"{m.name} on {cloud.host(s)}")
+            ui.kv([("window", f"{ui.ctx(m.context)}, answers of up to {ui.tokens(m.output)} tokens"),
+                   ("price", "not listed" if p is None else f"${p.input:g} in, ${p.output:g} out"
+                    + (f", ${p.cache_read:g} from the cache" if p.cache_read is not None else "")
+                    + " per million tokens")])
+            served = [] if m.provider else cloud.providers(s, a.model)
+            if served:
+                money = lambda x: "" if x is None else f"${x:g}"
+                ui.table(["provider", "in", "out", "cached", "window", "quant"],
+                         [[p.slug, *([money(p.price.input), money(p.price.output), money(p.price.cache_read)]
+                                     if p.price else ["", "", ""]), ui.ctx(p.context), p.quantization]
+                          for p in served], align="lrrrrl", indent=4)
+                ui.hint(f"any of them may answer; -m {m.id}@<provider> names the only one that may")
+                if any(p.price and p.price.cache_read is None for p in served):
+                    ui.hint("no cached price: every step pays for the whole prompt again")
+            return 0
+    except cloud.CloudError as exc:
+        ui.fail(str(exc))
+        if exc.hint:
+            ui.hint(exc.hint)
+        return 1
+    if a.url or a.key or a.forget_key:
+        return 0
+    _, where = cloud.find_key(s)
+    ui.title("Cloud models")
+    ui.kv([("service", s.cloud_url),
+           ("key", f"from {where}" if where.isupper() else where or ui.warn_text("none"))])
+    if not where:
+        ui.hint("save one with: bonsai cloud --key")
+    ui.hint("then name a model as the service does: bonsai code -m qwen/qwen3.8-27b"
+            + ("@crusoe/bf16   (@ and a provider: only that one serves it)" if cloud.is_openrouter(s) else ""))
+    ui.hint("prompts, code and command output go to the service, and runs cost money: give the key a "
+            "spending limit there")
+    return 0
 
 
 def _plan_line(directory: Path) -> str | None:
@@ -205,7 +244,7 @@ def cmd_status(a, s: Settings) -> int:
         pressure = {"warn": ui.warn_text("warn"), "critical": ui.error_text("critical")}.get(mem.pressure, mem.pressure)
         rows.append(("memory", f"{ui.gib(mem.wired)} wired {ui.DOT} {ui.gib(mem.free)} available {ui.DOT} "
                                f"swap {ui.gib(mem.swap_used)}" + (f" {ui.DOT} pressure {pressure}" if pressure else "")))
-    rows.append(("harness", _harness_line(s)))
+    rows.append(("harness", _harness_line()))
     from .runners import active_project
     here, running = Path.cwd(), active_project()
     plan = _plan_line(here)
@@ -223,40 +262,25 @@ def cmd_status(a, s: Settings) -> int:
     return 0
 
 
-def _harness_line(s: Settings) -> str:
-    """`pi (used) · kilo`: the installed harnesses, the one runs use first."""
+def _harness_line() -> str:
+    """`pi 1.8.0`, or how to get it."""
     from . import harness as harnesses
-    try:
-        chosen = harnesses.choose(None, s)
-    except harnesses.HarnessError:
-        return ui.error_text("none installed") + " " + ui.muted("· bonsai setup installs Pi")
-    bits = []
-    for h in sorted(harnesses.installed(), key=lambda h: h is not chosen):
-        text = ui.leaf(h.name) if h is chosen else h.name
-        why = h.problem()
-        if why:
-            text += " " + ui.warn_text("(not set up · bonsai setup)")
-        elif h is chosen:
-            text += " " + ui.muted("(used" + ("" if s.harness == harnesses.AUTO else ", from config.json") + ")")
-        bits.append(text)
-    if not chosen.installed():
-        bits.insert(0, ui.error_text(f"{chosen.name} (config.json) is not installed"))
-    return f" {ui.DOT} ".join(bits)
+    h = harnesses.current()
+    if h.problem():
+        return ui.error_text(f"{h.name} is not installed") + " " + ui.muted("· bonsai setup")
+    return f"{ui.leaf(h.name)} {h.version() or ''}".rstrip()
 
 
 def cmd_profiles(a, s: Settings) -> int:
     from . import harness as harnesses
-    try:
-        h = harnesses.choose(None, s)
-    except harnesses.HarnessError:
-        h = harnesses.get("pi")
+    h = harnesses.current()
     ui.title(f"Profiles of {s.family.name}")
     cells, uses = [], []
     for p in s.profiles_of().values():
         tags = []
         if p.name == s.default_profile:
             tags.append("code")
-        if p.name == s.task_profile_for(h.name):
+        if p.name == s.default_task_profile():
             tags.append("task")
         cells.append([p.name, ui.ctx(p.context), p.kv, f"~{p.wired_gb:.1f} GB", p.decode, ui.tokens(h.room(p))])
         uses.append(("experimental; " if p.experimental else "") + (p.runs_on + "; " if p.runs_on else "") + p.use
@@ -335,44 +359,35 @@ def cmd_profile(a, s: Settings) -> int:
 
 def cmd_code(a, s: Settings) -> int:
     from . import harness as harnesses
-    from .preflight import ensure_target, is_local, resolve_target
+    from .preflight import ensure_target, require_cloud, resolve_target
     from .sandbox import SandboxError
-    try:
-        h = harnesses.choose(a.harness, s, local=is_local(s, a.model or ""))
-    except harnesses.HarnessError as exc:
-        ui.fail(str(exc))
-        return 2
+    h = harnesses.current()
     h.require()
-    target = resolve_target(s, cfg.find_kilo(), a.profile or "", a.model or "", default_profile=s.default_profile)
-    if h.supports(target):
-        ui.fail(h.supports(target))
-        return 2
+    target = resolve_target(s, a.profile or "", a.model or "", default_profile=s.default_profile)
+    require_cloud(s, target)
     directory = Path(a.dir).expanduser().resolve()
     if not directory.is_dir():
         ui.fail(f"no directory {ui.home_path(directory)}")
         return 2
-    if h.name == "kilo":
-        if a.variant:
-            ui.hint("Kilo's TUI has no --effort; choose the reasoning effort there")
-        if a.unsafe_no_sandbox:
-            ui.hint("--unsafe-no-sandbox is for Pi; Kilo's TUI asks before it acts")
-        ensure_target(s, target)                # also brings Kilo's provider up to date
-    else:
-        if not harnesses.require_pi_sandbox(directory, s, a.unsafe_no_sandbox, kind="code"):
-            return 1
-        ensure_target(s, target, sync_kilo=False)
+    if not harnesses.require_pi_sandbox(directory, s, a.unsafe_no_sandbox, kind="code"):
+        return 1
+    ensure_target(s, target)
     try:
         launch = h.code(directory, s, target, variant=a.variant or "", unsafe=a.unsafe_no_sandbox,
                         extra=a.extra_args)
     except (harnesses.HarnessError, SandboxError) as exc:
+        target.close()
         ui.fail(str(exc))
         return 1
-    ui.info(f"opening {h.title} with {target.profile.tag if target.profile else target.model_ref} in {ui.home_path(directory)}")
-    if h.name == "pi" and not a.unsafe_no_sandbox:
-        ui.hint("Pi acts without asking; its sandbox keeps writes in this folder and the network local")
+    ui.info(f"opening {h.title} with {target.profile.tag if target.profile else target.name} in {ui.home_path(directory)}")
+    if not a.unsafe_no_sandbox:
+        ui.hint("Pi acts without asking; its sandbox keeps writes in this folder and the network "
+                + ("local" if target.profile else "to this model"))
     sys.stdout.flush()
     if launch.cwd:
         os.chdir(launch.cwd)
+    if target.gateway:
+        target.gateway.hand_over()      # it ends when the agent does
     if launch.env is None:
         os.execv(launch.argv[0], launch.argv)
     else:
@@ -383,8 +398,7 @@ def cmd_code(a, s: Settings) -> int:
 def _local_model(a) -> None:
     """`-m qwen4`: that local model, for this command alone, as BONSAI_MODEL=qwen4 would choose
     it (never saved; runs it starts inherit it), so -p names its profiles. On code, task and
-    eval run -m also takes a cloud model, whose id names its provider (anthropic/…); a local
-    model's never does."""
+    eval run -m also takes a cloud model, under the service's id (qwen/qwen3.8-27b)."""
     if getattr(a, "model", None) not in cfg.FAMILIES:
         return
     if (a.func in (cmd_code, cmd_task, cmd_start, cmd_bench, cmd_profile)
@@ -397,7 +411,7 @@ def cmd_task(a, s: Settings) -> int:
     from .task import TaskOptions, run_task
     opts = TaskOptions(
         directory=Path(a.dir).expanduser(), goal=" ".join(a.goal).strip(), restart=a.restart,
-        profile=a.profile or "", model=a.model or "", harness=a.harness or "",
+        profile=a.profile or "", model=a.model or "",
         variant=a.variant, max_iter=a.max_iter,
         max_minutes=a.max_minutes,
         commit=a.commit, verbose=a.verbose,
@@ -420,14 +434,12 @@ TASK_LOOKALIKES = {"list", "ls", "status", "resume", "continue", "watch", "clean
 
 def cmd_watch(a, s: Settings) -> int:
     from .watch import watch, watch_target
-    if a.tui and a.verbose:
-        ui.hint("--verbose is for the terminal view; --tui opens Kilo's own UI")
-    return watch(watch_target(a.dir), s, tui=a.tui, replay=a.lines, follow=not a.dir, verbose=a.verbose)
+    return watch(watch_target(a.dir), s, replay=a.lines, follow=not a.dir, verbose=a.verbose)
 
 
 def cmd_steer(a, s: Settings) -> int:
     from . import steer
-    from .watch import harness_of, runner_of, watch_target
+    from .watch import runner_of, watch_target
     project = watch_target(a.dir)
     run = runner_of(project)
     if run is None:
@@ -435,11 +447,6 @@ def cmd_steer(a, s: Settings) -> int:
         ui.hint("bonsai status shows what runs; steer one elsewhere with -d <project>")
         return 1
     project = Path(run["project"])
-    harness = run.get("harness") or harness_of(project) or "kilo"
-    if harness != "pi":
-        ui.fail("this run uses Kilo, which takes steering in its own view")
-        ui.hint("type it there: bonsai watch --tui")
-        return 1
     message = " ".join(a.message).strip()
     if message == "-":
         message = sys.stdin.read().strip()
@@ -584,11 +591,11 @@ def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
     def one(name: str, assume_yes: bool) -> int:
         if kinds[name] == "suite":
             return suites.run(root, name, s, list_only=a.dry_run, assume_yes=assume_yes, unsafe=unsafe,
-                              harness=a.harness or "", fresh=a.new, run_ref=a.pass_ref or "", verbose=a.verbose,
+                              fresh=a.new, run_ref=a.pass_ref or "", verbose=a.verbose,
                               model_flag=getattr(a, "local_model", ""))
         return run.run(root, name, s, mode=a.mode or "multi", profile_name=a.profile or "",
                        variant=a.variant or "high", dry_run=a.dry_run, model=a.model or "",
-                       max_minutes=a.max_minutes or 0, unsafe=unsafe, harness=a.harness or "", verbose=a.verbose,
+                       max_minutes=a.max_minutes or 0, unsafe=unsafe, verbose=a.verbose,
                        no_compact=bool(a.no_compact))
 
     if len(names) == 1:
@@ -666,9 +673,8 @@ PROFILE_HELP = ("local profile of the model (-m, else `bonsai model`): lite, fas
                 "yours from `bonsai profile` (default: {key} in config.json, normally `{default}`)")
 LOCAL_MODEL_HELP = "the model whose profiles these are: " + " or ".join(cfg.FAMILIES) + " (default: `bonsai model`)"
 MODEL_HELP = ("the model: " + " or ".join(cfg.FAMILIES) + " for this command (default: `bonsai model`), "
-              "or a cloud model through Kilo, e.g. anthropic/claude-sonnet-4-5 (see `kilo models`)")
+              "or a cloud model, e.g. qwen/qwen3.8-27b (see `bonsai cloud`)")
 EFFORT_HELP = "reasoning effort, e.g. low, medium or high (default high)"
-HARNESS_HELP = "the agent (default: config.json's \"harness\", else Pi if installed)"
 UNSAFE_HELP = "run without the harness's sandbox and the check sandbox (only in a VM or a throwaway account)"
 
 
@@ -683,13 +689,11 @@ def build_parser() -> argparse.ArgumentParser:
         sp.set_defaults(func=func)
         return sp
 
-    sp = add("setup", cmd_setup, "Install the runtime, the model and an agent harness (safe to rerun).")
+    sp = add("setup", cmd_setup, "Install the runtime, the model and the agent, Pi (safe to rerun).")
     sp.add_argument("-y", "--yes", action="store_true", help="answer yes to every question")
     sp.add_argument("--model-dir", help="the folder to look for models in and download them to; remembered "
                     "(default ~/.local/share/bonsai/models)")
     sp.add_argument("--skip-model", action="store_true", help="do not download the model")
-    sp.add_argument("--harness", choices=("pi", "kilo"),
-                    help="the agent bonsai uses (default: asks, recommending Pi; installs it if missing)")
     sp.add_argument("--model", choices=list(cfg.FAMILIES),
                     help="the model to set up and use from now on (as `bonsai model NAME`): "
                          + ", ".join(f"{k} ({f.about})" for k, f in cfg.FAMILIES.items()))
@@ -701,7 +705,7 @@ def build_parser() -> argparse.ArgumentParser:
              "names) from now on.")
     sp.add_argument("name", nargs="?", choices=list(cfg.FAMILIES), help="the model to use")
 
-    sp = add("uninstall", cmd_uninstall, "Remove bonsai's server, config, Kilo integration and (if you agree) the model.")
+    sp = add("uninstall", cmd_uninstall, "Remove bonsai's server, config and (if you agree) the model.")
     sp.add_argument("-y", "--yes", action="store_true", help="answer yes to every question")
     sp.add_argument("--keep-model", action="store_true", help="keep the downloaded model")
 
@@ -715,6 +719,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = add("stop", cmd_stop, "Stop the server and unload the model.")
     sp.add_argument("-y", "--yes", action="store_true", help="stop even if a running task uses the server")
+    sp = add("cloud", cmd_cloud, "Show or set the service that runs cloud models (`-m qwen/qwen3.8-27b`): "
+             "OpenRouter, or another OpenAI-compatible one.")
+    sp.add_argument("model", nargs="?", help="ask the service about this model: its window and price")
+    sp.add_argument("--key", action="store_true", help="save the service's key (asks for it, or reads it from "
+                    "stdin); OPENROUTER_API_KEY or BONSAI_CLOUD_KEY in the environment works too")
+    sp.add_argument("--forget-key", action="store_true", help="delete the saved key")
+    sp.add_argument("--url", help=f"the service's address (default {cfg.DEFAULT_CLOUD_URL})")
     add("status", cmd_status, "Show the server, loaded model, memory and the task in this directory.")
     sp = add("profile", cmd_profile, "List the profiles (context size, KV cache, memory, speed), or add, change "
              "or remove your own in config.json, one value at a time.")
@@ -740,18 +751,16 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("profile", help="the built-in profile")
     model_option(e)
 
-    sp = add("code", cmd_code, "Open the agent's TUI (Pi or Kilo) on the local model in a project.")
+    sp = add("code", cmd_code, "Open the agent, Pi, on the local model in a project.")
     sp.add_argument("dir", nargs="?", default=".", help="project directory (default: current)")
     sp.add_argument("-p", "--profile", help=PROFILE_HELP.format(key="default_profile", default="lite"))
     sp.add_argument("-m", "--model", help=MODEL_HELP)
     sp.add_argument("--effort", dest="variant", metavar="LEVEL",
-                    help="reasoning effort for Pi, e.g. low, medium or high (default high); "
-                         "in Kilo's TUI you pick it there")
-    sp.add_argument("--harness", choices=cfg.HARNESSES, metavar="pi|kilo", help=HARNESS_HELP)
+                    help=EFFORT_HELP)
     sp.add_argument("--unsafe-no-sandbox", action="store_true",
                     help="run Pi without its sandbox (only in a VM or a throwaway account)")
     sp.set_defaults(extra_args=[])
-    sp.epilog = "extra harness arguments go after --, e.g. bonsai code -- --continue"
+    sp.epilog = "extra arguments for Pi go after --, e.g. bonsai code -- --continue"
 
     sp = add("task", cmd_task,
              "Work through a big job: a plan in .bonsai/, one small task per fresh agent session.",
@@ -762,8 +771,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("goal", nargs="*", help="what to build and how to verify it (omit to resume)")
     sp.add_argument("--new", dest="restart", action="store_true",
                     help="archive the existing plan and start a new one with this goal")
-    sp.add_argument("-p", "--profile", help="local profile (default: task_profile in config.json, normally "
-                                                "`fast` with Pi and `long` with Kilo)")
+    sp.add_argument("-p", "--profile", help="local profile (default: task_profile in config.json, normally `fast`)")
     sp.add_argument("-m", "--model", help=MODEL_HELP)
     sp.add_argument("-d", "--dir", default=".", help="project directory (default: current)")
     sp.add_argument("--max-sessions", dest="max_iter", type=int, default=30, help="stop after N sessions (default 30)")
@@ -772,7 +780,6 @@ def build_parser() -> argparse.ArgumentParser:
                          f"running then is stopped (default {cfg.TASK_MAX_MINUTES:g} = 12 h)")
     sp.add_argument("--commit", action="store_true", help="git commit after every session")
     sp.add_argument("--effort", dest="variant", metavar="LEVEL", default="high", help=EFFORT_HELP)
-    sp.add_argument("--harness", choices=cfg.HARNESSES, metavar="pi|kilo", help=HARNESS_HELP)
     sp.add_argument("-v", "--verbose", action="store_true",
                     help="show every thought, the whole tool command, its output and raw lines")
     sp.add_argument("-y", "--yes", action="store_true",
@@ -780,17 +787,15 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--unsafe-no-sandbox", action="store_true",
                     help="run without the harness's sandbox (only in a VM or a throwaway account)")
 
-    sp = add("watch", cmd_watch, "Follow the running task from any directory (terminal view, or Kilo's TUI with --tui).")
+    sp = add("watch", cmd_watch, "Follow the running task from any directory.")
     sp.add_argument("-d", "--dir", help="project or eval run to watch (default: the running task or eval run, "
                                         "and the ones after it; else this directory)")
-    sp.add_argument("--tui", action="store_true", help="Kilo runs: attach Kilo's TUI to its daemon instead")
     sp.add_argument("-n", "--lines", type=int, default=30, help="lines of history to replay (default 30)")
     sp.add_argument("-v", "--verbose", action="store_true",
                     help="show every thought, the whole tool command, its output and diffs")
 
     sp = add("steer", cmd_steer,
-             "Tell the agent of the running task or eval run something, without stopping it (Pi; "
-             "with Kilo, type into `bonsai watch --tui`).",
+             "Tell the agent of the running task or eval run something, without stopping it.",
              epilog='examples:\n  bonsai steer "the tests are in tests/, not test/"\n'
                     '  bonsai steer "skip the docs; T7 only needs the code"\n'
                     "  bonsai steer - < note.txt",
@@ -872,8 +877,6 @@ def build_parser() -> argparse.ArgumentParser:
                         "(status stopped), so a generous --max-minutes only stops a run that is stuck")
     e.add_argument("--new", action="store_true", help="suite: start a new pass, even if the last one is unfinished")
     e.add_argument("--pass", dest="pass_ref", metavar="PASS", help="suite: continue this pass (an id or unique part)")
-    e.add_argument("--harness", choices=cfg.HARNESSES, metavar="pi|kilo", default=None,
-                   help=HARNESS_HELP + "; in a suite, for lines without --harness")
     e.add_argument("--dry-run", action="store_true", help="show what would run; start nothing")
     e.add_argument("-y", "--yes", action="store_true", help="suite: start without asking")
     e.add_argument("-v", "--verbose", action="store_true",
@@ -1039,7 +1042,7 @@ def main(argv: list[str] | None = None) -> int:
         ui.fail(f"unknown command '{argv[0]}'")
         ui.hint("see: bonsai --help")
         return 2
-    # `bonsai code -- --continue`: everything after -- goes to kilo untouched
+    # `bonsai code -- --continue`: everything after -- goes to the agent untouched
     passthrough: list[str] = []
     if argv[0] == "code" and "--" in argv:
         i = argv.index("--")

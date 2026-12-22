@@ -1,29 +1,28 @@
-# DeepSeek V4.1 Flash 1017 via Kilo: the three parson problems, one session each.
+# DeepSeek V4.1 Flash 1017 through OpenRouter: the three parson problems, one session each.
 #
-# A much larger, inexpensive cloud model as a reference point: how far the same
-# setup (Kilo, the task loop, the same checks) gets with a stronger model.
-# Costs money.
+# A much larger, inexpensive cloud model as a reference point: how far the same setup
+# gets with a stronger model. Costs money.
 #
 # Start or continue:  bonsai eval run cloud-deepseek-v4.1-flash-1017
-# It needs no local model, so it can run in a second terminal while `16g-defaults` runs.
+# It needs no local model, so it can run in a second terminal beside a local suite.
 #
-# Prompts, code and command output go to the model's provider. Check the price
-# first: a multi-session run can take up to max_iter sessions. Before it starts,
-# the suite estimates the cost from your earlier runs of the same problems at
-# the price below (and shows it with `--list`); see evals/README.md.
+# Prompts, code and command output go to OpenRouter and the provider named after the @.
+# It needs a key (`bonsai cloud --key`) with credit on it. Before the suite starts, bonsai
+# asks OpenRouter for the price and estimates the cost from earlier runs of the same
+# problems; report.md and `bonsai eval list` show what each run really cost.
 
-# Kilo Gateway list price in US dollars per million tokens (December 2026;
-# check kilo.ai/models before a long suite). Used only for the estimate:
-# Kilo reports what each run actually cost, in report.md and `bonsai eval list`.
-# Cached prompt tokens cost 2% of fresh ones, so the cost depends mostly on how
-# much of each request the provider serves from its cache.
-price kilo/deepseek/deepseek-v4.1-flash-1017 {"input": 0.30, "output": 1.20, "cache_read": 0.006}
+# DeepInfra is one of about 60 providers and states its quantization (fp8). Naming one
+# keeps the lines comparable: prices differ more than tenfold between them.
+# US dollars per million tokens (December 2026), for the estimate until bonsai has asked.
+# Cached prompt tokens cost 3% of fresh ones, so the cost depends mostly on how much of
+# each request comes from the cache.
+price deepseek/deepseek-v4.1-flash-1017@deepinfra/fp8 {"input": 0.098, "output": 0.294, "cache_read": 0.00294}
 
 # 1. Easy: one function (15 hidden tests)
-parson-array-find --mode single -m kilo/deepseek/deepseek-v4.1-flash-1017
+parson-array-find --mode single -m deepseek/deepseek-v4.1-flash-1017@deepinfra/fp8 --max-minutes 120
 
 # 2. Medium: the reference job, JSON Pointer (44)
-parson-json-pointer --mode single -m kilo/deepseek/deepseek-v4.1-flash-1017
+parson-json-pointer --mode single -m deepseek/deepseek-v4.1-flash-1017@deepinfra/fp8 --max-minutes 120
 
 # 3. Hard: JSON Pointer and JSON Patch (124): how far one session gets
-parson-json-patch --mode single -m kilo/deepseek/deepseek-v4.1-flash-1017
+parson-json-patch --mode single -m deepseek/deepseek-v4.1-flash-1017@deepinfra/fp8 --max-minutes 240

@@ -1,26 +1,25 @@
-# Ternary Bonsai 2 27B via Kilo: the three parson problems, one session each.
+# Ternary Bonsai 2 27B through OpenRouter: the three parson problems, one session each.
 #
 # The previous release: next to `16g-defaults`, it shows what Bonsai 2 → 2.5 improved.
 # Costs money.
 #
 # Start or continue:  bonsai eval run cloud-ternary-bonsai-2-27b
-# It needs no local model, so it can run in a second terminal while `16g-defaults` runs.
+# It needs no local model, so it can run in a second terminal beside a local suite.
 #
-# Prompts, code and command output go to the model's provider. Check the price
-# first: a multi-session run can take up to max_iter sessions. Before it starts,
-# the suite estimates the cost from your earlier runs of the same problems at
-# the price below (and shows it with `--list`); see evals/README.md.
+# Prompts, code and command output go to OpenRouter and to Darkbloom.
+# It needs a key (`bonsai cloud --key`) with credit on it. Before the suite starts, bonsai
+# asks OpenRouter for the price and estimates the cost from earlier runs of the same
+# problems; report.md and `bonsai eval list` show what each run really cost.
 
-# Kilo Gateway list price in US dollars per million tokens (December 2026;
-# check kilo.ai/models before a long suite). Used only for the estimate:
-# Kilo reports what each run actually cost, in report.md and `bonsai eval list`.
-price kilo/prism-ml/ternary-bonsai-2-27b {"input": 0.075, "output": 0.50, "cache_read": 0.0375}
+# One provider serves it, Darkbloom, at int4.
+# US dollars per million tokens (December 2026), for the estimate until bonsai has asked.
+price prism-ml/ternary-bonsai-2-27b {"input": 0.075, "output": 0.50, "cache_read": 0.0375}
 
 # 1. Easy: one function (15 hidden tests)
-parson-array-find --mode single -m kilo/prism-ml/ternary-bonsai-2-27b
+parson-array-find --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 120
 
 # 2. Medium: the reference job, JSON Pointer (44)
-parson-json-pointer --mode single -m kilo/prism-ml/ternary-bonsai-2-27b
+parson-json-pointer --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 120
 
 # 3. Hard: JSON Pointer and JSON Patch (124): how far one session gets
-parson-json-patch --mode single -m kilo/prism-ml/ternary-bonsai-2-27b
+parson-json-patch --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240

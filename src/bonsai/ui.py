@@ -273,7 +273,7 @@ def fail(text: str) -> None:
 
 
 # A hint that ends in a command: "start or continue:  bonsai eval run local"
-_HINT_COMMAND = re.compile(r"^(.*?:\s+|\s*)((?:bonsai|kilo|uv|git|brew|npm)\s.*)$")
+_HINT_COMMAND = re.compile(r"^(.*?:\s+|\s*)((?:bonsai|uv|git|brew|npm)\s.*)$")
 
 
 def hint(text: str) -> None:

@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import config as cfg
 from . import harness as harnesses
-from . import kilo, ui
+from . import ui
 from .config import Settings
 
 MIN_LLAMA_BUILD = 11556   # first llama.cpp build that loads the ternary Q2_0 GGUF
@@ -219,10 +219,6 @@ def download(url: str, dest: Path, expected_sha: str, expected_size: int, rememb
     return True
 
 
-class _SkipKilo(Exception):
-    """Kilo isn't installed: nothing of it to configure."""
-
-
 def _verified_file() -> Path:
     return cfg.state_dir() / "model-verified.json"
 
@@ -356,130 +352,36 @@ def other_models(settings: Settings) -> list[cfg.Family]:
 
 # --------------------------------------------------------------------------
 
-def ensure_sandbox(kilo_bin: Path, assume_yes: bool) -> bool:
-    """Make sure Kilo's sandbox is on (bonsai task auto-approves agent actions). True if changed."""
-    sb = kilo.sandbox_config(kilo_bin, Path.home())
-    if sb is None:
-        ui.warn("could not read Kilo's sandbox settings (`kilo debug config`)")
-        return False
-    if sb.get("enabled") is True and sb.get("network", "deny") == "deny":
-        extra = sb.get("writable_paths") or []
-        ui.ok("Kilo sandbox on: no network, writes only inside the project"
-              + (f" and {', '.join(map(str, extra))}" if extra else ""))
-        return False
-    ui.warn("Kilo's sandbox is off (or allows network). `bonsai task` approves every agent action "
-            "automatically and refuses to run without it.")
-    if not ui.confirm("Turn on Kilo's sandbox (no network, writes only inside the project) for all Kilo "
-                      "sessions?", default=True, assume_yes=assume_yes):
-        ui.hint('to do it yourself: "sandbox": {"enabled": true, "network": "deny"} in your Kilo config')
-        return False
-    path = kilo.enable_sandbox()
-    sb = kilo.sandbox_config(kilo_bin, Path.home()) or {}
-    if sb.get("enabled") is True and sb.get("network", "deny") == "deny":
-        ui.ok(f"Kilo sandbox on {ui.muted('(' + ui.home_path(path) + ')')}")
-        return True
-    ui.fail("your own Kilo config overrides it; set \"sandbox\": {\"enabled\": true, \"network\": \"deny\"} "
-            f"in {ui.home_path(cfg.kilo_config_dir())}/kilo.jsonc")
-    return True
-
-
-HARNESS_CHOICE = [
-    ("Pi", "recommended", [
-        "a small prompt (~4K tokens): ~40K of a 48K window stays free for the work",
-        "a session's first answer in about a minute; all its eval runs passed (Kilo's: 1 of 2)",
-        "steer a running task from any terminal: bonsai steer \"…\"",
-        "runs inside bonsai's macOS sandbox; the local model only",
-    ]),
-    ("Kilo", "", [
-        "its own sandbox and TUI: watch a running task in Kilo and type into it (watch --tui)",
-        "cloud models too (-m), and Kilo's phone relay",
-        "a ~15K-token prompt: less room for the work, minutes of reading at each session start",
-    ]),
-]
-
-
-def explain_harnesses() -> None:
-    ui.info("bonsai drives the model through a coding agent (a harness). It works with two:")
-    for name, tag, lines in HARNESS_CHOICE:
-        head = f"{ui.leaf(name)}" + (f" {ui.muted('(' + tag + ')')}" if tag else "")
-        ui.say(f"    {head}")
-        for line in lines:
-            ui.say(f"      {ui.muted('·')} {line}")
-    found = [f"{h.title} {h.version() or ''}".rstrip() for h in harnesses.installed()]
-    ui.hint(f"installed: {', '.join(found) or 'neither'}   ·   change later: bonsai setup --harness kilo")
-
-
-def install_harness(h, assume_yes: bool) -> bool:
-    """Offer to install `h` with npm (and Node.js with Homebrew when Pi needs a newer one)."""
-    command = list(h.install_command)
-    if h.name == "pi":
-        want = ".".join(map(str, harnesses.PI_MIN_NODE))
-        node = harnesses.node_version()
-        if node is None or node < harnesses.PI_MIN_NODE:
-            what = "is not installed" if node is None else f"is {'.'.join(map(str, node))}"
-            ui.info(f"Pi needs Node.js {want} or newer, which {what}")
-            if not shutil.which("brew"):
-                ui.hint(f"install Node.js {want}+ (https://nodejs.org), then rerun: bonsai setup")
-                return False
-            verb = "install" if node is None else "upgrade"
-            if not ui.confirm(f"{verb.capitalize()} it with `brew {verb} node`?", default=True,
-                              assume_yes=assume_yes):
-                ui.hint(f"do it yourself: brew {verb} node")
-                return False
-            if not run_logged(["brew", verb, "node"], f"brew {verb} node"):
-                return False
-    elif not shutil.which("npm"):
-        ui.info(f"{h.title} installs with npm, which comes with Node.js")
-        ui.hint(f"brew install node, then: {' '.join(command)}")
-        return False
-    if not ui.confirm(f"Install {h.title} with `{' '.join(command)}`?", default=True, assume_yes=assume_yes):
+def install_pi(assume_yes: bool) -> bool:
+    """Offer to install Pi with npm, and Node.js with Homebrew when Pi needs a newer one."""
+    pi = harnesses.current()
+    command = list(pi.install_command)
+    want = ".".join(map(str, harnesses.PI_MIN_NODE))
+    node = harnesses.node_version()
+    if node is None or node < harnesses.PI_MIN_NODE:
+        what = "is not installed" if node is None else f"is {'.'.join(map(str, node))}"
+        ui.info(f"Pi needs Node.js {want} or newer, which {what}")
+        if not shutil.which("brew"):
+            ui.hint(f"install Node.js {want}+ (https://nodejs.org), then rerun: bonsai setup")
+            return False
+        verb = "install" if node is None else "upgrade"
+        if not ui.confirm(f"{verb.capitalize()} it with `brew {verb} node`?", default=True,
+                          assume_yes=assume_yes):
+            ui.hint(f"do it yourself: brew {verb} node")
+            return False
+        if not run_logged(["brew", verb, "node"], f"brew {verb} node"):
+            return False
+    if not ui.confirm(f"Install Pi with `{' '.join(command)}`?", default=True, assume_yes=assume_yes):
         ui.hint(f"install it yourself: {' '.join(command)}")
         return False
-    return run_logged(command, " ".join(command)) and h.installed()
-
-
-def install_pi(assume_yes: bool) -> bool:
-    return install_harness(harnesses.get("pi"), assume_yes)
-
-
-def choose_harness(settings: Settings, assume_yes: bool, wanted: str = "") -> int:
-    """The Agent step of setup: which harness bonsai uses, installed if needed and saved in
-    settings. Asks (recommending Pi, whatever is installed) unless --harness says, or a
-    choice saved earlier still holds. Returns the number of problems."""
-    saved = settings.harness if settings.harness != harnesses.AUTO else ""
-    name = wanted or (saved if saved and harnesses.get(saved).installed() else "")
-    if not name:
-        explain_harnesses()
-        name = ui.choose("Which one should bonsai use?", ["pi", "kilo"], default="pi", assume_yes=assume_yes)
-    h = harnesses.get(name)
-    if not h.installed() and not install_harness(h, assume_yes):
-        others = [o for o in harnesses.installed() if o is not h]
-        if others:
-            ui.warn(f"{h.title} is not installed; bonsai uses {others[0].title} until it is")
-            settings.harness = harnesses.AUTO
-        else:
-            ui.fail("no agent harness: bonsai needs Pi or Kilo")
-            for o in harnesses.all_harnesses():
-                ui.hint(f"{o.title}: {' '.join(o.install_command)}")
-            settings.harness = harnesses.AUTO
-            return 1
-    else:
-        settings.harness = h.name
-        ui.ok(f"{h.title} {h.version() or ''}".rstrip() + ui.muted(" · bonsai uses this one"
-                                                                    + ("" if wanted or not saved else
-                                                                       "   (bonsai setup --harness … changes it)")))
-    for other in harnesses.installed():
-        if other is not h:
-            ui.ok(f"{other.title} {other.version() or ''}".rstrip()
-                  + ui.muted(f" · also installed: --harness {other.name} uses it"))
-    return 0
+    return run_logged(command, " ".join(command)) and pi.installed()
 
 
 def check_pi_sandbox(settings: Settings) -> bool:
     """Pi has no sandbox of its own; bonsai wraps it in Seatbelt. Does that work here?"""
     import tempfile
     with tempfile.TemporaryDirectory(prefix="bonsai-setup-") as d:
-        sb = harnesses.sandbox_for(Path(d), settings)
+        sb = harnesses.sandbox_for(Path(d), settings.port)
         if sb is None:
             ui.warn("no sandbox for Pi on this system (bonsai uses Seatbelt on macOS): task runs need "
                     "--unsafe-no-sandbox, so only use them in a VM or a throwaway account")
@@ -487,8 +389,8 @@ def check_pi_sandbox(settings: Settings) -> bool:
         return harnesses.require_pi_sandbox(Path(d), settings)
 
 
-def setup(assume_yes: bool = False, model_dir: str = "", skip_model: bool = False, harness: str = "",
-          model: str = "", download: tuple = ()) -> int:
+def setup(assume_yes: bool = False, model_dir: str = "", skip_model: bool = False, model: str = "",
+          download: tuple = ()) -> int:
     settings = Settings.load()
     problems = 0
     if model:
@@ -505,7 +407,7 @@ def setup(assume_yes: bool = False, model_dir: str = "", skip_model: bool = Fals
         ui.style("bonsai setup", "leaf", "bold"),
         "",
         f"{settings.family.name} on this Mac,",
-        "driven by the Pi or Kilo coding agent.",
+        "driven by the Pi coding agent.",
         "",
         ui.muted("Safe to rerun; only missing pieces are installed."),
     ])
@@ -567,10 +469,14 @@ def setup(assume_yes: bool = False, model_dir: str = "", skip_model: bool = Fals
     else:
         problems += 1
 
-    # -- agent harness -------------------------------------------------------
+    # -- agent ---------------------------------------------------------------
     ui.heading("Agent")
-    problems += choose_harness(settings, assume_yes, harness)
-    kilo_bin = cfg.find_kilo()
+    pi = harnesses.current()
+    if pi.installed() or install_pi(assume_yes):
+        ui.ok(f"{pi.title} {pi.version() or ''}".rstrip())
+    else:
+        ui.fail("no agent: bonsai needs Pi")
+        problems += 1
 
     # -- model -------------------------------------------------------------
     ui.heading("Model")
@@ -614,27 +520,8 @@ def setup(assume_yes: bool = False, model_dir: str = "", skip_model: bool = Fals
     ui.heading("Configuration")
     path = settings.save()
     ui.ok(f"settings {ui.muted(ui.home_path(path))}")
-    if harnesses.get("pi").installed():
+    if pi.installed():
         check_pi_sandbox(settings)
-    try:
-        if not kilo_bin:
-            raise _SkipKilo
-        kpath, changed = kilo.write_provider(settings)
-        ui.ok(f"Kilo provider `bonsai` with {len(kilo.provider_block(settings)['models'])} models "
-              f"{ui.muted(ui.home_path(kpath) + ('' if changed else ' (unchanged)'))}")
-        files = kilo.install_agent_files(settings)
-        ui.ok(f"Kilo agent `{cfg.KILO_AGENT}` and command `/bonsai-next` "
-              f"{ui.muted(ui.home_path(cfg.kilo_config_dir()))}")
-        if kilo_bin:
-            changed = ensure_sandbox(kilo_bin, assume_yes) or changed
-        if kilo_bin and (changed or any(c for _, c in files)):
-            from .runners import restart_daemon_when_free
-            restart_daemon_when_free(kilo_bin, "so it picks up the new config")
-    except _SkipKilo:
-        pass
-    except kilo.KiloError as exc:
-        ui.fail(str(exc))
-        problems += 1
     shell = os.path.basename(os.environ.get("SHELL", ""))
     from . import completion
     if shell in completion.SCRIPTS:
@@ -697,7 +584,7 @@ def uninstall(assume_yes: bool = False, keep_model: bool = False) -> int:
     settings = Settings.load()
 
     ui.title("bonsai uninstall")
-    # What bonsai owns. Folders shared with other tools (Kilo itself, Homebrew,
+    # What bonsai owns. Folders shared with other tools (Homebrew,
     # projects' .bonsai/ folders, a model_dir outside bonsai's data folder) are never touched.
     folders, skipped = [], []
     for p in (cfg.config_dir(), cfg.state_dir(), cfg.log_dir()):
@@ -707,9 +594,6 @@ def uninstall(assume_yes: bool = False, keep_model: bool = False) -> int:
         ui.warn(f"not deleting {p}: it doesn't look like a bonsai folder (check BONSAI_* variables)")
     # A folder inside another listed folder goes with its parent.
     folders = [p for p in folders if not any(q != p and q in p.parents for q in folders)]
-    kilo_files = [p for p in (kilo.config_file(),) if p.exists() and kilo.provider_installed()]
-    kilo_files += [cfg.kilo_config_dir() / rel for rel in kilo.MANAGED_FILES
-                   if (cfg.kilo_config_dir() / rel).exists()]
     models_dir = cfg.data_dir()
     elsewhere = cfg.models_dir(settings)
     elsewhere = None if models_dir.resolve() in (elsewhere.resolve(), *elsewhere.resolve().parents) else elsewhere
@@ -719,7 +603,7 @@ def uninstall(assume_yes: bool = False, keep_model: bool = False) -> int:
     from . import completion
     shell_files = completion.installed_in()
 
-    if not (folders or kilo_files or own_model or running or autostart or shell_files):
+    if not (folders or own_model or running or autostart or shell_files):
         ui.ok("nothing of bonsai is left on this Mac")
         _final_hints()
         return 0
@@ -729,9 +613,6 @@ def uninstall(assume_yes: bool = False, keep_model: bool = False) -> int:
         ui.info(f"the running model server on {settings.base_url} (stopped)")
     if autostart:
         ui.info(f"the login item {ui.home_path(server.launch_agent_path())}")
-    for p in kilo_files:
-        what = "the `bonsai` provider in" if p.name == "config.json" else "Kilo file"
-        ui.info(f"{what} {ui.home_path(p)}")
     for p in shell_files:
         ui.info(f"the tab-completion line in {ui.home_path(p)}")
     for p in folders:
@@ -748,13 +629,6 @@ def uninstall(assume_yes: bool = False, keep_model: bool = False) -> int:
     if autostart:
         server.autostart_off()
         ui.ok("login item removed")
-    for p in kilo.remove_integration():
-        ui.ok(f"removed the `bonsai` provider from {ui.home_path(p)}" if p.name == "config.json"
-              else f"deleted {ui.home_path(p)}")
-    k = cfg.find_kilo()
-    if k and kilo_files:
-        from .runners import restart_daemon_when_free
-        restart_daemon_when_free(k, "so it forgets the provider")
     for p in completion.uninstall():
         ui.ok(f"removed the tab-completion line from {ui.home_path(p)}")
     for p in folders:
@@ -783,10 +657,8 @@ def _final_hints() -> None:
     ui.say("")
     ui.heading("Left in place")
     ui.hint("other tools may use them")
-    ui.hint("Kilo's sandbox setting in ~/.config/kilo/config.json   (keep it: it protects all Kilo sessions)")
     ui.hint("Homebrew packages:  brew uninstall llama-swap llama.cpp")
     ui.hint("Pi:                 npm uninstall -g @earendil-works/pi-coding-agent")
-    ui.hint("Kilo:               npm uninstall -g @kilocode/cli")
     ui.hint("task plans in your projects:  the .bonsai/ folders")
     ui.say("")
     ui.say(f"  Last step, remove the command itself:  {ui.accent('uv tool uninstall bonsai-mac')}"

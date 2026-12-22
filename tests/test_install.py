@@ -64,83 +64,13 @@ class PiInstallTests(IsolatedTest):
         self.assertEqual(argv[-1], "@earendil-works/pi-coding-agent")
 
 
-class HarnessChoiceTests(IsolatedTest):
-    def setUp(self):
-        super().setUp()
-        os.environ.pop("BONSAI_HARNESS", None)
-        from bonsai.config import Settings
-        self.settings = Settings.load()
-
-    def installed(self, *names):
-        self.present = set(names)
-        return (mock.patch.object(install.harnesses.Pi, "executable",
-                                  lambda h: Path("/bin/pi") if "pi" in self.present else None),
-                mock.patch.object(install.harnesses.Kilo, "executable",
-                                  lambda h: Path("/bin/kilo") if "kilo" in self.present else None),
-                mock.patch.object(install.harnesses.Harness, "version", lambda h: "1.0"))
-
-    def test_pi_is_recommended_even_when_only_kilo_is_installed(self):
-        a, b, c = self.installed("kilo")
-        with a, b, c, mock.patch.object(install, "install_harness",
-                                        side_effect=lambda h, y: self.present.add(h.name) or True) as inst:
-            rc, out = self.capture(install.choose_harness, self.settings, True)
-        self.assertEqual(rc, 0)
-        self.assertEqual(inst.call_args.args[0].name, "pi")
-        self.assertEqual(self.settings.harness, "pi")
-        self.assertIn("(recommended)", out)
-        self.assertIn("bonsai steer", out)
-        self.assertIn("watch --tui", out)              # Kilo's strengths are named too
-
-    def test_a_saved_choice_that_still_holds_is_not_asked_again(self):
-        self.settings.harness = "kilo"
-        a, b, c = self.installed("kilo", "pi")
-        with a, b, c, mock.patch.object(install.ui, "choose") as ask:
-            rc, out = self.capture(install.choose_harness, self.settings, False)
-        ask.assert_not_called()
-        self.assertEqual(self.settings.harness, "kilo")
-        self.assertIn("also installed: --harness pi", out)
-
-    def test_if_the_choice_cannot_be_installed_the_other_one_runs(self):
-        a, b, c = self.installed("kilo")
-        with a, b, c, mock.patch.object(install, "install_harness", return_value=False):
-            rc, out = self.capture(install.choose_harness, self.settings, True)
-        self.assertEqual(rc, 0)
-        self.assertEqual(self.settings.harness, "auto")
-        self.assertIn("bonsai uses Kilo until it is", out)
-
-    def test_none_at_all_is_a_problem(self):
-        a, b, c = self.installed()
-        with a, b, c, mock.patch.object(install, "install_harness", return_value=False):
-            rc, out = self.capture(install.choose_harness, self.settings, True, "kilo")
-        self.assertEqual(rc, 1)
-        self.assertIn("no agent harness", out)
-
-
-if __name__ == "__main__":
-    unittest.main()
-
-
 class UninstallTests(IsolatedTest):
     def setUp(self):
         super().setUp()
-        import json as _json
-        from bonsai import config as cfg, kilo
-        from bonsai.config import Settings
+        from bonsai import config as cfg
         os.environ["BONSAI_PORT"] = "1"  # nothing listens there
-        # A real Kilo on PATH would be restarted against the test home, and rewrites kilo.jsonc
-        hide = mock.patch.object(cfg, "find_kilo", return_value=None)
-        hide.start()
-        self.addCleanup(hide.stop)
-        self.cfg, self.kilo, self.json = cfg, kilo, _json
-        s = Settings.load()
-        s.save()
-        kilo.write_provider(s)
-        kilo.install_agent_files(s)
-        cfgjson = kilo.config_file()
-        data = _json.loads(cfgjson.read_text())
-        data["sandbox"] = {"enabled": True}          # the user's other settings stay
-        cfgjson.write_text(_json.dumps(data))
-        (cfg.kilo_config_dir() / "kilo.jsonc").write_text("// mine\n{}\n")
+        self.cfg = cfg
+        cfg.Settings.load().save()
         (cfg.state_dir() / "bench").mkdir(parents=True)
         self.model = cfg.model_path()
         self.model.parent.mkdir(parents=True)
@@ -156,11 +86,6 @@ class UninstallTests(IsolatedTest):
         self.assertEqual(rc, 0, out)
         self.assertFalse(self.cfg.config_dir().exists())
         self.assertFalse(self.cfg.state_dir().exists())
-        self.assertFalse((self.cfg.kilo_config_dir() / "agent/bonsai-task.md").exists())
-        data = self.json.loads(self.kilo.config_file().read_text())
-        self.assertNotIn("provider", data)
-        self.assertEqual(data["sandbox"], {"enabled": True})
-        self.assertEqual((self.cfg.kilo_config_dir() / "kilo.jsonc").read_text(), "// mine\n{}\n")
         self.assertTrue(self.model.exists())                      # --keep-model
         self.assertIn("uv tool uninstall bonsai-mac", out)
         rc, out = self.capture(uninstall, assume_yes=True)
@@ -262,3 +187,7 @@ class PinnedModelTests(IsolatedTest):
         self.assertIs(self.capture(install.verify_model, bad)[0], False)
         good.write_bytes(self.payload[:-1] + b"!")              # changed after the check
         self.assertIs(self.capture(install.verify_model, good)[0], False)
+
+
+if __name__ == "__main__":
+    unittest.main()

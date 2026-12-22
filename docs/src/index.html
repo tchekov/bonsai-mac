@@ -19,7 +19,7 @@ three outside programs together:</p>
     Mac's GPU;</li>
   <li><strong>llama-swap</strong>, a small proxy in front of it, starts whichever <em>profile</em> (context size and
     cache format) a request asks for;</li>
-  <li>an <strong>agent harness</strong>, <a href="harnesses.html">Pi or Kilo</a>, talks to the model, reads and
+  <li>an <strong>agent harness</strong>, <a href="harness.html">Pi</a>, talks to the model, reads and
     edits files and runs commands.</li>
 </ul>
 <p>bonsai-mac's own job is everything around them: choosing settings that fit in memory, installing and wiring the
@@ -48,8 +48,8 @@ model with a small context window can still finish it.</p>
   <li><a href="architecture.html">Architecture</a>: the map.</li>
   <li><a href="tour-task.html">Life of a task run</a> and <a href="plan-files.html">The plan in .bonsai/</a>:
     the heart of the project.</li>
-  <li><a href="tour-server.html">The model server</a>, <a href="harnesses.html">Harnesses</a> and
-    <a href="tour-kilo.html">Kilo integration</a>: the outside systems.</li>
+  <li><a href="tour-server.html">The model server</a>, <a href="harness.html">The harness</a>:
+    the outside systems.</li>
   <li><a href="evals.html">Evaluations</a>: how runs are measured and compared.</li>
   <li><a href="security.html">Security model</a> and <a href="testing.html">How the tests work</a>.</li>
   <li>Then dip into the reference: <a href="cli.html">Command line</a>, <a href="configuration.html">Configuration</a>,

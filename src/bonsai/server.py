@@ -7,7 +7,7 @@ is nothing to keep in sync by hand.
 
 Every request needs the API key in `api_key_file()` (llama-swap's `apiKeys`):
 other users on the Mac and web pages (through DNS rebinding) can reach
-127.0.0.1, but they cannot read the key. bonsai and Kilo's `bonsai` provider send it.
+127.0.0.1, but they cannot read the key. bonsai and the agent send it.
 The model process behind llama-swap listens on a port of its own and reads the same
 key file (`--api-key-file`); llama-swap passes the client's `Authorization` header on.
 """
@@ -127,7 +127,7 @@ def swap_config(settings: Settings, llama_server, model, only: Profile | None = 
         "logToStdout: both",
         f"startPort: {CHILD_PORT_START}",
         "sendLoadingState: false",
-        "# Every request needs this key (llama-swap 179 or newer); bonsai and Kilo send it.",
+        "# Every request needs this key (llama-swap 179 or newer); bonsai and the agent send it.",
         f"apiKeys: [{_yaml_str(api_key())}]",
         "",
         "models:",
