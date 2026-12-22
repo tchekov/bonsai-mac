@@ -1376,6 +1376,32 @@ class SuiteTests(_EvalBase):
                 self.assertEqual(rc, 1, words)
                 self.assertIn(why, flat(out), words)
 
+    def test_a_queue_skips_a_suite_whose_pass_is_complete(self):
+        from bonsai import cli
+        from bonsai.config import Settings
+        ev = ["eval", "--evals", str(self.root)]
+        (self.root / "suites" / "q.txt").write_text("hello --mode single -p long --harness pi\n")
+        done = self.suites.Pass("2026-12-21-2234-x-muse", "q", started="2026-12-21T22:34:46",
+                                status="complete", model="muse")
+        self.suites.write_pass(self.root, done)
+        s = Settings.load()
+        s.model = "muse"
+        self.assertEqual(self.suites.complete_pass(self.root, "q", s), done.id)
+        s.model = "bonsai"      # another model's pass doesn't count
+        self.assertEqual(self.suites.complete_pass(self.root, "q", s), "")
+        order = []
+        with mock.patch.object(self.suites, "run", side_effect=lambda r, n, *x, **k: order.append(n) or 0), \
+                mock.patch.object(self.suites, "complete_pass", side_effect=lambda r, n, s: done.id if n == "q" else ""):
+            rc, out = self.capture(cli.main, [*ev, "run", "q", "nightly", "-y"])
+            self.assertEqual((rc, order), (0, ["nightly"]), out)
+            self.assertIn(f"pass {done.id} is complete, so q is skipped", out)
+            order.clear()
+            rc, out = self.capture(cli.main, [*ev, "run", "q", "nightly", "--new", "-y"])
+            self.assertEqual(order, ["q", "nightly"])       # --new runs them all again
+            order.clear()
+            rc, out = self.capture(cli.main, [*ev, "run", "q", "-y"])
+            self.assertEqual(order, ["q"])                  # alone: a new pass, as before
+
     def test_a_suite_waits_for_another_local_run(self):
         other = [{"project": str(self.tmp / "x"), "pid": 4242, "local": True, "profile": "max"}]
         with mock.patch("bonsai.runners.running_tasks", return_value=other), mock.patch.object(evals.run, "run") as run:

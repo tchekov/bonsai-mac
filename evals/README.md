@@ -110,6 +110,9 @@ bonsai eval run 16g-defaults --dry-run # what it would run
 bonsai eval run 16g-defaults 16g-hard -y   # one after the other; Ctrl-C stops the rest
 ```
 
+Several suites in one command skip each one whose latest pass is complete, so
+the same command carries on where it stopped (`--new` runs them all again).
+
 **One pass per model.** Lines without `-m` run on the chosen model (`bonsai
 model`), so each model gets passes of its own, whose ids end in `-bonsai` or
 `-qwen4`. A line that names its model (`-m qwen4 -p fast`) runs on it in

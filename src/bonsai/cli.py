@@ -618,7 +618,10 @@ def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
         for i, name in enumerate(names, 1):
             ui.say("")
             ui.say(ui.rule(f"{ui.style(f'{i}/{len(names)}', 'leaf', 'bold')}  {kinds[name]} {name}"))
-            rc = one(name, True)
+            done = suites.complete_pass(root, name, s) if kinds[name] == "suite" and not a.new else ""
+            if done:    # run again, the same queue carries on where it stopped
+                ui.ok(f"pass {done} is complete, so {name} is skipped; --new starts another")
+            rc = 0 if done else one(name, True)
             results.append((name, rc))
             if rc == 130:
                 break
@@ -851,7 +854,9 @@ def build_parser() -> argparse.ArgumentParser:
                         description="Run a problem once, or work through a suite: its lines in order, one "
                                     "pass at a time. Ctrl-C stops a suite; the same command continues its "
                                     "pass, and once the pass is complete it starts the next one. Several "
-                                    "names run one after another; Ctrl-C stops them all, a failure doesn't.",
+                                    "names run one after another; Ctrl-C stops them all, a failure doesn't, "
+                                    "and a suite whose pass is complete is skipped, so the same command "
+                                    "continues the queue (--new: run them all again).",
                         epilog="examples:\n  bonsai eval run parson-array-find --dry-run   # what it would do\n"
                                "  bonsai eval run parson-array-find -p long     # one run\n"
                                "  bonsai eval run 16g-defaults                  # a suite: start or continue\n"

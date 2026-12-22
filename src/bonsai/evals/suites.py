@@ -351,6 +351,15 @@ def new_pass(root: Path, name: str, model: str = "") -> Pass:
     return Pass(run_id, name, started=datetime.now().isoformat(timespec="seconds"), model=model, new=True)
 
 
+def complete_pass(root: Path, name: str, settings: Settings) -> str:
+    """The id of the suite's latest pass if it is complete, else "": the chosen model's pass
+    for a suite whose lines follow the model. A queue of several suites skips such a suite,
+    so the same command run again carries on where the queue stopped."""
+    model = settings.model if follows_model(parse(root, name, settings, check_models=False)) else ""
+    passes = [r for r in read_passes(root, name) if not model or (r.model or cfg.DEFAULT_FAMILY) == model]
+    return passes[0].id if passes and passes[0].status == "complete" else ""
+
+
 def live_pass(root: Path, name: str) -> str:
     """The pass that has an eval run going on right now ("" if none)."""
     live = runners.live_projects()
