@@ -79,9 +79,9 @@ and in the code, not by accident.
 - **11 and 12, context use:** the dashed line and the markers sit where bonsai sends its
   message, at 80% of a session's limit (43.0K, not the 48K window), so at 34.4K. T0 plans the
   job and isn't one of its tasks. A session's label is left out where the next one is too close.
-- **15, the vague request:** two runs of the final round per model, the weaker where there
-  is a choice (`_two_runs`): the worst of each mode it ran, else its two worst. Each
-  column says its mode.
+- **15, the vague request:** each model's latest two complete task-loop runs of the final
+  round (`VAGUE_RUNS`), in the order they ran. A model with fewer isn't shown. Single
+  sessions are left out. All the scores are in 18.
 - **17, compression:** in one session, only the profile with the most context a model ran,
   as the cloud model had all it needed.
 - **18, the scoreboard:** every run of a cell: the range of scores and the geometric mean

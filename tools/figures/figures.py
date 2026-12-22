@@ -1084,25 +1084,31 @@ VAGUE_SHORT = {
 }
 
 
-def _two_runs(runs: list[dict]) -> list[dict]:
-    """A model's two runs for figure 15: the worst of each mode it ran, else its two worst."""
-    worst_first = sorted(runs, key=lambda r: (num(r["score_passed"], 0), r["started"]))
-    picks = [next(r for r in worst_first if r["mode"] == m) for m in ("single", "multi")
-             if any(r["mode"] == m for r in runs)]
-    picks += [r for r in worst_first if r not in picks][:2 - len(picks)]
-    return picks
+VAGUE_RUNS = 2       # as many for each model
 
 
 def fig15_vague(d: Data) -> dict:
-    final = [r for r in d.samples() if r["problem"] == "ledger-import-vague" and r["status"] == "complete"]
-    runs = [r for m in MODEL_NAMES for r in _two_runs([r for r in final if r["model"] == m])]
-    runs.sort(key=lambda r: (r["model"], r["started"]))
-    names = {r["run"]: f"{MODEL_NAMES.get(r['model'], r['model'])}|{r['score_passed']}/{r['score_total']}|"
-                       f"{'one session' if r['mode'] == 'single' else 'task loop'}|{r['run']}"   # the axis shows three
-             for r in runs}
+    """The checks of the vague request, a column per model: every cell is joined from its runs,
+    the latest VAGUE_RUNS in the task loop, in the order they ran. A model with fewer isn't
+    shown. The figure is as wide with three models as with two."""
+    runs = {m: sorted((r for r in d.samples() if r["problem"] == "ledger-import-vague" and r["mode"] == "multi"
+                       and r["model"] == m and r["status"] == "complete"), key=lambda r: r["started"])[-VAGUE_RUNS:]
+            for m in MODEL_NAMES}
+    runs = {m: rs for m, rs in runs.items() if len(rs) == VAGUE_RUNS}
+    width, gap = 330, 10
+    col = (width - gap * (len(runs) - 1)) / len(runs)
+    part = col / VAGUE_RUNS
+    spots, heads = {}, []
+    for i, (m, rs) in enumerate(runs.items()):
+        x0 = i * (col + gap)
+        heads.append({"mid": x0 + col / 2, "text": MODEL_NAMES[m]})
+        for k, r in enumerate(rs):
+            at = x0 + k * part
+            spots[r["run"]] = {"model": MODEL_NAMES[m], "run": r["run"], "n": k, "x": at, "x2": at + part,
+                               "mid": at + part / 2}
     rows, order, groups = [], [], []
     for c in d.checks:
-        if c["run"] in names and c["group"]:
+        if c["run"] in spots and c["group"]:
             g = VAGUE_GROUPS.get(c["group"], c["group"])
             key = VAGUE_SHORT.get(c["check"], c["check"])
             if g not in groups:
@@ -1110,30 +1116,42 @@ def fig15_vague(d: Data) -> dict:
                 order.append(g)
             if key not in order:
                 order.append(key)
-            rows.append({"run": names[c["run"]], "check": key, "full check": f"{c['group']}: {c['check']}",
-                         "result": "passed" if c["result"] == "ok" else "failed"})
+            rows.append(dict(spots[c["run"]], check=key, result="passed" if c["result"] == "ok" else "failed",
+                             **{"full check": f"{c['group']}: {c['check']}"}))
     test = f"indexof({json.dumps(groups)}, datum.value) >= 0"
+    x = {"type": "quantitative", "axis": None, "scale": {"domain": [0, width], "nice": False}}
+    y = {"field": "check", "type": "nominal", "title": None,
+         "scale": {"domain": order, "paddingInner": 0.12, "paddingOuter": 0.06},
+         "axis": {"labelLimit": 260, "labelAlign": "left", "labelPadding": 154,
+                  "labelFontWeight": {"condition": {"test": test, "value": 600}, "value": 400},
+                  "labelColor": {"condition": {"test": test, "value": TEXT}, "value": SUBTEXT0}}}
+    color = {"field": "result", "type": "nominal", "title": None,
+             "scale": {"domain": ["passed", "failed"], "range": [GREEN_DIM, RED_DIM]},
+             "legend": {"orient": "top", "offset": 12}}
+    corners = {0: ("cornerRadiusTopLeft", "cornerRadiusBottomLeft"),       # round only the outside of a cell
+               VAGUE_RUNS - 1: ("cornerRadiusTopRight", "cornerRadiusBottomRight")}
     return base(
         "What each run did with the vague request",
         ["The first four checks are what the prompt asks for. The rest is what a careful",
-         "developer would probably also do."],
-        data={"values": rows}, width={"step": 96}, height={"step": 18},
-        encoding={"y": {"field": "check", "type": "nominal", "title": None, "scale": {"domain": order},
-                        "axis": {"labelLimit": 260,
-                                 "labelFontWeight": {"condition": {"test": test, "value": 600}, "value": 400},
-                                 "labelColor": {"condition": {"test": test, "value": TEXT}, "value": SUBTEXT0}}},
-                  "x": {"field": "run", "type": "nominal", "title": None, "sort": list(names.values()),
-                        "axis": {"orient": "top", "labelAngle": 0, "labelExpr": "slice(split(datum.value, '|'), 0, 3)",
-                                 "labelLineHeight": 15, "labelPadding": 23}}},
+         "developer would probably also do. Each half of a cell is one run."],
+        width=width, height={"step": 18},
         layer=[
-            {"mark": {"type": "rect", "cornerRadius": 3, "stroke": BASE, "strokeWidth": 2},
-             "encoding": {"color": {"field": "result", "type": "nominal", "title": None,
-                                    "scale": {"domain": ["passed", "failed"], "range": [GREEN_DIM, RED_DIM]}},
-                          "tooltip": tip(("run", "nominal"), ("full check", "nominal"), ("result", "nominal"))}},
-            {"mark": {"type": "text", "fontSize": 12},
-             "encoding": {"text": {"condition": {"test": "datum.result == 'passed'", "value": "✓"}, "value": "✗"},
+            *({"data": {"values": [r for r in rows if r["n"] == k]},
+               "mark": dict({"type": "rect", "strokeWidth": 0}, **dict.fromkeys(corners.get(k, ()), 4)),
+               "encoding": {"y": y, "x": dict(x, field="x"), "x2": {"field": "x2"}, "color": color,
+                            "tooltip": tip(("model", "nominal"), ("run", "nominal"), ("full check", "nominal"),
+                                           ("result", "nominal"))}} for k in range(VAGUE_RUNS)),
+            {"data": {"values": [r for r in rows if r["n"]]},         # the line between two runs
+             "mark": {"type": "rect", "color": BASE, "width": 1, "strokeWidth": 0},
+             "encoding": {"y": y, "x": dict(x, field="x")}},
+            {"data": {"values": rows}, "mark": {"type": "text", "fontSize": 12},
+             "encoding": {"y": y, "x": dict(x, field="mid"),
+                          "text": {"condition": {"test": "datum.result == 'passed'", "value": "✓"}, "value": "✗"},
                           "color": {"condition": {"test": "datum.result == 'passed'", "value": GREEN},
                                     "value": RED}}},
+            {"data": {"values": heads},
+             "mark": {"type": "text", "baseline": "middle", "fontSize": 12, "color": TEXT, "fontWeight": 600},
+             "encoding": {"x": dict(x, field="mid"), "y": {"value": 8}, "text": {"field": "text"}}},
         ])
 
 

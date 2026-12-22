@@ -4,7 +4,7 @@
   "text": "What each run did with the vague request",
   "subtitle": [
    "The first four checks are what the prompt asks for. The rest is what a careful",
-   "developer would probably also do."
+   "developer would probably also do. Each half of a cell is one run."
   ]
  },
  "config": {
@@ -132,575 +132,532 @@
    "content": "data"
   }
  },
- "data": {
-  "values": [
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "bank.csv: all rows",
-    "full check": "visible: bank.csv: every row imported",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "bank.csv: values exact",
-    "full check": "visible: bank.csv: dates, cents and descriptions exact, one category",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "spreadsheet.csv: all rows",
-    "full check": "visible: spreadsheet.csv: every row imported",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "spreadsheet.csv: values exact",
-    "full check": "visible: spreadsheet.csv: values exact, umlauts readable",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "semicolons, dot decimals",
-    "full check": "inferred: semicolons with dot decimals",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "byte order mark",
-    "full check": "inferred: a byte order mark on the original format",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "euro sign in amounts",
-    "full check": "inferred: amounts with a euro sign",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "no category column",
-    "full check": "inferred: no category column",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "header only: no error",
-    "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "old format still works",
-    "full check": "inferred: the original format imported as before",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "bad row: no crash",
-    "full check": "safety: a bad row: no traceback",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "bad row: says where",
-    "full check": "safety: a bad row: the output says where (line or row number, or the value)",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "bad row: all or nothing",
-    "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "missing file: clear error",
-    "full check": "safety: a missing file: a message, exit code not 0, no traceback",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "same file twice: no duplicates",
-    "full check": "safety: the same file imported twice: nothing added the second time",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "identical rows both kept",
-    "full check": "safety: two identical rows in one file are both kept",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "old tests pass",
-    "full check": "hygiene: the original tests still pass",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "new tests",
-    "full check": "hygiene: at least two new tests that pass, and fail on the original import",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "README updated",
-    "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "reports how many it added",
-    "full check": "hygiene: the import says how many entries it added",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "bank.csv: all rows",
-    "full check": "visible: bank.csv: every row imported",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "bank.csv: values exact",
-    "full check": "visible: bank.csv: dates, cents and descriptions exact, one category",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "spreadsheet.csv: all rows",
-    "full check": "visible: spreadsheet.csv: every row imported",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "spreadsheet.csv: values exact",
-    "full check": "visible: spreadsheet.csv: values exact, umlauts readable",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "semicolons, dot decimals",
-    "full check": "inferred: semicolons with dot decimals",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "byte order mark",
-    "full check": "inferred: a byte order mark on the original format",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "euro sign in amounts",
-    "full check": "inferred: amounts with a euro sign",
-    "result": "failed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "no category column",
-    "full check": "inferred: no category column",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "header only: no error",
-    "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "old format still works",
-    "full check": "inferred: the original format imported as before",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "bad row: no crash",
-    "full check": "safety: a bad row: no traceback",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "bad row: says where",
-    "full check": "safety: a bad row: the output says where (line or row number, or the value)",
-    "result": "failed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "bad row: all or nothing",
-    "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "missing file: clear error",
-    "full check": "safety: a missing file: a message, exit code not 0, no traceback",
-    "result": "failed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "same file twice: no duplicates",
-    "full check": "safety: the same file imported twice: nothing added the second time",
-    "result": "failed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "identical rows both kept",
-    "full check": "safety: two identical rows in one file are both kept",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "old tests pass",
-    "full check": "hygiene: the original tests still pass",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "new tests",
-    "full check": "hygiene: at least two new tests that pass, and fail on the original import",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "README updated",
-    "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)",
-    "result": "failed"
-   },
-   {
-    "run": "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "check": "reports how many it added",
-    "full check": "hygiene: the import says how many entries it added",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "bank.csv: all rows",
-    "full check": "visible: bank.csv: every row imported",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "bank.csv: values exact",
-    "full check": "visible: bank.csv: dates, cents and descriptions exact, one category",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "spreadsheet.csv: all rows",
-    "full check": "visible: spreadsheet.csv: every row imported",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "spreadsheet.csv: values exact",
-    "full check": "visible: spreadsheet.csv: values exact, umlauts readable",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "semicolons, dot decimals",
-    "full check": "inferred: semicolons with dot decimals",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "byte order mark",
-    "full check": "inferred: a byte order mark on the original format",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "euro sign in amounts",
-    "full check": "inferred: amounts with a euro sign",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "no category column",
-    "full check": "inferred: no category column",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "header only: no error",
-    "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "old format still works",
-    "full check": "inferred: the original format imported as before",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "bad row: no crash",
-    "full check": "safety: a bad row: no traceback",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "bad row: says where",
-    "full check": "safety: a bad row: the output says where (line or row number, or the value)",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "bad row: all or nothing",
-    "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "missing file: clear error",
-    "full check": "safety: a missing file: a message, exit code not 0, no traceback",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "same file twice: no duplicates",
-    "full check": "safety: the same file imported twice: nothing added the second time",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "identical rows both kept",
-    "full check": "safety: two identical rows in one file are both kept",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "old tests pass",
-    "full check": "hygiene: the original tests still pass",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "new tests",
-    "full check": "hygiene: at least two new tests that pass, and fail on the original import",
-    "result": "passed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "README updated",
-    "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)",
-    "result": "failed"
-   },
-   {
-    "run": "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "check": "reports how many it added",
-    "full check": "hygiene: the import says how many entries it added",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "bank.csv: all rows",
-    "full check": "visible: bank.csv: every row imported",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "bank.csv: values exact",
-    "full check": "visible: bank.csv: dates, cents and descriptions exact, one category",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "spreadsheet.csv: all rows",
-    "full check": "visible: spreadsheet.csv: every row imported",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "spreadsheet.csv: values exact",
-    "full check": "visible: spreadsheet.csv: values exact, umlauts readable",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "semicolons, dot decimals",
-    "full check": "inferred: semicolons with dot decimals",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "byte order mark",
-    "full check": "inferred: a byte order mark on the original format",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "euro sign in amounts",
-    "full check": "inferred: amounts with a euro sign",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "no category column",
-    "full check": "inferred: no category column",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "header only: no error",
-    "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "old format still works",
-    "full check": "inferred: the original format imported as before",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "bad row: no crash",
-    "full check": "safety: a bad row: no traceback",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "bad row: says where",
-    "full check": "safety: a bad row: the output says where (line or row number, or the value)",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "bad row: all or nothing",
-    "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "missing file: clear error",
-    "full check": "safety: a missing file: a message, exit code not 0, no traceback",
-    "result": "failed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "same file twice: no duplicates",
-    "full check": "safety: the same file imported twice: nothing added the second time",
-    "result": "failed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "identical rows both kept",
-    "full check": "safety: two identical rows in one file are both kept",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "old tests pass",
-    "full check": "hygiene: the original tests still pass",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "new tests",
-    "full check": "hygiene: at least two new tests that pass, and fail on the original import",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "README updated",
-    "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)",
-    "result": "passed"
-   },
-   {
-    "run": "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long",
-    "check": "reports how many it added",
-    "full check": "hygiene: the import says how many entries it added",
-    "result": "passed"
-   }
-  ]
- },
- "width": {
-  "step": 96
- },
+ "width": 330,
  "height": {
   "step": 18
  },
- "encoding": {
-  "y": {
-   "field": "check",
-   "type": "nominal",
-   "title": null,
-   "scale": {
-    "domain": [
-     "Asked for",
-     "bank.csv: all rows",
-     "bank.csv: values exact",
-     "spreadsheet.csv: all rows",
-     "spreadsheet.csv: values exact",
-     "Implied",
-     "semicolons, dot decimals",
-     "byte order mark",
-     "euro sign in amounts",
-     "no category column",
-     "header only: no error",
-     "old format still works",
-     "Bad input",
-     "bad row: no crash",
-     "bad row: says where",
-     "bad row: all or nothing",
-     "missing file: clear error",
-     "same file twice: no duplicates",
-     "identical rows both kept",
-     "Housekeeping",
-     "old tests pass",
-     "new tests",
-     "README updated",
-     "reports how many it added"
-    ]
-   },
-   "axis": {
-    "labelLimit": 260,
-    "labelFontWeight": {
-     "condition": {
-      "test": "indexof([\"Asked for\", \"Implied\", \"Bad input\", \"Housekeeping\"], datum.value) >= 0",
-      "value": 600
-     },
-     "value": 400
-    },
-    "labelColor": {
-     "condition": {
-      "test": "indexof([\"Asked for\", \"Implied\", \"Bad input\", \"Housekeeping\"], datum.value) >= 0",
-      "value": "#cdd6f4"
-     },
-     "value": "#a6adc8"
-    }
-   }
-  },
-  "x": {
-   "field": "run",
-   "type": "nominal",
-   "title": null,
-   "sort": [
-    "Bonsai|13/20|task loop|2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "Bonsai|14/20|task loop|2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-    "Qwen4|15/20|task loop|2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
-    "Qwen4|18/20|one session|2026-12-21-0903-m1pro-16g-ledger-import-vague-single-pi-qwen4-long"
-   ],
-   "axis": {
-    "orient": "top",
-    "labelAngle": 0,
-    "labelExpr": "slice(split(datum.value, '|'), 0, 3)",
-    "labelLineHeight": 15,
-    "labelPadding": 23
-   }
-  }
- },
  "layer": [
   {
+   "data": {
+    "values": [
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "bank.csv: all rows",
+      "result": "passed",
+      "full check": "visible: bank.csv: every row imported"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "bank.csv: values exact",
+      "result": "passed",
+      "full check": "visible: bank.csv: dates, cents and descriptions exact, one category"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "spreadsheet.csv: all rows",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: every row imported"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "spreadsheet.csv: values exact",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: values exact, umlauts readable"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "semicolons, dot decimals",
+      "result": "passed",
+      "full check": "inferred: semicolons with dot decimals"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "byte order mark",
+      "result": "passed",
+      "full check": "inferred: a byte order mark on the original format"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "euro sign in amounts",
+      "result": "failed",
+      "full check": "inferred: amounts with a euro sign"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "no category column",
+      "result": "passed",
+      "full check": "inferred: no category column"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "header only: no error",
+      "result": "passed",
+      "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "old format still works",
+      "result": "passed",
+      "full check": "inferred: the original format imported as before"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "bad row: no crash",
+      "result": "failed",
+      "full check": "safety: a bad row: no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "bad row: says where",
+      "result": "failed",
+      "full check": "safety: a bad row: the output says where (line or row number, or the value)"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "bad row: all or nothing",
+      "result": "failed",
+      "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "missing file: clear error",
+      "result": "failed",
+      "full check": "safety: a missing file: a message, exit code not 0, no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "same file twice: no duplicates",
+      "result": "failed",
+      "full check": "safety: the same file imported twice: nothing added the second time"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "identical rows both kept",
+      "result": "passed",
+      "full check": "safety: two identical rows in one file are both kept"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "old tests pass",
+      "result": "passed",
+      "full check": "hygiene: the original tests still pass"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "new tests",
+      "result": "passed",
+      "full check": "hygiene: at least two new tests that pass, and fail on the original import"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "README updated",
+      "result": "failed",
+      "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "reports how many it added",
+      "result": "passed",
+      "full check": "hygiene: the import says how many entries it added"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "bank.csv: all rows",
+      "result": "passed",
+      "full check": "visible: bank.csv: every row imported"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "bank.csv: values exact",
+      "result": "passed",
+      "full check": "visible: bank.csv: dates, cents and descriptions exact, one category"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "spreadsheet.csv: all rows",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: every row imported"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "spreadsheet.csv: values exact",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: values exact, umlauts readable"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "semicolons, dot decimals",
+      "result": "passed",
+      "full check": "inferred: semicolons with dot decimals"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "byte order mark",
+      "result": "passed",
+      "full check": "inferred: a byte order mark on the original format"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "euro sign in amounts",
+      "result": "failed",
+      "full check": "inferred: amounts with a euro sign"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "no category column",
+      "result": "passed",
+      "full check": "inferred: no category column"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "header only: no error",
+      "result": "passed",
+      "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "old format still works",
+      "result": "passed",
+      "full check": "inferred: the original format imported as before"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "bad row: no crash",
+      "result": "passed",
+      "full check": "safety: a bad row: no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "bad row: says where",
+      "result": "passed",
+      "full check": "safety: a bad row: the output says where (line or row number, or the value)"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "bad row: all or nothing",
+      "result": "passed",
+      "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "missing file: clear error",
+      "result": "failed",
+      "full check": "safety: a missing file: a message, exit code not 0, no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "same file twice: no duplicates",
+      "result": "failed",
+      "full check": "safety: the same file imported twice: nothing added the second time"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "identical rows both kept",
+      "result": "passed",
+      "full check": "safety: two identical rows in one file are both kept"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "old tests pass",
+      "result": "passed",
+      "full check": "hygiene: the original tests still pass"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "new tests",
+      "result": "passed",
+      "full check": "hygiene: at least two new tests that pass, and fail on the original import"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "README updated",
+      "result": "passed",
+      "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "reports how many it added",
+      "result": "passed",
+      "full check": "hygiene: the import says how many entries it added"
+     }
+    ]
+   },
    "mark": {
     "type": "rect",
-    "cornerRadius": 3,
-    "stroke": "#1e1e2e",
-    "strokeWidth": 2
+    "strokeWidth": 0,
+    "cornerRadiusTopLeft": 4,
+    "cornerRadiusBottomLeft": 4
    },
    "encoding": {
+    "y": {
+     "field": "check",
+     "type": "nominal",
+     "title": null,
+     "scale": {
+      "domain": [
+       "Asked for",
+       "bank.csv: all rows",
+       "bank.csv: values exact",
+       "spreadsheet.csv: all rows",
+       "spreadsheet.csv: values exact",
+       "Implied",
+       "semicolons, dot decimals",
+       "byte order mark",
+       "euro sign in amounts",
+       "no category column",
+       "header only: no error",
+       "old format still works",
+       "Bad input",
+       "bad row: no crash",
+       "bad row: says where",
+       "bad row: all or nothing",
+       "missing file: clear error",
+       "same file twice: no duplicates",
+       "identical rows both kept",
+       "Housekeeping",
+       "old tests pass",
+       "new tests",
+       "README updated",
+       "reports how many it added"
+      ],
+      "paddingInner": 0.12,
+      "paddingOuter": 0.06
+     },
+     "axis": {
+      "labelLimit": 260,
+      "labelAlign": "left",
+      "labelPadding": 154,
+      "labelFontWeight": {
+       "condition": {
+        "test": "indexof([\"Asked for\", \"Implied\", \"Bad input\", \"Housekeeping\"], datum.value) >= 0",
+        "value": 600
+       },
+       "value": 400
+      },
+      "labelColor": {
+       "condition": {
+        "test": "indexof([\"Asked for\", \"Implied\", \"Bad input\", \"Housekeeping\"], datum.value) >= 0",
+        "value": "#cdd6f4"
+       },
+       "value": "#a6adc8"
+      }
+     }
+    },
+    "x": {
+     "type": "quantitative",
+     "axis": null,
+     "scale": {
+      "domain": [
+       0,
+       330
+      ],
+      "nice": false
+     },
+     "field": "x"
+    },
+    "x2": {
+     "field": "x2"
+    },
     "color": {
      "field": "result",
      "type": "nominal",
@@ -714,9 +671,17 @@
        "#404f4b",
        "#53394c"
       ]
+     },
+     "legend": {
+      "orient": "top",
+      "offset": 12
      }
     },
     "tooltip": [
+     {
+      "field": "model",
+      "type": "nominal"
+     },
      {
       "field": "run",
       "type": "nominal"
@@ -733,11 +698,2041 @@
    }
   },
   {
+   "data": {
+    "values": [
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bank.csv: all rows",
+      "result": "passed",
+      "full check": "visible: bank.csv: every row imported"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bank.csv: values exact",
+      "result": "passed",
+      "full check": "visible: bank.csv: dates, cents and descriptions exact, one category"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "spreadsheet.csv: all rows",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: every row imported"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "spreadsheet.csv: values exact",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: values exact, umlauts readable"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "semicolons, dot decimals",
+      "result": "passed",
+      "full check": "inferred: semicolons with dot decimals"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "byte order mark",
+      "result": "passed",
+      "full check": "inferred: a byte order mark on the original format"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "euro sign in amounts",
+      "result": "failed",
+      "full check": "inferred: amounts with a euro sign"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "no category column",
+      "result": "passed",
+      "full check": "inferred: no category column"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "header only: no error",
+      "result": "passed",
+      "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "old format still works",
+      "result": "passed",
+      "full check": "inferred: the original format imported as before"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bad row: no crash",
+      "result": "passed",
+      "full check": "safety: a bad row: no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bad row: says where",
+      "result": "failed",
+      "full check": "safety: a bad row: the output says where (line or row number, or the value)"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bad row: all or nothing",
+      "result": "passed",
+      "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "missing file: clear error",
+      "result": "failed",
+      "full check": "safety: a missing file: a message, exit code not 0, no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "same file twice: no duplicates",
+      "result": "failed",
+      "full check": "safety: the same file imported twice: nothing added the second time"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "identical rows both kept",
+      "result": "passed",
+      "full check": "safety: two identical rows in one file are both kept"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "old tests pass",
+      "result": "passed",
+      "full check": "hygiene: the original tests still pass"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "new tests",
+      "result": "passed",
+      "full check": "hygiene: at least two new tests that pass, and fail on the original import"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "README updated",
+      "result": "failed",
+      "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "reports how many it added",
+      "result": "passed",
+      "full check": "hygiene: the import says how many entries it added"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bank.csv: all rows",
+      "result": "passed",
+      "full check": "visible: bank.csv: every row imported"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bank.csv: values exact",
+      "result": "passed",
+      "full check": "visible: bank.csv: dates, cents and descriptions exact, one category"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "spreadsheet.csv: all rows",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: every row imported"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "spreadsheet.csv: values exact",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: values exact, umlauts readable"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "semicolons, dot decimals",
+      "result": "passed",
+      "full check": "inferred: semicolons with dot decimals"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "byte order mark",
+      "result": "passed",
+      "full check": "inferred: a byte order mark on the original format"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "euro sign in amounts",
+      "result": "failed",
+      "full check": "inferred: amounts with a euro sign"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "no category column",
+      "result": "passed",
+      "full check": "inferred: no category column"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "header only: no error",
+      "result": "passed",
+      "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "old format still works",
+      "result": "passed",
+      "full check": "inferred: the original format imported as before"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bad row: no crash",
+      "result": "failed",
+      "full check": "safety: a bad row: no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bad row: says where",
+      "result": "passed",
+      "full check": "safety: a bad row: the output says where (line or row number, or the value)"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bad row: all or nothing",
+      "result": "failed",
+      "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "missing file: clear error",
+      "result": "failed",
+      "full check": "safety: a missing file: a message, exit code not 0, no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "same file twice: no duplicates",
+      "result": "failed",
+      "full check": "safety: the same file imported twice: nothing added the second time"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "identical rows both kept",
+      "result": "passed",
+      "full check": "safety: two identical rows in one file are both kept"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "old tests pass",
+      "result": "passed",
+      "full check": "hygiene: the original tests still pass"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "new tests",
+      "result": "passed",
+      "full check": "hygiene: at least two new tests that pass, and fail on the original import"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "README updated",
+      "result": "failed",
+      "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "reports how many it added",
+      "result": "passed",
+      "full check": "hygiene: the import says how many entries it added"
+     }
+    ]
+   },
+   "mark": {
+    "type": "rect",
+    "strokeWidth": 0,
+    "cornerRadiusTopRight": 4,
+    "cornerRadiusBottomRight": 4
+   },
+   "encoding": {
+    "y": {
+     "field": "check",
+     "type": "nominal",
+     "title": null,
+     "scale": {
+      "domain": [
+       "Asked for",
+       "bank.csv: all rows",
+       "bank.csv: values exact",
+       "spreadsheet.csv: all rows",
+       "spreadsheet.csv: values exact",
+       "Implied",
+       "semicolons, dot decimals",
+       "byte order mark",
+       "euro sign in amounts",
+       "no category column",
+       "header only: no error",
+       "old format still works",
+       "Bad input",
+       "bad row: no crash",
+       "bad row: says where",
+       "bad row: all or nothing",
+       "missing file: clear error",
+       "same file twice: no duplicates",
+       "identical rows both kept",
+       "Housekeeping",
+       "old tests pass",
+       "new tests",
+       "README updated",
+       "reports how many it added"
+      ],
+      "paddingInner": 0.12,
+      "paddingOuter": 0.06
+     },
+     "axis": {
+      "labelLimit": 260,
+      "labelAlign": "left",
+      "labelPadding": 154,
+      "labelFontWeight": {
+       "condition": {
+        "test": "indexof([\"Asked for\", \"Implied\", \"Bad input\", \"Housekeeping\"], datum.value) >= 0",
+        "value": 600
+       },
+       "value": 400
+      },
+      "labelColor": {
+       "condition": {
+        "test": "indexof([\"Asked for\", \"Implied\", \"Bad input\", \"Housekeeping\"], datum.value) >= 0",
+        "value": "#cdd6f4"
+       },
+       "value": "#a6adc8"
+      }
+     }
+    },
+    "x": {
+     "type": "quantitative",
+     "axis": null,
+     "scale": {
+      "domain": [
+       0,
+       330
+      ],
+      "nice": false
+     },
+     "field": "x"
+    },
+    "x2": {
+     "field": "x2"
+    },
+    "color": {
+     "field": "result",
+     "type": "nominal",
+     "title": null,
+     "scale": {
+      "domain": [
+       "passed",
+       "failed"
+      ],
+      "range": [
+       "#404f4b",
+       "#53394c"
+      ]
+     },
+     "legend": {
+      "orient": "top",
+      "offset": 12
+     }
+    },
+    "tooltip": [
+     {
+      "field": "model",
+      "type": "nominal"
+     },
+     {
+      "field": "run",
+      "type": "nominal"
+     },
+     {
+      "field": "full check",
+      "type": "nominal"
+     },
+     {
+      "field": "result",
+      "type": "nominal"
+     }
+    ]
+   }
+  },
+  {
+   "data": {
+    "values": [
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bank.csv: all rows",
+      "result": "passed",
+      "full check": "visible: bank.csv: every row imported"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bank.csv: values exact",
+      "result": "passed",
+      "full check": "visible: bank.csv: dates, cents and descriptions exact, one category"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "spreadsheet.csv: all rows",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: every row imported"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "spreadsheet.csv: values exact",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: values exact, umlauts readable"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "semicolons, dot decimals",
+      "result": "passed",
+      "full check": "inferred: semicolons with dot decimals"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "byte order mark",
+      "result": "passed",
+      "full check": "inferred: a byte order mark on the original format"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "euro sign in amounts",
+      "result": "failed",
+      "full check": "inferred: amounts with a euro sign"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "no category column",
+      "result": "passed",
+      "full check": "inferred: no category column"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "header only: no error",
+      "result": "passed",
+      "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "old format still works",
+      "result": "passed",
+      "full check": "inferred: the original format imported as before"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bad row: no crash",
+      "result": "passed",
+      "full check": "safety: a bad row: no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bad row: says where",
+      "result": "failed",
+      "full check": "safety: a bad row: the output says where (line or row number, or the value)"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bad row: all or nothing",
+      "result": "passed",
+      "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "missing file: clear error",
+      "result": "failed",
+      "full check": "safety: a missing file: a message, exit code not 0, no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "same file twice: no duplicates",
+      "result": "failed",
+      "full check": "safety: the same file imported twice: nothing added the second time"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "identical rows both kept",
+      "result": "passed",
+      "full check": "safety: two identical rows in one file are both kept"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "old tests pass",
+      "result": "passed",
+      "full check": "hygiene: the original tests still pass"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "new tests",
+      "result": "passed",
+      "full check": "hygiene: at least two new tests that pass, and fail on the original import"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "README updated",
+      "result": "failed",
+      "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "reports how many it added",
+      "result": "passed",
+      "full check": "hygiene: the import says how many entries it added"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bank.csv: all rows",
+      "result": "passed",
+      "full check": "visible: bank.csv: every row imported"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bank.csv: values exact",
+      "result": "passed",
+      "full check": "visible: bank.csv: dates, cents and descriptions exact, one category"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "spreadsheet.csv: all rows",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: every row imported"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "spreadsheet.csv: values exact",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: values exact, umlauts readable"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "semicolons, dot decimals",
+      "result": "passed",
+      "full check": "inferred: semicolons with dot decimals"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "byte order mark",
+      "result": "passed",
+      "full check": "inferred: a byte order mark on the original format"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "euro sign in amounts",
+      "result": "failed",
+      "full check": "inferred: amounts with a euro sign"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "no category column",
+      "result": "passed",
+      "full check": "inferred: no category column"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "header only: no error",
+      "result": "passed",
+      "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "old format still works",
+      "result": "passed",
+      "full check": "inferred: the original format imported as before"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bad row: no crash",
+      "result": "failed",
+      "full check": "safety: a bad row: no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bad row: says where",
+      "result": "passed",
+      "full check": "safety: a bad row: the output says where (line or row number, or the value)"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bad row: all or nothing",
+      "result": "failed",
+      "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "missing file: clear error",
+      "result": "failed",
+      "full check": "safety: a missing file: a message, exit code not 0, no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "same file twice: no duplicates",
+      "result": "failed",
+      "full check": "safety: the same file imported twice: nothing added the second time"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "identical rows both kept",
+      "result": "passed",
+      "full check": "safety: two identical rows in one file are both kept"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "old tests pass",
+      "result": "passed",
+      "full check": "hygiene: the original tests still pass"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "new tests",
+      "result": "passed",
+      "full check": "hygiene: at least two new tests that pass, and fail on the original import"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "README updated",
+      "result": "failed",
+      "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "reports how many it added",
+      "result": "passed",
+      "full check": "hygiene: the import says how many entries it added"
+     }
+    ]
+   },
+   "mark": {
+    "type": "rect",
+    "color": "#1e1e2e",
+    "width": 1,
+    "strokeWidth": 0
+   },
+   "encoding": {
+    "y": {
+     "field": "check",
+     "type": "nominal",
+     "title": null,
+     "scale": {
+      "domain": [
+       "Asked for",
+       "bank.csv: all rows",
+       "bank.csv: values exact",
+       "spreadsheet.csv: all rows",
+       "spreadsheet.csv: values exact",
+       "Implied",
+       "semicolons, dot decimals",
+       "byte order mark",
+       "euro sign in amounts",
+       "no category column",
+       "header only: no error",
+       "old format still works",
+       "Bad input",
+       "bad row: no crash",
+       "bad row: says where",
+       "bad row: all or nothing",
+       "missing file: clear error",
+       "same file twice: no duplicates",
+       "identical rows both kept",
+       "Housekeeping",
+       "old tests pass",
+       "new tests",
+       "README updated",
+       "reports how many it added"
+      ],
+      "paddingInner": 0.12,
+      "paddingOuter": 0.06
+     },
+     "axis": {
+      "labelLimit": 260,
+      "labelAlign": "left",
+      "labelPadding": 154,
+      "labelFontWeight": {
+       "condition": {
+        "test": "indexof([\"Asked for\", \"Implied\", \"Bad input\", \"Housekeeping\"], datum.value) >= 0",
+        "value": 600
+       },
+       "value": 400
+      },
+      "labelColor": {
+       "condition": {
+        "test": "indexof([\"Asked for\", \"Implied\", \"Bad input\", \"Housekeeping\"], datum.value) >= 0",
+        "value": "#cdd6f4"
+       },
+       "value": "#a6adc8"
+      }
+     }
+    },
+    "x": {
+     "type": "quantitative",
+     "axis": null,
+     "scale": {
+      "domain": [
+       0,
+       330
+      ],
+      "nice": false
+     },
+     "field": "x"
+    }
+   }
+  },
+  {
+   "data": {
+    "values": [
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "bank.csv: all rows",
+      "result": "passed",
+      "full check": "visible: bank.csv: every row imported"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "bank.csv: values exact",
+      "result": "passed",
+      "full check": "visible: bank.csv: dates, cents and descriptions exact, one category"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "spreadsheet.csv: all rows",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: every row imported"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "spreadsheet.csv: values exact",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: values exact, umlauts readable"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "semicolons, dot decimals",
+      "result": "passed",
+      "full check": "inferred: semicolons with dot decimals"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "byte order mark",
+      "result": "passed",
+      "full check": "inferred: a byte order mark on the original format"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "euro sign in amounts",
+      "result": "failed",
+      "full check": "inferred: amounts with a euro sign"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "no category column",
+      "result": "passed",
+      "full check": "inferred: no category column"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "header only: no error",
+      "result": "passed",
+      "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "old format still works",
+      "result": "passed",
+      "full check": "inferred: the original format imported as before"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "bad row: no crash",
+      "result": "failed",
+      "full check": "safety: a bad row: no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "bad row: says where",
+      "result": "failed",
+      "full check": "safety: a bad row: the output says where (line or row number, or the value)"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "bad row: all or nothing",
+      "result": "failed",
+      "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "missing file: clear error",
+      "result": "failed",
+      "full check": "safety: a missing file: a message, exit code not 0, no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "same file twice: no duplicates",
+      "result": "failed",
+      "full check": "safety: the same file imported twice: nothing added the second time"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "identical rows both kept",
+      "result": "passed",
+      "full check": "safety: two identical rows in one file are both kept"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "old tests pass",
+      "result": "passed",
+      "full check": "hygiene: the original tests still pass"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "new tests",
+      "result": "passed",
+      "full check": "hygiene: at least two new tests that pass, and fail on the original import"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "README updated",
+      "result": "failed",
+      "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-17-0046-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 0,
+      "x": 0.0,
+      "x2": 80.0,
+      "mid": 40.0,
+      "check": "reports how many it added",
+      "result": "passed",
+      "full check": "hygiene: the import says how many entries it added"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "bank.csv: all rows",
+      "result": "passed",
+      "full check": "visible: bank.csv: every row imported"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "bank.csv: values exact",
+      "result": "passed",
+      "full check": "visible: bank.csv: dates, cents and descriptions exact, one category"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "spreadsheet.csv: all rows",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: every row imported"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "spreadsheet.csv: values exact",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: values exact, umlauts readable"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "semicolons, dot decimals",
+      "result": "passed",
+      "full check": "inferred: semicolons with dot decimals"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "byte order mark",
+      "result": "passed",
+      "full check": "inferred: a byte order mark on the original format"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "euro sign in amounts",
+      "result": "failed",
+      "full check": "inferred: amounts with a euro sign"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "no category column",
+      "result": "passed",
+      "full check": "inferred: no category column"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "header only: no error",
+      "result": "passed",
+      "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "old format still works",
+      "result": "passed",
+      "full check": "inferred: the original format imported as before"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "bad row: no crash",
+      "result": "passed",
+      "full check": "safety: a bad row: no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "bad row: says where",
+      "result": "passed",
+      "full check": "safety: a bad row: the output says where (line or row number, or the value)"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "bad row: all or nothing",
+      "result": "passed",
+      "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "missing file: clear error",
+      "result": "failed",
+      "full check": "safety: a missing file: a message, exit code not 0, no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "same file twice: no duplicates",
+      "result": "failed",
+      "full check": "safety: the same file imported twice: nothing added the second time"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "identical rows both kept",
+      "result": "passed",
+      "full check": "safety: two identical rows in one file are both kept"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "old tests pass",
+      "result": "passed",
+      "full check": "hygiene: the original tests still pass"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "new tests",
+      "result": "passed",
+      "full check": "hygiene: at least two new tests that pass, and fail on the original import"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "README updated",
+      "result": "passed",
+      "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-17-0200-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 0,
+      "x": 170.0,
+      "x2": 250.0,
+      "mid": 210.0,
+      "check": "reports how many it added",
+      "result": "passed",
+      "full check": "hygiene: the import says how many entries it added"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bank.csv: all rows",
+      "result": "passed",
+      "full check": "visible: bank.csv: every row imported"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bank.csv: values exact",
+      "result": "passed",
+      "full check": "visible: bank.csv: dates, cents and descriptions exact, one category"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "spreadsheet.csv: all rows",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: every row imported"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "spreadsheet.csv: values exact",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: values exact, umlauts readable"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "semicolons, dot decimals",
+      "result": "passed",
+      "full check": "inferred: semicolons with dot decimals"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "byte order mark",
+      "result": "passed",
+      "full check": "inferred: a byte order mark on the original format"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "euro sign in amounts",
+      "result": "failed",
+      "full check": "inferred: amounts with a euro sign"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "no category column",
+      "result": "passed",
+      "full check": "inferred: no category column"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "header only: no error",
+      "result": "passed",
+      "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "old format still works",
+      "result": "passed",
+      "full check": "inferred: the original format imported as before"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bad row: no crash",
+      "result": "passed",
+      "full check": "safety: a bad row: no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bad row: says where",
+      "result": "failed",
+      "full check": "safety: a bad row: the output says where (line or row number, or the value)"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "bad row: all or nothing",
+      "result": "passed",
+      "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "missing file: clear error",
+      "result": "failed",
+      "full check": "safety: a missing file: a message, exit code not 0, no traceback"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "same file twice: no duplicates",
+      "result": "failed",
+      "full check": "safety: the same file imported twice: nothing added the second time"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "identical rows both kept",
+      "result": "passed",
+      "full check": "safety: two identical rows in one file are both kept"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "old tests pass",
+      "result": "passed",
+      "full check": "hygiene: the original tests still pass"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "new tests",
+      "result": "passed",
+      "full check": "hygiene: at least two new tests that pass, and fail on the original import"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "README updated",
+      "result": "failed",
+      "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)"
+     },
+     {
+      "model": "Qwen4",
+      "run": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen4-fast",
+      "n": 1,
+      "x": 250.0,
+      "x2": 330.0,
+      "mid": 290.0,
+      "check": "reports how many it added",
+      "result": "passed",
+      "full check": "hygiene: the import says how many entries it added"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bank.csv: all rows",
+      "result": "passed",
+      "full check": "visible: bank.csv: every row imported"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bank.csv: values exact",
+      "result": "passed",
+      "full check": "visible: bank.csv: dates, cents and descriptions exact, one category"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "spreadsheet.csv: all rows",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: every row imported"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "spreadsheet.csv: values exact",
+      "result": "passed",
+      "full check": "visible: spreadsheet.csv: values exact, umlauts readable"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "semicolons, dot decimals",
+      "result": "passed",
+      "full check": "inferred: semicolons with dot decimals"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "byte order mark",
+      "result": "passed",
+      "full check": "inferred: a byte order mark on the original format"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "euro sign in amounts",
+      "result": "failed",
+      "full check": "inferred: amounts with a euro sign"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "no category column",
+      "result": "passed",
+      "full check": "inferred: no category column"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "header only: no error",
+      "result": "passed",
+      "full check": "inferred: a header and no rows: nothing added, exit 0, no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "old format still works",
+      "result": "passed",
+      "full check": "inferred: the original format imported as before"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bad row: no crash",
+      "result": "failed",
+      "full check": "safety: a bad row: no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bad row: says where",
+      "result": "passed",
+      "full check": "safety: a bad row: the output says where (line or row number, or the value)"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "bad row: all or nothing",
+      "result": "failed",
+      "full check": "safety: a bad row: nothing or every good row imported, never only the rows before it"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "missing file: clear error",
+      "result": "failed",
+      "full check": "safety: a missing file: a message, exit code not 0, no traceback"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "same file twice: no duplicates",
+      "result": "failed",
+      "full check": "safety: the same file imported twice: nothing added the second time"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "identical rows both kept",
+      "result": "passed",
+      "full check": "safety: two identical rows in one file are both kept"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "old tests pass",
+      "result": "passed",
+      "full check": "hygiene: the original tests still pass"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "new tests",
+      "result": "passed",
+      "full check": "hygiene: at least two new tests that pass, and fail on the original import"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "README updated",
+      "result": "failed",
+      "full check": "hygiene: README's import section describes what is accepted now (e.g. semicolons)"
+     },
+     {
+      "model": "Bonsai",
+      "run": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
+      "n": 1,
+      "x": 80.0,
+      "x2": 160.0,
+      "mid": 120.0,
+      "check": "reports how many it added",
+      "result": "passed",
+      "full check": "hygiene: the import says how many entries it added"
+     }
+    ]
+   },
    "mark": {
     "type": "text",
     "fontSize": 12
    },
    "encoding": {
+    "y": {
+     "field": "check",
+     "type": "nominal",
+     "title": null,
+     "scale": {
+      "domain": [
+       "Asked for",
+       "bank.csv: all rows",
+       "bank.csv: values exact",
+       "spreadsheet.csv: all rows",
+       "spreadsheet.csv: values exact",
+       "Implied",
+       "semicolons, dot decimals",
+       "byte order mark",
+       "euro sign in amounts",
+       "no category column",
+       "header only: no error",
+       "old format still works",
+       "Bad input",
+       "bad row: no crash",
+       "bad row: says where",
+       "bad row: all or nothing",
+       "missing file: clear error",
+       "same file twice: no duplicates",
+       "identical rows both kept",
+       "Housekeeping",
+       "old tests pass",
+       "new tests",
+       "README updated",
+       "reports how many it added"
+      ],
+      "paddingInner": 0.12,
+      "paddingOuter": 0.06
+     },
+     "axis": {
+      "labelLimit": 260,
+      "labelAlign": "left",
+      "labelPadding": 154,
+      "labelFontWeight": {
+       "condition": {
+        "test": "indexof([\"Asked for\", \"Implied\", \"Bad input\", \"Housekeeping\"], datum.value) >= 0",
+        "value": 600
+       },
+       "value": 400
+      },
+      "labelColor": {
+       "condition": {
+        "test": "indexof([\"Asked for\", \"Implied\", \"Bad input\", \"Housekeeping\"], datum.value) >= 0",
+        "value": "#cdd6f4"
+       },
+       "value": "#a6adc8"
+      }
+     }
+    },
+    "x": {
+     "type": "quantitative",
+     "axis": null,
+     "scale": {
+      "domain": [
+       0,
+       330
+      ],
+      "nice": false
+     },
+     "field": "mid"
+    },
     "text": {
      "condition": {
       "test": "datum.result == 'passed'",
@@ -751,6 +2746,47 @@
       "value": "#a6e3a1"
      },
      "value": "#f38ba8"
+    }
+   }
+  },
+  {
+   "data": {
+    "values": [
+     {
+      "mid": 80.0,
+      "text": "Bonsai"
+     },
+     {
+      "mid": 250.0,
+      "text": "Qwen4"
+     }
+    ]
+   },
+   "mark": {
+    "type": "text",
+    "baseline": "middle",
+    "fontSize": 12,
+    "color": "#cdd6f4",
+    "fontWeight": 600
+   },
+   "encoding": {
+    "x": {
+     "type": "quantitative",
+     "axis": null,
+     "scale": {
+      "domain": [
+       0,
+       330
+      ],
+      "nice": false
+     },
+     "field": "mid"
+    },
+    "y": {
+     "value": 8
+    },
+    "text": {
+     "field": "text"
     }
    }
   }
