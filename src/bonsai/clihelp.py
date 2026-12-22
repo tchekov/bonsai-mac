@@ -1,5 +1,5 @@
 """`--help` for every command, in the style of `bonsai --help`, and what an incomplete
-command shows instead of an error: its help, with the problems or runs it can be given."""
+command shows instead of an error: its help, with the problems it can be given."""
 from __future__ import annotations
 
 import argparse
@@ -39,40 +39,11 @@ def _problem_choices(parser) -> list[str]:
             "", f"    {ui.muted('for example:')} {ui.accent(example)}"]
 
 
-def _run_choices(parser, newest: int = 6) -> list[str]:
-    from .evals import collection
-    root = _evals_root()
-    runs = collection.run_dirs(root) if root else []
-    if not runs:
-        return []
-    rows = []
-    for r in runs[:newest]:
-        try:
-            info = collection.effective_info(r)
-        except (OSError, ValueError):
-            continue
-        checks = info.get("checks") or []
-        passed = sum(1 for c in checks if c.get("passed"))
-        verdict = f"{passed}/{len(checks)} pass" if checks else "not checked"
-        rows.append((ui.accent(r.name), f"{info.get('status', '?')} · {verdict}"))
-    lines = ["", f"  {ui.style('Recent runs', 'trunk')}" + (f"  {ui.muted(f'newest {newest} of {len(runs)}')}"
-                                                           if len(runs) > newest else ""),
-             *name_rows(rows, col=max(ui.visible_len(n) for n, _ in rows) + 2)]
-    stamp = "-".join(runs[0].name.split("-")[:4])   # date and time: unique enough
-    lines += ["", f"    {ui.muted('for example:')} {ui.accent(f'{parser.prog} {stamp}')}"
-              f"  {ui.muted('(any unique part of a run id)')}"]
-    if parser.prog.endswith(" analyze"):
-        lines.append(f"    {ui.muted('or several:')} {ui.accent(f'{parser.prog} <part> <part> …')}  "
-                     f"{ui.muted('or every finished run:')} {ui.accent(f'{parser.prog} --all')}")
-    return lines
-
-
-CHOICES = {"bonsai eval run": _problem_choices, "bonsai eval check": _problem_choices,
-           "bonsai eval analyze": _run_choices}
+CHOICES = {"bonsai eval run": _problem_choices, "bonsai eval check": _problem_choices}
 
 
 def incomplete_lines(parser) -> list[str]:
-    """The command's help, with the things it can be given (problems, runs) right after its description."""
+    """The command's help, with the things it can be given (problems) right after its description."""
     lines = help_lines(parser)
     extra = CHOICES[parser.prog](parser) if parser.prog in CHOICES else []
     if extra:

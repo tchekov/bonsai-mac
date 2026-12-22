@@ -80,8 +80,8 @@ disagree.</p>
 
 <h2 id="logs">logs/</h2>
 <p><code>iter-NN.jsonl</code> is what <code>kilo run --format json</code> printed, or Pi's events translated into
-the same shape ([[harness.PiAdapter]]), plus bonsai's own status lines: the input for <code>bonsai watch</code>, for
-eval metrics and for <code>bonsai eval analyze</code>. <code>NN</code> continues across resumes
+the same shape ([[harness.PiAdapter]]), plus bonsai's own status lines: the input for <code>bonsai watch</code> and
+for eval metrics. <code>NN</code> continues across resumes
 ([[task.next_iteration_number]]).</p>
 <p><code>iterations.jsonl</code> holds one record per session, written by [[task.record_iteration]]:</p>
 <table><thead><tr><th>field</th><th>meaning</th></tr></thead><tbody>

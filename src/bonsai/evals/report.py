@@ -232,8 +232,7 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
         lines += ["", "## ⚠ Possible secrets", "",
                   "Do not publish this run before checking these lines:", ""]
         lines += [f"- `{f['file']}` line {f['line']}: {f['kind']}" for f in findings]
-    lines += ["", "Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.",
-              "Interpretation: `bonsai eval analyze` writes `analysis.md`.", ""]
+    lines += ["", "Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.", ""]
     (rdir / "report.md").write_text("\n".join(lines))
 
     passed = sum(1 for c in checks if c["passed"])

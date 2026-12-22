@@ -10,7 +10,6 @@ from unittest import mock
 
 from helpers import FAKE_KILO, IsolatedTest, flat
 
-import bonsai.evals.analyze  # noqa: F401  (loads each part of the package)
 import bonsai.evals.authoring  # noqa: F401
 import bonsai.evals.clean  # noqa: F401
 import bonsai.evals.collection  # noqa: F401
@@ -107,41 +106,10 @@ class EvalTests(_EvalBase):
                              text=True).stdout
         self.assertIn("eval: final working tree", log)
 
-        # list / resolve / analyze bundle
+        # list / resolve
         rc, out = self.capture(evals.collection.list_runs, self.root)
         self.assertIn("2/2 pass", out)
         self.assertEqual(evals.collection.resolve_run(self.root, "single"), rdir)
-        rc, out = self.capture(evals.analyze.analyze, self.root, rdir.name)
-        bundle = (rdir / "analysis-prompt.md").read_text()
-        self.assertIn("## Patch", bundle)
-        self.assertIn("Write hello.txt", bundle)
-        self.assertIn("## Session facts", bundle)
-        self.assertIn("- iter-01 · single · ", bundle)
-        self.assertIn("general (it would help on any project)", bundle)
-
-    def test_session_facts_count_checkpoints_refusals_and_stray_files(self):
-        rdir = self.tmp / "run"
-        (rdir / "logs").mkdir(parents=True)
-        tool = lambda tool, inp, out="": {"type": "tool_use", "part": {"tool": tool, "state": {
-            "status": "completed", "input": inp, "output": out}}}
-        finish = lambda total: {"type": "step_finish", "part": {"tokens": {"total": total}}}
-        evs = [finish(9000), tool("bash", {"command": "bonsai checkpoint --task T1 --next go"}),
-               finish(20000), tool("write", {"path": "/tmp/x.c"}, "EPERM: operation not permitted"),
-               tool("write", {"path": "smoke.c"}), tool("edit", {"path": "parson.c"}),
-               {"type": "reasoning", "part": {"text": "draft … Enough planning. Produce the final answer now."}},
-               finish(43000)]
-        (rdir / "logs" / "iter-02.jsonl").write_text("".join(json.dumps(e) + "\n" for e in evs))
-        (rdir / "logs" / "iterations.jsonl").write_text(json.dumps(
-            {"n": 2, "task": "T1", "context_full": True, "nudged": True}) + "\n")
-        facts = evals.analyze.session_facts(rdir, ["parson.c", "tests.c"])
-        self.assertIn("iter-02 · T1 · ended: context full", facts)
-        self.assertIn("in-progress checkpoints at 9.0K", facts)
-        self.assertIn("not marked done", facts)
-        self.assertIn("budget cut-offs 1", facts)
-        self.assertIn("refused tool calls 1", facts)
-        self.assertIn("told the context was nearly full", facts)
-        self.assertIn("wrote outside the allowed files: smoke.c", facts)
-        self.assertNotIn("x.c", facts)
 
     def test_report_all_writes_missing_reports(self):
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
@@ -364,8 +332,6 @@ class EvalTests(_EvalBase):
         self.assertEqual([(a["tool"], a["where"]) for a in info["hidden_access"]], [("read", "input"), ("bash", "output")])
         self.assertIn("touched hidden checks", out)
         self.assertIn("Possible access to hidden checks", (rdir / "report.md").read_text())
-        rc, out = self.capture(evals.analyze.analyze, self.root, rdir.name)
-        self.assertIn("secret_test.c", (rdir / "analysis-prompt.md").read_text())
 
     def test_single_run_with_a_harness_folder_is_scrubbed(self):
         # A Pi single run leaves .bonsai/harness/ in the working copy, but no task logs.
@@ -532,147 +498,18 @@ class CleanReposTests(_EvalBase):
         self.assertEqual(clean.repo_space(self.root)[0], 0)
 
 
-class AnalyzeManyTests(_EvalBase):
-    def no_model_check(self):
-        """Whether Kilo knows the model depends on the machine's Kilo; these tests are about batching."""
-        for patcher in (mock.patch.object(evals.analyze, "_check_model", return_value=""),
-                        mock.patch.object(evals.analyze, "analysis_harness",
-                                          return_value=evals.analyze.harnesses.get("kilo"))):
-            patcher.start()
-            self.addCleanup(patcher.stop)
-
-    def _run(self, name, status="complete"):
-        rdir = self.root / "runs" / name
-        (rdir / "logs").mkdir(parents=True)
-        (rdir / "run.json").write_text(json.dumps({"id": name, "problem": "hello", "status": status,
-                                                   **({"pid": os.getpid()} if status == "running" else {})}))
-        (rdir / "prompt.md").write_text("Write hello.txt")
-        return rdir
-
-    def test_several_runs_newest_first(self):
-        old = self._run("2026-01-01-0900-hello-single-long")
-        new = self._run("2026-01-02-0900-hello-multi-long")
-        live = self._run("2026-01-03-0900-hello-multi-fast", status="running")
-        self.assertEqual([r.name for r in evals.collection.run_dirs(self.root)], [live.name, new.name, old.name])
-        # one part that matches several runs: all of them, newest first; a running one is skipped
-        rc, out = self.capture(evals.analyze.analyze_many, self.root, ["hello"])
-        self.assertEqual(rc, 0, out)
-        self.assertIn("analyze 2 of 3 runs", out)
-        self.assertIn("still running", out)
-        self.assertLess(out.index(new.name), out.index(old.name))
-        self.assertTrue((old / "analysis-prompt.md").exists() and (new / "analysis-prompt.md").exists())
-        self.assertFalse((live / "analysis-prompt.md").exists())
-        self.assertIn("bundles for 2 of 2 runs", out)
-        # several names, each once
-        (old / "analysis-prompt.md").unlink()
-        rc, out = self.capture(evals.analyze.analyze_many, self.root, ["0900-hello-single", old.name])
-        self.assertEqual(rc, 0, out)
-        self.assertTrue((old / "analysis-prompt.md").exists())
-        # --all
-        rc, out = self.capture(evals.analyze.analyze_many, self.root, [], every=True)
-        self.assertIn("analyze 2 of 3 runs", out)
+class RunNameTests(_EvalBase):
+    def test_one_part_names_every_run_it_matches_newest_first(self):
+        names = ["2026-01-01-0900-hello-single-long", "2026-01-02-0900-hello-multi-long",
+                 "2026-01-03-0900-hello-multi-fast"]
+        for name in names:
+            (self.root / "runs" / name).mkdir(parents=True)
+            (self.root / "runs" / name / "run.json").write_text("{}")
+        resolve = lambda *refs: [r.name for r in evals.collection.resolve_runs(self.root, list(refs))]
+        self.assertEqual(resolve("hello"), names[::-1])
+        self.assertEqual(resolve("0900-hello-single", names[0]), names[:1])     # named twice, listed once
         with self.assertRaises(evals.collection.EvalError):
-            evals.analyze.analyze_many(self.root, ["no-such-run"])
-        with self.assertRaises(evals.collection.EvalError):
-            evals.analyze.analyze_many(self.root, ["hello"], every=True)
-        # one running run named on its own is still analyzed, as before
-        rc, out = self.capture(evals.analyze.analyze_many, self.root, ["0900-hello-multi-fast"])
-        self.assertTrue((live / "analysis-prompt.md").exists())
-
-    def test_with_a_model_skips_runs_already_analyzed(self):
-        a = self._run("2026-01-01-0900-hello-single-long")
-        b = self._run("2026-01-02-0900-hello-single-long")
-        (b / "analysis.md").write_text("done")
-        self.no_model_check()
-        with mock.patch.object(evals.analyze, "analyze", return_value=0) as one:
-            rc, out = self.capture(evals.analyze.analyze_many, self.root, ["hello"], model="cloud/model",
-                                   assume_yes=True)
-        self.assertEqual(rc, 0, out)
-        self.assertEqual([c.args[1] for c in one.call_args_list], [a])
-        self.assertIn("has analysis.md", out)
-        with mock.patch.object(evals.analyze, "analyze", return_value=0) as one:
-            self.capture(evals.analyze.analyze_many, self.root, ["hello"], model="cloud/model", redo=True,
-                         assume_yes=True)
-        self.assertEqual(one.call_count, 2)
-
-    def test_an_unknown_model_stops_before_any_bundle(self):
-        old = self._run("2026-01-01-0900-hello-single-long")
-        new = self._run("2026-01-02-0900-hello-single-long")
-        with mock.patch.object(evals.analyze.cfg, "find_kilo", return_value=Path("/bin/kilo")), \
-                mock.patch.object(evals.analyze.kilo, "list_models",
-                                  return_value={"kilo/deepseek/deepseek-v4.1-flash-1017"}):
-            rc, out = self.capture(evals.analyze.analyze_many, self.root, ["hello"],
-                                   model="deepseek/deepseek-v4.1-flash-1017")
-        self.assertEqual(rc, 1)
-        self.assertIn("did you mean: kilo/deepseek/deepseek-v4.1-flash-1017", flat(out))
-        self.assertFalse((old / "analysis-prompt.md").exists())
-        self.assertFalse((new / "analysis-prompt.md").exists())
-
-    def test_one_ctrl_c_stops_the_batch(self):
-        self._run("2026-01-01-0900-hello-single-long")
-        self._run("2026-01-02-0900-hello-single-long")
-        self.no_model_check()
-        with mock.patch.object(evals.analyze, "analyze", return_value=130) as one:
-            rc, out = self.capture(evals.analyze.analyze_many, self.root, ["hello"], model="cloud/model",
-                                   assume_yes=True)
-        self.assertEqual(rc, 130)
-        self.assertEqual(one.call_count, 1)
-        self.assertIn("stopped at run 1 of 2", out)
-
-    def test_an_interrupted_analysis_reports_130(self):
-        rdir = self._run("2026-01-01-0900-hello-single-long")
-        self.no_model_check()
-        with mock.patch.object(evals.analyze.harnesses.Kilo, "require", return_value=Path("/bin/kilo")), \
-                mock.patch.object(evals.analyze, "run_session",
-                                  return_value=mock.Mock(interrupted=True)):
-            rc = evals.analyze.analyze(self.root, rdir, model="cloud/model")
-        self.assertEqual(rc, 130)
-
-    def test_a_finished_analysis_shows_cost_and_tokens(self):
-        rdir = self._run("2026-01-01-0900-hello-single-long")
-        stats = mock.Mock(cost=0.0123, input_tokens=60_000, cache_read_tokens=1_000, output_tokens=4_000)
-        result = mock.Mock(interrupted=False, failed=False, stats=stats)
-
-        def fake_run(argv, log, **kw):
-            log.write_text(json.dumps({"type": "step_start"}) + "\n"
-                           + json.dumps({"type": "text", "part": {"text": "report"}}) + "\n"
-                           + json.dumps({"type": "step_finish"}) + "\n")
-            return result
-        self.no_model_check()
-        with mock.patch.object(evals.analyze.harnesses.Kilo, "require", return_value=Path("/bin/kilo")), \
-                mock.patch.object(evals.analyze, "run_session", side_effect=fake_run):
-            rc, out = self.capture(evals.analyze.analyze, self.root, rdir, model="cloud/model")
-        self.assertEqual(rc, 0, out)
-        self.assertIn("$0.0123", out)
-        self.assertIn("61.0K in (1.0K from cache)", out)
-        self.assertIn("4.0K out", out)
-        self.assertTrue((rdir / "analysis.md").exists())
-
-    def test_analysis_costs_come_from_earlier_reports_of_the_same_model(self):
-        model = "kilo/deepseek/deepseek-v4.1-flash-1017"
-        a = self._run("2026-01-01-0900-hello-single-long")
-        b = self._run("2026-01-02-0900-hello-single-long")
-        other = self._run("2026-01-03-0900-hello-single-long")
-        for rdir, cost, m in ((a, 0.011, model), (b, 0.029, model), (other, 5.0, "kilo/other/model")):
-            (rdir / "analysis.md").write_text(
-                f"<!-- generated by `bonsai eval analyze` with {m} on 2026-01-01 -->\n\nreport\n")
-            (rdir / "analysis.log.jsonl").write_text(json.dumps(
-                {"type": "step_finish", "part": {"cost": cost, "tokens": {"input": 1000, "output": 100}}}) + "\n")
-        self.assertEqual(sorted(evals.analyze._analysis_costs(self.root, model)), [0.011, 0.029])
-
-    def test_the_estimate_and_one_run_advice_come_before_the_question(self):
-        self._run("2026-01-01-0900-hello-single-long")
-        self._run("2026-01-02-0900-hello-single-long")
-        with mock.patch.object(evals.analyze, "_check_model", return_value=""), \
-                mock.patch.object(evals.analyze, "_analysis_costs", return_value=[0.011, 0.029]), \
-                mock.patch.object(evals.analyze, "analyze", return_value=0):
-            rc, out = self.capture(evals.analyze.analyze_many, self.root, ["hello"], model="kilo/deepseek/x",
-                                   assume_yes=True)
-        self.assertEqual(rc, 0, out)
-        self.assertIn("median $0.020, 2 runs", out)
-        self.assertIn("2 runs ≈ $0.04 (range $0.02–$0.06)", out)
-        self.assertIn("try one first to see the actual cost", out)
-        self.assertIn("--model kilo/deepseek/x", out)
+            resolve("hello", "no-such-run")
 
     def test_short_ref(self):
         names = ["2026-01-02-0900-a-single-long", "2026-01-02-0900-a-multi-long", "2026-01-03-1000-a-multi-long"]
@@ -786,7 +623,7 @@ class SandboxGateTests(_EvalBase):
             rc, out = self.capture(evals.authoring.check_problem, self.root, "hello", unsafe=True)
         self.assertIn("WITHOUT a sandbox", out)
 
-    def test_secrets_in_artifacts_are_flagged_and_block_analysis(self):
+    def test_secrets_in_artifacts_are_flagged(self):
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
         rdir = next((self.root / "runs").iterdir())
         key = "-----BEGIN OPENSSH " + "PRIVATE KEY-----"
@@ -794,9 +631,6 @@ class SandboxGateTests(_EvalBase):
         rc, out = self.capture(evals.report.report, rdir, self.root)
         self.assertIn("possible secrets", out)
         self.assertIn("Possible secrets", (rdir / "report.md").read_text())
-        rc, out = self.capture(evals.analyze.analyze, self.root, rdir.name, model="cloud/model")
-        self.assertEqual(rc, 1)
-        self.assertIn("may contain secrets", out)
 
 
 class SuiteTests(_EvalBase):

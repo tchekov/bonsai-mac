@@ -5,7 +5,7 @@ conversation. This page shows how bonsai-mac picks one, what it needs from it, a
 Code: [[harness]]. Kilo's side in more depth: <a href="tour-kilo.html">Kilo integration</a>.</p>
 
 <h2 id="interface">What bonsai needs from a harness</h2>
-<p>[[harness.Harness]] is the whole interface. The task loop, eval runs, suites, <code>eval analyze</code>,
+<p>[[harness.Harness]] is the whole interface. The task loop, eval runs, suites,
 <code>clean</code>, <code>watch</code> and <code>setup</code> only talk to it:</p>
 <ul>
   <li><strong>Is it there and set up?</strong> [[harness.Harness.installed]], [[harness.Harness.problem]] and
@@ -15,9 +15,8 @@ Code: [[harness]]. Kilo's side in more depth: <a href="tour-kilo.html">Kilo inte
   <li><strong>Where a task session ends.</strong> [[harness.Harness.context_limit]], used by [[task.ContextGuard]];
     [[harness.Harness.room]] is that limit less the harness's own prompt.</li>
   <li><strong>The command for a session.</strong> [[harness.Harness.task_session]],
-    [[harness.Harness.single_session]] (an eval run in single mode), [[harness.Harness.analysis_session]] (sending
-    an analysis bundle to a cloud model) and [[harness.Harness.code]] (<code>bonsai code</code>). Each returns a
-    [[harness.Launch]]: argv, environment, folder. [[session.run_session]] starts it.</li>
+    [[harness.Harness.single_session]] (an eval run in single mode) and
+    [[harness.Harness.code]] (<code>bonsai code</code>). Each returns a [[harness.Launch]]: argv, environment, folder. [[session.run_session]] starts it.</li>
   <li><strong>Events in one shape.</strong> Kilo's <code>--format json</code> events are what [[events]] reads. Pi's
     JSON mode is translated on the way in by [[harness.PiAdapter]], so logs, statistics, guards, reports and
     <code>bonsai watch</code> don't know which harness ran.</li>

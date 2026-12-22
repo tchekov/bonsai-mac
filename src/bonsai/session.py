@@ -1,7 +1,7 @@
 """One agent session: run Pi or Kilo, show it live, end it when told to.
 
-The task loop (task.py), single-session eval runs and `bonsai eval analyze` all
-run sessions through run_session(). It tees the events to a log, renders them
+The task loop (task.py) and single-session eval runs run their sessions
+through run_session(). It tees the events to a log, renders them
 (events.View), keeps the statistics (events.Stats) and samples memory. Callers
 decide when a session should end (`should_end`, `deadline`); ending one that way
 is not a failure (RunResult.ended_early). Pi's JSON events are translated to the

@@ -179,8 +179,7 @@ The [runs summary](evals/runs/README.md) shows what exists for each machine.
    profiles with `bonsai profile add` (or `profile` lines in a suite), benchmark them, and copy a
    suite for your memory size, for example `16g-defaults.txt` to `32g-defaults.txt`.
    [evals/README.md](evals/README.md) explains how, for you or your coding agent.
-3. **Analyse and share.** `bonsai eval report <suite>` writes a pass's report,
-   `bonsai eval analyze <run> -m <model>` has a stronger model interpret a run, and
+3. **Report and share.** `bonsai eval report <suite>` writes a pass's report, and
    `bonsai eval share` checks your runs for personal details and keys, then opens a pull request.
 
 New eval problems (`bonsai eval new`, then [Adding a problem](evals/README.md#adding-a-problem)),

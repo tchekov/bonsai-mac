@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **`bonsai eval analyze` is gone**, with its bundles (`analysis-prompt.md`) and the
+  sending of one to a cloud model. The analyses it wrote stay in `evals/runs/dev/`.
+  A pass's `analysis.md` is still yours to write; bonsai never touched it.
 - **Muse's profiles from `16g-muse`:** lite 11.9 GB and 6.5 → 5.6 tok/s, fast
   12.7 GB and 6.7 → 6.1, long 12.7 GB and 6.5 → 4.4 at 113K (were estimates).
   `max` is 192K instead of 256K, which failed on a 16 GB Mac; experimental and

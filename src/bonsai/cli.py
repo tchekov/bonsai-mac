@@ -24,7 +24,7 @@ COMMANDS = [
     ("Evaluate", [
         ("eval list", "the problems and suites, and what their runs scored"),
         ("eval run <suite>", "run real problems unattended, scored by hidden tests"),
-        ("eval report|analyze|share", "write a pass's report, have a model analyse it, share it"),
+        ("eval report|share", "write a pass's report, share finished runs"),
     ]),
     ("Model", [
         ("model [name]", "the models (Bonsai, Qwen4), or choose the one to use"),
@@ -474,7 +474,7 @@ def cmd_bench(a, s: Settings) -> int:
 
 
 def cmd_eval(a, s: Settings) -> int:
-    from .evals import analyze, authoring, clean, collection, share, suites
+    from .evals import authoring, clean, collection, share, suites
     from .evals.collection import EvalError
     unsafe = bool(getattr(a, "unsafe_no_sandbox", False))
     try:
@@ -522,14 +522,6 @@ def cmd_eval(a, s: Settings) -> int:
                     raise EvalError("--force goes with deleting runs, not with --repos")
                 return clean.clean_repos(root, a.runs, assume_yes=a.yes)
             return clean.clean(root, a.runs, force=a.force, assume_yes=a.yes)
-        if a.eval_cmd == "analyze":
-            if not a.all and not a.runs:
-                for line in incomplete_lines(_subparser("eval", "analyze")):
-                    ui.say(line)
-                return 2
-            return analyze.analyze_many(root, a.runs, model=a.model or "", allow_secrets=a.allow_secrets,
-                                        every=a.all, redo=a.force, assume_yes=a.yes, verbose=a.verbose,
-                                        harness=a.harness or "")
         if a.eval_cmd == "share":
             return share.share(root, a.runs, dry_run=a.dry_run, assume_yes=a.yes, force=a.force)
     except EvalError as exc:
@@ -915,26 +907,6 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("-y", "--yes", action="store_true", help="delete without asking")
     e.add_argument("--force", action="store_true",
                    help="also delete a named run marked running (one that stopped without finishing)")
-    e = esub.add_parser("analyze", help="write AI analysis bundles; with --model, send them to that model",
-                        epilog="examples:\n  bonsai eval analyze 2026-12-03-1014        # one run\n"
-                               "  bonsai eval analyze json-pointer-single    # every run whose id contains it\n"
-                               "  bonsai eval analyze 1943 2019              # several\n"
-                               "  bonsai eval analyze --all -m <provider/model>  # every finished run "
-                               "without analysis.md",
-                        formatter_class=argparse.RawDescriptionHelpFormatter)
-    e.add_argument("runs", nargs="*", metavar="run",
-                   help="run ids, or parts of them: each names every run whose id contains it (newest first)")
-    e.add_argument("--all", action="store_true", help="every finished run (runs still marked running are skipped)")
-    e.add_argument("-m", "--model", help="cloud model for the analysis, e.g. anthropic/claude-sonnet-4-5 "
-                                         "(through Kilo if installed, else through your Pi)")
-    e.add_argument("--harness", choices=cfg.HARNESSES[1:], default=None,
-                   help="send it through pi or kilo (default: Kilo if installed)")
-    e.add_argument("--force", action="store_true",
-                   help="with --model and several runs: also analyze runs that have analysis.md")
-    e.add_argument("-y", "--yes", action="store_true", help="with --model and several runs: start without asking")
-    e.add_argument("--allow-secrets", action="store_true", help="send it even if it may contain secrets")
-    e.add_argument("-v", "--verbose", action="store_true",
-                   help="show every thought, the whole tool command, its output and raw lines")
     e = esub.add_parser("share", help="offer finished runs and benchmarks as a pull request to bonsai-mac",
                         description="Check finished runs and benchmark results for personal details and keys, "
                                     "then open a pull request with them (gh), without touching your working copy.",
@@ -957,13 +929,6 @@ def build_parser() -> argparse.ArgumentParser:
     add("version", cmd_version, "Print the version.")
     _fill_descriptions(p)
     return p
-
-
-def _subparser(*words: str) -> argparse.ArgumentParser:
-    parser = build_parser()
-    for w in words:
-        parser = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction)).choices[w]
-    return parser
 
 
 def _fill_descriptions(parser: argparse.ArgumentParser) -> None:

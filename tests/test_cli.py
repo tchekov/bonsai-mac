@@ -1,4 +1,3 @@
-import contextlib
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -174,17 +173,12 @@ class CliTests(IsolatedTest):
         root = self.tmp / "evals"
         (root / "problems" / "demo").mkdir(parents=True)
         (root / "problems" / "demo" / "problem.json").write_text(json.dumps({"description": "a demo problem"}))
-        run = root / "runs" / "2026-01-02-0304-demo-single-long"
-        run.mkdir(parents=True)
-        (run / "run.json").write_text(json.dumps({"id": run.name, "problem": "demo", "status": "complete"}))
         for words, expect in ((["run"], ["Problems", "a demo problem", "bonsai eval run demo --dry-run", "Options"]),
                               (["check"], ["Problems", "bonsai eval check demo"]),
-                              (["analyze"], ["Recent runs", run.name, "bonsai eval analyze 2026-01-02-0304"]),
                               ):
-            given = words == ["analyze"]     # optional run names: the command shows these itself
-            with self.assertRaises(SystemExit) if not given else contextlib.nullcontext():
-                rc, out = self.capture(cli.main, ["eval", "--evals", str(root), *words])
-            out = "\n".join(clihelp.incomplete_lines(self._parser(["eval", *words]))) if not given else out
+            with self.assertRaises(SystemExit):
+                self.capture(cli.main, ["eval", "--evals", str(root), *words])
+            out = "\n".join(clihelp.incomplete_lines(self._parser(["eval", *words])))
             for text in expect:
                 self.assertIn(text, out, words)
             self.assertNotIn("required", out, words)

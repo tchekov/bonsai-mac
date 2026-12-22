@@ -399,7 +399,7 @@ def list_runs(root: Path, settings: Settings | None = None) -> int:
     ui.table(headers, rows, align="lllrrrr", indent=4, shrink=[0], keep_start=15)
     example = short_ref(runs[0].name, [r.name for r in runs])
     ui.hint("a run id is date-time-machine-problem-mode-model; any unique part of it names the run")
-    ui.hint(f"for example:  bonsai eval analyze {example}")
+    ui.hint(f"for example:  bonsai eval report {example}")
     ui.say("")
     return 0
 

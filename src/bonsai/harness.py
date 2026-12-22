@@ -159,9 +159,6 @@ class Harness:
         Kilo session before it would compact)."""
         raise NotImplementedError
 
-    def analysis_session(self, model: str, bundle: Path, folder: Path, title: str) -> Launch:
-        raise NotImplementedError
-
     def code(self, project: Path, settings: cfg.Settings, target, *, variant: str = "",
              unsafe: bool = False, extra: list[str] | None = None) -> Launch:
         raise NotImplementedError
@@ -219,12 +216,6 @@ class Kilo(Harness):
     def single_session(self, project, settings, target, *, variant, title, prompt, agent="",
                        unsafe=False, compact=True) -> Launch:
         return Launch(self._run(target, variant, project, title, agent or "code") + [prompt])
-
-    def analysis_session(self, model, bundle, folder, title) -> Launch:
-        return Launch([str(self.require()), "run", "--format", "json", "--agent", "ask", "--model", model,
-                       "--dir", str(folder), "--title", title,
-                       "Follow the instructions in the attached evaluation bundle and reply with the report only.",
-                       "-f", str(bundle)])
 
     def code(self, project, settings, target, *, variant="", unsafe=False, extra=None) -> Launch:
         return Launch([str(self.require()), str(project), "--model", target.model_ref, *(extra or [])])
@@ -285,16 +276,6 @@ class Pi(Harness):
         argv, env, cwd, _ = build_argv(project, settings, target, variant, title, sid, prompt,
                                        worker_prompt=False, unsafe=unsafe, rpc=True, compact=compact)
         return Launch(argv, env, cwd, prompt=prompt, session_id=sid, steer_inbox=steer.inbox(project))
-
-    def analysis_session(self, model, bundle, folder, title) -> Launch:
-        # Your own Pi with your own providers and sign-ins, and no tools: it only reads the
-        # bundle and answers, so it needs no sandbox.
-        return Launch([str(self.require()), "--mode", "json", "--no-session", "--no-tools",
-                       "--no-extensions", "--no-mcp", "--no-skills", "--no-prompt-templates",
-                       "--no-context-files", "--no-approve", "--model", model, "--name", title,
-                       f"@{bundle}",
-                       "Follow the instructions in the attached evaluation bundle and reply with the report only."],
-                      cwd=folder)
 
     def code(self, project, settings, target, *, variant="", unsafe=False, extra=None) -> Launch:
         argv, env, cwd = code_argv(project, settings, target, variant or "high", unsafe=unsafe, extra=extra)

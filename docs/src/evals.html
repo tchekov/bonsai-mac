@@ -112,8 +112,7 @@ folder's path, <code>reference.patch</code>, <code>evals/problems</code> (and th
 <h2 id="secrets">Secrets in artifacts</h2>
 <p>Everything in a run folder except <code>repo/</code> is meant to be committable. Because the agent can read files
 anywhere, keys can end up in logs or patches. [[secretscan.scan_tree]] checks the artifacts for common key and token
-formats ([[secretscan.PATTERNS]]); hits are listed in the report, and [[evals.analyze.analyze]] refuses to send such a run to a
-model unless you pass <code>--force</code>. The scanner reports line numbers, never the secret.</p>
+formats ([[secretscan.PATTERNS]]); hits are listed in the report. The scanner reports line numbers, never the secret.</p>
 
 <h2 id="share">Sharing results</h2>
 <p><code>bonsai eval share</code> ([[evals.share.share]]) turns finished runs and benchmark files into a pull request.
@@ -129,17 +128,6 @@ sessions, wall time, tool calls and errors, tokens processed, peak context, comp
 happened, sessions ended at full context, and start-up time (time to the first finished step, mostly the prefill of
 the harness's prompt), plus the average generation speed, the memory peaks and, on a MacBook, power and energy. These are what make "window vs speed" comparisons possible: a fast small-window profile ends more
 sessions at full context and pays more start-ups.</p>
-
-<h2 id="analyze">AI analysis</h2>
-<p>[[evals.analyze.analyze]] writes <code>analysis-prompt.md</code>: fixed review instructions ([[evals.analyze.ANALYSIS_INSTRUCTIONS]]),
-the prompt, <code>run.json</code>, check outputs, integrity findings, the patch, commits, plan, journal and a condensed
-transcript ([[evals.analyze.condensed_transcript]]). Paste it into any model, or pass <code>--model</code> to send it
-through Kilo's read-only <code>ask</code> agent (or your own Pi and its sign-ins, without Kilo); the answer becomes <code>analysis.md</code>, with what the analysis cost
-and processed (dollars, input/output tokens and cache reads) printed under it. With <code>--model</code>, the id is
-checked against <code>kilo models</code> once before the first run (a missing gateway prefix such as <code>kilo/</code>
-is a common mistake, and would otherwise fail once per run), and one Ctrl-C stops the whole batch. When several
-runs are selected, it estimates their cost from earlier analyses with the same model and suggests trying one first,
-so the actual cost is known before sending the rest.</p>
 
 <h2 id="summary">All runs in one page</h2>
 <p>Every <code>bonsai eval report</code> ([[evals.summary.write]]) rewrites <code>runs/README.md</code>: a section per machine

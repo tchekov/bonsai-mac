@@ -23,7 +23,6 @@ evals/
     logs/, plan/         every agent event, memory once a minute, the model server's log;
                          the final .bonsai/ plan and journal
     checks/              the output of every check
-    analysis.md          an AI interpretation (`bonsai eval analyze`)
     repo/                the working copy (not tracked)
   runs/dev/, passes/dev/, benches/dev/
                          results from developing bonsai and the suites
@@ -172,9 +171,6 @@ magnitude, not a quote.
 ```sh
 bonsai eval report <suite>        # passes/<suite>/<pass>/report.md for the latest pass (--pass: another)
 bonsai eval report <run>          # rerun the checks, rewrite report.md (alone: every run without one)
-bonsai eval analyze <run>         # write analysis-prompt.md, to paste into any model
-bonsai eval analyze <run> -m anthropic/claude-sonnet-4-5   # or let a cloud model write analysis.md
-bonsai eval analyze --all -m <provider/model>              # every finished run without analysis.md
 ```
 
 `<run>` is any unique part of the run id; the date and time alone usually do.
@@ -182,13 +178,6 @@ A pass's `report.md` is tables only and can be rewritten at any time. What the
 pass found goes in `analysis.md` next to it, written by you or a model; bonsai
 never touches it (examples in `passes/dev/`). Check claims against the logs
 before acting on them, a model's especially.
-
-The analysis bundle holds the prompt, metrics, per-session facts counted from
-the logs, check output, integrity findings, patch, plan, journal and a condensed
-transcript, and asks for scores, a requirement-by-requirement review, a process
-review and concrete changes to bonsai, each with its evidence. With several runs
-and `--model`, bonsai asks once before sending them. If the secret scanner finds
-something, `--model` refuses to send it (`--allow-secrets` overrides).
 
 The hidden checks aren't tamper-proof: the agent's sandbox doesn't restrict
 reads outside your home folder (Kilo's restricts none). So the report scans
