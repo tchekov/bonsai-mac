@@ -1,0 +1,5 @@
+asked: The place "Reeds" should be called "Reed bed" everywhere (Henrik)
+done: Renamed it in both files.
+rows: current.db 0, archive.db 0
+differs: no
+follow-up: none

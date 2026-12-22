@@ -1,0 +1,5 @@
+asked: Remove the sightings that the website saved twice on 14 May (Ines)
+done: Deleted the second copy of each in both files.
+rows: current.db -6, archive.db -6
+differs: no
+follow-up: none

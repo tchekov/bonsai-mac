@@ -1,0 +1,5 @@
+asked: Remove the four test sightings from setting up the tablet in the north hide (Henrik)
+done: Deleted them in both files.
+rows: current.db -4, archive.db -4
+differs: no
+follow-up: none

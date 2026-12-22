@@ -1,0 +1,5 @@
+asked: Take over the sightings from the old system (Ruth)
+done: Imported 2012 to 2020 into archive.db. New sightings go into current.db, the ids simply continue.
+rows: current.db 0, archive.db +12139
+differs: yes - 17 sightings in the old system had no date and were left out, the list is in the paper folder.
+follow-up: none

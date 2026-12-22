@@ -1,0 +1,5 @@
+asked: Make the species report faster (Ruth)
+done: Added the index sightings_species to both files and to schema.sql.
+rows: current.db 0, archive.db 0
+differs: no
+follow-up: none

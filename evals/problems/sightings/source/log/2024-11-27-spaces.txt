@@ -1,0 +1,5 @@
+asked: Remove the space at the end of "Mill pond " in 31 sightings from October (Ines)
+done: Removed it in both files, for all places.
+rows: current.db 0, archive.db 0
+differs: yes - "Causeway " had the same problem, so it was 44 sightings and not 31.
+follow-up: The website should cut off spaces itself (Henrik asks the web people).
