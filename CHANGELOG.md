@@ -19,6 +19,9 @@
     `tools/rename_models.py`, the suites `16g-qwen4` and `16g-muse` too
     (`16g-qwen-35b`, `16g-glimmer`, both retired). Run it again for runs recorded
     under the old ids elsewhere; raw logs keep the old ids.
+- **Installing bonsai no longer installs the evals.** `bonsai eval` and its code
+  (`src/bonsai_evals/`) come with a clone: `git clone`, then `uv tool install
+  --editable . --force`. Elsewhere `bonsai eval` says so.
 - **Fixes for long unattended runs.**
   - An eval run whose checks were interrupted counted as done and never got a score.
     The suite's next start runs them, and so does `bonsai eval report`.
@@ -39,9 +42,6 @@
 - **Security: a cloud run no longer runs Python files from the project.** A file such as
   `threading.py` in the project folder was run outside the sandbox with every cloud
   run. If you used cloud models in repositories you don't trust, look for such files.
-- **Installing bonsai no longer installs the evals.** `bonsai eval` and its code
-  (`src/bonsai_evals/`) come with a clone: `git clone`, then `uv tool install
-  --editable . --force`. Elsewhere `bonsai eval` says so.
 - **Kilo is gone; the agent is Pi.** Breaking, so the next release is 0.8.0.
   Pi leaves ~39K of a 48K window for the work against Kilo's ~24K, and passed 3
   of 3 runs of `harness-16g` against 1 of 2. Removed: `--harness`, the `harness`

@@ -1269,14 +1269,39 @@ class WatchTests(IsolatedTest):
         self.assertIn("16 steps", out)
         self.assertNotIn("warning: a raw harness line", out)
 
+    def test_shows_every_session_or_the_last_lines_of_them(self):
+        import re
+        from bonsai import watch
+        project = self.tmp / "proj"
+        Plan(project).create("g")
+        logs = project / ".bonsai" / "logs"
+        logs.mkdir(parents=True)
+        for n in (2, 1, 10):            # by number, whatever the files' times
+            (logs / f"iter-{n:02d}.jsonl").write_text("".join(json.dumps({"type": "tool_use", "part": {
+                "tool": "bash", "state": {"status": "completed", "input": {"command": f"make s{n}-{i}"},
+                                          "output": "words\n" * 5}}}) + "\n" for i in range(4)))
+
+        def shown(**kw):
+            rc, out = self.capture(watch.watch, project, Settings.load(), **kw)
+            self.assertEqual(rc, 0, out)
+            return re.findall(r"make (s\d+-\d)", out), "left out" in out
+
+        every = [f"s{n}-{i}" for n in (1, 2, 10) for i in range(4)]
+        for verbose in (False, True):       # both views start at the same place
+            self.assertEqual(shown(verbose=verbose), (every, False))
+            self.assertEqual(shown(verbose=verbose, replay=6), (every[-6:], True))
+            self.assertEqual(shown(verbose=verbose, replay=8), (every[-8:], True))
+            self.assertEqual(shown(verbose=verbose, replay=99), (every, False))
+            self.assertEqual(shown(verbose=verbose, replay=0), ([], True))
+
     def test_finds_a_single_session_eval_run(self):
         from bonsai import watch
         rdir = self.tmp / "evals" / "runs" / "2026-01-02-0304-demo-single-long"
         (rdir / "repo").mkdir(parents=True)
         (rdir / "run.json").write_text("{}")
         log = self._log(rdir / "logs")
-        self.assertEqual(watch.newest_log(rdir / "repo"), log)      # the log is next to repo/
-        self.assertEqual(watch.newest_log(rdir), log)               # or the run folder itself
+        self.assertEqual(watch.session_logs(rdir / "repo"), [log])      # the log is next to repo/
+        self.assertEqual(watch.session_logs(rdir), [log])               # or the run folder itself
         live = [{"project": str(rdir / "repo"), "pid": 1, "kind": "single", "started": "2026-01-02T03:04:00"}]
         old = os.getcwd()
         os.chdir(self.tmp)

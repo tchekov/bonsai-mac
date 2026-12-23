@@ -679,7 +679,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("watch", cmd_watch, "Follow the running task from any directory.")
     sp.add_argument("-d", "--dir", help="project or eval run to watch (default: the running task or eval run, "
                                         "and the ones after it; else this directory)")
-    sp.add_argument("-n", "--lines", type=int, default=30, help="lines of history to replay (default 30)")
+    sp.add_argument("-n", "--lines", type=int, metavar="N",
+                    help="show only the last N lines of what happened so far (default: everything since the "
+                         "task started)")
     sp.add_argument("-v", "--verbose", action="store_true",
                     help="show every thought, the whole tool command, its output and diffs")
 

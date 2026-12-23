@@ -174,24 +174,10 @@ class EventTests(unittest.TestCase):
             path = Path(d) / "iter-01.jsonl"
             path.write_text(json.dumps({"type": "text", "part": {"text": "hello"}}) + "\n"
                             + "warning: a raw harness line\n")
-            normal = events.render_log(path, events.View())[0]
-            verbose = events.render_log(path, events.View(verbose=True))[0]
+            normal = sum(events.render_log(path, events.View())[0], [])
+            verbose = sum(events.render_log(path, events.View(verbose=True))[0], [])
         self.assertNotIn("raw harness line", "\n".join(normal))
         self.assertIn("raw harness line", "\n".join(verbose))
-
-    def test_both_views_start_a_long_log_at_the_same_event(self):
-        with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "iter-01.jsonl"
-            path.write_text("".join(json.dumps({"type": "tool_use", "part": {"tool": "bash", "state": {
-                "status": "completed", "input": {"command": f"make step{i}"},
-                "output": f"output of {i}\n" * 5}}}) + "\n" for i in range(9)))
-            for last, first in ((4, "make step5"), (100, "make step0")):
-                for verbose in (False, True):
-                    lines, stats, _ = events.render_log(path, events.View(verbose=verbose), last)
-                    self.assertEqual("… 5 earlier lines" in lines[0], last == 4, lines)
-                    self.assertIn(first, lines[last == 4])
-                    self.assertEqual(stats.tools, 9)
-            self.assertEqual(len(events.render_log(path, events.View(verbose=True), 0)[0]), 1)     # only the count
 
     def test_both_views_show_an_element_the_same_way(self):
         long = "the request exceeds the available context size, try increasing it " * 3

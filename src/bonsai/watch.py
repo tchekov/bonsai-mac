@@ -1,7 +1,7 @@
 """`bonsai watch`: follow the running task from any terminal, from bonsai's own logs.
 
 What it follows: a `bonsai task` loop, or a single-session eval run (its log is in the run
-folder, next to repo/). With nothing running, it shows where the last session stopped.
+folder, next to repo/). With nothing running, it shows what the last run did.
 """
 from __future__ import annotations
 
@@ -27,9 +27,16 @@ def log_dirs(project: Path) -> list[Path]:
     return out
 
 
-def newest_log(project: Path) -> Path | None:
-    logs = [p for d in log_dirs(project) if d.is_dir() for p in d.glob("iter-*.jsonl")]
-    return max(logs, key=lambda p: p.stat().st_mtime) if logs else None
+def session_number(log: Path) -> int:
+    m = re.search(r"iter-(\d+)", log.stem)
+    return int(m.group(1)) if m else 0
+
+
+def session_logs(project: Path) -> list[Path]:
+    """The logs of all sessions of the plan or eval run, oldest first (an older plan's are archived with it)."""
+    folders = [list(d.glob("iter-*.jsonl")) for d in log_dirs(project)]
+    newest = max(filter(None, folders), key=lambda logs: max(p.stat().st_mtime for p in logs), default=[])
+    return sorted(newest, key=session_number)
 
 
 def runner_of(project: Path) -> dict | None:
@@ -91,19 +98,52 @@ def session_label(path: Path, project: Path, running: bool) -> str:
 def _header(path: Path, project: Path, running: bool) -> None:
     label = session_label(path, project, running)
     ui.say("")
-    ui.say(ui.clip(f"  {ui.style(label, 'trunk')}"))
+    ui.say(ui.rule(ui.bold(ui.clip(label, ui.width() - 10))))
 
 
 NEXT_RUN_WAIT = 15 * 60    # an eval suite's next run starts after the checks and report of the last
 
 
-def watch(directory: Path, settings: Settings, replay: int = 30, follow: bool = False,
+def history(logs: list[Path], project: Path, root: str, running: bool, verbose: bool,
+            last: int | None) -> tuple[events.View, events.Stats, int]:
+    """Print the sessions so far: all of them, or from the event on with which the normal view has
+    `last` lines, so that --verbose starts at the same place. Returns what the newest session goes on with."""
+    parts, now, left = [], None, last
+    for log in reversed(logs):
+        view = events.View(root, verbose)
+        shown, stats, pos = events.render_log(log, view, growing=running)
+        now = now or (view, stats, pos)
+        start = 0
+        if left is not None:
+            normal = [len(lines) for lines in events.render_log(log, events.View(root), growing=running)[0]]
+            start = len(shown)
+            while start and left > 0:
+                start -= 1
+                left -= normal[start]
+        if not running and not any(shown):
+            shown = [[f"    {ui.muted('(nothing was logged in this session)')}"]]
+        parts.append((log, shown[start:]))
+        if start:
+            break
+    if start or len(parts) < len(logs):
+        ui.say("")
+        ui.say(f"    {ui.muted('… earlier lines left out')}")
+    for log, shown in reversed(parts):
+        _header(log, project, running)
+        for lines in shown:
+            for line in lines:
+                ui.say(line)
+    return now
+
+
+def watch(directory: Path, settings: Settings, replay: int | None = None, follow: bool = False,
           verbose: bool = False) -> int:
-    """`follow`: when the run ends, wait for the next one (e.g. in an eval suite) and watch that.
+    """`replay`: this many lines of what happened so far (default: all sessions of the task).
+    `follow`: when the run ends, wait for the next one (e.g. in an eval suite) and watch that.
     `verbose`: every thought line, the whole tool command, its output and diffs."""
     project = Path(directory).resolve()
-    current = newest_log(project)
-    if current is None:
+    logs = session_logs(project)
+    if not logs:
         ui.fail(f"no bonsai sessions in {ui.home_path(project)}")
         ui.hint("start a task here with: bonsai task \"…\"")
         ui.hint("or watch another folder: bonsai watch --dir <project>")
@@ -111,11 +151,12 @@ def watch(directory: Path, settings: Settings, replay: int = 30, follow: bool = 
     root = str(project if not (project / "run.json").exists() else project / "repo")
     running = runner_of(project) is not None
     if not running:
-        return show_last(project, current, root, replay, verbose)
+        return show_last(project, logs, root, replay, verbose)
 
     ui.say(ui.rule(ui.style("watching", "leaf", "bold") + " " + ui.muted(ui.short_path(project, ui.width() - 40)),
                    ui.muted("Ctrl-C to stop")))
-    view = events.View(root, verbose)
+    current = logs[-1]
+    view, stats, pos = history(logs, project, root, True, verbose, replay)
 
     def pump(path: Path, pos: int, st: events.Stats) -> int:
         """Render complete new lines from `path` into the terminal, updating `st`."""
@@ -140,18 +181,14 @@ def watch(directory: Path, settings: Settings, replay: int = 30, follow: bool = 
                 ui.say(text)
         return pos + cut
 
-    _header(current, project, True)
-    shown, stats, pos = events.render_log(current, view, replay, growing=True)
-    for line in shown:
-        ui.say(line)
     sp = ui.Spinner(stats.label or current.stem).begin()
     if stats.started_ms:
         sp.set_elapsed(max(0.0, time.time() - stats.started_ms / 1000))
     try:
         while True:
             time.sleep(0.5)
-            newest = newest_log(project)
-            if newest and newest != current:
+            newest = (session_logs(project) or [current])[-1]
+            if newest != current:
                 pos = pump(current, pos, stats)   # the session summary is the last line of the old log
                 current, pos, stats = newest, 0, events.Stats()
                 view = events.View(root, verbose)
@@ -193,20 +230,17 @@ def wait_for_next_run(previous: Path) -> Path | None:
     return None
 
 
-def show_last(project: Path, log: Path, root: str, replay: int, verbose: bool = False) -> int:
-    """Nothing runs: say so, and show the end of the last session."""
-    ui.say(ui.rule(ui.style("last session", "leaf", "bold") + " " + ui.muted(ui.short_path(project, ui.width() - 30))))
-    ui.hint("no bonsai task is running here or anywhere else on this Mac; this is where the last one stopped")
-    _header(log, project, False)
-    shown, stats, _ = events.render_log(log, events.View(root, verbose), replay)
-    for line in shown or [f"    {ui.muted('(nothing was logged in this session)')}"]:
-        ui.say(line)
+def show_last(project: Path, logs: list[Path], root: str, replay: int | None, verbose: bool = False) -> int:
+    """Nothing runs: say so, and show the last run."""
+    ui.say(ui.rule(ui.style("last run", "leaf", "bold") + " " + ui.muted(ui.short_path(project, ui.width() - 30))))
+    ui.hint("no bonsai task is running here or anywhere else on this Mac; this is what the last one did")
+    history(logs, project, root, False, verbose, replay)
     try:
-        ended = datetime.fromtimestamp(log.stat().st_mtime)
+        ended = datetime.fromtimestamp(logs[-1].stat().st_mtime)
         ago = ui.duration((datetime.now() - ended).total_seconds())
         ui.say("")
-        steps = f"{stats.steps} step" + ("" if stats.steps == 1 else "s")
-        ui.say(f"  {ui.muted('ended')} {ui.clock(ended)} {ui.muted(f'({ago} ago) · {steps}')}")
+        sessions = f"{len(logs)} session" + ("" if len(logs) == 1 else "s")
+        ui.say(f"  {ui.muted('ended')} {ui.clock(ended)} {ui.muted(f'({ago} ago) · {sessions}')}")
     except OSError:
         pass
     if Plan(project).exists():

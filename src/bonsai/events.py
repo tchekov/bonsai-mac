@@ -606,33 +606,19 @@ def read_log(path: str | os.PathLike) -> tuple[list[dict], Stats]:
     return events, stats
 
 
-def render_log(path: str | os.PathLike, view: View, last: int | None = None,
-               growing: bool = False) -> tuple[list[str], Stats, int]:
-    """A session log as `view` shows it, the statistics, and the bytes read. `last`: only the
-    end, from the event on with which the normal view has this many lines; so `bonsai watch`
-    starts at the same place with and without --verbose. `growing`: complete lines only, the
-    rest is still being written."""
-    stats = Stats()
+def render_log(path: str | os.PathLike, view: View, growing: bool = False) -> tuple[list[list[str]], Stats, int]:
+    """A session log as `view` shows it: the lines of every event (often none), the statistics
+    and the bytes read. `growing`: complete lines only, the rest is still being written."""
+    shown, stats = [], Stats()
     try:
         with open(path, "rb") as fh:
             data = fh.read()
     except OSError:
-        return [], stats, 0
+        return shown, stats, 0
     pos = data.rfind(b"\n") + 1 if growing else len(data)
-    normal = View(view.root)
-    shown: list[list[str]] = []     # by event
-    counts: list[int] = []          # the lines each has in the normal view
     for raw in data[:pos].decode("utf-8", errors="replace").splitlines():
         ev = parse(raw)
         if ev:
             stats.add(ev)
         shown.append(view.lines(ev) if ev else view.raw(raw))
-        counts.append(len(normal.lines(ev) if ev else normal.raw(raw)))
-    start = len(shown)
-    if last is None:
-        start = 0
-    while start and sum(counts[start:]) < last:
-        start -= 1
-    earlier = sum(counts[:start])
-    lines = [f"{PAD}{ui.muted(f'… {earlier} earlier line' + ('s' if earlier != 1 else ''))}"] if earlier else []
-    return lines + [line for ev in shown[start:] for line in ev], stats, pos
+    return shown, stats, pos
