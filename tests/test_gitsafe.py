@@ -6,6 +6,7 @@ from pathlib import Path
 from helpers import IsolatedTest
 
 from bonsai import gitsafe
+from bonsai.brief import brief
 from bonsai.plan import Plan, PlanError, check_dirs, open_for_write, write_json_atomic
 
 
@@ -120,6 +121,26 @@ class SafeWriteTests(IsolatedTest):
         with self.assertRaises(PlanError):
             open_for_write(root / ".bonsai" / "logs" / "new", root)
         self.assertFalse((self.tmp / "new").exists())
+
+    def test_a_plan_linked_to_a_file_outside_is_not_read(self):
+        """bonsai writes state.json back and puts PLAN.md into the next prompt: the agent would
+        see files its sandbox hides."""
+        plan = Plan(self.tmp / "p")
+        plan.create("goal")
+        state = plan.load()
+        secret = self.home / "auth.json"
+        secret.write_text('{"key": "hidden", "note": "\\n## Bank\\n"}')
+        for name, link in (("symlink", os.symlink), ("hard link", os.link)):
+            for path, read in ((plan.state_path, plan.normalize),
+                               (plan.plan_path, lambda: brief(plan, state, Plan.next_task(state)))):
+                with self.subTest(name, path=path.name):
+                    text = path.read_text()
+                    path.unlink()
+                    link(secret, path)
+                    with self.assertRaises(PlanError):
+                        read()
+                    path.unlink()
+                    path.write_text(text)
 
     def test_links_above_the_root_are_allowed(self):
         real = self.tmp / "real"

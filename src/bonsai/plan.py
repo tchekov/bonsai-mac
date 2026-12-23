@@ -66,7 +66,7 @@ _DIR_FLAGS = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | _NOFOLLOW | getattr(o
 
 
 def _link_error(path: Path) -> PlanError:
-    return PlanError(f"{path} is a symbolic link; bonsai does not write through links in .bonsai/")
+    return PlanError(f"{path} is a symbolic link; bonsai does not follow links in .bonsai/")
 
 
 def open_dir(root: Path, directory: Path, create: bool = False) -> int:
@@ -141,6 +141,28 @@ def open_for_write(path: Path, root: Path, append: bool = False, encoding: str =
     except BaseException:
         os.close(fd)
         raise
+
+
+def read_text_safe(path: Path, root: Path) -> str:
+    """The text of a file under `root`, by the same rules. What bonsai reads here ends up where the
+    agent can read it (state.json is written back, notes and errors go into prompts and logs), so
+    `.bonsai/state.json -> ~/.docker/config.json` would show it a file its sandbox hides."""
+    path = Path(path)
+    dfd = open_dir(root, path.parent)
+    try:
+        # O_NONBLOCK: opening a named pipe would wait for its other end
+        fd = os.open(path.name, os.O_RDONLY | os.O_NONBLOCK | _NOFOLLOW | getattr(os, "O_CLOEXEC", 0), dir_fd=dfd)
+    except OSError:
+        if path.is_symlink():
+            raise _link_error(path) from None
+        raise
+    finally:
+        os.close(dfd)
+    with os.fdopen(fd, encoding="utf-8", errors="replace") as fh:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink > 1:
+            raise PlanError(f"{path} is not a plain file (hard link or special file); refusing to read it")
+        return fh.read()
 
 
 def write_text_safe(path: Path, root: Path, text: str) -> None:
@@ -332,7 +354,7 @@ class Plan:
     # ------------------------------------------------------------ reading
     def load(self) -> dict:
         try:
-            data = whole_characters(json.loads(self.state_path.read_text(encoding="utf-8")))
+            data = whole_characters(json.loads(read_text_safe(self.state_path, self.project)))
         except FileNotFoundError:
             raise PlanError(f"no plan in {self.dir}") from None
         except ValueError as exc:
@@ -352,7 +374,7 @@ class Plan:
                 id=_printable(raw.get("id", "?")).strip() or "?",
                 title=" ".join(_printable(raw.get("title") or "").split()),
                 status=str(raw.get("status") or "pending"),
-                effort=str(raw.get("effort") or ""),
+                effort=_printable(raw.get("effort") or ""),
                 estimate_pct=int(est) if isinstance(est, (int, float)) and math.isfinite(est) else None,
                 raw=raw,
             ))
@@ -547,7 +569,7 @@ class Plan:
         """The tasks the runner set aside since a task was last finished, second tries left out.
         From the journal, so an interruption doesn't lose the count."""
         ids: list[str] = []
-        for line in self.journal_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        for line in read_text_safe(self.journal_path, self.project).splitlines():
             try:
                 ev = json.loads(line)
             except ValueError:
@@ -595,7 +617,7 @@ class Plan:
         """Keep the `Status:` / `Next:` lines and the task list in PLAN.md current. The list is
         written from state.json, so the agent never has to write it twice."""
         try:
-            text = self.plan_path.read_text(encoding="utf-8")
+            text = read_text_safe(self.plan_path, self.project)
         except OSError:
             return
         nxt = self.next_task(state)

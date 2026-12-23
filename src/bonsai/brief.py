@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 
-from .plan import Plan, Task
+from .plan import Plan, Task, read_text_safe
 
 NOTES_CHARS = 4000      # PLAN.md's notes; the largest in 67 plans had 3.6K
 RESULT_CHARS = 400      # of one checkpoint's result
@@ -79,9 +79,9 @@ def _checkpoints(journal: str) -> str:
     return "\n".join(rows)
 
 
-def _read(path) -> str:
+def _read(path, project) -> str:
     try:
-        return path.read_text(encoding="utf-8", errors="replace")
+        return read_text_safe(path, project)
     except OSError:
         return ""
 
@@ -93,6 +93,6 @@ def brief(plan: Plan, state: dict, task: Task) -> str:
                       for t in Plan.tasks(state))
     goal = str(state.get("goal") or "").strip()      # word for word; tagged, as it can have headings too
     parts = [("Goal", f"<goal>\n{goal}\n</goal>" if goal else ""), ("This task", _task(task)), ("All tasks", tasks),
-             ("Notes in PLAN.md", notes(_read(plan.plan_path))),
-             ("Newest checkpoints", _checkpoints(_read(plan.journal_path)))]
+             ("Notes in PLAN.md", notes(_read(plan.plan_path, plan.project))),
+             ("Newest checkpoints", _checkpoints(_read(plan.journal_path, plan.project)))]
     return "\n\n".join(f"## {title}\n\n{body}" for title, body in parts if body)

@@ -610,9 +610,14 @@ def saved_session(project: Path) -> str:
 def delete_session(project: Path, sid: str) -> bool:
     """Remove a session's JSONL files. True if at least one was removed. The id comes
     from logs the agent can write, so it must look like one (no globs, no `..`)."""
+    from .plan import PlanError, check_dirs
     if not sid or not SESSION_ID.fullmatch(sid) or ".." in sid:
         return False
     root = session_dir(project)
+    try:
+        check_dirs(project, root)       # a link here would delete files outside the project
+    except (OSError, PlanError):
+        return False
     found = False
     try:
         for p in root.rglob(f"*{sid}*.jsonl"):

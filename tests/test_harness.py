@@ -531,6 +531,16 @@ class PiSecurityTests(IsolatedTest):
         self.assertTrue(harness.forget_project(self.project))
         self.assertFalse(harness.config_root(self.project).exists())
 
+    def test_sessions_are_not_deleted_through_a_link(self):
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        (outside / "2026_bonsai-1-01.jsonl").write_text("{}")
+        sessions = harness.session_dir(self.project)
+        sessions.parent.mkdir(parents=True)
+        sessions.symlink_to(outside)
+        self.assertFalse(harness.delete_session(self.project, "bonsai-1-01"))
+        self.assertEqual(len(list(outside.iterdir())), 1)
+
     def test_session_ids_from_logs_are_not_globs(self):
         sessions = harness.session_dir(self.project)
         sessions.mkdir(parents=True)

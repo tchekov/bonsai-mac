@@ -224,8 +224,8 @@ def task_header(task: Task, n: int) -> str:
 def print_banner(plan: Plan, state: dict, target: preflight.Target, opts: TaskOptions) -> None:
     done, total = Plan.counts(state)
     room = ui.width() - ui.TREE_WIDTH - 8        # beside the tree
-    goal = ui.shorten(state.get("goal", ""), room - 8)
-    status = ui.muted(f"· status {state.get('status')}")
+    goal = ui.shorten(ui.safe(state.get("goal", "")), room - 8)
+    status = ui.muted(f"· status {ui.safe(state.get('status'))}")
     logs = plan.logs.relative_to(plan.project) if plan.logs.is_relative_to(plan.project) else plan.logs
     lines = [
         f"{ui.style('bonsai task', 'leaf', 'bold')}  {ui.muted(ui.short_path(plan.project, room - 13))}",

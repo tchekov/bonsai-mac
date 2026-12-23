@@ -21,7 +21,7 @@ from pathlib import Path
 
 from . import events, server, steer, ui
 from .config import Settings
-from .plan import PlanError, ensure_dir, open_for_write, whole_characters
+from .plan import PlanError, ensure_dir, open_for_write, read_text_safe, whole_characters
 from .proc import stop_listeners
 
 MEMORY_SAMPLE_SECS = 15   # how often run_session reads memory and power (macOS: vm_stat, sysctl, ioreg, a few ms)
@@ -407,8 +407,8 @@ def run_session(launch, log_path: Path, *, root: str = "",
         if proc.stdout and not t.is_alive():
             proc.stdout.close()
     try:
-        tail = [l for l in err_path.read_text(errors="replace").splitlines() if l.strip()][-3:]
-    except OSError:
+        tail = [l for l in read_text_safe(err_path, log_root).splitlines() if l.strip()][-3:]
+    except (OSError, PlanError):
         tail = []
     if err_path.exists() and err_path.stat().st_size == 0:
         err_path.unlink()

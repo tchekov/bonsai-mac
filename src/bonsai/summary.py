@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import events, ui
+from .plan import PlanError, read_text_safe
 
 
 def read_records(logs: Path) -> list[dict]:
@@ -14,14 +15,14 @@ def read_records(logs: Path) -> list[dict]:
     there, so a line that isn't a record is passed over."""
     records = []
     try:
-        for line in (logs / "iterations.jsonl").read_text(encoding="utf-8", errors="replace").splitlines():
+        for line in read_text_safe(logs / "iterations.jsonl", logs).splitlines():
             try:
                 rec = json.loads(line)
             except ValueError:
                 continue
             if isinstance(rec, dict):
                 records.append(rec)
-    except OSError:
+    except (OSError, PlanError):
         pass
     return records
 
