@@ -136,14 +136,14 @@ MODELS: dict[str, Model] = {m.key: m for m in (
     # quant); llama.cpp keeps it on the CPU and reads it from the SSD as needed, so only the
     # first file (11.9 GB) is on the GPU. Needs llama.cpp b12969 or later; its template knows
     # the efforts xhigh, high, low and off. Apache 2.0.
-    Model("qwen4", "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+    Model("qwen-35b", "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
           "514843cfeff9b3d621db01b91ede4607b8796b2a3ad84a22120914bbc1cfa295", 11_876_524_128,
           "Qwen4 UD-IQ2_XXS", repo="unsloth/Qwen4-35B-A3B-GGUF",
           revision="85a51187d937d87d799be9a10fa30732ee31432c", folder="UD-IQ2_XXS",
           parts=(("Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf",
                   "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4", 11_520_258_240),),
           name="Qwen4 35B-A3B", template="", kv_kib=20, moe_layers=40,
-          expert_gib=0.23, family="qwen4", effort="high", min_build=12969,
+          expert_gib=0.23, family="qwen-35b", effort="high", min_build=12969,
           # Every Unsloth quant carries Qwen4's MTP head (this upload: the 4 December one, before
           # Unsloth's 7 December update of the head). Upstream llama.cpp drafts with it; builds
           # before 13005 (5 December, #33702 and #33778) fed the head the wrong hidden input.
@@ -155,15 +155,15 @@ MODELS: dict[str, Model] = {m.key: m for m in (
     # and 39 a 2K window, with 2 KV heads of 128: 13 KiB a token at f16, a fifth of Bonsai's.
     # Meta puts it far ahead of Qwen4-35B-A3B (DeepSWE 74.1 against 63.0, Terminal-Bench 34.9
     # against 21.2) at full precision; this is Unsloth's smallest file, a 2-bit compression
-    # after training, so every token reads ~10 GB (16g-muse measures what that costs). Upstream
+    # after training, so every token reads ~10 GB (16g-glimmer measures what that costs). Upstream
     # llama.cpp runs it ("muse-glimmer" since August). Its template knows low, medium, high and
     # xhigh; high as for Qwen4.
-    Model("muse", "Muse-Glimmer-1.5-30B-UD-IQ2_XXS.gguf",
+    Model("glimmer", "Muse-Glimmer-1.5-30B-UD-IQ2_XXS.gguf",
           "e47bd96abd79f277b86a73869b8cdcd29236b8a3a292940aff608cf5ea921339", 10_740_580_128,
           "Muse UD-IQ2_XXS", repo="unsloth/Muse-Glimmer-1.5-30B-GGUF",
           revision="2f2d818a542e31d00203291df69713c8fbbf11bf",
           name="Muse Glimmer 1.5 30B", template="", kv_kib=13,
-          family="muse", effort="high"),
+          family="glimmer", effort="high"),
 )}
 # The file a profile loads unless it names another: PTQ1_0, the smallest packing. It decodes
 # 7% slower than PQ2_0 but wires 1.2 GB less, which buys a larger window in every profile
@@ -174,7 +174,7 @@ DEFAULT_MODEL = "bonsai-ptq1"    # FAMILIES["bonsai"].file
 @dataclass(frozen=True)
 class Family:
     """A model as `bonsai model` and -m pick it, with profiles of its own (PROFILES[key]): at
-    least one for each of CATEGORIES. `-p fast` means the chosen model's fast; `-m qwen4 -p
+    least one for each of CATEGORIES. `-p fast` means the chosen model's fast; `-m qwen-35b -p
     fast` Qwen4's."""
     key: str
     name: str
@@ -186,16 +186,16 @@ CATEGORIES = ("lite", "fast", "long", "max")
 FAMILIES: dict[str, Family] = {f.key: f for f in (
     Family("bonsai", "Ternary Bonsai 2.5 27B", "bonsai-ptq1",
            "PTQ1_0 on PrismML's llama.cpp: the default"),
-    Family("qwen4", "Qwen4 35B-A3B", "qwen4",
+    Family("qwen-35b", "Qwen4 35B-A3B", "qwen-35b",
            "a 2-bit MoE, llama.cpp b12969+: about twice as fast; experimental"),
-    Family("muse", "Muse Glimmer 1.5 30B", "muse",
-           "a dense 30B at 2 bits: strongest on paper, slowest; a trial (16g-muse)"),
+    Family("glimmer", "Muse Glimmer 1.5 30B", "glimmer",
+           "a dense 30B at 2 bits: strongest on paper, slowest; a trial (16g-glimmer)"),
 )}
 DEFAULT_FAMILY = "bonsai"
 
 DEFAULT_PORT = 1235
 DEFAULT_CLOUD_URL = "https://openrouter.ai/api/v1"
-PROVIDER = "bonsai"     # what the agent calls the model server: bonsai/bonsai-qwen4-fast
+PROVIDER = "bonsai"     # what the agent calls the model server: bonsai/bonsai-qwen-35b-fast
 
 # Default time limits in minutes: `bonsai task` per call (an overnight run), eval runs in total.
 TASK_MAX_MINUTES = 720
@@ -253,7 +253,7 @@ class Profile:
     """One way to run a model: its window, cache, memory and server settings. A profile
     belongs to the model of the file it loads (`family`), and its name is unique only within
     that model: Bonsai and Qwen4 each have a `fast`."""
-    name: str               # "fast"; never the model's ("qwen4-fast" is no profile name)
+    name: str               # "fast"; never the model's ("qwen-35b-fast" is no profile name)
     context: int
     kv: str                 # KV cache type for K (and for V unless kv_v is set)
     output: int             # tokens a step may generate, reasoning included
@@ -324,7 +324,7 @@ class Profile:
     @property
     def model_id(self) -> str:
         """The id the model server and the harnesses know it by: "bonsai-fast" for Bonsai's
-        fast, "bonsai-qwen4-fast" for Qwen4's (the app's name, then the model's unless it is
+        fast, "bonsai-qwen-35b-fast" for Qwen4's (the app's name, then the model's unless it is
         the same)."""
         return f"{APP}-{self.name}" if self.family == APP else f"{APP}-{self.family}-{self.name}"
 
@@ -335,7 +335,7 @@ class Profile:
 
     @property
     def family(self) -> str:
-        """The model, short (a key of FAMILIES): "bonsai", "qwen4". Names and ids use it."""
+        """The model, short (a key of FAMILIES): "bonsai", "qwen-35b". Names and ids use it."""
         return self.weights.family
 
     @property
@@ -350,13 +350,13 @@ class Profile:
 
     @property
     def tag(self) -> str:
-        """Model and profile in messages: "qwen4 · fast"."""
+        """Model and profile in messages: "qwen-35b · fast"."""
         return f"{self.family} {DOT} {self.name}"
 
     @property
     def slug(self) -> str:
-        """Model and profile for ids (run, bench): "bonsai-fast", "qwen4-fast"; a profile
-        whose own name has the model in it keeps just that ("fast-qwen4")."""
+        """Model and profile for ids (run, bench): "bonsai-fast", "qwen-35b-fast"; a profile
+        whose own name has the model in it keeps just that ("fast-qwen-35b")."""
         return slug(self.family, self.name)
 
     @property
@@ -406,13 +406,18 @@ class Profile:
 DOT = "·"
 
 
+def names_model(name: str, model: str) -> bool:
+    """Is the model one of the dash-separated words of `name`? "fast-qwen-35b" names qwen-35b."""
+    return re.search(rf"(^|-){re.escape(model)}(-|$)", name) is not None
+
+
 def slug(model: str, profile: str) -> str:
-    """"qwen4-fast" from ("qwen4", "fast"); "fast-qwen4" from ("qwen4", "fast-qwen4")."""
-    return profile if model in profile.split("-") else f"{model}-{profile}"
+    """"qwen-35b-fast" from ("qwen-35b", "fast"); "fast-qwen-35b" from ("qwen-35b", "fast-qwen-35b")."""
+    return profile if names_model(profile, model) else f"{model}-{profile}"
 
 
 def _by_model(*profiles: Profile) -> dict[str, dict[str, Profile]]:
-    """{"bonsai": {"lite": …, "fast": …}, "qwen4": {…}}: each model's profiles by name."""
+    """{"bonsai": {"lite": …, "fast": …}, "qwen-35b": {…}}: each model's profiles by name."""
     table: dict[str, dict[str, Profile]] = {key: {} for key in FAMILIES}
     for p in profiles:
         table[p.family][p.name] = p
@@ -428,7 +433,7 @@ def _by_model(*profiles: Profile) -> dict[str, dict[str, Profile]]:
 # the compute buffers by ~0.8 GB at no cost in prefill on PTQ1_0 (54.7 against 54.5 tok/s):
 # 64K wired 11.9 GB with it, 48K 11.7 (without it 10.9-11.8). lite's 9.6 is an estimate
 # (64K q4_0 wired 9.3-10.0), to be benchmarked. The q4_0 caches wire little but slow down deep.
-# Each model's profiles, by the file they load: PROFILES["qwen4"]["fast"] is Qwen4's fast.
+# Each model's profiles, by the file they load: PROFILES["qwen-35b"]["fast"] is Qwen4's fast.
 PROFILES: dict[str, dict[str, Profile]] = _by_model(
     # fast was 64K for a day: the same JSON-pointer task took 4h15m there against 1h42m at
     # 48K, its sessions ran to 59.6K at 9.5 tok/s and memory stayed at "warn", and the
@@ -443,7 +448,7 @@ PROFILES: dict[str, dict[str, Profile]] = _by_model(
             "tasks that outgrow 64K; slow when full"),
     Profile("max", 196608, "q4_0", 8192, 2048, 12.7, "13.0 → 1.9 tok/s",
             "largest window; very slow when full, can stall a 16 GB Mac", experimental=True),
-    # Qwen4-35B-A3B (MODELS["qwen4"]). Its n-gram table and the experts on the CPU are
+    # Qwen4-35B-A3B (MODELS["qwen-35b"]). Its n-gram table and the experts on the CPU are
     # mapped files that share what memory is left, so fewer layers on the CPU is not
     # faster: 8 decoded at 17 tok/s against 10's 22, at "warn" pressure. 128K at f16 (14
     # layers) read 115 GB back from the SSD and crashed at 126K, 256K at q8_0 didn't load;
@@ -451,16 +456,16 @@ PROFILES: dict[str, dict[str, Profile]] = _by_model(
     # (16g-profile-design, day 2). Sampling: the model card's thinking
     # set (Bonsai's), with min_p 0.01 as Unsloth advises for its 2-bit and smaller files.
     Profile("lite", 49152, "f16", 8192, 2048, 10.6, "20.6 → 13.4 tok/s",
-            "leaves ~5 GB; experts of 18 layers on the CPU", model="qwen4", cpu_moe=18, min_p=0.01),
+            "leaves ~5 GB; experts of 18 layers on the CPU", model="qwen-35b", cpu_moe=18, min_p=0.01),
     Profile("fast", 49152, "f16", 8192, 2048, 12.2, "22.8 → 20.8 tok/s",
-            "the task default; experts of 10 layers on the CPU", model="qwen4", cpu_moe=10, min_p=0.01),
+            "the task default; experts of 10 layers on the CPU", model="qwen-35b", cpu_moe=10, min_p=0.01),
     Profile("long", 98304, "q4_0", 8192, 2048, 10.9, "15.7 → 14.9 tok/s",
-            "96K; experts of 14 layers on the CPU", model="qwen4", cpu_moe=14,
+            "96K; experts of 14 layers on the CPU", model="qwen-35b", cpu_moe=14,
             min_p=0.01),
     Profile("max", 196608, "q4_0", 8192, 2048, 11.2, "12.3 → 11.0 tok/s",
-            "192K; experts of 18 layers on the CPU", experimental=True, model="qwen4", cpu_moe=18,
+            "192K; experts of 18 layers on the CPU", experimental=True, model="qwen-35b", cpu_moe=18,
             min_p=0.01),
-    # Muse Glimmer 1.5 30B (MODELS["muse"]), from 16g-muse (19 December 2026). Dense, so the
+    # Muse Glimmer 1.5 30B (MODELS["glimmer"]), from 16g-glimmer (19 December 2026). Dense, so the
     # weights (~10 GB on the GPU) are most of the memory: its cache is small (13 KiB a token at
     # f16, a quarter of that at q4_0), and lite saves only the cache, 0.8 GB. A q8_0 cache
     # decoded no faster than q4_0 at 43K (5.6 tok/s both), and a GPU batch of 512 read prompts
@@ -474,16 +479,16 @@ PROFILES: dict[str, dict[str, Profile]] = _by_model(
     # as for Qwen4's 2-bit file.
     Profile("lite", 49152, "q4_0", 8192, 2048, 11.9, "6.5 → 5.6 tok/s",
             "48K on a q4_0 cache; only 0.8 GB lighter than fast", ubatch=256,
-            model="muse", top_k=64, min_p=0.01),
+            model="glimmer", top_k=64, min_p=0.01),
     Profile("fast", 49152, "f16", 8192, 2048, 13.1, "6.7 → 6.1 tok/s",
-            "the task default: 48K at f16; close browsers and big apps", ubatch=256, model="muse",
+            "the task default: 48K at f16; close browsers and big apps", ubatch=256, model="glimmer",
             top_k=64, min_p=0.01),
     Profile("long", 131072, "q4_0", 8192, 2048, 12.7, "6.5 → 4.4 tok/s",
             "128K on a q4_0 cache; tight when full", ubatch=256,
-            model="muse", top_k=64, min_p=0.01),
+            model="glimmer", top_k=64, min_p=0.01),
     Profile("max", 196608, "q4_0", 8192, 2048, 13.0, "not measured",
             "192K on a q4_0 cache; 256K failed on 16 GB", experimental=True, ubatch=256,
-            model="muse", top_k=64, min_p=0.01),
+            model="glimmer", top_k=64, min_p=0.01),
 )
 
 SAMPLING_KEYS = ("temp", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty")
@@ -569,23 +574,31 @@ def profile_override(profiles: dict, name: str, over, use: str = "custom profile
     return prof
 
 
+# Ids that named a model before, for the one message that says what to write instead.
+RENAMED_MODELS = {"qwen4": "qwen-35b", "muse": "glimmer"}    # 0.8
+
+
+def unknown_model(where: str, model: str) -> ConfigError:
+    """A config.json or BONSAI_MODEL value that names no model, and the fix."""
+    now = RENAMED_MODELS.get(model)
+    fix = f"it is `{now}` since 0.8" if now else f"models: {', '.join(FAMILIES)}"
+    return ConfigError(f"{where}: unknown model `{model}` ({fix})")
+
+
 def config_profiles(raw) -> dict[str, dict[str, dict]]:
-    """config.json's "profiles", each model's apart: {"qwen4": {"fast": {"context": 65536}}}.
-    Up to 0.7 they were one table, where Qwen4's fast was "qwen4-fast" and a profile of your
-    own belonged to the model of its "model" file: such entries are read into their model's."""
+    """config.json's "profiles", each model's apart: {"qwen-35b": {"fast": {"context": 65536}}}.
+    Raises ConfigError for an entry that is not a model's table (up to 0.7 they were one table,
+    with Qwen's fast as "qwen4-fast")."""
     out: dict[str, dict[str, dict]] = {}
     for key, value in (raw.items() if isinstance(raw, dict) else ()):
-        if not isinstance(value, dict):
-            continue
-        if key in FAMILIES and all(isinstance(v, dict) for v in value.values()):
-            out.setdefault(key, {}).update(value)
-            continue
-        fam, _, cat = key.partition("-")
-        if fam in FAMILIES and fam != DEFAULT_FAMILY and cat in CATEGORIES:
-            out.setdefault(fam, {})[cat] = value
-        else:
-            file = value.get("model")
-            out.setdefault(MODELS[file].family if file in MODELS else DEFAULT_FAMILY, {})[key] = value
+        if key not in FAMILIES:
+            hint = (f"; each model's go under its id: {{\"profiles\": {{\"{DEFAULT_FAMILY}\": {{\"{key}\": …}}}}}}"
+                    if key not in RENAMED_MODELS else "")
+            raise ConfigError(str(unknown_model(f"{Settings.path()}, profiles", key)) + hint)
+        if not isinstance(value, dict) or not all(isinstance(v, dict) for v in value.values()):
+            raise ConfigError(f"{Settings.path()}, profiles: `{key}` must hold its profiles by name, "
+                              f"e.g. {{\"fast\": {{\"context\": 65536}}}}")
+        out[key] = dict(value)
     return out
 
 
@@ -627,7 +640,9 @@ class Settings:
                     "cloud_url"):
             if isinstance(raw.get(key), str):
                 setattr(s, key, raw[key])
-        if raw.get("model") in FAMILIES:
+        if raw.get("model"):
+            if raw["model"] not in FAMILIES:
+                raise unknown_model(f"{p}, \"model\"", str(raw["model"]))
             s.model = raw["model"]
         if isinstance(raw.get("cloud_models"), dict):
             s.cloud_models = {k: v for k, v in raw["cloud_models"].items() if isinstance(v, dict)}
@@ -656,7 +671,9 @@ class Settings:
         s.llama_swap = env.get("BONSAI_LLAMA_SWAP", s.llama_swap)
         s.model_dir = env.get("BONSAI_MODEL_DIR", s.model_dir)
         s.prismml_server = env.get("BONSAI_PRISMML_SERVER", s.prismml_server)
-        if env.get("BONSAI_MODEL") in FAMILIES:
+        if env.get("BONSAI_MODEL"):
+            if env["BONSAI_MODEL"] not in FAMILIES:
+                raise unknown_model("BONSAI_MODEL", env["BONSAI_MODEL"])
             s.model = env["BONSAI_MODEL"]
         s.cloud_url = env.get("BONSAI_CLOUD_URL", s.cloud_url)
         return s
@@ -724,11 +741,10 @@ class Settings:
         table = self.profiles[model]
         if name in table:
             return table[name]
-        # "qwen4:fast" and "qwen4-fast" named Qwen4's fast up to 0.7; now -m names the model
-        fam, sep, rest = name.partition(":")
-        if not sep:
-            fam, _, rest = name.partition("-")
-        if fam in self.profiles and rest in self.profiles[fam]:
+        # "qwen-35b:fast" and "qwen-35b-fast" named Qwen4's fast up to 0.7; now -m names the model
+        fam, rest = next(((f, name[len(f) + 1:]) for f in self.profiles if name[len(f):len(f) + 1] in (":", "-")
+                          and name.startswith(f)), ("", ""))
+        if fam and rest in self.profiles[fam]:
             raise ConfigError(f"{FAMILIES[model].name} has no profile '{name}'; the model goes in -m: "
                               f"-m {fam} -p {rest}")
         raise ConfigError(f"{FAMILIES[model].name} has no profile '{name}' (its profiles: {', '.join(table)}; "
@@ -744,7 +760,7 @@ class Settings:
         return self.task_profile or DEFAULT_TASK_PROFILE
 
     def profile_for_model(self, model: str) -> Profile | None:
-        """The profile a harness's model id names (bonsai/bonsai-qwen4-fast), or None."""
+        """The profile a harness's model id names (bonsai/bonsai-qwen-35b-fast), or None."""
         model_id = model.split("/", 1)[-1]
         for p in self.every_profile():
             if p.model_id == model_id:

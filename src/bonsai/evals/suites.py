@@ -139,7 +139,7 @@ class Entry:
     @property
     def key(self) -> str:
         """Canonical form; how runs are matched to entries. A line's -m and -p become
-        `-p qwen4:fast`, as 16g-repeats's lines read when its first runs were recorded."""
+        `-p qwen-35b:fast`, as 16g-repeats's lines read when its first runs were recorded."""
         return self._key(f"{self.local}:{self.profile or '(default)'}" if self.local else self.profile)
 
     def _key(self, profile: str) -> str:
@@ -451,7 +451,7 @@ def parse(root: Path, name: str, settings: Settings, suite_run: str = "") -> Sui
                 raise ValueError(f"`{pname}` is a built-in profile; give the suite's variant its own name")
             if pname in suite.profiles:
                 raise ValueError(f"`{pname}` is defined twice")
-            # a profile of the model whose file it loads ("model": "qwen4"; Bonsai without one)
+            # a profile of the model whose file it loads ("model": "qwen-35b"; Bonsai without one)
             prof = cfg.profile_override({}, pname, json.loads(body or "null"), use=f"defined in suite {name}",
                                         strict=True)
         except ValueError as exc:
@@ -472,7 +472,7 @@ def parse(root: Path, name: str, settings: Settings, suite_run: str = "") -> Sui
             a = parser.parse_args(shlex.split(text))
             e.problem, e.mode, e.profile, e.model = a.problem, a.mode, a.profile, a.model
             e.variant, e.max_minutes, e.no_compact = a.variant, a.max_minutes, a.no_compact
-            if e.model in cfg.FAMILIES:     # -m qwen4: a local model, whose profile -p names
+            if e.model in cfg.FAMILIES:     # -m qwen-35b: a local model, whose profile -p names
                 e.local, e.model = e.model, ""
             if e.no_compact and e.mode != "single":
                 e.error = "--no-compact is for --mode single"
@@ -531,7 +531,7 @@ def line_profile(suite: Suite, e: Entry) -> cfg.Profile:
 
 
 def line_who(suite: Suite, e: Entry) -> tuple[str, str]:
-    """The model and profile of a line, for its table columns: ("qwen4", "fast"), or a cloud
+    """The model and profile of a line, for its table columns: ("qwen-35b", "fast"), or a cloud
     model's id and ""."""
     if e.model:
         return e.model, ""
@@ -539,7 +539,7 @@ def line_who(suite: Suite, e: Entry) -> tuple[str, str]:
 
 
 def pass_models(suite: Suite) -> str:
-    """The models of a pass's lines, for the Passes and suites tables: "qwen4", "bonsai, qwen4".
+    """The models of a pass's lines, for the Passes and suites tables: "qwen-35b", "bonsai, qwen-35b".
     Finished lines as their runs recorded it (passes from before the model was recorded too);
     the rest as the suite says."""
     found = []
@@ -564,7 +564,7 @@ def _unknown(suite: Suite, e: Entry) -> str:
         return ""
     except cfg.ConfigError as exc:
         if " -m " in str(exc) and "the model goes in -m" in str(exc):
-            return str(exc)             # -p qwen4-fast: -m qwen4 -p fast
+            return str(exc)             # -p qwen-35b-fast: -m qwen-35b -p fast
         return (f"unknown profile `{e.profile}`: {line_model(suite, e)} has none; define it in the suite with "
                 f"`profile {e.profile} {{...}}`, or under \"profiles\" in {ui.home_path(Settings.path())}")
 

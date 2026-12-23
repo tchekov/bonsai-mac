@@ -195,8 +195,8 @@ request would change it; it is rewritten after results are merged.</p>
     profile marks the line invalid instead of failing hours later. A pass with cloud lines first asks the service for
     each model and its price ([[cloud.look_up]]), and doesn't start without them or without a key.</li>
   <li><strong>Models.</strong> A line without <code>-m</code> runs on the chosen model, so each model gets passes of its
-    own, with ids ending in the model (<code>…-m1pro-16g-qwen4</code>); <code>bonsai eval run &lt;suite&gt; -m qwen4</code>
-    starts or continues Qwen4's. A line that names its model (<code>-m qwen4 -p fast</code>) runs on it in every pass,
+    own, with ids ending in the model (<code>…-m1pro-16g-qwen-35b</code>); <code>bonsai eval run &lt;suite&gt; -m qwen-35b</code>
+    starts or continues Qwen 35B's. A line that names its model (<code>-m qwen-35b -p fast</code>) runs on it in every pass,
     and a profile the suite defines belongs to the model of its file.</li>
   <li><strong>Passes.</strong> Every <code>bonsai eval run &lt;suite&gt;</code> works through one pass with its own id
     ([[evals.suites.Pass]]). Runs and benchmarks record that id in their JSON (as <code>suite_run</code>), so each pass

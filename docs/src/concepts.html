@@ -16,7 +16,7 @@ give. That one fact drives most of bonsai-mac's design.</p>
 <p>Generating an answer has two phases with very different speeds on this hardware:</p>
 <table><thead><tr><th>phase</th><th>what happens</th><th>speed on a 16 GB M1 Pro</th></tr></thead><tbody>
 <tr><td><strong>prefill</strong></td><td>the model reads the whole prompt</td><td>~50–55 tokens/s</td></tr>
-<tr><td><strong>decode</strong></td><td>it writes the answer, one token at a time</td><td>~10–15 tokens/s (Qwen4: ~20)</td></tr>
+<tr><td><strong>decode</strong></td><td>it writes the answer, one token at a time</td><td>~10–15 tokens/s (Qwen 35B: ~20)</td></tr>
 </tbody></table>
 <p>So a session that must prefill Pi's 4K-token prompt from scratch waits about a minute for its first token. Later turns reuse the already-processed prefix, and so do later sessions while the
 harness's prompt is still in the server's slot, which is the normal case in a task run. bonsai-mac shows cached

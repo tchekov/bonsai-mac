@@ -14,7 +14,7 @@ budget, sampling values, and the measured memory and speed shown by <code>bonsai
   --temp 1 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1 \
   --chat-template-file …/chat_template.jinja -ub 256 \
   --reasoning-budget 2048 --reasoning-budget-message "Enough planning. Produce the final answer now."</code></pre>
-<p>The binary is the one the model's file needs: PrismML's build for Bonsai, Homebrew's llama.cpp for Qwen4 and Muse,
+<p>The binary is the one the model's file needs: PrismML's build for Bonsai, Homebrew's llama.cpp for Qwen 35B and Glimmer,
 whose profiles also add <code>--n-cpu-moe</code> (experts on the CPU) and their own file options.</p>
 <table><thead><tr><th>part</th><th>why</th></tr></thead><tbody>
 <tr><td><code>--host 127.0.0.1</code>, <code>--api-key-file</code></td><td>only local programs that hold the key can connect
@@ -81,7 +81,7 @@ lowest available and swap growth. Results are printed and saved as JSON in the s
 
 <h2 id="setup">How the pieces get installed</h2>
 <p>[[install.setup]] checks, in order: the machine, the llama.cpp the model needs (PrismML's pinned release
-[[config.PRISMML_RELEASE]] for Bonsai; for Qwen4 the setting, then <code>PATH</code>, else Homebrew), llama-swap, the
+[[config.PRISMML_RELEASE]] for Bonsai; for Qwen 35B the setting, then <code>PATH</code>, else Homebrew), llama-swap, the
 harness, and the model. It asks before each install.</p>
 <p>Each model file is downloaded from a pinned Hugging Face commit ([[config.MODELS]]) by [[install.download]]: resumable
 <code>curl</code>, a progress line, then a SHA-256 check against [[config.MODEL_SHA256]]. A file that doesn't match is

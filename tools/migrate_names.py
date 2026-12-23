@@ -4,7 +4,7 @@
 0.7 names model and profile apart: a run is `…-single-pi-bonsai-fast` where it was
 `…-single-pi-fast`, a benchmark file `…-m1pro-16g-bonsai-lite.json`, the pass of a suite
 whose lines follow the chosen model `…-m1pro-16g-bonsai`; run.json and a benchmark's file
-say `"model": "qwen4", "model_name": "Qwen4 35B-A3B", "quant": "UD-IQ2_XXS", "profile":
+say `"model": "qwen-35b", "model_name": "Qwen4 35B-A3B", "quant": "UD-IQ2_XXS", "profile":
 "fast"`. This rewrites
 older records that way and fixes every reference to a renamed id: a run's `suite_run`, the
 pass's file and folder, report.md files and analyses under evals/ and docs/, and

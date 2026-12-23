@@ -61,7 +61,7 @@ bonsai eval run kennel --mode single       # one long agent session
 bonsai eval run parson-array-find --mode single --no-compact --max-minutes 240
                                                    # one session that stops at a full context
 bonsai eval run waterbook -p lite          # another profile
-bonsai eval run waterbook -m qwen4         # another local model
+bonsai eval run waterbook -m qwen-35b         # another local model
 bonsai eval run waterbook -m qwen/qwen3.8-27b   # a cloud model (needs `bonsai cloud --key`)
 ```
 
@@ -105,10 +105,10 @@ next pass tries it again.
 
 ```sh
 bonsai eval run 16g-probes             # start, or continue the unfinished pass (-y skips the question)
-bonsai eval run 16g-probes -m qwen4    # the same suite's pass on Qwen4
+bonsai eval run 16g-probes -m qwen-35b    # the same suite's pass on Qwen 35B
 bonsai eval run 16g-probes --dry-run   # what it would run
 bonsai eval run 16g-probes 16g-jobs -y   # one after the other; Ctrl-C stops the rest
-bonsai eval run 16g-jobs --lines 1 -m qwen4   # only the first line of Qwen4's pass
+bonsai eval run 16g-jobs --lines 1 -m qwen-35b   # only the first line of Qwen 35B's pass
 ```
 
 **Several models, line by line.** A pass belongs to one model, so a suite of long jobs would
@@ -118,7 +118,7 @@ job before the second begins, and continues after an interruption:
 
 ```sh
 for n in 1 2 3 4; do
-  for m in qwen4 bonsai; do
+  for m in qwen-35b bonsai; do
     bonsai eval run 16g-jobs --lines $n -m $m -y; [ $? = 130 ] && break 2
   done
 done
@@ -144,9 +144,9 @@ the same command carries on where it stopped (`--new` runs them all again).
 
 **One pass per model.** Lines without `-m` run on the chosen model (`bonsai
 model`), so each model gets passes of its own, whose ids end in `-bonsai` or
-`-qwen4`. A line that names its model (`-m qwen4 -p fast`) runs on it in
+`-qwen-35b`. A line that names its model (`-m qwen-35b -p fast`) runs on it in
 every pass. `bonsai eval list` and `eval report` show the chosen model's latest
-pass; `-m qwen4` shows Qwen4's, and the tables name each line's and pass's model.
+pass; `-m qwen-35b` shows Qwen 35B's, and the tables name each line's and pass's model.
 Runs are on Pi; `--harness kilo` in an older suite marks lines whose runs were
 made on Kilo, before 0.8.0, and those can't run again.
 
@@ -174,8 +174,8 @@ to `suites/legacy/`, whose first comment line says what replaced it. Its
 unfinished pass can still be finished, but no new pass starts. `bonsai eval
 list` and `report` still take its name; Tab no longer offers it. Retired in
 0.7.1: `16g-repeats` (the second samples are in), `16g-profile-design` (its
-cells became the built-in profiles), `16g-profile-design-debug` and `16g-muse`
-(the Muse trial's pass is complete). Retired in 0.8.0: `cloud-qwen3.8-27b-kilo`,
+cells became the built-in profiles), `16g-profile-design-debug` and `16g-glimmer`
+(the Glimmer trial's pass is complete). Retired in 0.8.0: `cloud-qwen3.8-27b-kilo`,
 which ran on Kilo and was called `cloud-qwen3.8-27b` until then; that is now the suite
 on Pi. Retired with v2.0 of the problems: `16g-defaults`, `16g-variety`, `16g-single-session`,
 `16g-vague-prompt` and `16g-hard`.

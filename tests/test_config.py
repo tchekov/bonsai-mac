@@ -1,4 +1,5 @@
 import json
+import re
 import os
 import unittest
 from pathlib import Path
@@ -16,7 +17,7 @@ class ProfileTests(unittest.TestCase):
         long = BONSAI["long"]
         self.assertEqual(long.model_id, "bonsai-long")
         self.assertEqual(long.model_ref, "bonsai/bonsai-long")
-        self.assertEqual(cfg.PROFILES["qwen4"]["long"].model_id, "bonsai-qwen4-long")   # ids stay unique
+        self.assertEqual(cfg.PROFILES["qwen-35b"]["long"].model_id, "bonsai-qwen-35b-long")   # ids stay unique
         self.assertEqual(len({p.model_id for p in EVERY}), len(EVERY))
         from bonsai import harness
         self.assertEqual(harness.current().room(long), long.context - 4096 - 2048 - harness.PI_PROMPT_TOKENS)
@@ -79,7 +80,7 @@ class SettingsTests(IsolatedTest):
     def test_file_and_env_overrides(self):
         self.write({"port": 2000, "default_profile": "fast",
                     "profiles": {"bonsai": {"lite": {"context": 65536}, "tiny": {"context": 32768}},
-                                 "qwen4": {"fast": {"cpu_moe": 12}, "q64": {"context": 65536}}}})
+                                 "qwen-35b": {"fast": {"cpu_moe": 12}, "q64": {"context": 65536}}}})
         os.environ["BONSAI_PORT"] = "3000"
         s = cfg.Settings.load()
         self.assertEqual(s.port, 3000)
@@ -87,28 +88,29 @@ class SettingsTests(IsolatedTest):
         self.assertEqual(s.profile("lite").context, 65536)
         self.assertEqual(s.profile("lite").kv, BONSAI["lite"].kv)  # untouched fields keep their defaults
         self.assertEqual(s.profile("tiny").context, 32768)
-        self.assertEqual(s.profile("fast", "qwen4").cpu_moe, 12)
-        self.assertEqual(s.profile("fast", "qwen4").context, cfg.PROFILES["qwen4"]["fast"].context)
-        q64 = s.profile("q64", "qwen4")         # a new profile of Qwen4 loads Qwen4's file
-        self.assertEqual((q64.model, q64.context, q64.model_id), ("qwen4", 65536, "bonsai-qwen4-q64"))
+        self.assertEqual(s.profile("fast", "qwen-35b").cpu_moe, 12)
+        self.assertEqual(s.profile("fast", "qwen-35b").context, cfg.PROFILES["qwen-35b"]["fast"].context)
+        q64 = s.profile("q64", "qwen-35b")         # a new profile of Qwen4 loads Qwen4's file
+        self.assertEqual((q64.model, q64.context, q64.model_id), ("qwen-35b", 65536, "bonsai-qwen-35b-q64"))
         with self.assertRaisesRegex(cfg.ConfigError, "has no profile 'q64'"):
             s.profile("q64")                    # not Bonsai's
 
-    def test_profiles_written_before_each_model_had_its_own_are_read_into_theirs(self):
-        self.write({"profiles": {"lite": {"context": 65536}, "qwen4-fast": {"cpu_moe": 12},
-                                 "q48": {"model": "qwen4", "cpu_moe": 8}, "big": {"context": 98304}}})
-        s = cfg.Settings.load()
-        self.assertEqual(s.profile("lite").context, 65536)
-        self.assertEqual(s.profile("fast", "qwen4").cpu_moe, 12)
-        self.assertEqual(s.profile("q48", "qwen4").cpu_moe, 8)
-        self.assertEqual(s.profile("big").context, 98304)
-        self.assertNotIn("qwen4-fast", s.profiles_of())
+    def test_profiles_outside_a_models_table_or_under_an_old_id_are_refused(self):
+        for profiles, says in (({"lite": {"context": 65536}}, '{"profiles": {"bonsai": {"lite": …}}}'),
+                               ({"qwen4-fast": {"cpu_moe": 12}}, "unknown model `qwen4-fast`"),
+                               ({"qwen4": {"fast": {"cpu_moe": 12}}}, "unknown model `qwen4` (it is `qwen-35b` since 0.8)"),
+                               ({"muse": {"fast": {}}}, "it is `glimmer` since 0.8"),
+                               ({"bonsai": {"context": 65536}}, "`bonsai` must hold its profiles by name")):
+            self.write({"profiles": profiles})
+            with self.assertRaises(cfg.ConfigError) as caught:
+                cfg.Settings.load()
+            self.assertIn(says, str(caught.exception))
 
     def test_a_profile_cannot_load_another_models_file(self):
-        self.write({"profiles": {"qwen4": {"odd": {"model": "bonsai-pq2", "context": 65536}}}})
-        self.assertEqual(cfg.Settings.load().profile("odd", "qwen4").model, "qwen4")   # the file is ignored
-        with self.assertRaisesRegex(ValueError, "a profile of qwen4 loads one of its files"):
-            cfg.profile_override({}, "odd", {"model": "bonsai-pq2"}, strict=True, model="qwen4")
+        self.write({"profiles": {"qwen-35b": {"odd": {"model": "bonsai-pq2", "context": 65536}}}})
+        self.assertEqual(cfg.Settings.load().profile("odd", "qwen-35b").model, "qwen-35b")   # the file is ignored
+        with self.assertRaisesRegex(ValueError, "a profile of qwen-35b loads one of its files"):
+            cfg.profile_override({}, "odd", {"model": "bonsai-pq2"}, strict=True, model="qwen-35b")
 
     def test_sampling_defaults_global_and_per_profile_overrides(self):
         s = cfg.Settings.load()
@@ -119,12 +121,12 @@ class SettingsTests(IsolatedTest):
         self.assertEqual((s.profile("lite").temp, s.profile("lite").top_p), (0.7, 0.8))
         self.assertEqual((s.profile("max").temp, s.profile("max").top_p), (0.6, 0.8))  # profile wins
         self.assertEqual(s.profile("lite").top_k, 20)
-        self.assertEqual(s.profile("fast", "qwen4").temp, 0.7)       # every model's
+        self.assertEqual(s.profile("fast", "qwen-35b").temp, 0.7)       # every model's
 
     def test_a_harness_model_id_names_its_profile(self):
         s = cfg.Settings.load()
         self.assertEqual(s.profile_for_model("bonsai/bonsai-long").tag, "bonsai · long")
-        self.assertEqual(s.profile_for_model("bonsai/bonsai-qwen4-long").tag, "qwen4 · long")
+        self.assertEqual(s.profile_for_model("bonsai/bonsai-qwen-35b-long").tag, "qwen-35b · long")
         self.assertIsNone(s.profile_for_model("bonsai/bonsai-huge"))
         with self.assertRaises(cfg.ConfigError):
             s.profile("huge")
@@ -160,7 +162,6 @@ class SettingsTests(IsolatedTest):
         self.assertEqual(raw["model_dir"], "/models")
 
     def test_model_dir_from_the_environment_is_not_saved(self):
-        self.write({"model": "/old/x.gguf"})          # the old path setting: not a model, so the default
         os.environ["BONSAI_MODEL_DIR"] = "/tmp/elsewhere"
         try:
             s = cfg.Settings.load()
@@ -192,14 +193,14 @@ class ModelTests(IsolatedTest):
         self.assertEqual(s.model, "bonsai")
         self.assertEqual(s.profile("fast").tag, "bonsai · fast")
         self.assertEqual(s.profile("fast").model, cfg.DEFAULT_MODEL)
-        self.assertEqual(s.profile("fast", "qwen4").tag, "qwen4 · fast")    # another model's, once
-        self.assertEqual(s.on("muse").profile("fast").tag, "muse · fast")
+        self.assertEqual(s.profile("fast", "qwen-35b").tag, "qwen-35b · fast")    # another model's, once
+        self.assertEqual(s.on("glimmer").profile("fast").tag, "glimmer · fast")
         self.assertEqual(s.model, "bonsai")                                 # on() leaves s as it was
-        s.model = "qwen4"
-        self.assertEqual(s.profile("fast").tag, "qwen4 · fast")
-        self.assertEqual(s.profile().tag, "qwen4 · lite")                   # default_profile too
+        s.model = "qwen-35b"
+        self.assertEqual(s.profile("fast").tag, "qwen-35b · fast")
+        self.assertEqual(s.profile().tag, "qwen-35b · lite")                   # default_profile too
         self.assertEqual([p.name for p in s.model_profiles()], list(cfg.CATEGORIES))
-        self.assertTrue(all(p.family == "qwen4" for p in s.model_profiles()))
+        self.assertTrue(all(p.family == "qwen-35b" for p in s.model_profiles()))
         with self.assertRaisesRegex(cfg.ConfigError, "unknown model 'llama'"):
             s.profile("fast", "llama")
         with self.assertRaisesRegex(cfg.ConfigError, r"Qwen4 35B-A3B has no profile 'huge' \(its profiles: lite, fast"):
@@ -207,11 +208,11 @@ class ModelTests(IsolatedTest):
 
     def test_the_model_is_never_part_of_a_profiles_name(self):
         s = cfg.Settings.load()
-        for name in ("qwen4-fast", "qwen4:fast", "muse-long"):
-            with self.assertRaisesRegex(cfg.ConfigError, "the model goes in -m: -m (qwen4 -p fast|muse -p long)"):
+        for name in ("qwen-35b-fast", "qwen-35b:fast", "glimmer-long"):
+            with self.assertRaisesRegex(cfg.ConfigError, "the model goes in -m: -m (qwen-35b -p fast|glimmer -p long)"):
                 s.profile(name)
         with self.assertRaisesRegex(cfg.ConfigError, "-m bonsai -p fast"):
-            s.on("qwen4").profile("bonsai:fast")
+            s.on("qwen-35b").profile("bonsai:fast")
 
     def test_every_model_has_all_four(self):
         s = cfg.Settings.load()
@@ -222,8 +223,8 @@ class ModelTests(IsolatedTest):
             self.assertFalse(any(p.experimental for p in s.model_profiles(key)[:2]), key)   # lite, fast
 
     def test_the_model_is_saved_but_not_from_the_environment(self):
-        self.write({"model": "qwen4"})
-        self.assertEqual(cfg.Settings.load().model, "qwen4")
+        self.write({"model": "qwen-35b"})
+        self.assertEqual(cfg.Settings.load().model, "qwen-35b")
         os.environ["BONSAI_MODEL"] = "bonsai"
         try:
             s = cfg.Settings.load()
@@ -231,9 +232,19 @@ class ModelTests(IsolatedTest):
             s.save()
         finally:
             del os.environ["BONSAI_MODEL"]
-        self.assertEqual(json.loads(cfg.Settings.path().read_text())["model"], "qwen4")
-        self.write({"model": "nonsense"})
-        self.assertEqual(cfg.Settings.load().model, cfg.DEFAULT_FAMILY)
+        self.assertEqual(json.loads(cfg.Settings.path().read_text())["model"], "qwen-35b")
+        for value, says in (("nonsense", "unknown model `nonsense` (models: bonsai, qwen-35b, glimmer)"),
+                            ("qwen4", "unknown model `qwen4` (it is `qwen-35b` since 0.8)")):
+            self.write({"model": value})
+            with self.assertRaisesRegex(cfg.ConfigError, re.escape(says)):
+                cfg.Settings.load()
+        self.write({})
+        os.environ["BONSAI_MODEL"] = "muse"
+        try:
+            with self.assertRaisesRegex(cfg.ConfigError, re.escape("BONSAI_MODEL: unknown model `muse` (it is `glimmer`")):
+                cfg.Settings.load()
+        finally:
+            del os.environ["BONSAI_MODEL"]
 
     def write(self, data):
         cfg.Settings.path().parent.mkdir(parents=True, exist_ok=True)

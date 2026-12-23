@@ -18,8 +18,8 @@ from .config import Profile, Settings
 @dataclass
 class Target:
     """What a run talks to: a local bonsai profile, or a cloud model (cloud.py)."""
-    model_ref: str                # provider/model as the harness names it, e.g. bonsai/bonsai-qwen4-fast
-    name: str                     # model and profile ("qwen4 · fast"), or the cloud model's id
+    model_ref: str                # provider/model as the harness names it, e.g. bonsai/bonsai-qwen-35b-fast
+    name: str                     # model and profile ("qwen-35b · fast"), or the cloud model's id
     label: str                    # the model in the banner: "Qwen4 35B-A3B · UD-IQ2_XXS", "qwen/… on openrouter.ai"
     context: int = 0
     profile: Profile | None = None
@@ -51,7 +51,7 @@ class Target:
 
     @property
     def model(self) -> str:
-        """The model, short: "bonsai", "qwen4", or a cloud model's id."""
+        """The model, short: "bonsai", "qwen-35b", or a cloud model's id."""
         return self.profile.family if self.profile else self.name
 
     @property
@@ -223,7 +223,7 @@ def explain_server_failure() -> None:
 
 
 def _pinned(settings: Settings, model_id: str) -> str:
-    """The profile a pinned server serves, as messages name it ("qwen4 · fast")."""
+    """The profile a pinned server serves, as messages name it ("qwen-35b · fast")."""
     p = settings.profile_for_model(model_id)
     return p.tag if p else f"`{model_id}`"
 

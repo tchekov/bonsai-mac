@@ -53,7 +53,7 @@ def pin_windows() -> None:
     the default of a task, at 48K, and long at 96K."""
     path = Settings.path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"profiles": {"long": {"context": 98304}, "fast": {"context": 49152}}}))
+    path.write_text(json.dumps({"profiles": {"bonsai": {"long": {"context": 98304}, "fast": {"context": 49152}}}}))
 
 
 class TaskLoopTests(IsolatedTest):
@@ -586,7 +586,7 @@ class TaskLoopTests(IsolatedTest):
     def test_a_custom_profile_needs_no_setup(self):
         path = Settings.path()
         data = json.loads(path.read_text())
-        data["profiles"] = {"fast36": {"context": 36864, "kv": "f16", "wired_gb": 12.5}}
+        data["profiles"] = {"bonsai": {"fast36": {"context": 36864, "kv": "f16", "wired_gb": 12.5}}}
         path.write_text(json.dumps(data))
         self.settings = Settings.load()
         self.script(step("bonsai checkpoint --task T0 --status done"))
@@ -1133,7 +1133,7 @@ class RunnerRegisterTests(IsolatedTest):
             rc, out = self.capture(runners.local_model_free, max_, True)
             self.assertFalse(rc)                                   # an eval run wants it alone
             self.assertTrue(runners.local_model_free(preflight.Target.of_cloud(cloud.CloudModel("a/b", context=1), settings), True))
-            qwen4_max = preflight.Target.local(settings.profile("max", "qwen4"))
+            qwen4_max = preflight.Target.local(settings.profile("max", "qwen-35b"))
             self.assertFalse(self.capture(runners.local_model_free, qwen4_max, False)[0])   # same name, another model
 
     def test_why_the_model_server_failed(self):

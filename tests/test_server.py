@@ -29,7 +29,7 @@ class SwapConfigTests(IsolatedTest):
 
     def test_all_profiles_present(self):
         s, text = self.render()
-        for p in s.every_profile():                 # every model's: bonsai-fast, bonsai-qwen4-fast, …
+        for p in s.every_profile():                 # every model's: bonsai-fast, bonsai-qwen-35b-fast, …
             self.assertIn(f"  {p.model_id}:\n", text)
             self.assertIn(f"-c {p.context} -ctk {p.kv} -ctv {p.kv}", text)
         self.assertIn("ttl: 3600", text)
@@ -66,7 +66,7 @@ class SwapConfigTests(IsolatedTest):
         s, text = self.render("long")
         self.assertIn("bonsai-long:", text)
         self.assertNotIn("bonsai-lite:", text)
-        self.assertNotIn("bonsai-qwen4-long:", text)
+        self.assertNotIn("bonsai-qwen-35b-long:", text)
 
     def test_command_is_shell_parsable_with_spaces(self):
         _, text = self.render("lite")

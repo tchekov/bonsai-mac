@@ -1,0 +1,55 @@
+# Retired in 0.7.1: answered by its one complete pass (passes/legacy/16g-glimmer/,
+# docs/measurements.md). Muse stays a trial (-m glimmer); the main suites run on it
+# with -m glimmer if it earns them.
+#
+# Is Muse Glimmer 1.5 30B worth the showdown suites? A dense 30B at 2 bits
+# (Unsloth's UD-IQ2_XXS, 10.7 GB): far ahead of Qwen4 on Meta's benchmarks at
+# full precision, but every token reads the whole file, and the weights alone
+# take most of what a 16 GB Mac can wire. The benchmarks say within the hour
+# whether it fits and how fast it is, two more cells whether another cache
+# type or GPU batch does better, and the medium problem then shows whether the
+# 2-bit file still works as an agent, and how efficiently it reasons.
+#
+# First:              bonsai setup --download glimmer   (Homebrew's llama.cpp runs it)
+# Start or continue:  bonsai eval run 16g-glimmer -y
+# Progress:           bonsai eval list 16g-glimmer
+#
+# Reboot first and keep other apps closed. Benchmarks about 3-3.5 h (it reads
+# prompts at ~60 tok/s, and long and max are measured nearly full: 120K and
+# 240K tokens take ~40 min and ~1.5 h alone), the medium problem up to 3 h
+# more. To compare: Bonsai's `fast` decodes 14.6 → 10.2 tok/s and wires
+# 11.7 GB, Qwen4's 22.8 → 20.8 and 12.2 GB. The first pass's
+# bench of Muse's fast: ~60 tok/s prefill, ~6 tok/s decode, ~12.5 GB wired.
+
+# 1. Does it fit, and how fast (~15-20 min)? The task default, 48K at f16:
+#    estimated 13.3 GB wired, close to where a 16 GB Mac stalled (13.8).
+bench -m glimmer -p fast --sizes 4000,24000,46000
+
+# 2. The other cells (~2.5 h): lite and long on a q4_0 cache (12.8 and
+#    13.1 GB estimated; its cache is small, so they save little), and max's
+#    256K. long and max nearly full, as a task would use them: decode on a
+#    q4_0 cache falls the deeper it goes (Bonsai's long 13.0 → 4.6 tok/s at
+#    60K, its max 1.9 at 178K), and memory that is fine at 4K need not be when
+#    full (Qwen4 at 128K f16 died at 126K). Only 13 of Muse's 52 layers keep
+#    the whole context, so it may slow down less. Sizes leave ~8% of the
+#    window, as Muse's tokenizer may count the bench text differently.
+bench -m glimmer -p lite --sizes 4000,46000
+bench -m glimmer -p long --sizes 4000,64000,120000
+bench -m glimmer -p max --sizes 4000,240000
+
+# 3. Two more settings (~25 min), now that its fast wires ~12.5 GB and so
+#    leaves ~1 GB: a q8_0 cache at 48K (decode when deep; on Bonsai it was the
+#    slowest cache), and llama-server's own GPU batch of 512 instead of 256
+#    (~0.8 GB more compute buffers; does it read prompts faster than 60 tok/s?
+#    Every session starts by reading Pi's prompt).
+profile m48-q8 {"context": 49152, "kv": "q8_0", "wired_gb": 12.3, "ubatch": 256, "model": "glimmer", "top_k": 64, "min_p": 0.01, "experimental": true, "use": "48K q8_0, GPU batch 256"}
+profile m48-f16-ub512 {"context": 49152, "kv": "f16", "wired_gb": 13.3, "model": "glimmer", "top_k": 64, "min_p": 0.01, "experimental": true, "use": "48K f16, llama-server's GPU batch (512)"}
+bench -p m48-q8 --sizes 4000,46000
+bench -p m48-f16-ub512 --sizes 4000,24000
+
+# 4. Does the 2-bit file still work as an agent, and how efficiently does it
+#    reason? The medium problem on the task default (showdown, 16g-defaults:
+#    Bonsai 43/44 in 1h23m, Qwen4 43/44 in 53m). Capped at 3 h: at ~6 tok/s
+#    expect 2.5-3.5 h, and a stopped run still shows how far it got. The
+#    report's output tokens and reasoning share compare its thinking with theirs.
+parson-json-pointer -m glimmer -p fast --harness pi --max-minutes 180

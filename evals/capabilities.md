@@ -17,7 +17,7 @@ runs were not repeated on it ([what changed](problems/CHANGELOG.md)).
 
 ## The task loop (`bonsai task`)
 
-| problem | kind of work | checks | Bonsai | Qwen4 |
+| problem | kind of work | checks | Bonsai | Qwen 35B |
 |---|---|---:|---|---|
 | parson-array-find | C, one function in a library | 15 | 15/15, 0.5 h | 15/15, 0.3 h |
 | parson-json-pointer | C, two functions to a spec (RFC 6901) | 44 | 43/44, 1.4 h | 43/44, 0.9 h |
@@ -31,7 +31,7 @@ runs were not repeated on it ([what changed](problems/CHANGELOG.md)).
 
 ## One session (`16g-single-session`, `--no-compact`)
 
-| problem | Bonsai | Qwen4 |
+| problem | Bonsai | Qwen 35B |
 |---|---|---|
 | parson-array-find | 15/15, 21 min | 15/15, 8 min |
 | sqlite-reports | 0/32: read the 51 KB seed file whole and filled its context | 32/32, 12 min |
@@ -58,7 +58,7 @@ runs were not repeated on it ([what changed](problems/CHANGELOG.md)).
 ## Where it struggles
 
 - **Speed.** 11 to 14 tokens per second, most of it reasoning: a medium job
-  takes hours. Qwen4 did the same jobs in 50 to 90% of the time, at similar
+  takes hours. Qwen 35B did the same jobs in 50 to 90% of the time, at similar
   scores, and used a third to two thirds of the energy (json-patch 98-156 Wh
   against 265 Wh; measured since 17 December).
 - **Reading whole files.** In one session it read sqlite-reports' 51 KB seed
@@ -66,7 +66,7 @@ runs were not repeated on it ([what changed](problems/CHANGELOG.md)).
   left.
 - **Vague requests.** On ledger-import-vague it made the two sample files import
   and stopped there: no handling of bad rows, missing files or a second import,
-  README not updated (13 of 20; the samples alone give 11). Qwen4 did more (17).
+  README not updated (13 of 20; the samples alone give 11). Qwen 35B did more (17).
 - **It doesn't stop when told.** When a session nears its limit, or a re-plan
   session should only decide, the agent first finishes the check it is in. In
   the December development runs, none of 9 nudged sessions that went on to fill
@@ -80,7 +80,7 @@ runs were not repeated on it ([what changed](problems/CHANGELOG.md)).
 
 ## What a job costs on a 16 GB Mac
 
-- `fast` wired 10.8-11.7 GB at peak in the loop, Qwen4's `fast` 11.9-12.6 GB.
+- `fast` wired 10.8-11.7 GB at peak in the loop, Qwen 35B's `fast` 11.9-12.6 GB.
   Leave the Mac otherwise idle and the desktop still.
 - A job that fits one window can be five times faster as one session (signup-a11y,
   sales-report), but one misstep fills the window and scores nothing. The loop
@@ -100,6 +100,6 @@ runs were not repeated on it ([what changed](problems/CHANGELOG.md)).
   2.5 is compressed from, did the three parson problems in one session each in
   the cloud (`cloud-qwen3.8-27b-kilo`, on Kilo, which bonsai used then): 15/15, 44/44 and 124/124 in 3,
   7 and 20 minutes. Bonsai 2 and DeepSeek V4.1 Flash haven't run yet.
-- **Muse Glimmer 1.5 30B** (a trial, `16g-muse`): 44/44 on json-pointer in 1.6 h
+- **Muse Glimmer 1.5 30B** (a trial, `16g-glimmer`): 44/44 on json-pointer in 1.6 h
   at 6.9 tokens per second, but 13.8 GB wired at the peak, at the edge of a 16 GB
   Mac. One run.

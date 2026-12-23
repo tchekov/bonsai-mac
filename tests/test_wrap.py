@@ -149,8 +149,8 @@ class NarrowCliTests(IsolatedTest):
         self.check([*ev, "list"])
         for name in ("16g-probes", "waterbook", "ledger-import-vague"):
             self.check([*ev, "list", name])
-        self.check([*ev, "list", "-m", "muse"])
-        self.check([*ev, "list", "16g-defaults", "-m", "qwen4"])
+        self.check([*ev, "list", "-m", "glimmer"])
+        self.check([*ev, "list", "16g-defaults", "-m", "qwen-35b"])
 
     def test_status_and_watch_without_a_task(self):
         self.check(["status"])

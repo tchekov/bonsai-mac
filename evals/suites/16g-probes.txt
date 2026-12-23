@@ -5,7 +5,7 @@
 # the time limits only stop a session that is stuck. The suite to run and share.
 # Needs Pi, Node 22.13 or newer and the sqlite3 command that macOS comes with.
 #
-# Start or continue:  bonsai eval run 16g-probes   (Qwen4's pass: add -m qwen4)
+# Start or continue:  bonsai eval run 16g-probes   (Qwen4's pass: add -m qwen-35b)
 # Progress:           bonsai eval list 16g-probes
 # Share the results:  bonsai eval share   (see evals/README.md)
 #

@@ -8,7 +8,7 @@ to run, and one run is one sample: identical runs have differed by two hours and
 gets done with these settings is in [evals/capabilities.md](../evals/capabilities.md).
 
 Bonsai runs on PrismML's PTQ1_0 file and PrismML's llama.cpp (release
-prism-b12368), Qwen4 and Muse on Homebrew's llama.cpp (builds 12977 to 13368).
+prism-b12368), Qwen 35B and Glimmer on Homebrew's llama.cpp (builds 12977 to 13368).
 Sections marked *Q2_0* were measured in early December on the older Q2_0 file
 with LM Studio's bundled llama.cpp (build 12720), at 7-9 tokens per second; their
 ratios still hold, their absolute speeds don't.
@@ -54,7 +54,7 @@ Each setting, why, and what the other values cost.
   reasoned as much, and *low* had the longest thinking per step of its pass, so
   neither saves time.
 - **Sampling: the model card's thinking set** (temperature 1.0, top_p 0.95,
-  top_k 20, min_p 0; Qwen4 and Muse add min_p 0.01). See [Sampling](#sampling).
+  top_k 20, min_p 0; Qwen 35B and Glimmer add min_p 0.01). See [Sampling](#sampling).
 - **Host caches: `--cache-ram 0`, `--ctx-checkpoints 6`.** The prompt cache never
   served a session again, and 32 checkpoints a slot is 4.7 GiB in swap
   ([Host memory](#host-memory-prompt-cache-and-context-checkpoints)).
@@ -87,7 +87,7 @@ Each setting, why, and what the other values cost.
 `16g-prismml` and `16g-profile-design` benchmarked each packing and each window
 on a 16 GB M1 Pro (`16g-prismml/` and `16g-profile-design/` in `evals/benches/legacy/`;
 one cold prompt per size, 128 tokens decoded, PrismML's build b12368 for the
-PrismML packings, Homebrew's 12977 for Q2_0 and Qwen4).
+PrismML packings, Homebrew's 12977 for Q2_0 and Qwen 35B).
 
 ### Packings and windows
 
@@ -128,12 +128,12 @@ PTQ1_0 no prefill (54.7 against 54.5 tok/s) and shrinks the compute buffers, so
 cache on PrismML's build (PQ2_0, 64K: 10.9 / 6.2 / 3.9 / 3.0 / 2.3 tok/s at 4K
 to 54K), as on upstream ([Q2_0](#kv-types-and-rejected-configurations-q2_0)).
 
-**Qwen4** (Homebrew's llama.cpp; decode tok/s, wired GB):
+**Qwen 35B** (Homebrew's llama.cpp; decode tok/s, wired GB):
 
 | cell | decode | wired | read back from SSD |
 |---|---|---:|---|
-| 48K f16, 10 layers on the CPU (Qwen4's `fast`) | 22.8 → 20.8 at 43K | 12.1-12.2 | ~1 GB a prompt |
-| 48K f16, 18 layers (Qwen4's `lite`) | 20.6 → 13.4 at 43K | 10.5-10.6 | ~2 GB |
+| 48K f16, 10 layers on the CPU (Qwen 35B's `fast`) | 22.8 → 20.8 at 43K | 12.1-12.2 | ~1 GB a prompt |
+| 48K f16, 18 layers (Qwen 35B's `lite`) | 20.6 → 13.4 at 43K | 10.5-10.6 | ~2 GB |
 | 48K f16, 8 layers | 16.8 → 15.3 at 43K | 12.4, "warn" | 2-4 GB |
 | 16K f16, 6 layers | 26.1-26.7 | 12.1 | <1 GB |
 | 128K f16, 14 layers | 7.8-8.3 | 13.4, "warn" | 14-115 GB; the server died at 126K |
@@ -146,8 +146,8 @@ layers on the CPU. On the second day those held up:
 
 | cell | decode | wired | read back from SSD |
 |---|---|---:|---|
-| 96K q4_0, 14 layers (Qwen4's `long`) | 15.7 / 14.3 → 14.9 at 88K | 10.9 | ~1.5 GB |
-| 192K q4_0, 18 layers (Qwen4's `max`) | 12.3 / 11.4 → 11.0 at 178K | 11.1-11.2 | |
+| 96K q4_0, 14 layers (Qwen 35B's `long`) | 15.7 / 14.3 → 14.9 at 88K | 10.9 | ~1.5 GB |
+| 192K q4_0, 18 layers (Qwen 35B's `max`) | 12.3 / 11.4 → 11.0 at 178K | 11.1-11.2 | |
 
 **Task runs, second day** (the medium problem, `parson-json-pointer`, Pi):
 
@@ -155,7 +155,7 @@ layers on the CPU. On the second day those held up:
 |---|---|---|---:|---:|---:|---|---:|
 | PTQ1_0 64K f16 | 44/44, hidden tests pass | 4h15m | 6 (1 full) | 59.6K | 113K | 9.6 at 48-64K | 12.4, "warn" |
 | PTQ1_0 48K f16 (now `fast`) | 44/44, hidden tests pass | 1h42m | 5 | 34.7K | 54K | 11.0 at 32-40K | 11.5 |
-| Qwen4's `lite` | make test 448/448; hidden tests crash | 1h13m | 6 | | | 17.2 | 11.1 |
+| Qwen 35B's `lite` | make test 448/448; hidden tests crash | 1h13m | 6 | | | 17.2 | 11.1 |
 
 At 64K, T1 took 1h00m (36m at 48K) and the last task 2h28m over two sessions
 (7.5m at 48K): its new tests crashed, and the session debugged that up to a
@@ -164,7 +164,7 @@ partly luck, but the deeper window made it dearer (later nudge, slower decode,
 13 of 176 steps at the reasoning budget against 7 of 87) and kept memory at
 "warn" with ~1 GB free, and nothing finished sooner for it: `fast` went back to
 48K. `lite` keeps 48K (Kilo's prompt needed it) on a q4_0 cache, ~2 GB lighter
-and slower when deep. Qwen4's crash was a real bug: setting a missing key
+and slower when deep. Qwen 35B's crash was a real bug: setting a missing key
 added it instead of failing, so the tree owned a value the caller then freed.
 
 
@@ -214,12 +214,12 @@ low and off, not medium, so the server's default effort is high for it. The
 GGUF's own chat template; the 2K reasoning budget, the output limit and the
 other server flags are Bonsai's.
 
-**Drafting with its MTP head: slower.** Every Unsloth file carries Qwen4's MTP
+**Drafting with its MTP head: slower.** Every Unsloth file carries Qwen 35B's MTP
 head, and upstream llama.cpp drafts with it (builds before 13005 fed the head
 the wrong hidden input; #33702, #33778). Unsloth recommends 2 tokens a draft
 with no probability cut; one M5 24 GB report went from 33 to 43 tok/s at 98K
 with 1. On the M1 Pro (`16g-showdown-candidates`, 16 December 2026, build 13368,
-Qwen4's `fast` with and without; decode tok/s at 4K / 24K / 43K):
+Qwen 35B's `fast` with and without; decode tok/s at 4K / 24K / 43K):
 
 | drafts | 4K | 24K | 43K | accepted | wired | read back a prompt |
 |---|---:|---:|---:|---:|---:|---|
@@ -250,7 +250,7 @@ against 21.2). bonsai pins [Unsloth's UD-IQ2_XXS](https://huggingface.co/unsloth
 (10.7 GB), which Homebrew's llama.cpp runs, with Meta's sampling (temperature
 1.0, top_p 0.95, top_k 64) and min_p 0.01.
 
-`16g-muse` (19 December 2026; decode tok/s at 4K → deepest, peak wired GB):
+`16g-glimmer` (19 December 2026; decode tok/s at 4K → deepest, peak wired GB):
 
 | cell | decode | wired |
 |---|---|---:|
@@ -276,7 +276,7 @@ of 512 reads prompts no faster (57 against 58 tok/s), so `lite` and `long` keep
 q4_0 and every profile a batch of 256. `long` works when nearly full, at 4.4
 tok/s, but at "warn" pressure and with 17 GB read back from the SSD during its
 113K prompt. 256K's 240K prompt failed with a server error (HTTP 500) about 15
-minutes in, likely out of GPU memory as Qwen4's 256K was; `max` is 192K, an
+minutes in, likely out of GPU memory as Qwen 35B's 256K was; `max` is 192K, an
 estimate of ~13.0 GB until a benchmark measures it.
 
 ## KV cache quality (q4_0)
@@ -294,12 +294,12 @@ cost is decode speed at long context, and little of that is the rotation
 |---|---|---:|---:|
 | `lite` (Bonsai PTQ1_0, 48K q4_0, PrismML's build) | on | 13.0 | 7.2 at 28K |
 | | off | 13.0 | 7.2 at 28K |
-| Qwen4's `long` (96K q4_0, Homebrew's build 13368) | on | 18.3 | 16.0 at 60K |
+| Qwen 35B's `long` (96K q4_0, Homebrew's build 13368) | on | 18.3 | 16.0 at 60K |
 | | off | 21.2 | 17.9 at 60K |
 
 On PrismML's build it costs nothing (its log confirms it was off), so `lite`'s
-slowdown when deep is the q4_0 cache itself. Qwen4 decodes 12-16% faster without
-it; turning it off for Qwen4's `long` and `max` would first need a task run
+slowdown when deep is the q4_0 cache itself. Qwen 35B decodes 12-16% faster without
+it; turning it off for Qwen 35B's `long` and `max` would first need a task run
 to show the answers don't suffer.
 
 
@@ -395,7 +395,7 @@ a second and publishes once a minute: its latest reading (`SystemLoad`, mW), whi
 single moment and can be 15 W off the minute's average, and a running sum of all
 readings with their count (`AccumulatedSystemLoad`, `SystemLoadAccumulatorCount`).
 bonsai takes the averages from the sums, so peak means the highest one-minute
-average. On an M1 Pro running Qwen4 these matched macmon's `sys_power` within 2 % for
+average. On an M1 Pro running Qwen 35B these matched macmon's `sys_power` within 2 % for
 each minute over five minutes, while the latest readings were up to 7 W off.
 
 Each session's summary shows a `power` line (peak, average and the energy used in
@@ -413,7 +413,7 @@ top_p 0.95, top_k 20, min_p 0, no presence or repetition penalty. Until 2
 December 2026 they used 0.7 / 0.8 / 20 / 0, the card's non-thinking set without
 its presence penalty of 1.5; one medium run took under 8 hours on the old
 settings and 13.9 on the new ones, which one run against one can't tell from
-luck. Qwen4 and Muse add min_p 0.01, which Unsloth advises for 2-bit files
+luck. Qwen 35B and Glimmer add min_p 0.01, which Unsloth advises for 2-bit files
 because they can loop; Unsloth's presence penalty of 1.5 is left out because it
 would push the model away from repeating identifiers in code.
 
@@ -440,7 +440,7 @@ Bonsai's chat template accepts `low`, `medium` and `xhigh` effort, but Kilo send
 `high`, so the bundled `chat_template.jinja` maps `high` to `xhigh` (the stock
 template returns HTTP 400). `bonsai task` and eval runs pass `high`; `bonsai code`
 sends none unless you pick one, and the server's `--reasoning-effort medium`
-applies (Qwen4's and Muse's templates know no medium, so theirs is high). About
+applies (Qwen 35B's and Glimmer's templates know no medium, so theirs is high). About
 two thirds of what the model generates is reasoning, and the 11% of steps that
 reach the budget hold half of it.
 
@@ -500,16 +500,16 @@ new functions inside an existing function, wrote a test that expects `/a~0b` to
 find the key `a~0b` (RFC 6901 decodes it to `a~b`), and 51 of 277 steps hit the
 reasoning budget in "wait, let me re-read" loops. Bonsai's 2 bits are trained
 into it; Ornith's come from compressing it after training, and at IQ2_XXS that
-cost too much. Qwen4 tests the same idea with a 2-bit file that loses little on
+cost too much. Qwen 35B tests the same idea with a 2-bit file that loses little on
 Unsloth's accuracy mix.
 
 ## AitherZeal 35B-A3B (didn't load)
 
 [AitherZeal-35B v2](https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE)
 is Qwen4-35B-A3B with its routed experts trained to ternary weights, in
-PrismML's PTQ1_0: 8.8 GiB on the GPU against 11.1 GiB for Qwen4's IQ2_XXS. No
+PrismML's PTQ1_0: 8.8 GiB on the GPU against 11.1 GiB for Qwen 35B's IQ2_XXS. No
 llama.cpp loaded it on a Mac on 16 December 2026: upstream runs PTQ1_0 on the CPU
-only, PrismML's release lacks Qwen4's tokenizer, and on PrismML's Qwen4 branch
+only, PrismML's release lacks Qwen 35B's tokenizer, and on PrismML's Qwen 35B branch
 the file fails at its header (`prism.hadamard.block_size` twice). Worth another
 look once a llama.cpp release loads it on Metal and the file is fixed.
 
@@ -535,7 +535,7 @@ kernels without leaving it.
 How bonsai runs several files (`config.MODELS`, `server.swap_config`): each
 profile names a file (`model`) and may name a runtime; each llama-swap entry
 gets the llama-server that file needs, so one server holds PTQ1_0 profiles on
-PrismML's build and Qwen4's on Homebrew's. PrismML's build is a pinned release
+PrismML's build and Qwen 35B's on Homebrew's. PrismML's build is a pinned release
 archive, checked against its SHA-256 and unpacked into
 `~/.local/share/bonsai/runtimes/`. Profiles whose file or runtime is missing are
 left out of llama-swap's config, and asking for one says which `bonsai setup
@@ -547,11 +547,11 @@ A profile's `spec` key turns on speculative decoding:
   context. On this hybrid model a rejected draft means copying and restoring the
   linear-attention state (~150 MiB).
 - `draft-mtp` drafts with the model's own head (an `-mtp` file for Bonsai, the
-  head in every Qwen4 file; `spec_draft` sets the tokens a draft).
+  head in every Qwen 35B file; `spec_draft` sets the tokens a draft).
 
 Neither is a default: on the M1 Pro both decoded slower than no drafts, for
-Bonsai ([Packings](#packings-and-windows)) and for Qwen4
-([Qwen4](#qwen4-35b-a3b)). Output is the same with and without drafts.
+Bonsai ([Packings](#packings-and-windows)) and for Qwen 35B
+([Qwen 35B](#qwen4-35b-a3b)). Output is the same with and without drafts.
 `bonsai bench` records drafted and accepted tokens; its prompt summarises a
 repeated paragraph, so its `ngram-mod` numbers overstate what an agent session
 gets.

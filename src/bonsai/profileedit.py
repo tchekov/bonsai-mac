@@ -2,7 +2,7 @@
 
     "profiles": {"bonsai": {"fast36": {"context": 36864, "kv": "f16", ...},   a profile of your own: every value
                             "lite": {"context": 65536}},                       a built-in one: only what you changed
-                 "qwen4": {"fast": {"cpu_moe": 12}}}                          each model's apart
+                 "qwen-35b": {"fast": {"cpu_moe": 12}}}                          each model's apart
 
 They change the chosen model's profiles (`bonsai model`), or those of the model -m names.
 
@@ -293,7 +293,7 @@ def _summary(p: Profile) -> None:
 
 
 def _m(s: Settings) -> str:
-    """"-m qwen4 " when -m (or BONSAI_MODEL) chose another model than config.json's, for the hints."""
+    """"-m qwen-35b " when -m (or BONSAI_MODEL) chose another model than config.json's, for the hints."""
     return f"-m {s.model} " if s.model != getattr(s, "_file_values", {}).get("model", s.model) else ""
 
 

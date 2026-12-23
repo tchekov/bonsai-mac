@@ -2,7 +2,7 @@
 """Draw the figures of the evals, for any set of models, and the page that shows them all.
 
     python3 tools/figures/figures.py                        # extract, then build/figures/site/
-    python3 tools/figures/figures.py --models bonsai,qwen4  # only these models
+    python3 tools/figures/figures.py --models bonsai,qwen-35b  # only these models
     python3 tools/figures/figures.py --no-extract           # use build/figures/data as it is
 
 Each figure is one function, `name(d) -> HTML`, listed in SECTIONS; it returns "" when the
@@ -48,7 +48,7 @@ class Model:
     quants: tuple[str, ...]      # the files the rounds below ran on
 
 
-QWEN, GLIMMER = "qwen4", "muse"      # their ids in the runs' records
+QWEN, GLIMMER = "qwen-35b", "glimmer"      # their ids in the runs' records
 
 # A new model is one line here; every figure that compares models then has it
 MODELS = {
@@ -1193,7 +1193,7 @@ def speed_by_context(d: Data) -> str:
 
 DRAFTS = [("bonsai", "no drafts", "2026-12-15-0914", "fast-ptq1"), ("bonsai", "MTP", "2026-12-15-1852", "fast-mtp"),
           ("bonsai", "n-gram", "2026-12-15-0931", "fast-ngram"), (QWEN, "no drafts", "2026-12-16-1834", "fast"),
-          (QWEN, "MTP, 1 token", "2026-12-16-1844", "mtp1-qwen4"), (QWEN, "MTP, 2 tokens", "2026-12-16-1839", "mtp-qwen4")]
+          (QWEN, "MTP, 1 token", "2026-12-16-1844", "mtp1-qwen-35b"), (QWEN, "MTP, 2 tokens", "2026-12-16-1839", "mtp-qwen-35b")]
 
 
 QWEN4_LAYERS = 10        # what its fast profile uses

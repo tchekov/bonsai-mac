@@ -27,7 +27,7 @@ COMMANDS = [
         ("eval report|share", "write a pass's report, share finished runs"),
     ]),
     ("Model", [
-        ("model [name]", "the models (Bonsai, Qwen4), or choose the one to use"),
+        ("model [name]", "the models (Bonsai, Qwen 35B, Glimmer), or choose the one to use"),
         ("profile [add|edit|…]", "its profiles: lite, fast, long, max; your own"),
         ("bench [profile…]", "speed and memory of each profile on this Mac"),
         ("start [profile]", "start the server (code and task start it themselves)"),
@@ -86,7 +86,7 @@ def cmd_uninstall(a, s: Settings) -> int:
 
 
 def _model_id_text(s: Settings, model_id: str) -> str:
-    """What runs under a server model id, as tables name it: bonsai-qwen4-fast is "qwen4 · fast"."""
+    """What runs under a server model id, as tables name it: bonsai-qwen-35b-fast is "qwen-35b · fast"."""
     p = s.profile_for_model(model_id)
     return p.tag if p else model_id
 
@@ -346,7 +346,7 @@ def cmd_model(a, s: Settings) -> int:
     ui.say("")
     if not all(cfg.find_model(s, k) for k in needed_models(s)):
         ui.hint("download it: bonsai setup")
-    ui.hint("choose one: bonsai model NAME · its profiles: bonsai profile · once: -m qwen4 -p fast")
+    ui.hint("choose one: bonsai model NAME · its profiles: bonsai profile · once: -m qwen-35b -p fast")
     ui.say("")
     return 0
 
@@ -403,7 +403,7 @@ def cmd_code(a, s: Settings) -> int:
 
 
 def _local_model(a) -> None:
-    """`-m qwen4`: that local model, for this command alone, as BONSAI_MODEL=qwen4 would choose
+    """`-m qwen-35b`: that local model, for this command alone, as BONSAI_MODEL=qwen-35b would choose
     it (never saved; runs it starts inherit it), so -p names its profiles, and eval list and
     report show a suite's passes on it. On code, task and eval run -m also takes a cloud model,
     under the service's id (qwen/qwen3.8-27b)."""
@@ -625,7 +625,7 @@ def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
     results = []
     # One caffeinate for the whole queue: each suite releases its own when it ends, and a Mac
     # idle for hours sleeps in the seconds before the next one takes it. Then the next suite
-    # ran only in the Mac's short maintenance wakes (16g-prismml after 16g-qwen4, 2026-12-15).
+    # ran only in the Mac's short maintenance wakes (16g-prismml after 16g-qwen-35b, 2026-12-15).
     caffeinate = keep_awake() if not a.dry_run else None
     try:
         for i, name in enumerate(names, 1):
@@ -847,7 +847,7 @@ def build_parser() -> argparse.ArgumentParser:
                                "  bonsai eval list 16g-probes          # a suite: what it compares, its lines by\n"
                                "                                       # section in the latest pass, every pass\n"
                                "  bonsai eval list 16g-probes --pass 1300  # an earlier pass\n"
-                               "  bonsai eval list 16g-probes -m qwen4    # Qwen4's latest pass\n"
+                               "  bonsai eval list 16g-probes -m qwen-35b # Qwen 35B's latest pass\n"
                                "  bonsai eval list waterbook           # a problem: source, checks, prompt, results",
                         formatter_class=argparse.RawDescriptionHelpFormatter)
     e.add_argument("name", nargs="?", metavar="problem|suite", help="a problem or suite (see `bonsai eval list`)")
@@ -876,7 +876,7 @@ def build_parser() -> argparse.ArgumentParser:
                                "  bonsai eval run parson-array-find -p long     # one run\n"
                                "  bonsai eval run 16g-probes                    # a suite: start or continue\n"
                                "  bonsai eval run 16g-probes --new              # a suite: a new pass now\n"
-                               "  bonsai eval run 16g-probes -m qwen4           # a suite on Qwen4: a pass of its own\n"
+                               "  bonsai eval run 16g-probes -m qwen-35b        # a suite on Qwen 35B: a pass of its own\n"
                                "  bonsai eval run 16g-probes 16g-jobs -y        # one suite, then the next",
                         formatter_class=argparse.RawDescriptionHelpFormatter)
     e.add_argument("name", metavar="problem|suite", nargs="+",

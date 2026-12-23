@@ -28,7 +28,7 @@ level, each row keyed by the run id (`run`):
   tasks.csv          the tasks T0 planned (plan/state.json)
 
 Records from before 0.7 name model and profile the old way; bonsai.evals.names reads
-both, so every row says model (bonsai, qwen4), quant (Q2_0, PTQ1_0, …) and profile
+both, so every row says model (bonsai, qwen-35b), quant (Q2_0, PTQ1_0, …) and profile
 (fast, long, …). A run's harness comes from its run.json (pass records before patch
 0027 say kilo for every pass). Standard library only, like bonsai.
 """

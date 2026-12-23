@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **Models have new short ids: `qwen-35b` (was `qwen4`) and `glimmer` (was
+  `muse`).** An id is now the model's name without a version, with the size
+  only where a reader needs it; `bonsai` stays. It is what `-m`, `bonsai model`,
+  config.json, suite lines, run, pass and benchmark ids and the tables use, and
+  the server's model ids follow (`bonsai-qwen-35b-fast`). Breaking, with no
+  aliases:
+  - In `~/.config/bonsai/config.json`, change `"model": "qwen4"` or `"muse"`, and
+    the keys under `"profiles"`, to the new ids. bonsai stops with a message that
+    names the new id until then, and also for `BONSAI_MODEL`. Profiles still in
+    the flat form from before 0.7 (`"qwen4-fast": {…}`) go under their model now:
+    `{"qwen-35b": {"fast": {…}}}`. Downloaded model files keep their names.
+  - A model server started before the update serves the old ids: `bonsai start
+    --restart`.
+  - The runs, passes and benchmarks in evals/ were renamed with
+    `tools/rename_models.py`, the suites `16g-qwen4` and `16g-muse` too
+    (`16g-qwen-35b`, `16g-glimmer`, both retired). Run it again for runs recorded
+    under the old ids elsewhere; raw logs keep the old ids.
 - **Kilo is gone; the agent is Pi.** Breaking, so the next release is 0.8.0.
   Pi leaves ~39K of a 48K window for the work against Kilo's ~24K, and passed 3
   of 3 runs of `harness-16g` against 1 of 2. Removed: `--harness`, the `harness`
@@ -44,12 +61,12 @@
   has model and profile columns (the harness shows only for old Kilo lines), its
   passes and the suites in `bonsai eval list` have a model column, and a pass's
   `report.md` has both. `eval list` and `eval report` take `-m` for another
-  model's latest pass. `bonsai status` and `start` say `pinned to qwen4 · fast`
+  model's latest pass. `bonsai status` and `start` say `pinned to qwen-35b · fast`
   instead of the server's id, messages about a profile name its model, and
   `bonsai bench` shows the model and saves it with the results.
-  - A suite line counts only runs recorded as `-p qwen4:fast`; the old spelling
+  - A suite line counts only runs recorded as `-p qwen-35b:fast`; the old spelling
     `-p qwen4-fast` is no longer read as the same line. The five records that
-    used it (Qwen4's from 16g-qwen4, 16g-profile-design and
+    used it (Qwen's from 16g-qwen-35b, 16g-profile-design and
     16g-showdown-candidates) were rewritten, and their passes count as before.
 - **`bonsai eval run <suite> --lines N`** stops after the first N lines of the pass, so a
   loop can take several models through a suite of long jobs one job at a time.
@@ -84,14 +101,14 @@
     adds a fix task for each mismatch. It used to run the tests again: 16 of 45 finished
     runs still failed a hidden check.
   - `bonsai checkpoint` writes the task list in `PLAN.md`, so the agent doesn't.
-- **Muse's profiles from `16g-muse`:** lite 11.9 GB and 6.5 → 5.6 tok/s, fast
+- **Muse's profiles from `16g-glimmer`:** lite 11.9 GB and 6.5 → 5.6 tok/s, fast
   12.7 GB and 6.7 → 6.1, long 12.7 GB and 6.5 → 4.4 at 113K (were estimates).
   `max` is 192K instead of 256K, which failed on a 16 GB Mac; experimental and
   not measured yet.
 - **`16g-defaults` takes less time than its description said:** about 2.5 hours
   with Bonsai and 1.5 with Qwen4 on an M1 Pro, one pass each (it said 6-7).
 - **New figures**, for any number of models: `tools/figures/figures.py --models
-  bonsai,qwen4,muse`. Muse is in all it has runs for, as Glimmer, and Qwen4 is Qwen 35B there. They are plain HTML and SVG
+  bonsai,qwen-35b,glimmer`. Muse is in all it has runs for, as Glimmer, and Qwen4 is Qwen 35B there. They are plain HTML and SVG
   instead of Vega-Lite, fit a phone, and work offline; the ⋯ menu that saved them
   as pictures is gone. Colours differ in brightness as well as in hue. The page with all figures
   has three sections and a menu, and every figure has a link and a faint number that stays with it. Labels

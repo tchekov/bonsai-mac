@@ -20,7 +20,7 @@
 <tr><td>journal</td><td><code>.bonsai/JOURNAL.jsonl</code>, append-only history of checkpoints.</td></tr>
 <tr><td>KV cache</td><td>The server's per-token memory of the conversation; its format (<code>f16</code>/<code>q4_0</code>) sets memory per token.</td></tr>
 <tr><td>llama-swap</td><td>The proxy on port 1235 that starts the llama-server for the requested profile ([[server.swap_config]]).</td></tr>
-<tr><td>model</td><td>One of the local models bonsai runs (<code>bonsai</code>, <code>qwen4</code>, <code>muse</code>), each with its own profiles; <code>-m</code> picks one ([[config.FAMILIES]]). In config code, a model's <em>file</em> is a key of [[config.MODELS]].</td></tr>
+<tr><td>model</td><td>One of the local models bonsai runs (<code>bonsai</code>, <code>qwen-35b</code>, <code>glimmer</code>), each with its own profiles; <code>-m</code> picks one ([[config.FAMILIES]]). In config code, a model's <em>file</em> is a key of [[config.MODELS]].</td></tr>
 <tr><td>multi / single mode</td><td>Eval modes: the task loop with many short sessions vs one long session.</td></tr>
 <tr><td>pass</td><td>One time through an eval suite, with its own id; another pass is the repeat ([[evals.suites.Pass]]).</td></tr>
 <tr><td>plan</td><td>Everything <code>bonsai task</code> keeps for one goal in <code>.bonsai/</code>: the task list, <code>PLAN.md</code>, the journal and the logs. It can take several runs to finish.</td></tr>
@@ -28,7 +28,7 @@
 <tr><td>one-task guard</td><td>Ends a session shortly after its task is done or blocked ([[task.OneTaskGuard]]).</td></tr>
 <tr><td>pin</td><td>The exact model file bonsai-mac expects: commit, SHA-256 and size ([[config.MODELS]]).</td></tr>
 <tr><td>problem</td><td>What an eval asks the agent to solve: a repository at a pinned commit, a prompt and hidden checks, in <code>evals/problems/&lt;name&gt;/</code> ([[evals.collection.load_problem]]). Called an eval task before; renamed so that <em>task</em> means only the plan's <code>T0</code> … <code>TN</code>.</td></tr>
-<tr><td>profile</td><td>A server configuration of one model: context size, KV format, output limit, reasoning budget ([[config.Profile]]); <code>-p</code> picks one. The harness sees it as model <code>bonsai/bonsai-&lt;name&gt;</code> (Qwen4's: <code>bonsai/bonsai-qwen4-&lt;name&gt;</code>).</td></tr>
+<tr><td>profile</td><td>A server configuration of one model: context size, KV format, output limit, reasoning budget ([[config.Profile]]); <code>-p</code> picks one. The harness sees it as model <code>bonsai/bonsai-&lt;name&gt;</code> (Qwen 35B's: <code>bonsai/bonsai-qwen-35b-&lt;name&gt;</code>).</td></tr>
 <tr><td>program-running git setting</td><td>A repository config key that makes git execute something: fsmonitor, filter or diff drivers, hooks path, includes… ([[gitsafe.RISKY_KEYS]]).</td></tr>
 <tr><td>prompt injection</td><td>Text the model reads (code, docs, output) that steers what it does.</td></tr>
 <tr><td>reasoning budget</td><td>Server-side cap on thinking tokens per answer ([[config.Profile]] <code>reasoning_budget</code>).</td></tr>

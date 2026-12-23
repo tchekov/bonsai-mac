@@ -10,7 +10,7 @@ own copies of the figures it shows, figures/NAME.html, drawn by tools/figures/fi
 new eval runs and new models change the post only when someone runs this with --figures.
 
 post.md starts with `# Title` and a comment with the dates and the figures' models:
-`<!-- published: 2026-12-20 | updated: 2026-12-21 | models: bonsai, qwen4 -->`
+`<!-- published: 2026-12-20 | updated: 2026-12-21 | models: bonsai, qwen-35b -->`
 (updated is optional, and so is `round: v2` for another round of evals than figures.py's
 default). A line `[Figure scoreboard: anything]` places the figure of that name. The rest is
 a small part of Markdown: ## headings, paragraphs, `- ` lists, **bold**, *italics*, `code`

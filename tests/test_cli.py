@@ -174,7 +174,7 @@ class CliTests(IsolatedTest):
         rc, out = self.capture(cli.main, ["profile"])
         self.assertEqual(rc, 0)
         self.assertIn("128K", out)                 # long
-        self.assertNotIn("qwen4-fast", out)        # another model's
+        self.assertNotIn("qwen-35b-fast", out)        # another model's
         from bonsai import ui
         for cols in (100, 70):                     # the "use" text wraps once, or gets its own line
             with mock.patch.object(ui, "width", return_value=cols):
@@ -213,12 +213,12 @@ class CliTests(IsolatedTest):
     def test_dash_m_takes_a_local_model_or_a_cloud_one(self):
         import os
         with mock.patch("bonsai.task.run_task", return_value=0) as run:
-            rc, out = self.capture(cli.main, ["task", "add a test", "-m", "qwen4", "-d", str(self.tmp)])
+            rc, out = self.capture(cli.main, ["task", "add a test", "-m", "qwen-35b", "-d", str(self.tmp)])
         self.assertEqual(rc, 0, out)
         opts, settings = run.call_args[0]
-        self.assertEqual((opts.model, settings.model), ("", "qwen4"))
-        self.assertEqual(settings.profile("fast").tag, "qwen4 · fast")
-        self.assertEqual(os.environ.pop("BONSAI_MODEL"), "qwen4")   # what its sessions inherit
+        self.assertEqual((opts.model, settings.model), ("", "qwen-35b"))
+        self.assertEqual(settings.profile("fast").tag, "qwen-35b · fast")
+        self.assertEqual(os.environ.pop("BONSAI_MODEL"), "qwen-35b")   # what its sessions inherit
         with mock.patch("bonsai.task.run_task", return_value=0) as run:
             self.capture(cli.main, ["task", "add a test", "-m", "openai/gpt-x", "-d", str(self.tmp)])
         opts, settings = run.call_args[0]
@@ -265,18 +265,18 @@ class CliTests(IsolatedTest):
         from bonsai import server
         from helpers import terminal, too_wide
         with mock.patch.object(server, "is_up", return_value=True), \
-                mock.patch.object(server, "current_mode", return_value="bonsai-qwen4-fast"), \
+                mock.patch.object(server, "current_mode", return_value="bonsai-qwen-35b-fast"), \
                 mock.patch.object(server, "server_pid", return_value=5123), \
                 mock.patch.object(server, "missing_files", return_value=[]), \
                 mock.patch.object(server, "running_models", return_value=[
-                    {"model": "bonsai-qwen4-fast", "state": "ready"}, {"model": "bonsai-lite", "state": "starting"}]), \
+                    {"model": "bonsai-qwen-35b-fast", "state": "ready"}, {"model": "bonsai-lite", "state": "starting"}]), \
                 mock.patch.object(server, "memory", return_value=None), \
                 mock.patch.object(server, "autostart_enabled", return_value=False):
             rc, out = self.capture(cli.main, ["status"])
             self.assertEqual(rc, 0, out)
-            self.assertIn("pinned to qwen4 · fast", out)
-            self.assertIn("qwen4 · fast (ready), bonsai · lite (starting)", out)
-            self.assertNotIn("bonsai-qwen4-fast", out)
+            self.assertIn("pinned to qwen-35b · fast", out)
+            self.assertIn("qwen-35b · fast (ready), bonsai · lite (starting)", out)
+            self.assertNotIn("bonsai-qwen-35b-fast", out)
             for cols in (60, 80):
                 with terminal(cols):
                     rc, out = self.capture(cli.main, ["status"])

@@ -56,7 +56,7 @@ the colours at the top of tools/figures/draw.py.
 
 `-m` picks the model, `-p` one of its profiles: lite, fast, long, max (max is
 experimental). Profile names never contain the model. Run ids and tables use the
-short id (`qwen4 · fast`), banners and reports the long name and quant. Set
+short id (`qwen-35b · fast`), banners and reports the long name and quant. Set
 profiles from benches on the Mac, not estimates. Change a default only after a
 finished task run with it.
 

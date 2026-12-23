@@ -75,8 +75,8 @@ class BlogMarkdownTests(unittest.TestCase):
                               "<ul>\n<li>a</li>\n<li>b more</li>\n</ul>\n<figure score-board>")
 
     def test_header(self):
-        about = self.blog.header("# T\n<!-- published: 2026-12-20 | models: bonsai, qwen4 -->\n")
-        self.assertEqual(about, {"published": "2026-12-20", "models": "bonsai, qwen4"})
+        about = self.blog.header("# T\n<!-- published: 2026-12-20 | models: bonsai, qwen-35b -->\n")
+        self.assertEqual(about, {"published": "2026-12-20", "models": "bonsai, qwen-35b"})
 
 
 if __name__ == "__main__":

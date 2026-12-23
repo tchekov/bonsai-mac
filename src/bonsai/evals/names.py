@@ -1,9 +1,9 @@
 """Model and profile of a run or bench record, whichever bonsai wrote it.
 
-Since 0.7 a local run.json (and a bench's record) says `"model": "qwen4"`, `"model_name":
+Since 0.7 a local run.json (and a bench's record) says `"model": "qwen-35b"`, `"model_name":
 "Qwen4 35B-A3B"`, `"quant": "UD-IQ2_XXS"` and `"profile": "fast"`. Before, `model` was the harness's provider/model
-(`bonsai/bonsai-qwen4-fast`; benches had none) and `profile` the profile's full name
-(`qwen4-fast`), with `weights` (the file) only where it wasn't the model's own. These
+(`bonsai/bonsai-qwen-35b-fast`; benches had none) and `profile` the profile's full name
+(`qwen-35b-fast`), with `weights` (the file) only where it wasn't the model's own. These
 functions read both, so old runs show in tables next to new ones; `tools/migrate_names.py`
 rewrites old records in the new form.
 """
@@ -42,15 +42,14 @@ def _old_family(info: dict) -> str:
     if weights:
         return weights                  # a model bonsai no longer knows (aitherzeal)
     name = info.get("profile") or ""
-    for key in cfg.FAMILIES:         # Qwen4's fast was "qwen4-fast"
+    for key in cfg.FAMILIES:         # Qwen4's fast was "qwen-35b-fast"
         if key != cfg.DEFAULT_FAMILY and name.startswith(key + "-"):
             return key
-    words = name.split("-")
-    return next((key for key in cfg.FAMILIES if key in words), cfg.DEFAULT_FAMILY)
+    return next((key for key in cfg.FAMILIES if cfg.names_model(name, key)), cfg.DEFAULT_FAMILY)
 
 
 def model_of(info: dict) -> str:
-    """Short: "bonsai", "qwen4", or a cloud model's id ("" if unknown)."""
+    """Short: "bonsai", "qwen-35b", or a cloud model's id ("" if unknown)."""
     model = info.get("model") or ""
     if not is_local(info):
         return model
@@ -64,7 +63,7 @@ def profile_of(info: dict) -> str:
     if not is_local(info):
         return ""
     name = info.get("profile") or ""
-    prefix = model_of(info) + "-"       # qwen4-fast; and models bonsai no longer has (aitherzeal-fast)
+    prefix = model_of(info) + "-"       # qwen-35b-fast; and models bonsai no longer has (aitherzeal-fast)
     if name.startswith(prefix) and name[len(prefix):] in cfg.CATEGORIES:
         return name[len(prefix):]
     return name
@@ -108,13 +107,13 @@ def model_text(info: dict) -> str:
 
 
 def model_quant(info: dict) -> str:
-    """For a model column: "qwen4 UD-IQ2_XXS", or a cloud model's id ("" if unknown)."""
+    """For a model column: "qwen-35b UD-IQ2_XXS", or a cloud model's id ("" if unknown)."""
     model, quant = model_of(info), quant_of(info)
     return f"{model} {quant}" if model and quant else model
 
 
 def setup(info: dict) -> str:
-    """For tables: "qwen4 UD-IQ2_XXS · fast", or a cloud model's id."""
+    """For tables: "qwen-35b UD-IQ2_XXS · fast", or a cloud model's id."""
     model, profile = model_quant(info), profile_of(info)
     return f"{model} {DOT} {profile}" if model and profile else profile or model or "?"
 
@@ -155,5 +154,5 @@ def new_form(info: dict) -> dict:
 
 
 def slug(info: dict) -> str:
-    """Model and profile as run and bench ids spell them: "qwen4-fast"."""
+    """Model and profile as run and bench ids spell them: "qwen-35b-fast"."""
     return cfg.slug(model_of(info), profile_of(info))

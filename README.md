@@ -30,7 +30,7 @@ With a local model, everything stays on your machine. The command is `bonsai`.
   window for the work.
 - **Sandboxed.** When the agent works without asking, it runs in a sandbox: it can write only
   inside the project, and the only thing it can reach on the network is the model.
-- **Other local models.** Qwen4 35B-A3B decodes about twice as fast (`bonsai model qwen4`), and
+- **Other local models.** Qwen4 35B-A3B decodes about twice as fast (`bonsai model qwen-35b`), and
   Muse Glimmer 1.5 30B is available as a trial.
 - **Cloud models too.** `-m qwen/qwen3.8-27b` runs the same agent, sandbox and task loop on a
   model from [OpenRouter](https://openrouter.ai) or another OpenAI-compatible service. Your
@@ -120,8 +120,8 @@ are a single run, so treat them as examples rather than success rates
 
 - **Both models reached a full or near-full score on every precise spec**, at least once. Most
   misses came from a misread detail, such as a column name or an error message.
-- **Qwen4 is faster, not better at the work.** It decodes at about 21 tokens per second, against
-  11 to 14 for Bonsai. In a single session without a plan, Qwen4 passed sqlite-reports and
+- **Qwen 35B is faster, not better at the work.** It decodes at about 21 tokens per second, against
+  11 to 14 for Bonsai. In a single session without a plan, Qwen 35B passed sqlite-reports and
   semver-tests, while Bonsai filled its 48K context first and scored 0/32 and 24/50.
 - **Vague requests are the weak spot.** Neither model did everything a user would expect without
   being told: handling bad rows and a second import, writing tests, updating the README.
@@ -149,9 +149,9 @@ are a single run, so treat them as examples rather than success rates
 - **One run is one sample.** Identical runs have differed by two hours and 35K output tokens.
   Compare tests passed and tokens rather than wall time, and repeat a run before trusting a
   difference.
-- **Qwen4 for speed.** `bonsai setup --model qwen4` downloads it (23.4 GB, half of it a table
+- **Qwen 35B for speed.** `bonsai setup --model qwen-35b` downloads it (23.4 GB, half of it a table
   that stays on the SSD) and makes it the default. `bonsai model bonsai` switches back, and
-  `-m qwen4` uses it for a single command.
+  `-m qwen-35b` uses it for a single command.
 
 ## Cloud models
 
@@ -172,7 +172,7 @@ has the details.
 | command | what it does |
 |---|---|
 | `bonsai setup` | install the runtime, the model and Pi |
-| `bonsai code [dir]` | open the agent (`-p fast`, `-m qwen4`) |
+| `bonsai code [dir]` | open the agent (`-p fast`, `-m qwen-35b`) |
 | `bonsai task ["goal"]` | plan a big job and work through it; with no goal, resume |
 | `bonsai steer "…"` | tell the working agent something without stopping it |
 | `bonsai watch` · `status` | follow the running task · show the server, memory and the task in this folder |

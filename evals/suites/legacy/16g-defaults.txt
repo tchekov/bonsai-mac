@@ -7,7 +7,7 @@
 # recommends; the lines name it because with Kilo's larger prompt the task
 # default is `long`, not `fast`.
 #
-# Start or continue:  bonsai eval run 16g-defaults   (Qwen4's pass: add -m qwen4)
+# Start or continue:  bonsai eval run 16g-defaults   (Qwen4's pass: add -m qwen-35b)
 # Progress:           bonsai eval list 16g-defaults
 # Share the results:  bonsai eval share   (see evals/README.md)
 #

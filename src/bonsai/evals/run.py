@@ -60,7 +60,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         ui.warn(f"{resume.name} was interrupted, but its {' and '.join(interrupted.changed(resume, setup))} "
                 "changed since: starting over")
         resume = None
-    # A local run: model and profile ("qwen4-fast", "bonsai-fast"); else the cloud model's id.
+    # A local run: model and profile ("qwen-35b-fast", "bonsai-fast"); else the cloud model's id.
     slug = target.profile.slug if target.profile else cloud.slug(target.name)
     slug = slug[:MODEL_SLUG_MAX].rstrip("-.")
     tag = cfg.machine_tag()
@@ -106,9 +106,9 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
     (rdir / "prompt.md").write_text(prompt)
     info = {
         "id": run_id, "problem": problem, "mode": mode, "harness": h.name,
-        # model: short ("bonsai", "qwen4"; a cloud model's id), model_name in full,
+        # model: short ("bonsai", "qwen-35b"; a cloud model's id), model_name in full,
         # quant the file's quantization ("PTQ1_0"), profile without the model ("fast"). Before 0.7, model was the harness's provider/model
-        # (bonsai/bonsai-qwen4-fast) and profile the full name (qwen4-fast): evals/info.py reads both.
+        # (bonsai/bonsai-qwen-35b-fast) and profile the full name (qwen-35b-fast): evals/info.py reads both.
         "model": target.model, "model_name": target.profile.family_name if target.profile else None,
         "quant": target.profile.quant if target.profile else None,
         "profile": target.profile.name if target.profile else None, "local": target.profile is not None,

@@ -508,7 +508,7 @@ def start_detached(settings: Settings, only: Profile | None = None, wait: float 
 
 
 def current_mode() -> str | None:
-    """'all', the profile's model id when pinned (bonsai-qwen4-fast), or None if we did not start it."""
+    """'all', the profile's model id when pinned (bonsai-qwen-35b-fast), or None if we did not start it."""
     info = _read_pidinfo()
     if not info or not _alive(int(info.get("pid", 0))):
         return None

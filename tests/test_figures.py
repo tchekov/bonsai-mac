@@ -36,17 +36,17 @@ class FigureTests(unittest.TestCase):
     """tools/figures: which models and problems a figure shows, on made-up runs."""
 
     def test_a_figure_has_only_the_chosen_models(self):
-        t = tables(run("bonsai", "parson-json-pointer", "multi", 43, 44), run("qwen4", "parson-json-pointer", "multi", 44, 44),
-                   run("muse", "parson-json-pointer", "multi", 44, 44))
-        two = figures.scoreboard(figures.Data(t, ["bonsai", "qwen4"]))
-        three = figures.scoreboard(figures.Data(t, ["bonsai", "qwen4", "muse"]))
+        t = tables(run("bonsai", "parson-json-pointer", "multi", 43, 44), run("qwen-35b", "parson-json-pointer", "multi", 44, 44),
+                   run("glimmer", "parson-json-pointer", "multi", 44, 44))
+        two = figures.scoreboard(figures.Data(t, ["bonsai", "qwen-35b"]))
+        three = figures.scoreboard(figures.Data(t, ["bonsai", "qwen-35b", "glimmer"]))
         self.assertNotIn("Glimmer", two)
         self.assertIn("Glimmer", three)
         self.assertEqual((two.count('class="c"'), three.count('class="c"')), (2, 3))
         self.assertIn(">43<small>/44</small></b>", two)
 
     def test_the_page_leaves_out_figures_without_data(self):
-        page, count = figures.page(figures.Data(tables(run("muse", "parson-json-pointer", "multi", 44, 44)), ["muse"]))
+        page, count = figures.page(figures.Data(tables(run("glimmer", "parson-json-pointer", "multi", 44, 44)), ["glimmer"]))
         self.assertIn('id="scoreboard"', page)
         self.assertNotIn('id="speed-or-tokens"', page)         # needs a second model
         self.assertEqual(page.count("<figure "), count)
@@ -55,24 +55,24 @@ class FigureTests(unittest.TestCase):
 
     def test_a_model_is_ahead_only_with_every_run(self):
         t = tables(run("bonsai", "semver-tests", "multi", 47, 50, hours="2"), run("bonsai", "semver-tests", "multi", 50, 50, hours="3"),
-                   run("qwen4", "semver-tests", "multi", 48, 50, hours="1"),
-                   run("bonsai", "sales-report", "single", 0, 25, hours="0.1", status="stopped"), run("qwen4", "sales-report", "single", 25, 25))
-        html = figures.which_model(figures.Data(t, ["bonsai", "qwen4"]))
+                   run("qwen-35b", "semver-tests", "multi", 48, 50, hours="1"),
+                   run("bonsai", "sales-report", "single", 0, 25, hours="0.1", status="stopped"), run("qwen-35b", "sales-report", "single", 25, 25))
+        html = figures.which_model(figures.Data(t, ["bonsai", "qwen-35b"]))
         counts = re.findall(r"<b style=[^>]*>(\d+)</b>", html)
         self.assertEqual(counts, ["0", "1", "1", "0", "0", "1"])       # tests, then time without the stopped run
         self.assertEqual(html.count("<i "), 3)
 
     def test_averages_compare_the_same_jobs(self):
-        t = tables(run("bonsai", "semver-tests", "multi", 50, 50, hours="2"), run("qwen4", "semver-tests", "multi", 50, 50, hours="1"),
+        t = tables(run("bonsai", "semver-tests", "multi", 50, 50, hours="2"), run("qwen-35b", "semver-tests", "multi", 50, 50, hours="1"),
                    run("bonsai", "sales-report", "multi", 25, 25, hours="8"))
-        d = figures.Data(t, ["bonsai", "qwen4", "muse"])               # Muse has no runs in this round
+        d = figures.Data(t, ["bonsai", "qwen-35b", "glimmer"])               # Glimmer has no runs in this round
         self.assertEqual(list(d.shared()), [("semver-tests", "multi")])
         self.assertIn(">2.0 h</b>Bonsai", figures.time_and_tokens(d))
 
     def test_milestones_are_drawn_like_tests(self):
         jobs = [run("bonsai", "airtime", "multi", 3, 8, "milestone", suite="16g-jobs", hours="15"),
-                run("qwen4", "airtime", "multi", 8, 8, "milestone", suite="16g-jobs", hours="9")]
-        d = figures.Data(tables(*jobs), ["bonsai", "qwen4"], "v2")
+                run("qwen-35b", "airtime", "multi", 8, 8, "milestone", suite="16g-jobs", hours="9")]
+        d = figures.Data(tables(*jobs), ["bonsai", "qwen-35b"], "v2")
         self.assertIn("Milestones passed", figures.scoreboard(d))
         self.assertEqual(figures.time_and_tokens(d).count("dot hollow"), 2)       # one run, in both panels
 
@@ -89,7 +89,7 @@ class FigureTests(unittest.TestCase):
 
     def test_names(self):
         self.assertEqual(len(figures.FIGURES), sum(len(fns) for _, _, parts in figures.SECTIONS for _, fns in parts))
-        self.assertEqual(figures.pick_models("qwen4, muse"), ["qwen4", "muse"])
+        self.assertEqual(figures.pick_models("qwen-35b, glimmer"), ["qwen-35b", "glimmer"])
         with self.assertRaises(SystemExit):
             figures.pick_models("bonsai,qwen5")
 

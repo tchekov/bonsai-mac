@@ -9,16 +9,16 @@
 # more than one night, so it is fine to stop it in the morning and continue.
 #
 # First:              bonsai setup --download bonsai-pq2 --download bonsai-ptq1
-#                     --download qwen4   (PrismML's build, llama.cpp b12969+)
+#                     --download qwen-35b   (PrismML's build, llama.cpp b12969+)
 # Start or continue:  bonsai eval run 16g-profile-design -y
 # Progress:           bonsai eval list 16g-profile-design
 #
 # Reboot first and keep other apps closed. Wired figures are estimates from
-# the earlier benches (16g-prismml, 16g-qwen4) plus the cache each window
+# the earlier benches (16g-prismml, 16g-qwen-35b) plus the cache each window
 # needs (Bonsai 64 KiB a token at f16, Qwen4 20 KiB); the benches check them.
 # PTQ1_0 is 1.3 GB smaller than PQ2_0, which buys it a larger window in every
 # category at about the same memory. Already measured, so no bench here:
-# fast-pq2 (16g-prismml) and Qwen4's lite (16g-qwen4, built in).
+# fast-pq2 (16g-prismml) and Qwen4's lite (16g-qwen-35b, built in).
 #
 # Names are category-file: each belongs to the model of the file it loads.
 # fast-pq2 and fast64-ptq1 are defined as in 16g-prismml, so their numbers
@@ -35,9 +35,9 @@ profile fast64-ptq1 {"context": 65536, "kv": "f16", "wired_gb": 11.9, "ubatch": 
 profile long-ptq1 {"context": 131072, "kv": "q4_0", "wired_gb": 11.8, "model": "bonsai-ptq1", "use": "long on PTQ1_0, 128K"}
 profile max-ptq1 {"context": 196608, "kv": "q4_0", "wired_gb": 13.0, "model": "bonsai-ptq1", "experimental": true, "use": "max on PTQ1_0, 192K"}
 
-profile fast-qwen4 {"context": 49152, "kv": "f16", "wired_gb": 12.7, "model": "qwen4", "cpu_moe": 8, "min_p": 0.01, "experimental": true, "use": "Qwen4, experts of 8 layers on the CPU"}
-profile long-qwen4 {"context": 131072, "kv": "f16", "wired_gb": 12.8, "model": "qwen4", "cpu_moe": 14, "min_p": 0.01, "experimental": true, "use": "Qwen4 at 128K, 14 layers on the CPU"}
-profile max-qwen4 {"context": 262144, "kv": "q8_0", "wired_gb": 13.2, "model": "qwen4", "cpu_moe": 14, "min_p": 0.01, "experimental": true, "use": "Qwen4 at 256K, q8_0 cache"}
+profile fast-qwen-35b {"context": 49152, "kv": "f16", "wired_gb": 12.7, "model": "qwen-35b", "cpu_moe": 8, "min_p": 0.01, "experimental": true, "use": "Qwen4, experts of 8 layers on the CPU"}
+profile long-qwen-35b {"context": 131072, "kv": "f16", "wired_gb": 12.8, "model": "qwen-35b", "cpu_moe": 14, "min_p": 0.01, "experimental": true, "use": "Qwen4 at 128K, 14 layers on the CPU"}
+profile max-qwen-35b {"context": 262144, "kv": "q8_0", "wired_gb": 13.2, "model": "qwen-35b", "cpu_moe": 14, "min_p": 0.01, "experimental": true, "use": "Qwen4 at 256K, q8_0 cache"}
 
 # 1. Speed and memory of every new cell (7.7 h on an M1 Pro). The deep sizes only where a
 #    profile is meant to be used that deep; max is mostly about whether it fits.
@@ -51,9 +51,9 @@ bench -p fast64-ptq1 --sizes 4000,16000,32000,62000
 bench -p long-ptq1 --sizes 4000,64000
 bench -p max-ptq1 --sizes 4000,120000,190000
 
-bench -p fast-qwen4 --sizes 4000,16000,32000,46000
-bench -p long-qwen4 --sizes 4000,64000,126000
-bench -p max-qwen4 --sizes 4000,128000,250000
+bench -p fast-qwen-35b --sizes 4000,16000,32000,46000
+bench -p long-qwen-35b --sizes 4000,64000,126000
+bench -p max-qwen-35b --sizes 4000,128000,250000
 
 # 2. PQ2_0 as the default: the medium problem on fast-pq2 (Q2_0 on `fast`:
 #    3.9 h and 44/44 in 16g-defaults). Same weights, so the score should match
@@ -61,7 +61,7 @@ bench -p max-qwen4 --sizes 4000,128000,250000
 parson-json-pointer -p fast-pq2 --harness pi --max-minutes 420
 
 # Second day (after the first night's benches; docs/measurements.md). Dropped:
-# fast-qwen4's hard run, since 8 layers on the CPU decoded slower than `qwen4`'s
+# fast-qwen-35b's hard run, since 8 layers on the CPU decoded slower than `qwen-35b`'s
 # 10 (17 against 22 tok/s, at "warn" pressure). The lines below go in the order
 # of what they decide; the queue is longer than a night, so stop it any time.
 #
@@ -71,11 +71,11 @@ parson-json-pointer -p fast-pq2 --harness pi --max-minutes 420
 #    the CPU, after 128K at f16 read 115 GB from the SSD and 256K at q8_0 didn't
 #    load.
 profile lite48-ptq1 {"context": 49152, "kv": "f16", "wired_gb": 11.0, "ubatch": 256, "model": "bonsai-ptq1", "use": "lite candidate: 48K f16, GPU batch 256"}
-profile long96-qwen4 {"context": 98304, "kv": "q4_0", "wired_gb": 11.6, "model": "qwen4", "cpu_moe": 14, "min_p": 0.01, "experimental": true, "use": "Qwen4 long candidate: 96K q4_0"}
-profile max192-qwen4 {"context": 196608, "kv": "q4_0", "wired_gb": 12.0, "model": "qwen4", "cpu_moe": 18, "min_p": 0.01, "experimental": true, "use": "Qwen4 max candidate: 192K q4_0"}
+profile long96-qwen-35b {"context": 98304, "kv": "q4_0", "wired_gb": 11.6, "model": "qwen-35b", "cpu_moe": 14, "min_p": 0.01, "experimental": true, "use": "Qwen4 long candidate: 96K q4_0"}
+profile max192-qwen-35b {"context": 196608, "kv": "q4_0", "wired_gb": 12.0, "model": "qwen-35b", "cpu_moe": 18, "min_p": 0.01, "experimental": true, "use": "Qwen4 max candidate: 192K q4_0"}
 bench -p lite48-ptq1 --sizes 4000,16000,32000,46000
-bench -p long96-qwen4 --sizes 4000,64000,94000
-bench -p max192-qwen4 --sizes 4000,128000,190000
+bench -p long96-qwen-35b --sizes 4000,64000,94000
+bench -p max192-qwen-35b --sizes 4000,128000,190000
 
 # 4. 48K or 64K for `fast`? The context nudge comes at 80% of the window, so
 #    at 64K a session goes ~13K deeper before it is told to wrap up, and decodes
@@ -85,8 +85,8 @@ parson-json-pointer -p fast64-ptq1 --harness pi --max-minutes 420
 parson-json-pointer -p lite48-ptq1 --harness pi --max-minutes 420
 
 # 5. Is Qwen4's lite good enough to be its everyday profile? The medium problem
-#    on Qwen4's lite (on `qwen4`: 43/44 in 58 min). About 1.2 h.
-parson-json-pointer -m qwen4 -p lite --harness pi --max-minutes 420
+#    on Qwen4's lite (on `qwen-35b`: 43/44 in 58 min). About 1.2 h.
+parson-json-pointer -m qwen-35b -p lite --harness pi --max-minutes 420
 
 # 6. Where a larger window should pay: the hard problem (124 hidden tests;
 #    Q2_0 on `fast` at 48K took 5.4-7.2 h) on fast64-ptq1. 3-5 h.

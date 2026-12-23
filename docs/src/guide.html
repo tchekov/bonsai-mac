@@ -11,13 +11,13 @@ bonsai setup</code></pre>
 <p><code>bonsai setup</code> asks before each change and only fixes what is missing, so it is safe to rerun. In order:</p>
 <ul>
   <li><strong>Runtime.</strong> <code>llama-swap</code> from Homebrew, and the <code>llama-server</code> the model
-    needs: Bonsai runs on <a href="#prismml">PrismML's build</a>, which setup downloads as a pinned release; Qwen4 on
+    needs: Bonsai runs on <a href="#prismml">PrismML's build</a>, which setup downloads as a pinned release; Qwen 35B on
     Homebrew's llama.cpp (or the one on your <code>PATH</code>, or named in <code>config.json</code>).</li>
   <li><strong>Agent.</strong> <a href="https://pi.dev">Pi</a>, if it is missing (<code>npm install -g
     --ignore-scripts @earendil-works/pi-coding-agent</code>, with Node.js 22.19 or newer from Homebrew first if
     needed). See <a href="#agent">the agent</a>.</li>
   <li><strong>Model.</strong> Downloads the model's file (Bonsai: 6.0 GB) from a pinned commit and checks its
-    SHA-256; <code>--model qwen4</code> sets up the other <a href="#models">model</a> instead. Every model
+    SHA-256; <code>--model qwen-35b</code> sets up the other <a href="#models">model</a> instead. Every model
     lives in one folder, <code>~/.local/share/bonsai/models</code>; <code>--model-dir &lt;folder&gt;</code> picks
     another and is remembered (<code>model_dir</code> in <code>config.json</code>). A file already in that folder is
     hashed instead of downloaded; before a download, setup names LM Studio's and Hugging Face's model folders if
@@ -70,15 +70,15 @@ calls, peak context, speed and what comes next. At the end a table lists every s
 <h2 id="models">Models and profiles</h2>
 <p>bonsai runs one model at a time, and each model has profiles of its own, at least <code>lite</code>,
 <code>fast</code>, <code>long</code> and <code>max</code>: <code>-m</code> picks the model and <code>-p</code> one of its
-profiles. <code>bonsai model</code> lists the models and <code>bonsai model qwen4</code> switches; from then on
-<code>-p fast</code> means Qwen4's fast. <code>-m qwen4</code> runs one command on another model (<code>bonsai task -m
-qwen4 -p long</code>, <code>bonsai eval run 16g-probes -m qwen4</code>), and <code>BONSAI_MODEL=qwen4</code> chooses it
-for one shell. <code>-m</code> also takes a <a href="#cloud">cloud model</a>'s id (<code>-m qwen/qwen3.8-27b</code>). <code>bonsai profile -m qwen4</code> lists Qwen4's profiles; <code>bonsai profile add</code> and
+profiles. <code>bonsai model</code> lists the models and <code>bonsai model qwen-35b</code> switches; from then on
+<code>-p fast</code> means Qwen 35B's fast. <code>-m qwen-35b</code> runs one command on another model (<code>bonsai task -m
+qwen-35b -p long</code>, <code>bonsai eval run 16g-probes -m qwen-35b</code>), and <code>BONSAI_MODEL=qwen-35b</code> chooses it
+for one shell. <code>-m</code> also takes a <a href="#cloud">cloud model</a>'s id (<code>-m qwen/qwen3.8-27b</code>). <code>bonsai profile -m qwen-35b</code> lists Qwen 35B's profiles; <code>bonsai profile add</code> and
 <code>edit</code> change the chosen model's, or those of the model <code>-m</code> names.</p>
 <table><thead><tr><th>model</th><th>file</th><th>runs on</th><th></th></tr></thead><tbody>
 <tr><td><code>bonsai</code></td><td>Ternary Bonsai 2.5 27B, PTQ1_0 (6.0 GB)</td><td>PrismML's llama.cpp</td><td>the default</td></tr>
-<tr><td><code>qwen4</code></td><td>Qwen4 35B-A3B, UD-IQ2_XXS (23.4 GB in two files)</td><td>llama.cpp b12969+</td><td>about twice as fast; experimental</td></tr>
-<tr><td><code>muse</code></td><td>Muse Glimmer 1.5 30B, UD-IQ2_XXS (10.7 GB)</td><td>llama.cpp</td><td>half Bonsai's speed; a trial</td></tr>
+<tr><td><code>qwen-35b</code></td><td>Qwen4 35B-A3B, UD-IQ2_XXS (23.4 GB in two files)</td><td>llama.cpp b12969+</td><td>about twice as fast; experimental</td></tr>
+<tr><td><code>glimmer</code></td><td>Muse Glimmer 1.5 30B, UD-IQ2_XXS (10.7 GB)</td><td>llama.cpp</td><td>half Bonsai's speed; a trial</td></tr>
 </tbody></table>
 
 <h3 id="profiles">Bonsai's profiles</h3>
@@ -89,7 +89,7 @@ for one shell. <code>-m</code> also takes a <a href="#cloud">cloud model</a>'s i
 <tr><td><code>max</code></td><td>192K</td><td>q4_0</td><td>~12.7 GB</td><td>13.0 → 1.9 tok/s</td><td>experimental: the largest window, very slow when full</td></tr>
 </tbody></table>
 
-<h3>Qwen4's profiles (<code>-m qwen4</code>)</h3>
+<h3>Qwen 35B's profiles (<code>-m qwen-35b</code>)</h3>
 <table><thead><tr><th>profile</th><th>context</th><th>experts on the CPU</th><th>wired memory</th><th>decode</th><th>use</th></tr></thead><tbody>
 <tr><td><code>lite</code></td><td>48K f16</td><td>18 layers</td><td>~10.6 GB</td><td>20.6 → 13.4 tok/s</td><td>leaves ~5 GB</td></tr>
 <tr><td><code>fast</code></td><td>48K f16</td><td>10 layers</td><td>~12.2 GB</td><td>22.8 → 20.8 tok/s</td><td>the task default</td></tr>
@@ -97,10 +97,10 @@ for one shell. <code>-m</code> also takes a <a href="#cloud">cloud model</a>'s i
 <tr><td><code>max</code></td><td>192K q4_0</td><td>18 layers</td><td>~11.2 GB</td><td>12.3 → 11.0 tok/s</td><td>experimental</td></tr>
 </tbody></table>
 
-<h3>Muse Glimmer's profiles (<code>-m muse</code>, a trial)</h3>
-<p>Muse Glimmer 1.5 30B (<code>bonsai setup --download muse</code>, 10.7 GB) is a dense model at 2 bits: far ahead
-of Qwen4 on Meta's benchmarks at full precision, but every token reads the whole file. Measured in
-<code>16g-muse</code>:</p>
+<h3>Muse Glimmer's profiles (<code>-m glimmer</code>, a trial)</h3>
+<p>Muse Glimmer 1.5 30B (<code>bonsai setup --download glimmer</code>, 10.7 GB) is a dense model at 2 bits: far ahead
+of Qwen 35B on Meta's benchmarks at full precision, but every token reads the whole file. Measured in
+<code>16g-glimmer</code>:</p>
 <table><thead><tr><th>profile</th><th>context</th><th>cache</th><th>wired memory</th><th>decode</th><th>use</th></tr></thead><tbody>
 <tr><td><code>lite</code></td><td>48K</td><td>q4_0</td><td>~11.9 GB</td><td>6.5 → 5.6 tok/s</td><td>the lightest</td></tr>
 <tr><td><code>fast</code></td><td>48K</td><td>f16</td><td>~13.1 GB</td><td>6.7 → 6.1 tok/s</td><td>the task default</td></tr>
@@ -112,7 +112,7 @@ prompt to the deepest one measured. Every profile lets a step generate 8K tokens
 <p><strong>Which one for a task.</strong> An f16 cache decodes 1.5–2 times as fast as q4_0 at the depths task
 sessions reach, so <code>fast</code> uses it; <code>lite</code> has the same window on q4_0, ~2 GB lighter, and the
 large windows pay for theirs with q4_0 too. A task that outgrows its window is ended and resumed from its checkpoint in a fresh session, and a session
-is told to wrap up at 80% of its window. On Qwen4, fewer expert layers on the CPU is not faster: its n-gram table and the
+is told to wrap up at 80% of its window. On Qwen 35B, fewer expert layers on the CPU is not faster: its n-gram table and the
 experts on the CPU are read from the SSD and share what memory is left, and 8 layers decoded at 17 tok/s where 10
 did 22. <code>bonsai profile</code> shows how much of each window a task session really has;
 <code>bonsai bench</code> measures them on your Mac. The numbers behind the choices are in
@@ -148,9 +148,9 @@ downloads as a pinned release into <code>~/.local/share/bonsai/runtimes/</code>.
   "fast-mtp": { "context": 49152, "kv": "f16", "model": "bonsai-ptq1-mtp", "spec": "draft-mtp", "wired_gb": 11.8 }
 }</code></pre>
 <p><code>ngram-mod</code> drafts from text already in the context; <code>draft-mtp</code> drafts with the model's own
-head (Qwen4's file has one too; <code>"spec_draft"</code> sets the tokens a draft). Neither is a default: on a 16 GB
+head (Qwen 35B's file has one too; <code>"spec_draft"</code> sets the tokens a draft). Neither is a default: on a 16 GB
 M1 Pro both decoded slower than no drafts. <code>"attn_rot": false</code> turns off llama.cpp's rotation of a
-quantized cache, an experiment: Qwen4's q4_0 cache decoded 12–16% faster without it, with no task run yet to show
+quantized cache, an experiment: Qwen 35B's q4_0 cache decoded 12–16% faster without it, with no task run yet to show
 the answers hold up.</p>
 
 <h2 id="agent">The agent</h2>

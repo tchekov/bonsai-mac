@@ -4,7 +4,7 @@ Figures of the evals, drawn from the runs and benchmarks in `evals/`, for one mo
 
 ```sh
 python3 tools/figures/figures.py                        # extract, then draw: build/figures/site/index.html
-python3 tools/figures/figures.py --models bonsai,qwen4  # only these models, in this order
+python3 tools/figures/figures.py --models bonsai,qwen-35b  # only these models, in this order
 python3 tools/figures/figures.py --round v2             # another round of evals
 python3 tools/figures/figures.py --no-extract           # draw again from the same tables
 python3 tools/figures/extract.py                        # only the tables: build/figures/data/*.csv (about 10 seconds)
@@ -153,7 +153,7 @@ and in the code, not by accident.
 
 The page is built from `docs/blog/post.md` on every push to main (the Pages workflow runs
 `tools/gendocs.py`, which calls `tools/blog.py`). The comment under its title names the models
-its figures compare: `models: bonsai, qwen4`. `docs/blog/figures/` keeps the post's own
+its figures compare: `models: bonsai, qwen-35b`. `docs/blog/figures/` keeps the post's own
 copies, so new runs and models change the post only when someone draws them again:
 
 ```sh
@@ -163,7 +163,7 @@ python3 tools/blog.py --figures     # draw the post's figures from evals/, previ
 The post quotes numbers that come from the figures. After drawing them again, check
 these against them, and keep the post about as long as it is (it grows by replacing
 sentences, not by adding paragraphs). For the figures that aren't in the post, look at
-`figures.py --models bonsai,qwen4`.
+`figures.py --models bonsai,qwen-35b`.
 
 - reference-job: "almost 14 hours", "about an hour and a half", "a bit less than one", "a little over 4
   hours", and the tokens of the first run and a recent one (184,000 and 45,000, `runs.csv`).

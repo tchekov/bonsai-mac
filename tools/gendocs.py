@@ -646,17 +646,17 @@ values given)</td></tr></tbody></table>
   "sampling": {{ "temp": 1.0, "top_p": 0.95 }},
   "profiles": {{
     "bonsai": {{ "lite": {{ "context": 65536 }}, "fast36": {{ "context": 36864, "kv": "f16", "wired_gb": 12.5 }} }},
-    "qwen4": {{ "fast": {{ "cpu_moe": 12 }} }}
+    "qwen-35b": {{ "fast": {{ "cpu_moe": 12 }} }}
   }}
 }}</code></pre>
 <p>Profile names must match <code>[a-z0-9][a-z0-9-]*</code>; others are ignored. A name is a profile of one model:
 <code>default_profile</code> and <code>task_profile</code> name one of the chosen model's (<code>model</code>, or
-<code>-m</code> for one command). Entries in the older flat form (<code>"qwen4-fast": {{…}}</code>) are still read
+<code>-m</code> for one command). Entries in the older flat form (<code>"qwen-35b-fast": {{…}}</code>) are still read
 into their model's, and <code>bonsai profile</code> rewrites them. Changes reach the server at the next
 <code>bonsai start --restart</code>.</p>
 
 <h2 id="profiles">Built-in profiles</h2>
-<p>From {link(targets, 'config.PROFILES')}, each model's apart: <code>-m qwen4 -p fast</code> is Qwen4's fast,
+<p>From {link(targets, 'config.PROFILES')}, each model's apart: <code>-m qwen-35b -p fast</code> is Qwen4's fast,
 <code>-p fast</code> the chosen model's. <em>room</em> is {link(targets, 'harness.Harness.room')}: where a
 task session ends ({link(targets, 'harness.Harness.context_limit')}) minus Pi's own prompt, ~{harness.PI_PROMPT_TOKENS:,}
 tokens.</p>

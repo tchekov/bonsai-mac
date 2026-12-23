@@ -12,7 +12,7 @@
 # profiles (passes/legacy/debug-16g/legacy/analysis.md).
 
 # The chosen model's profiles (`bonsai model`); for the other one, a pass of its
-# own: BONSAI_MODEL=qwen4 bonsai eval run 16g-profile-benchmarks
+# own: BONSAI_MODEL=qwen-35b bonsai eval run 16g-profile-benchmarks
 
 # 1. The defaults: `bonsai code` (lite) and `bonsai task` with Pi (fast)
 bench -p lite --sizes 4000,16000,32000,46000

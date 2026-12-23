@@ -16,7 +16,7 @@ def block_of(text: str, model_id: str) -> str:
 
 class QwenMtpTests(IsolatedTest):
     def test_drafts_on_upstream_with_unsloths_settings(self):
-        q = cfg.PROFILES["qwen4"]["fast"]
+        q = cfg.PROFILES["qwen-35b"]["fast"]
         self.assertEqual(q.spec_args, [])                                   # off unless asked
         mtp = replace(q, spec="draft-mtp")
         self.assertEqual(mtp.server_runtime, "upstream")
@@ -35,7 +35,7 @@ class QwenMtpTests(IsolatedTest):
     def test_a_build_without_the_head_fixes_is_named(self):
         s = Settings.load()
         server._builds.clear()
-        q = s.profile("fast", "qwen4")
+        q = s.profile("fast", "qwen-35b")
         with mock.patch.object(cfg, "find_llama_server", return_value=self.tmp / "llama-server"), \
                 mock.patch.object(cfg, "find_model", return_value=self.tmp / "q.gguf"), \
                 mock.patch.object(install, "llama_build", return_value=(12990, "abc1234")):

@@ -105,15 +105,15 @@ class CommandTests(IsolatedTest):
     def test_add_keeps_every_value_and_other_settings(self):
         path = cfg.Settings.path()
         path.parent.mkdir(parents=True)
-        # written before each model had its own: rewritten in the new form, the values kept
-        path.write_text(json.dumps({"port": 2000, "profiles": {"lite": {"temp": 0.7}, "qwen4-fast": {"cpu_moe": 12}}}))
+        path.write_text(json.dumps({"port": 2000, "profiles": {"bonsai": {"lite": {"temp": 0.7}},
+                                                               "qwen-35b": {"fast": {"cpu_moe": 12}}}}))
         rc, out = self.run_cli(["profile", "add", "fast36", "--from", "fast"],
                                answers("36K", "", "", "", "12.5", "", "", "fast at 36K"))
         self.assertEqual(rc, 0, out)
         raw = self.config()
         self.assertEqual(raw["port"], 2000)
         self.assertEqual(raw["profiles"]["bonsai"]["lite"], {"temp": 0.7})
-        self.assertEqual(raw["profiles"]["qwen4"], {"fast": {"cpu_moe": 12}})
+        self.assertEqual(raw["profiles"]["qwen-35b"], {"fast": {"cpu_moe": 12}})
         self.assertEqual(raw["profiles"]["bonsai"]["fast36"], {
             "context": 36864, "kv": "f16", "output": 8192, "reasoning_budget": 2048, "wired_gb": 12.5,
             "ubatch": cfg.PROFILES["bonsai"]["fast"].ubatch, "experimental": False, "use": "fast at 36K"})
@@ -121,22 +121,22 @@ class CommandTests(IsolatedTest):
         self.assertEqual((p.context, p.kv, p.wired_gb), (36864, "f16", 12.5))
 
     def test_dash_m_adds_and_edits_another_models_profiles(self):
-        rc, out = self.run_cli(["profile", "add", "q36", "-m", "qwen4", "--from", "fast"],
-                               answers("36K", "", "", "", "12.0", "", "", "", "qwen4 at 36K"))
+        rc, out = self.run_cli(["profile", "add", "q36", "-m", "qwen-35b", "--from", "fast"],
+                               answers("36K", "", "", "", "12.0", "", "", "", "qwen-35b at 36K"))
         self.assertEqual(rc, 0, out)
-        self.assertEqual(os.environ.pop("BONSAI_MODEL"), "qwen4")    # for this command alone (it exits)
-        self.assertIn("bonsai code -m qwen4 -p q36", " ".join(out.split()))
-        self.assertEqual(set(self.config()["profiles"]), {"qwen4"})
-        p = cfg.Settings.load().profile("q36", "qwen4")
-        self.assertEqual((p.context, p.model, p.cpu_moe, p.model_id), (36864, "qwen4", 10, "bonsai-qwen4-q36"))
-        rc, out = self.run_cli(["profile", "-m", "qwen4", "edit", "fast"], answers("64K"))   # -m before too
+        self.assertEqual(os.environ.pop("BONSAI_MODEL"), "qwen-35b")    # for this command alone (it exits)
+        self.assertIn("bonsai code -m qwen-35b -p q36", " ".join(out.split()))
+        self.assertEqual(set(self.config()["profiles"]), {"qwen-35b"})
+        p = cfg.Settings.load().profile("q36", "qwen-35b")
+        self.assertEqual((p.context, p.model, p.cpu_moe, p.model_id), (36864, "qwen-35b", 10, "bonsai-qwen-35b-q36"))
+        rc, out = self.run_cli(["profile", "-m", "qwen-35b", "edit", "fast"], answers("64K"))   # -m before too
         self.assertEqual(rc, 0, out)
         os.environ.pop("BONSAI_MODEL")
-        self.assertEqual(self.config()["profiles"]["qwen4"]["fast"], {"context": 65536})
+        self.assertEqual(self.config()["profiles"]["qwen-35b"]["fast"], {"context": 65536})
         self.assertEqual(cfg.Settings.load().profile("fast").context, 49152)              # Bonsai's is as it was
-        rc, out = self.run_cli(["profile", "reset", "fast", "-m", "qwen4"])
+        rc, out = self.run_cli(["profile", "reset", "fast", "-m", "qwen-35b"])
         self.assertEqual(rc, 0, out)
-        self.assertNotIn("fast", self.config()["profiles"]["qwen4"])
+        self.assertNotIn("fast", self.config()["profiles"]["qwen-35b"])
 
     def test_add_refuses_an_existing_or_bad_name(self):
         rc, out = self.run_cli(["profile", "add", "fast"])

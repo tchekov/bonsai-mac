@@ -72,7 +72,7 @@ def _run_and_checks(info: dict) -> str:
 
 
 def _line(suite, e) -> str:
-    """A line's model and profile as the suite names them: "qwen4 · fast"."""
+    """A line's model and profile as the suite names them: "qwen-35b · fast"."""
     from .suites import line_who
     return f" {cfg.DOT} ".join(filter(None, line_who(suite, e)))
 
