@@ -45,8 +45,8 @@ class TimingTests(unittest.TestCase):
         st = timing.run_stats(self.rdir)
         self.assertEqual((st["prefill_seconds"], st["decode_seconds"], st["decode_tokens"]), (21, 150, 700))
         self.assertEqual([b[0] for b in st["decode_by_context"]], [16_000, 40_000])
-        self.assertIn("generation speed by context (t/s): 16–24K 6.0, 40–48K 4.0",
-                      "\n".join(timing.time_lines(st)))
+        self.assertEqual(dict(timing.time_rows(st))["speed"],
+                         "4.7 tokens/s while writing; by context: 6.0 at 16–24K, 4.0 at 40–48K")
 
     def test_a_restarted_server_counts_its_tasks_from_zero_again(self):
         (self.rdir / "logs" / "server.log").write_text(SERVER_LOG + SERVER_LOG.replace("task 11", "task 12"))
@@ -88,7 +88,7 @@ class TimingTests(unittest.TestCase):
 
     def test_no_logs(self):
         self.assertEqual(timing.run_stats(self.rdir), {})
-        self.assertEqual(timing.time_lines({}), [])
+        self.assertEqual(timing.time_rows({}), [])
 
 
 if __name__ == "__main__":

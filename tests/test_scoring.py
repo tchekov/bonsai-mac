@@ -12,6 +12,7 @@ import bonsai_evals.info  # noqa: F401
 import bonsai_evals.listing  # noqa: F401
 import bonsai_evals.report  # noqa: F401
 import bonsai_evals.run  # noqa: F401
+import bonsai_evals.runpage  # noqa: F401
 import bonsai_evals as evals
 from bonsai.config import Settings
 from bonsai_evals import scoring, snapshots, summary
@@ -23,6 +24,25 @@ def check(name, passed=True, kind="", summary=""):
 
 
 class ScoringTests(unittest.TestCase):
+    def test_the_result_in_words_and_in_points(self):
+        done, broken = "3 passed, 0 failed", "1 passed, 2 failed"
+        for checks, points, words, missing in (
+                ([check("make test"), check("hidden", summary=done)], (3, 3), "3 of 3 hidden tests passed", []),
+                ([check("make test", False), check("hidden", summary=done)], (3, 3),
+                 "3 of 3 hidden tests passed, but make test failed", ["make test"]),
+                ([check("node tests", summary=done), check("hidden", False, summary="FAIL: no link")], None,
+                 "Failed: hidden", ["hidden"]),
+                ([check("a", kind="milestone"), check("b", False, "milestone", broken), check("lint", False)], (1, 2),
+                 "1 of 2 milestones", ["b"]),
+                ([check("a", kind="critical"), check("b", False, "critical")], (1, 2),
+                 "Not solved: 1 of 2 critical requirements met", ["b"]),
+                ([check("a", kind="critical"), check("lint", False)], (1, 1), "Solved", []),
+                ([check("size", kind="levels", summary="level 5 of 8: 2.04 bytes")], (5, 8), "Level 5 of 8", []),
+                ([check("size", False, "levels")], None, "Not measured", [])):
+            with self.subTest(words):
+                self.assertEqual((scoring.points(checks), scoring.words(checks), [c["name"] for c in scoring.missing(checks)]),
+                                 (points, words, missing))
+
     def test_without_kinds_every_check_counts(self):
         checks = [check("a"), check("b", False), check("c")]
         self.assertEqual(scoring.text(checks), "2/3 pass")
@@ -182,7 +202,7 @@ class ScoredRunTests(_EvalBase):
         one, two = info["checks"][0]["first"][0], info["checks"][1]["first"][0]
         self.assertLess(one[0], two[0])                 # when each was first there
         report = (rdir / "report.md").read_text()
-        self.assertIn("**2/2 milestones**", report)
+        self.assertIn("**2 of 2 milestones in ", report)
         self.assertIn("The final state doesn't work. Scored instead", report)
         self.assertIn("| one | yes | 3/3 |", report)
         self.assertIn("| lint | pass |", report)
@@ -203,11 +223,12 @@ class ScoredRunTests(_EvalBase):
         self.assertEqual(info["scored"], {"working": True})
         self.assertEqual([c["passed"] for c in info["checks"]], [True, False, True])
         report = (rdir / "report.md").read_text()
-        self.assertIn("**1/2 milestones**", report)
+        self.assertIn("**1 of 2 milestones in ", report)
+        self.assertIn("- missing: two (lost later, 1 of 3 tests)", report)
         self.assertRegex(report, r"\| two \| no \| 1/3 \| .*, lost later \|")
         _, out = self.capture(evals.listing.list_runs, self.root, Settings.load())
         self.assertIn("1/2 milestones", out)
-        self.assertIn("| 1/2 |", summary.render(self.root))
+        self.assertIn("| 1/2 milestones |", summary.render(self.root))
 
     def test_nothing_ever_worked(self):
         self.problem()
@@ -222,8 +243,9 @@ class ScoredRunTests(_EvalBase):
         rdir, info, _ = self.run_it(["echo 1 > app", "sleep 0.5", "echo 2 >> app", "sleep 0.5"])
         self.assertEqual([level for _, level in info["checks"][0]["first"]], [1, 2])
         report = (rdir / "report.md").read_text()
-        self.assertIn("**Level 2/3**", report)
-        self.assertRegex(report, r"first reached: level 1 at .*, level 2 at ")
+        self.assertIn("**Level 2 of 3 in ", report)
+        self.assertIn("- measured: made up", report)
+        self.assertRegex(report, r"\| 1 \| .* \|\n\| 2 \| ")
 
     def test_how_far_a_long_run_was_after_three_hours(self):
         parts = [{"name": n, "kind": "milestone", "passed": True, "first": [[s, 1]]}
@@ -233,9 +255,10 @@ class ScoredRunTests(_EvalBase):
         size = [{"name": "size", "kind": "levels", "passed": True, "summary": "level 5 of 8: x",
                  "first": [[600, 1], [9000, 4], [20000, 5]]}]
         self.assertEqual(scoring.reached_within(size, 10800), 4)
-        report = evals.report._score_markdown({"seconds": 30000}, parts)
-        self.assertIn("After the first 3h00m: 2 of 4.", report)
-        self.assertNotIn("After the first", " ".join(evals.report._score_markdown({"seconds": 9000}, parts)))
+        info = {"id": "r", "problem": "hello", "repo": "source", "commit": "c", "status": "complete", "checks": parts}
+        self.assertIn("- after the first 3 hours: 2 of 4\n", evals.runpage.render({**info, "seconds": 30000}, []))
+        self.assertNotIn("after the first", evals.runpage.render({**info, "seconds": 9000}, []))
+        self.assertIn("- after the first 3 hours: level 4\n", evals.runpage.render({**info, "seconds": 30000, "checks": size}, []))
 
     def test_a_long_run_is_not_looked_at_more_often(self):
         self.assertEqual(evals.checks.progress_stretch(3 * 3600), 600)

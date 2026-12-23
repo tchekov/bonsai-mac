@@ -1,14 +1,14 @@
 """One page for a pass through a suite, and which pages to rewrite when a run has ended.
 
 evals/passes/<suite>/<pass>/report.md is made from the pass's runs and
-benchmarks: outcomes, where the time went, generation speed per context band,
-thinking (reasoning budget and output-limit stops) and memory. It is mechanical
+benchmarks: first the results, then speed and memory, then the benchmarks. It is mechanical
 and can be rewritten at any time; what the pass *means* goes in analysis.md next
 to it, written by a person or a model, which bonsai never touches.
 """
 from __future__ import annotations
 
 import json
+import os
 import re
 import statistics
 from pathlib import Path
@@ -16,8 +16,8 @@ from pathlib import Path
 from bonsai import models, ui
 from bonsai.config import ConfigError, Settings
 from . import report as run_report
-from . import names, scoring, suites, summary
-from .collection import EvalError, run_path, write_page
+from . import names, runpage, scoring, suites, summary
+from .collection import LEGACY_DIR, EvalError, read_runs, run_path, write_page
 from .suites import Entry, Suite
 from .timing import BANDS, band_label, hours
 
@@ -44,29 +44,21 @@ def _gb(x) -> str:
     return f"{x:.1f}" if isinstance(x, (int, float)) else "–"
 
 
-def _checks(info: dict) -> str:
+def _short(text: str) -> str:
+    """A check's summary for a table. It can carry the author's home path, and this page is shared."""
+    return ui.shorten(re.sub(r"(/Users|/home)/[^/\s]+", "~", text or "failed"), 60)
+
+
+def _missing(info: dict) -> str:
+    """What the run didn't reach: milestones and requirements by name, other checks with their summary.
+    Not the hidden tests if the score counts them; for levels, what was measured."""
     checks = info.get("checks") or []
-    if not checks:
-        return "not checked"
-    bad = [c for c in checks if not c.get("passed")]
-    if not bad:
-        return "pass"
-    def short(text: str) -> str:   # summaries can carry the author's home path; this page is shared
-        text = re.sub(r"(/Users|/home)/[^/\s]+", "~", text or "failed")
-        return text if len(text) <= 60 else text[:59] + "…"
+    if scoring.kind(checks) == "levels":
+        return _short(scoring.measured(scoring.counted(checks)[0]) or "not measured")
     if scoring.kind(checks):
-        got = [c["name"] for c in scoring.counted(checks) if c.get("passed")]
-        return scoring.text(checks) + (f" ({', '.join(got)})" if got and scoring.kind(checks) != "levels" else "")
-    return "FAIL: " + "; ".join(f"{c.get('name')} ({short(c.get('summary'))})" for c in bad)
-
-
-def _run_and_checks(info: dict) -> str:
-    """The checks, after how the run ended unless it completed: a run the loop stopped can
-    still pass every check (hard-16g: 124/124 after a task filled its context three times)."""
-    status = info.get("status")
-    if status in ("failed", "stopped", "timeout", "interrupted"):
-        return f"run {status}; {_checks(info)}"
-    return _checks(info)
+        return ", ".join(c["name"] for c in scoring.missing(checks))
+    counted = scoring.hidden(checks) if scoring.points(checks) else None
+    return "; ".join(f"{c['name']}: {_short(c.get('summary'))}" for c in scoring.missing(checks) if c is not counted)
 
 
 def _line(suite: Suite, e: Entry) -> str:
@@ -74,19 +66,22 @@ def _line(suite: Suite, e: Entry) -> str:
     return f" {ui.DOT} ".join(filter(None, suite.who(e)))
 
 
-def _ran(info: dict) -> list[str]:
-    """A run's model with its quantization and its profile, as it recorded them."""
-    return [names.model_quant(info) or "?", info.get("profile") or ""]
+def _table(head: list[str], rows: list[list], align: str) -> list[str]:
+    """A Markdown table without the columns that say nothing in any row."""
+    keep = [j for j in range(len(head)) if any(row[j] not in ("", "–", None) for row in rows)]
+    return runpage.table([head[j] for j in keep], [[row[j] for j in keep] for row in rows], "".join(align[j] for j in keep))
 
 
 def build(root: Path, suite: Suite) -> str:
     """The markdown for the pass that `suite` is looked at in."""
+    totals = summary.test_counts(root)
     p = suite.pass_
     lines = [f"# {suite.name}, pass `{p.id}`", "",
              f"- status: {p.status}; started {p.started or '?'}" + (f", finished {p.finished}" if p.finished else "")]
     if p.model in models.MODELS:
         lines.append(f"- model: {models.MODELS[p.model].name} (`{p.model}`): the lines without -m ran on it")
-    rows, speed_rows, notes, versions, machines = [], [], [], set(), set()
+    folder = suites.results_dir(root, "passes", suite.name) / p.id
+    results, costs, speeds, notes, versions, machines = [], [], [], [], set(), set()
     benches = []
     for i, e in enumerate(suite.entries, 1):
         if e.kind == "bench":
@@ -114,76 +109,88 @@ def build(root: Path, suite: Suite) -> str:
                          f"problems v{info.get('problems', '1.0')}")
             if info.get("machine"):
                 machines.add(info["machine"])
+            link = os.path.relpath(rdir / "report.md", folder)
+            early = scoring.reached_within(info["checks"], scoring.EARLY_SECS) \
+                if any(c.get("first") for c in info.get("checks") or []) else ""
+            results.append([i, e.problem, e.how, names.setup(info), summary.score_text(info, totals),
+                            early, _missing(info), hours(info.get("seconds") or m.get("seconds") or 0),
+                            m.get("sessions", 0), summary.ended(info) or "finished", f"[{rid[:15]}]({link})"])
             dec, pre = m.get("decode_seconds") or 0, m.get("prefill_seconds") or 0
-            tps = f"{m['decode_tokens'] / dec:.1f}" if dec else "–"
             steps = m.get("steps") or 0
-            rows.append([
-                str(i), e.problem, e.how, *_ran(info),
-                _run_and_checks(info),
-                ui.duration(info.get("seconds") or m.get("seconds") or 0),
-                f"{m.get('sessions', 0)}" + (f" ({m['failed_sessions']} failed)" if m.get("failed_sessions") else ""),
-                str(m.get("context_full", 0)) + (f" +{m['compactions']}c" if m.get("compactions") else ""),
-                f"{(m.get('output_tokens') or 0) / 1000:.0f}K",
-                hours(dec) if dec else "–", tps, hours(pre) if pre else "–",
-                f"{m.get('budget_hits', 0)}/{steps}" if steps else "–",
-                f"{_gb(mem['wired_p50'])} / {_gb(mem['wired_max'])}", _gb(mem["avail_min"]),
-                f"`{rid}`",
-            ])
+            costs.append([i, e.problem, hours(dec) if dec else "–", hours(pre) if pre else "–",
+                          f"{m['decode_tokens'] / dec:.1f}" if dec else "–", ui.tokens(m.get("output_tokens")),
+                          m.get("context_full", 0), m.get("compactions") or "",
+                          f"{m.get('budget_hits', 0)} of {steps}" if steps else "–",
+                          _gb(mem["wired_p50"]), _gb(mem["wired_max"]), _gb(mem["avail_min"])])
             by = {lo: (tok, s) for lo, tok, s, _ in m.get("decode_by_context") or []}
-            speed_rows.append([str(i), names.setup(info)] + [
-                f"{by[lo][0] / by[lo][1]:.1f}" if lo in by and by[lo][1] >= 30 else "" for lo in BANDS])
+            speeds.append([i, e.problem] + [f"{by[lo][0] / by[lo][1]:.1f}" if lo in by and by[lo][1] >= 30 else ""
+                                            for lo in BANDS])
     if machines:
         lines.append(f"- machine: {', '.join(sorted(machines))}")
     if versions:
         lines.append(f"- versions: {'; '.join(sorted(versions))}")
     lines += ["- written by bonsai after every run; interpretation goes in `analysis.md` next to this file", ""]
-    if rows:
-        head = ["#", "problem", "mode", "model", "profile", "checks", "wall", "sessions", "ctx-full", "out",
-                "generating", "t/s", "prompts", "budget hits", "wired p50 / max", "avail min", "run"]
-        lines += ["## Runs", "", "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
-        lines += ["| " + " | ".join(c.replace("|", "\\|") for c in r) + " |" for r in rows]
-        lines += ["", "ctx-full: sessions ended at a nearly full context (+Nc: compactions). out: tokens "
-                  "generated. generating / prompts: hours of decode and prefill from the server log. "
-                  "budget hits: steps the reasoning budget cut off, of all steps. Memory in GB.", ""]
-        used = [j for j in range(len(BANDS)) if any(r[2 + j] for r in speed_rows)]
-        if used:
-            head = ["#", "model · profile"] + [band_label(BANDS[j]) for j in used]
-            lines += ["## Generation speed by context (tokens/s)", "",
-                      "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
-            lines += ["| " + " | ".join([r[0], r[1]] + [r[2 + j] for j in used]) + " |" for r in speed_rows]
-            lines.append("")
+    if results:
+        head = ["#", "problem", "mode", "model · profile", "score", "after 3 h", "missing", "time", "sessions", "ended", "report"]
+        lines += ["## Results", "", *_table(head, results, "llllrrlrrll"), "",
+                  "*Score*: milestones, levels or critical requirements reached, or hidden tests passed."
+                  + (" *Missing*: for levels, what was measured." if any(r[6] for r in results) else "")
+                  + (" *After 3 h*: how far the run was by then." if any(r[5] != "" for r in results) else "")
+                  + " One run is one sample.", ""]
+        head = ["#", "problem", "writing", "reading prompts", "tokens/s", "tokens written", "full contexts", "compactions",
+                "cut off by the budget", "wired GB, median", "wired GB, peak", "available GB, least"]
+        lines += ["## Speed and memory", "", *_table(head, costs, "ll" + "r" * 10), "",
+                  "*Writing*, *reading prompts* and *tokens/s* are the model server's own times. *Full contexts*: sessions "
+                  "that ended because the context was nearly full. *Cut off by the budget*: steps whose reasoning was "
+                  "stopped by the reasoning budget.", ""]
+        if any(any(r[2:]) for r in speeds):
+            lines += ["Tokens per second by context:", "",
+                      *_table(["#", "problem"] + [band_label(lo) for lo in BANDS], speeds, "ll" + "r" * len(BANDS)), ""]
     if benches:
-        head = ["#", "model · profile", "KV", "ub", "prompt", "prefill t/s", "decode t/s", "wired", "server",
+        head = ["#", "model · profile", "KV", "batch", "prompt", "reading t/s", "writing t/s", "wired GB", "server GB",
                 "pressure", "note"]
-        lines += ["## Benchmarks", "", "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
-        for i, info in benches:
-            for s in info.get("results") or []:
-                lines.append("| " + " | ".join([
-                    str(i), names.setup(info), str(info.get("kv")), str(info.get("ubatch") or 512),
-                    f"{(s.get('prompt_tokens') or s.get('target_tokens') or 0) / 1000:.0f}K",
-                    str(s.get("prefill_tps") or "–"), str(s.get("decode_tps") or "–"),
-                    _gb(s.get("peak_wired_gb")), _gb(s.get("peak_server_footprint_gb")),
-                    str(s.get("pressure") or ""), (s.get("error") or "")[:60].replace("|", "/"),
-                ]) + " |")
-        lines.append("")
+        lines += ["## Benchmarks", "", *_table(head, [
+            [i, names.setup(info), info.get("kv"), info.get("ubatch") or 512,
+             f"{(s.get('prompt_tokens') or s.get('target_tokens') or 0) / 1000:.0f}K",
+             s.get("prefill_tps") or "–", s.get("decode_tps") or "–",
+             _gb(s.get("peak_wired_gb")), _gb(s.get("peak_server_footprint_gb")),
+             s.get("pressure") or "", (s.get("error") or "")[:60]]
+            for i, info in benches for s in info.get("results") or []], "lllrrrrrrll"), ""]
     if notes:
-        lines += ["## Not in the tables", ""] + notes + [""]
+        lines += ["## Not run", ""] + notes + [""]
     return "\n".join(lines)
 
 
-def write(root: Path, name: str, pass_id: str, settings: Settings) -> Path:
-    """Write the pass's report.md: when one of its runs has ended, and when the pass has."""
+def write(root: Path, name: str, pass_id: str) -> Path:
+    """Write the pass's report.md: when one of its runs has ended, and when the pass has.
+    With bonsai's default settings, so the page doesn't change with the model you chose last."""
     out = suites.results_dir(root, "passes", name) / pass_id / "report.md"
-    write_page(out, build(root, suites.parse(root, name, settings, suites.find_pass(root, name, pass_id))))
+    write_page(out, build(root, suites.parse(root, name, Settings(), suites.find_pass(root, name, pass_id))))
     return out
 
 
-def update(root: Path, settings: Settings, info: dict) -> None:
-    """Rewrite the pages that count this run or benchmark: evals/runs/README.md, and its pass's
-    report. They can be written again at any time, so a problem with them costs no result."""
+def write_all(root: Path) -> None:
+    """Rewrite every page from saved data: the report of each run and each pass that has one, and the
+    overviews. After a change to bonsai's pages, all of them look the same again. Nothing is run or
+    measured, and a page that stays the same isn't touched."""
+    for rdir, info in read_runs(root):
+        if info.get("status") != "running" and (rdir / "report.md").exists():
+            _try(rdir.name, run_report.write_page, rdir, info)
+    for page in sorted([*(root / "passes").glob("*/*/report.md"), *(root / "passes" / LEGACY_DIR).glob("*/*/report.md")]):
+        _try(f"{page.parents[1].name}, {page.parent.name}", write, root, page.parents[1].name, page.parent.name)
+    _try("runs/README.md", summary.write, root)
+
+
+def _try(what: str, page, *args) -> None:
+    """Pages can be written again at any time, so a problem with one costs neither a result nor the others."""
     try:
-        summary.write(root)
-        if info.get("suite") and info.get("suite_run"):
-            write(root, info["suite"], info["suite_run"], settings)
-    except (OSError, ValueError, EvalError, ConfigError) as exc:
-        ui.warn(f"the overview pages are not up to date: {exc}")
+        page(*args)
+    except (OSError, ValueError, KeyError, TypeError, EvalError, ConfigError) as exc:
+        ui.warn(f"the page of {what} is not up to date: {exc}")
+
+
+def update(root: Path, info: dict) -> None:
+    """A run or benchmark has ended: write its pass's report, and bring every other page up to date."""
+    if info.get("suite") and info.get("suite_run"):
+        _try(info["suite"], write, root, info["suite"], info["suite_run"])
+    write_all(root)

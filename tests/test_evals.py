@@ -3,7 +3,6 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -22,6 +21,7 @@ import bonsai_evals as evals
 from bonsai import cli, cloud, harness, preflight
 from bonsai.config import Settings
 from bonsai.sandbox import Sandbox
+from bonsai_evals import runpage
 
 
 def run_plain(self, command, cwd, timeout, extra_env=None):
@@ -108,7 +108,7 @@ class EvalTests(_EvalBase):
         report = (rdir / "report.md").read_text()
         self.assertIn("| has hello | pass |", report)
         self.assertNotIn("ended at full context", report)   # single mode: compaction is the measurement
-        self.assertIn("outside the allowed files", report)
+        self.assertIn("outside the allowed ones: notes.txt", report)
         # the working copy keeps its own history for the agent's commits
         log = subprocess.run(["git", "-C", str(rdir / "repo"), "log", "--format=%s"], capture_output=True,
                              text=True).stdout
@@ -281,7 +281,7 @@ class EvalTests(_EvalBase):
         info = json.loads((rdir / "run.json").read_text())
         self.assertEqual((info["model"], info["model_name"], info["quant"], info["profile"], info["local"]),
                          ("qwen-35b", "Qwen4 35B-A3B", "UD-IQ2_XXS", "long", True))
-        self.assertIn("- model: Qwen4 35B-A3B · UD-IQ2_XXS (`qwen-35b`), profile `long` (96K",
+        self.assertIn("- model: Qwen4 35B-A3B · UD-IQ2_XXS, profile `long` (96K",
                       (rdir / "report.md").read_text())
         self.assertIn("Qwen4 35B-A3B · UD-IQ2_XXS", flat(out))      # the banner: model, then profile
         self.assertIn("long (96K", flat(out))
@@ -304,7 +304,7 @@ class EvalTests(_EvalBase):
                          ("lab/big-model@acme", False, None, 200_000, "openrouter.ai"))
         self.assertEqual(info["price"], {"input": 1.0, "output": 4.0, "cache_read": None})
         preflight.ensure_server.assert_not_called()
-        self.assertIn("`lab/big-model@acme`", (rdir / "report.md").read_text())
+        self.assertIn("- model: lab/big-model@acme (", (rdir / "report.md").read_text())
         rc, out = self.capture(evals.listing.list_runs, self.root, Settings.load())
         self.assertIn("lab/big-model@acme · single", out)
 
@@ -365,7 +365,7 @@ class EvalTests(_EvalBase):
         self.assertEqual(info["status"], "timeout")
         self.assertEqual(info["max_minutes"], 0.03)
         self.assertTrue(info["checks"])                       # checks still ran on what was there
-        self.assertIn("status: **timeout**", (rdir / "report.md").read_text())
+        self.assertIn("It reached its time limit", (rdir / "report.md").read_text())
 
     def test_dry_run_and_unknown_problem(self):
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), dry_run=True)
@@ -610,21 +610,35 @@ class SandboxGateTests(_EvalBase):
         self.assertIn("Possible secrets", (rdir / "report.md").read_text())
 
 
-class ReportSessionsTests(unittest.TestCase):
-    def test_sessions_table_in_report(self):
-        tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, tmp, True)
-        (tmp / "logs").mkdir()
+class RunPageTests(unittest.TestCase):
+    INFO = {"id": "r1", "problem": "hello", "mode": "multi", "model": "bonsai", "quant": "PTQ1_0", "profile": "long",
+            "local": True, "harness": "pi", "context": 98304, "repo": "source", "commit": "c0ffee", "status": "complete",
+            "seconds": 7200, "checks": [{"name": "hidden tests", "passed": True, "exit": 0, "summary": "3 passed, 0 failed"}]}
+
+    def test_the_outcome_comes_first_and_the_warnings_before_the_tables(self):
+        for change, first in (({}, "**3 of 3 hidden tests passed after 2.0 h.** The agent said it was finished."),
+                              ({"status": "timeout", "max_minutes": 120}, "It reached its time limit of 2.0 h."),
+                              ({"status": "stopped", "stop_reason": "the context is nearly full (43K)"},
+                               "It was stopped: the context is nearly full (43K)."),
+                              ({"checks": [], "status": "failed"}, "**Not checked after 2.0 h.** It failed.")):
+            page = runpage.render({**self.INFO, **change}, []).splitlines()
+            self.assertEqual(page[0], "# hello · bonsai PTQ1_0 · long")
+            self.assertIn(first, page[2])
+        page = runpage.render({**self.INFO, "hidden_access": [{"session": "iter-01", "tool": "bash", "call": "ls",
+                                                               "where": "input", "marker": "evals/runs"}]}, [])
+        self.assertLess(page.index("may not be a fair measurement"), page.index("## Checks"))
+        self.assertIn("- iter-01: `bash` ls (input mentions `evals/runs`)", page)
+
+    def test_sessions_as_a_table_with_their_trends(self):
         recs = [{"n": 1, "task": "T0", "seconds": 600, "tools": 4, "peak_context": 20000, "task_status": "done",
                  "rc": 0, "avg_tok_per_s": 6.0},
                 {"n": 2, "task": "T1", "started": "2026-12-02T20:30:00", "seconds": 900, "tools": 7, "tool_errors": 1, "peak_context": 30000,
                  "task_status": "done", "rc": 0, "avg_tok_per_s": 5.5, "peak_wired_gb": 12.1}]
-        (tmp / "logs" / "iterations.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
-        lines = evals.report._sessions_markdown(tmp, 98304)
-        self.assertIn("## Sessions", lines)
-        self.assertIn("| 02 | 20:30 | T1 | done | 15m00s | 7 (1✗) | 30.0K  30% | 5.5 | 12.1 GB |  |", lines)
-        (tmp / "logs" / "iterations.jsonl").write_text(json.dumps(recs[0]) + "\n")
-        self.assertEqual(evals.report._sessions_markdown(tmp, 98304), [])     # one session: nothing to compare
+        page = runpage.render(self.INFO, recs)
+        self.assertIn("| 02 | 20:30 | T1 | done | 15m00s | 7 (1✗) | 30.0K  30% | 5.5 | 12.1\u00a0GB |\n", page)  # no swap column
+        self.assertNotIn("One bar per session", page)
+        self.assertRegex(runpage.render(self.INFO, recs + [recs[1]]), r"\| time \| `▁?.{2,3}` \| 10m00s \| 13m20s \| 15m00s \|")
+        self.assertNotIn("## Sessions", runpage.render(self.INFO, recs[:1]))       # one session: nothing to compare
 
 
 if __name__ == "__main__":

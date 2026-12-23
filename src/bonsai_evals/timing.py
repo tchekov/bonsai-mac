@@ -199,26 +199,20 @@ def hours(seconds: float) -> str:
     return f"{seconds / 3600:.1f} h" if seconds >= 3600 else f"{seconds / 60:.0f} min"
 
 
-def time_lines(stats: dict) -> list[str]:
-    """Markdown bullet lines: where the time went and how the model thought."""
-    lines = []
+def time_rows(stats: dict) -> list[tuple[str, str]]:
+    """Where the time went and how the model thought, as (what, numbers) for a run's report."""
+    rows = []
     if stats.get("decode_seconds"):
         dec, pre = stats["decode_seconds"], stats.get("prefill_seconds") or 0
-        tps = stats["decode_tokens"] / dec if dec else 0
-        line = (f"- model time: {hours(dec)} generating ({stats['decode_tokens']:,} tokens at {tps:.1f} t/s), "
-                f"{hours(pre)} reading prompts ({stats.get('prefill_tokens', 0):,} tokens) "
-                f"over {stats.get('requests', 0)} requests")
-        if stats.get("tool_seconds") is not None:
-            line += f"; tools ran {hours(stats['tool_seconds'])}"
-        lines.append(line)
-        bands = [f"{band_label(lo)} {tok / s:.1f}" for lo, tok, s, _ in stats.get("decode_by_context") or []
+        rows.append(("time", f"{hours(dec)} writing, {hours(pre)} reading prompts"
+                     + (f", {hours(stats['tool_seconds'])} running tools" if stats.get("tool_seconds") is not None else "")))
+        bands = [f"{tok / s:.1f} at {band_label(lo)}" for lo, tok, s, _ in stats.get("decode_by_context") or []
                  if s >= 30]
-        if bands:
-            lines.append("- generation speed by context (t/s): " + ", ".join(bands))
+        rows.append(("speed", f"{stats['decode_tokens'] / dec:.1f} tokens/s while writing"
+                     + (f"; by context: {', '.join(bands)}" if len(bands) > 1 else "")))
     if stats.get("steps"):
         share = stats.get("reasoning_share")
-        lines.append(f"- thinking: {share:.0%} of the generated text was reasoning; " if share is not None else
-                     "- thinking: ")
-        lines[-1] += (f"{stats.get('budget_hits', 0)} of {stats['steps']} steps hit the reasoning budget, "
-                      f"{stats.get('length_stops', 0)} stopped at the output limit")
-    return lines
+        rows.append(("thinking", (f"{share:.0%} of the text; " if share is not None else "")
+                     + f"the reasoning budget cut off {stats.get('budget_hits', 0)} of {stats['steps']} steps, "
+                       f"the output limit {stats.get('length_stops', 0)}"))
+    return rows

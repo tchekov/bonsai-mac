@@ -52,8 +52,8 @@ change the run:
 
 Only one run at a time can use the local model. Runs on cloud models can go alongside.
 
-Everything about a run ends up in `runs/<run>/`. Start with `report.md`: the score, time, speed,
-memory, and one row per session. A run ends in one of these ways, and the hidden tests score
+Everything about a run ends up in `runs/<run>/`. Start with `report.md`: the outcome and what is
+missing, then one row per session, speed and memory. A run ends in one of these ways, and the hidden tests score
 whatever is there:
 
 | status | meaning |
@@ -64,9 +64,9 @@ whatever is there:
 | `failed` | something broke, such as the model server |
 | `interrupted` | you or a crash stopped it; the tests wait until it has ended |
 
-bonsai writes that report by itself, and adds the run to [`runs/README.md`](runs/README.md), the
-overview of all runs. If a report lists "Possible access to hidden checks", the agent may have seen
-the tests, so read those lines before you trust the score.
+bonsai writes that report by itself, and adds the run to [`runs/README.md`](runs/README.md), which
+shows the models side by side and lists all runs. If a report warns that the agent may have seen the
+hidden checks, read the lines it links to before you trust the score.
 
 `bonsai eval check <run>` runs the tests again, for example after you fixed them. Any unique part of
 the run's name is enough. Tests that were interrupted run at the next `bonsai eval run`.
@@ -147,8 +147,9 @@ that says what replaced it.
 
 ## Read the results
 
-`passes/<suite>/<pass>/report.md` is a page of tables about one pass, and bonsai updates it after
-every run. What you make of them goes into `analysis.md` beside it, which bonsai never touches.
+[`runs/README.md`](runs/README.md) compares the models: a row per problem, a column per model.
+`passes/<suite>/<pass>/report.md` is about one pass: the results, then speed and memory. bonsai updates
+both after every run. What you make of them goes into `analysis.md` beside it, which bonsai never touches.
 
 One run is one sample. Identical runs have differed by two hours, so don't rank two settings by one
 run each. Look into the logs before you believe an explanation, especially one that a model wrote.
@@ -193,7 +194,7 @@ git checkout main
 problems/<name>/      problem.json, PROMPT.md and the hidden tests in check/
 suites/<name>.txt     lists of runs
 runs/<run>/           report.md, run.json, changes.patch, logs/, plan/, checks/
-runs/README.md        every run and benchmark, by machine
+runs/README.md        the models side by side, and every run and benchmark
 passes/<suite>/       a page per pass
 benches/<suite>/      results of `bench` lines
 …/legacy/             everything from before version 2.0 of the problems

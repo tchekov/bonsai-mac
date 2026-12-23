@@ -122,6 +122,10 @@ rm ~/Library/LaunchAgents/dev.bonsai.server.plist
 - **Reports write themselves.** After every run, bonsai updates the report of its suite's pass and
   `evals/runs/README.md`, the overview of all runs. `bonsai eval report` is gone. To run a finished run's
   checks again, for example after fixing them, use `bonsai eval check <run>`.
+- **Reports are easier to read.** `evals/runs/README.md` has the models side by side, with a row per
+  problem. A run's report starts with the outcome, such as "5 of 8 milestones in 6.2 h", and what is
+  missing. A suite's report shows the results first, then speed and memory. When the layout changes, the
+  reports of older runs get it too, after the next run or with `python3 tools/migrate_evals.py --apply`.
 - **An interrupted run goes on where it stopped,** also after a crash or a restart. The pause doesn't
   count as time, and the report mentions it.
 - **`--lines N`** stops a suite after its first N lines, so a loop can take several models through long jobs

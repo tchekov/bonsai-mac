@@ -45,7 +45,7 @@ def cmd_eval(a, s: Settings) -> int:
         if a.eval_cmd == "new":
             return authoring.new_problem(root, a.name, a.repo, a.commit, a.description)
         if a.eval_cmd == "check":
-            return _eval_check(a, s, root, unsafe)
+            return _eval_check(a, root, unsafe)
         if a.eval_cmd == "run":
             return _eval_run(a, s, root, unsafe)
         if a.eval_cmd == "clean":
@@ -76,7 +76,7 @@ def _eval_list(a, s: Settings, root: Path) -> int:
     return info.problem_info(root, a.name, s) if kind else listing.list_runs(root, s, every=a.all)
 
 
-def _eval_check(a, s: Settings, root: Path, unsafe: bool) -> int:
+def _eval_check(a, root: Path, unsafe: bool) -> int:
     """`bonsai eval check NAME`: a problem's checks, or those of a run."""
     from . import authoring, recheck
     from .collection import EvalError, is_problem, resolve_run
@@ -84,7 +84,7 @@ def _eval_check(a, s: Settings, root: Path, unsafe: bool) -> int:
         return authoring.check_problem(root, a.name, a.against or "", unsafe=unsafe)
     if a.against:
         raise EvalError(f"--against goes with a problem; `{a.name}` is not one")
-    return recheck.recheck(root, resolve_run(root, a.name), s, unsafe)
+    return recheck.recheck(root, resolve_run(root, a.name), unsafe)
 
 
 PROBLEM_OPTIONS = (("mode", "--mode"), ("profile", "-p"), ("model", "-m"), ("variant", "--effort"),
@@ -126,7 +126,7 @@ def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
 
     if a.dry_run:
         return max([start(name) for name in kinds])
-    recheck.check_ended(root, s, unsafe)
+    recheck.check_ended(root, unsafe)
     if len(kinds) == 1:
         return start(a.name[0], a.yes)
     return suiterun.queue(root, kinds, s, start, assume_yes=a.yes, fresh=a.new)

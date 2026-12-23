@@ -1,9 +1,9 @@
 """The page bonsai rewrites after every run: every run and benchmark in one page, evals/runs/README.md, and
 the older results (runs/legacy/, benches/legacy/) in another, evals/runs/legacy/README.md.
 
-    ## By machine                        one section per Mac (M1 Pro 16 GB first):
-       ### Apple M1 Pro · 16 GB            agent runs aggregated by problem, mode and setup,
-                                          benchmarks by profile and prompt size
+    ## Results                           per machine (M1 Pro 16 GB first): the problems down, the
+                                         models across, so a suite's results stand side by side
+    ## Speed                             per machine: the benchmarks by profile and prompt size
     ## All runs                          one row per run, newest first, linked to its report
 
 Mechanical, like a pass's report.md: counted from run.json and the benchmark files, no
@@ -19,8 +19,10 @@ import re
 import statistics
 from pathlib import Path
 
-from . import names, scoring
+from bonsai.models import MODELS
+from . import names, runpage, scoring, suites
 from .collection import DONE, LEGACY_DIR, read_benches, read_runs, run_dirs, seconds, write_page
+from .timing import hours
 
 FILE = "README.md"
 FIRST_MACHINE = "m1pro-16g"   # ours: the reference the others compare with
@@ -39,49 +41,33 @@ def _machine_order(tag: str) -> tuple:
     return (tag != FIRST_MACHINE, tag == "unknown", int(m.group(1)) if m else 0, tag)
 
 
-def _setup(info: dict) -> str:
-    """'bonsai · fast · pi', 'qwen/qwen3.8-27b@crusoe/bf16 · pi', with the effort when it isn't high."""
-    bits = [names.setup(info), info.get("harness", "?")]
-    if info.get("variant") and info.get("variant") != "high":
-        bits.append(f"effort {info['variant']}")
-    if info.get("no_compact"):
-        bits.append("no compaction")
-    if names.problems_note(info):
-        bits.append(names.problems_note(info))
-    return " · ".join(bits)
+def _how(info: dict, versions: list[str]) -> str:
+    """How a run worked, apart from its model: "multi · fast", "single · fast · no compaction"."""
+    return " · ".join(filter(None, [info.get("mode") or "?", info.get("profile"), *_extras(info, versions)]))
 
 
-def _hidden(info: dict) -> tuple[int, int] | None:
-    """(passed, total) of the problem's own tests: the last check that counts them. For a problem
-    scored by milestones, levels or critical requirements, those reached and those there are."""
-    checks = info.get("checks") or []
-    if scoring.kind(checks):
-        got = scoring.reached(checks)
-        return got if got[1] else None
-    for c in reversed(checks):
-        found = scoring.cases(c)
-        if found and c.get("name") != "make test":
-            return found
-    return None
+def _extras(info: dict, versions: list[str]) -> list[str]:
+    """What sets a run apart. The version of the problems only on a page that has several (`versions`)."""
+    return [f"effort {info['variant']}" if info.get("variant") not in (None, "high") else "",
+            "no compaction" if info.get("no_compact") else "",
+            info["harness"] if info.get("harness") not in (None, "pi") else "",
+            f"problems v{_version(info)}" if len(versions) > 1 else ""]
+
+
+def _version(info: dict) -> str:
+    return info.get("problems") or "1.0"
+
+
+def ended(info: dict) -> str:
+    """How a run ended if the agent didn't finish: "time limit", "context full", "stopped"; else ""."""
+    status = info.get("status") or "?"
+    if status == "stopped":
+        return "context full" if "context is nearly full" in (info.get("stop_reason") or "") else "stopped"
+    return {"complete": "", "timeout": "time limit"}.get(status, status)
 
 
 # --------------------------------------------------------------------------
 # Writing
-
-def _md(text) -> str:
-    return str(text).replace("|", "\\|")
-
-
-def _table(headers: list[str], rows: list[list], align: str = "") -> list[str]:
-    marks = ["---:" if (align[i:i + 1] == "r") else "---" for i in range(len(headers))]
-    lines = ["| " + " | ".join(headers) + " |", "| " + " | ".join(marks) + " |"]
-    lines += ["| " + " | ".join(_md(c) for c in row) + " |" for row in rows]
-    return lines
-
-
-def _hours(seconds: float) -> str:
-    return f"{seconds / 3600:.1f} h" if seconds >= 3600 else f"{seconds / 60:.0f} min" if seconds else "–"
-
 
 def _median(values: list) -> float | None:
     values = [v for v in values if isinstance(v, (int, float))]
@@ -102,56 +88,91 @@ def _window(n: int) -> str:
     return f"{n // 1024}K" if n else "?"
 
 
-def _totals(runs: list[dict]) -> dict[str, int]:
+def test_counts(root: Path) -> dict[str, int]:
     """Each problem's number of hidden tests, from any run that counted them."""
+    return _totals([info for _, info in read_runs(root)])
+
+
+def _totals(runs: list[dict]) -> dict[str, int]:
     out: dict[str, int] = {}
     for info in runs:
-        h = _hidden(info)
-        if h:
-            out[info.get("problem", "")] = max(out.get(info.get("problem", ""), 0), h[1])
+        found = scoring.points(info.get("checks") or [])
+        if found:
+            out[info.get("problem", "")] = max(out.get(info.get("problem", ""), 0), found[1])
     return out
 
 
-def _hidden_text(info: dict, totals: dict[str, int]) -> str:
-    if info.get("status") not in DONE:
-        return "–"
-    h = _hidden(info)
-    if h:
-        return f"{h[0]}/{h[1]}"
-    total = totals.get(info.get("problem", ""))
-    checks = info.get("checks") or []
-    if not checks:
-        return "–"
-    return f"0/{total}" if total and not all(c.get("passed") for c in checks) else "–"
+def _points(info: dict, totals: dict[str, int]) -> tuple[int, int] | None:
+    """What a run reached. Hidden tests that a finished run's code didn't even let start count as none passed."""
+    checks, status = info.get("checks") or [], info.get("status")
+    total = totals.get(info.get("problem", "")) if status in DONE and not scoring.full(checks) else None
+    if not checks or status not in (*DONE, "failed"):
+        return None
+    return scoring.points(checks) or ((0, total) if total else None)
 
 
-def _passed_all(info: dict) -> bool:
-    return scoring.full(info.get("checks") or [])
+def score_text(info: dict, totals: dict[str, int]) -> str:
+    found = _points(info, totals)
+    return f"{found[0]}/{found[1]}" if found else "–"
 
 
-def _agg_rows(runs: list[dict], totals: dict[str, int]) -> list[list]:
-    groups: dict[tuple, list[dict]] = {}
-    for info in runs:
-        key = (info.get("problem") or "?", info.get("mode") or "?", _setup(info))
-        groups.setdefault(key, []).append(info)
-    rows = []
-    for (problem, mode, setup), infos in sorted(groups.items()):
-        done = [i for i in infos if i.get("status") in DONE]
-        ok = sum(1 for i in done if _passed_all(i))
-        hidden = [_hidden(i) for i in done]
-        frac = _median([h[0] for h in hidden if h])
-        total = totals.get(problem)
-        rows.append([
-            problem, mode, setup, len(done),
-            f"{ok}/{len(done)}" if done else "–",
-            (f"{frac:g}/{total}" if frac is not None and total else "–"),
-            _hours(_median([seconds(i) for i in done]) or 0),
-            _num(_median([(i.get("metrics") or {}).get("sessions") for i in done]), "{:g}"),
-            _num(_median([(i.get("metrics") or {}).get("avg_tok_per_s") for i in done])),
-            _num(max([(i.get("metrics") or {}).get("peak_wired_gb") or 0 for i in done] or [0]) or None),
-            len(infos) - len(done) or "",
-        ])
-    return rows
+def _span(values: list, text=str) -> str:
+    """"15", or "13–16" for values that differ; "39–52 min", "58 min–1.2 h"."""
+    lo, hi = text(min(values)), text(max(values))
+    if lo.split()[1:] == hi.split()[1:]:
+        lo, hi = lo.split()[0], hi
+    return hi if lo == hi.split()[0] else f"{lo}–{hi}"
+
+
+def _cell(found: list[tuple[str, dict]], totals: dict[str, int]) -> str:
+    """One model on one problem: `[5/8](report) · 6.2 h`, or the range of several runs."""
+    done = [(rid, info) for rid, info in found if info.get("status") in DONE]
+    if not done:
+        return ended(found[0][1]) if found else ""
+    infos = [info for _, info in done]
+    points = [p for p in (_points(info, totals) for info in infos) if p]
+    score = f"{_span([p[0] for p in points])}/{points[0][1]}" if points else "not counted"
+    times = [seconds(info) for info in infos if seconds(info)]
+    bits = [score, _span(times, hours) if times else ""]
+    if len(done) == 1:
+        bits[0] = f"[{score}]({done[0][0]}/report.md)"
+        bits.append(ended(infos[0]))
+    else:
+        bits.append(f"{len(done)} runs")
+    return " · ".join(filter(None, bits))
+
+
+def _problem_order(root: Path) -> list[str]:
+    """The problems in the order of the suites: the small ones to start with, then the large ones."""
+    found = []
+    for name in suites.names(root):
+        for line in suites.suite_file(root, name).read_text().splitlines():
+            found += line.split()[:1]
+    return found
+
+
+def _compared(records: list[tuple[str, dict]], totals: dict[str, int], order: list[str],
+              versions: list[str]) -> list[str]:
+    """The problems down, the models across. A cloud model has no profile: it stands in the row
+    of its problem and mode that most local runs are in."""
+    rows: dict[tuple, list] = {}
+    for rid, info in [r for r in records if r[1].get("local")]:
+        rows.setdefault((info.get("problem") or "?", info.get("mode") or "?", _how(info, versions)), []).append((rid, info))
+    for rid, info in [r for r in records if not r[1].get("local")]:
+        where = (info.get("problem") or "?", info.get("mode") or "?")
+        own = [key for key in rows if key[:2] == where and rows[key][0][1].get("local")]
+        key = max(own, key=lambda k: len(rows[k])) if own and not any(_extras(info, versions)) else (*where, _how(info, versions))
+        rows.setdefault(key, []).append((rid, info))
+    models = sorted({names.model_quant(info): info for _, info in records}.items(),
+                    key=lambda kv: (not kv[1].get("local"), [*MODELS, kv[1].get("model")].index(kv[1].get("model")), kv[0]))
+    place = {name: n for n, name in reversed(list(enumerate(order)))}
+    table = []
+    for key in sorted(rows, key=lambda k: (place.get(k[0], len(place) + len(order)), k)):
+        found = rows[key]
+        units = [scoring.unit(info["checks"]) for _, info in found if info.get("checks")]
+        table.append([key[0], key[2], units[0] if units else "–"]
+                     + [_cell([r for r in found if names.model_quant(r[1]) == name], totals) for name, _ in models])
+    return runpage.table(["problem", "how", "scored by", *[name for name, _ in models]], table)
 
 
 def _bench_rows(benches: list[dict]) -> tuple[list[str], list[list]]:
@@ -162,8 +183,8 @@ def _bench_rows(benches: list[dict]) -> tuple[list[str], list[list]]:
         by_profile.setdefault(names.setup(info), []).append(info)
     sizes = sorted({r.get("target_tokens") for i in benches for r in i.get("results") or []
                     if r.get("target_tokens") and not r.get("error")})
-    headers = ["model · profile", "window", "KV", "benchmarks"] + [f"decode {_k(s)}" for s in sizes] + \
-              ["prefill (smallest)", "peak wired GB"]
+    headers = ["model · profile", "window", "KV", "benchmarks"] + [f"after {_k(s)}" for s in sizes] + \
+              ["reading", "wired GB, peak"]
     rows = []
     for profile, infos in sorted(by_profile.items(), key=lambda kv: (kv[1][0].get("context") or 0, kv[0])):
         results = [r for i in infos for r in i.get("results") or [] if not r.get("error")]
@@ -181,7 +202,7 @@ def render(root: Path, legacy: bool = False) -> str:
     records = read_runs(root, legacy)
     runs, benches = [info for _, info in records], [info for _, info in read_benches(root, legacy)]
     up = "../../" if legacy else "../"
-    totals = _totals(runs)
+    totals, versions = _totals(runs), sorted({_version(info) for info in runs})
     machines: dict[str, tuple[list, list]] = {}         # tag -> its runs, its benchmarks
     for n, infos in enumerate((runs, benches)):
         for info in infos:
@@ -205,55 +226,54 @@ def render(root: Path, legacy: bool = False) -> str:
                   "setup. The runs since: [runs/README.md](../README.md).", ""]
     elif has_legacy(root):
         lines += ["Older results, on earlier versions of the problems: [runs/legacy/README.md](legacy/README.md).", ""]
-    lines += [
-        "*all checks*: runs that passed every check, of the finished ones (complete, timeout or stopped). "
-        "*hidden tests*: the median count of the problem's hidden tests passed. *setup*: model and "
-        "profile (bonsai · fast) or a cloud model, harness, and the reasoning effort when it isn't high. Times, sessions, speed "
-        "(output tokens per second over the whole run) and wired memory are medians, except the peak. "
-        "*unfinished*: failed or interrupted runs, left out of the other columns.",
-        "",
-        "## By machine",
-    ]
-    for tag in sorted(machines, key=_machine_order):
-        its_runs, its_benches = machines[tag]
-        both = its_runs + its_benches
-        lines += ["", f"### {both[0].get('machine') or 'unknown machine'} (`{tag}`)", ""]
-        versions = sorted({i["macos"] for i in both if i.get("macos")})
-        bonsai = sorted({i["bonsai"] for i in both if i.get("bonsai")})
-        facts = [f"{len(its_runs)} runs, {len(its_benches)} benchmarks"]
-        if versions:
-            facts.append("macOS " + ", ".join(versions))
-        if bonsai:
-            facts.append("bonsai " + ", ".join(bonsai))
-        lines += [" · ".join(facts) + ".", ""]
+    several = len(machines) > 1
+    lines += ["## Results", "",
+              "The score and the time of each model; a score links to its run. *Scored by* says what it "
+              "counts, for example milestones. Several runs show the lowest and highest. *How*: the mode "
+              "(multi: the task loop, single: one session) and the profile. A run that ended before the agent was "
+              "finished says why. Runs without a result only show up when there is no other."
+              + (" A cloud model has no profile and may compact its context, whatever its row says."
+                 if any(not info.get("local") for info in runs) else ""), "",
+              (f"Version {versions[0]} of the problems. " if len(versions) == 1 else "")
+              + "One run is one sample: identical runs have differed by two hours.", ""]
+    order = _problem_order(root)
+    ordered = sorted(machines, key=_machine_order)
+    for tag in ordered:
+        its_runs = [(rdir.name, info) for rdir, info in records if (info.get("machine_tag") or "unknown") == tag]
         if its_runs:
-            lines += ["**Agent runs** by problem, mode and setup", ""]
-            lines += _table(["problem", "mode", "setup", "runs", "all checks", "hidden tests", "time",
-                             "sessions", "tok/s", "peak wired GB", "unfinished"],
-                            _agg_rows(its_runs, totals), "lllrrrrrrrr")
-            lines.append("")
-        if its_benches:
-            headers, rows = _bench_rows(its_benches)
-            lines += ["**Benchmarks** by model and profile: decode speed (tokens per second, median) at each prompt "
-                      "size, prefill at the smallest", ""]
-            lines += _table(headers, rows, "lllr" + "r" * (len(headers) - 4))
-            lines.append("")
-    lines += ["", "## All runs", "", "Newest first; the run links to its report.md.", ""]
+            lines += _machine_title(tag, machines[tag]) + _compared(its_runs, totals, order, versions) + [""]
+    if benches:
+        lines += ["## Speed", "", "The benchmarks: tokens per second while writing (median), by the length of the prompt "
+                  "before it, and while reading the shortest prompt.", ""]
+    for tag in ordered:
+        if machines[tag][1]:
+            headers, rows = _bench_rows(machines[tag][1])
+            lines += (_machine_title(tag, machines[tag]) if several else []) \
+                + runpage.table(headers, rows, "lllr" + "r" * (len(headers) - 4)) + [""]
+    lines += ["## All runs", "", "Newest first; each links to its report.", ""]
     rows = []
     for rdir, info in records:
-        when = rdir.name[:15]
-        report = f"[{when}]({rdir.name}/report.md)" if (rdir / "report.md").exists() else when
-        suite = info.get("suite") or ""
-        checks = info.get("checks") or []
-        rows.append([report, info.get("machine_tag") or "unknown", info.get("problem") or "?", info.get("mode") or "?", _setup(info),
-                     suite, info.get("status") or "?",
-                     f"{sum(1 for c in checks if c.get('passed'))}/{len(checks)}" if checks else "–",
-                     _hidden_text(info, totals), _hours(seconds(info)),
-                     (info.get("metrics") or {}).get("sessions") or "–"])
-    lines += _table(["run", "machine", "problem", "mode", "setup", "suite", "status", "checks", "hidden tests",
-                     "time", "sessions"], rows, "lllllllrrrr")
+        when, m = rdir.name[:15], info.get("metrics") or {}
+        found = _points(info, totals)
+        rows.append([f"[{when}]({rdir.name}/report.md)" if (rdir / "report.md").exists() else when,
+                     *([info.get("machine_tag") or "unknown"] if several else []),
+                     info.get("problem") or "?", _how(info, versions), names.model_quant(info), info.get("suite") or "",
+                     f"{found[0]}/{found[1]} {scoring.unit(info['checks'])}" if found else "–",
+                     ended(info) or "finished", hours(seconds(info)) if seconds(info) else "–", m.get("sessions") or "–",
+                     _num(m.get("avg_tok_per_s")), _num(m.get("peak_wired_gb"))])
+    lines += runpage.table(["run", *["machine"] * several, "problem", "how", "model", "suite", "score", "ended", "time",
+                            "sessions", "tokens/s", "wired GB"], rows, "l" * (7 + several) + "rrrr")
     lines.append("")
     return "\n".join(lines)
+
+
+def _machine_title(tag: str, both: tuple[list, list]) -> list[str]:
+    infos = both[0] + both[1]
+    facts = [f"{len(both[0])} runs, {len(both[1])} benchmarks"]
+    for name, key in (("macOS", "macos"), ("bonsai", "bonsai")):
+        versions = sorted({i[key] for i in infos if i.get(key)})
+        facts += [f"{name} {', '.join(versions)}"] if versions else []
+    return [f"### {infos[0].get('machine') or 'unknown machine'} (`{tag}`)", "", " · ".join(facts) + ".", ""]
 
 
 def has_legacy(root: Path) -> bool:

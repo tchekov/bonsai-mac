@@ -1,22 +1,19 @@
 """After a run: collect it (finalize: commit what's left, export the patch, logs and plan
-without machine-specific paths), run its checks and write its report.md."""
+without machine-specific paths), run its checks and write its report.md (runpage.py)."""
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
 from bonsai import harness, ui
-from bonsai.cloud import OPENROUTER
 from bonsai.plan import Plan, PlanError, read_text_safe
 from bonsai.secretscan import scan_tree
-from bonsai.summary import power_text, power_totals, session_result, session_table
-from . import interrupted, names, scoring
-from .checks import hidden_access, progress_stretch, score
+from bonsai.summary import power_totals, session_result
+from . import collection, interrupted, runpage, scoring
+from .checks import hidden_access, score
 from .collection import (NOISE_PATHSPEC, _write_info, effective_info, git, is_allowed,
                          load_problem, require_clean_git, scrub, scrub_personal)
-from .timing import run_stats, time_lines
-
-EARLY_SECS = 3 * 3600      # report.md of a longer run says how far it was by then: speed, next to the end result
+from .timing import run_stats
 
 
 def session_records(rdir: Path) -> list[dict]:
@@ -106,69 +103,9 @@ def _peak(recs: list[dict], key: str) -> float | None:
     return max(values) if values else None
 
 
-def _sessions_markdown(rdir: Path, window: int) -> list[str]:
-    """A table of the sessions for report.md."""
-    recs = session_records(rdir)
-    if len(recs) < 2:
-        return []
-    head, rows = session_table(recs, window)
-    out = ["", "## Sessions", "", "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
-    out += ["| " + " | ".join(c.replace("|", "\\|") for c in row) + " |" for row in rows]
-    return out
-
-
-def _score_markdown(info: dict, checks: list[dict]) -> list[str]:
-    """What the checks with a `kind` add up to, for report.md: the score, which state of the
-    working copy it is about, and one row per milestone or requirement."""
-    lines = [scored_text(info), ""] if scored_text(info) else []
-    kind = scoring.kind(checks)
-    if not kind:
-        return lines
-    lines += [f"**{scoring.text(checks)[:1].upper()}{scoring.text(checks)[1:]}**", ""]
-    ours = scoring.counted(checks)
-    if any(c.get("first") for c in ours) and (info.get("seconds") or 0) > EARLY_SECS:
-        early = scoring.reached_within(checks, EARLY_SECS)
-        lines += [f"After the first {ui.duration(EARLY_SECS)}: "
-                  + (f"level {early}" if kind == "levels" else f"{early} of {len(ours)}") + ".", ""]
-    if kind == "levels":
-        steps = [f"level {n} at {ui.duration(s)}" for s, n in ours[0].get("first") or []]
-        lines += [f"- {ours[0]['name']}: {ours[0].get('summary') or 'not measured'}"]
-        lines += [f"- first reached: {', '.join(steps)}"] if steps else []
-        return lines + [""]
-    timed = any(c.get("first") for c in ours)
-    lines += [f"| {'milestone' if kind == 'milestone' else 'critical requirement'} | reached | checks passed |"
-              + (" first reached |" if timed else ""), "|---|---|---|" + ("---|" if timed else "")]
-    for c in ours:
-        found = scoring.cases(c)
-        share = f"{found[0]}/{found[1]}" if found else c.get("summary") or "–"
-        first = c.get("first")
-        lines.append(f"| {c['name']} | {'yes' if c['passed'] else 'no'} | {share} |"
-                     + (f" {ui.duration(first[0][0]) if first else '–'}"
-                        f"{', lost later' if first and not c['passed'] else ''} |" if timed else ""))
-    lines += ["", "*checks passed* is extra information: only a complete milestone counts."
-              + (f" *first reached* is known to about {ui.duration(progress_stretch(info.get('seconds') or 0))}."
-                 if timed else ""), ""] \
-        if kind == "milestone" else [""]
-    return lines
-
-
-def scored_text(info: dict) -> str:
-    """Which state was scored, when it wasn't a working final one."""
-    scored = info.get("scored") or {"working": True}
-    if scored["working"]:
-        return ""
-    if "copy" in scored:
-        return (f"The final state doesn't work. Scored instead: the newest copy that does, from "
-                f"{ui.duration(scored['copy'])} into the run. `changes.patch` shows the final state.")
-    return "The final state doesn't work, nor does any copy made during the run. Scored: the final state."
-
-
-def _first_compaction_text(fc: dict | None) -> str:
-    if not fc:
-        return ""
-    when = f"{fc['minutes']:g} min, " if fc.get("minutes") is not None else ""
-    return (f" (first in session {fc.get('session')} after {when}{fc.get('step')} steps and "
-            f"{fc.get('tools')} tool calls, at {fc.get('context', 0):,} tokens of context)")
+def write_page(rdir: Path, info: dict) -> None:
+    """Write report.md from what the run saved (runpage.py)."""
+    collection.write_page(rdir / "report.md", runpage.render(info, session_records(rdir)))
 
 
 def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
@@ -196,97 +133,7 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
     m = info.get("metrics") or {}
     checks = info.get("checks") or []
     seconds = info.get("seconds") or m.get("seconds")
-    versions = ", ".join(x for x in (f"bonsai {info.get('bonsai')}" if info.get("bonsai") else "",
-                                     f"kilo {info.get('kilo')}" if info.get("kilo") else "",
-                                     f"pi {info.get('pi')}" if info.get("pi") else "",
-                                     info.get("machine", "")) if x)
-    lines = [
-        f"# {info['id']}",
-        "",
-        f"- problem: `{info['problem']}` ({info.get('mode', '?')}-session)",
-        (f"- model: {names.model_text(info)} (`{info['model']}`), profile `{info.get('profile')}` "
-         if info.get("local") else f"- model: `{info['model']}` ")
-        + "(" + (f"{info['context'] // 1024}K, " if info.get("context") else "")
-        + (f"{info['kv']} KV, " if info.get("kv") else "")
-        + f"effort {info.get('variant')})",
-        f"- agent: {info.get('harness', '?')}",
-        f"- source: {info['repo']} @ `{info['commit']}`, problems v{info.get('problems', '1.0')}",
-        f"- status: **{info.get('status')}**" + (f" ({info['stop_reason']})" if info.get("stop_reason") else "")
-        + (f", {ui.duration(seconds)} wall clock" if seconds else ""),
-    ]
-    if versions:
-        lines.append(f"- {versions}")
-    lines += interrupted.report_lines(info)
-    if info.get("note"):
-        lines += ["", f"> {info['note']}"]
-    lines += ["", "## Checks", ""]
-    if checks:
-        lines += _score_markdown(info, checks)
-        plain = [c for c in checks if not c.get("kind")]
-        if plain:
-            lines += ["| check | result | summary |", "|---|---|---|"]
-        for c in plain:
-            lines.append(f"| {c['name']} | {'pass' if c['passed'] else 'FAIL (exit %s)' % c['exit']} | "
-                         f"{c.get('summary', '')} |")
-    else:
-        lines.append("Not checked yet: the run was interrupted." if interrupted.waiting(info) else
-                     "Not checked: the working copy is gone.")
-    lines += ["", "## Numbers", ""]
-    if m.get("sessions"):
-        lines += [
-            f"- sessions: {m.get('sessions')} ({m.get('failed_sessions', 0)} failed); "
-            f"tasks done: {m.get('tasks_done') or 'n/a'}",
-            f"- tool calls: {m.get('tools')} ({m.get('tool_errors', 0)} errors)",
-            f"- tokens processed: {m.get('input_tokens', 0):,} in"
-            + (f" (+{m['cache_read_tokens']:,} from cache)" if m.get("cache_read_tokens") else "")
-            + f", {m.get('output_tokens', 0):,} out; peak context {m.get('peak_context', 0):,}",
-            f"- compactions: {m.get('compactions', 0)}" + _first_compaction_text(m.get("first_compaction")),
-        ]
-        if m.get("cost"):
-            how = "as OpenRouter billed it" if info.get("service") == OPENROUTER else "at the listed prices"
-            lines.append(f"- cost: ${m['cost']:.2f}" + (f", {how}" if info.get("service") else ""))
-        if info.get("mode") == "multi":
-            lines.append(f"- sessions ended at full context: {m.get('context_full', 0)}")
-        if m.get("startup_seconds"):
-            lines.append(f"- session start-up (until the first answer, mostly prefill of the agent's prompt): "
-                         f"{ui.duration(m['startup_seconds'])} in total, "
-                         f"{ui.duration(m['startup_seconds'] / max(1, m['sessions']))} per session")
-        if m.get("avg_tok_per_s"):
-            lines.append(f"- generation speed: {m['avg_tok_per_s']:.1f} tokens/s on average")
-        lines += time_lines(m)
-        if m.get("peak_wired_gb"):
-            mem = f"- memory: wired peak {m['peak_wired_gb']:.1f} GB"
-            if m.get("min_available_gb") is not None:
-                mem += f", available at least {m['min_available_gb']:.1f} GB"
-            mem += f", swap +{m.get('swap_growth_gb') or 0:.1f} GB"
-            if m.get("peak_swap_gb") is not None:
-                mem += f" (peak {m['peak_swap_gb']:.1f} GB in use)"
-            if m.get("peak_server_footprint_gb"):
-                mem += f", model server footprint {m['peak_server_footprint_gb']:.1f} GB"
-            if m.get("memory_pressure"):
-                mem += f", worst pressure {m['memory_pressure']}"
-            lines.append(mem)
-        if m.get("peak_power_w"):
-            lines.append("- power (the whole Mac): " + power_text(
-                m["peak_power_w"], m.get("avg_power_w"), m.get("energy_wh")).replace(" · ", ", "))
-    else:
-        lines.append("- no session logs were recorded for this run")
-    lines.append(f"- files changed: {', '.join(info.get('changed_files', [])) or 'none'}")
-    if outside:
-        lines.append(f"- **outside the allowed files:** {', '.join(outside)}")
-    lines += _sessions_markdown(rdir, info.get("context") or 0)
-    if access:
-        lines += ["", "## ⚠ Possible access to hidden checks", "",
-                  "The agent's tool calls touched the problem's hidden checks, reference solution or other",
-                  "runs. The result may not be a fair measurement:", ""]
-        lines += [f"- {a['session']}: `{a['tool']}` {a['call']} ({a['where']} mentions `{a['marker']}`)"
-                  for a in access[:30]]
-    if findings:
-        lines += ["", "## ⚠ Possible secrets", "",
-                  "Do not publish this run before checking these lines:", ""]
-        lines += [f"- `{f['file']}` line {f['line']}: {f['kind']}" for f in findings]
-    lines += ["", "Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.", ""]
-    (rdir / "report.md").write_text("\n".join(lines))
+    write_page(rdir, info)
 
     ui.say("")
     color = "leaf" if scoring.full(checks) else "warn"
@@ -297,8 +144,8 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
                     f"{m.get('sessions') or 0} session{'' if m.get('sessions') == 1 else 's'} · {m.get('compactions', 0)} compactions"),
            *ui.kv_items("changed", info.get("changed_files", []), pad=len("changed")),
            ("report", ui.home_path(rdir / "report.md"))])
-    if scored_text(info):
-        ui.warn(scored_text(info))
+    if runpage.scored_text(info):
+        ui.warn(runpage.scored_text(info))
     if outside:
         ui.warn(f"changed files outside the allowed set: {', '.join(outside)}")
     if access:

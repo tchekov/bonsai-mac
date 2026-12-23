@@ -189,6 +189,4 @@ def report_lines(info: dict) -> list[str]:
         for name, (old, new) in (gap.get("versions") or {}).items():
             text += f"; {name.replace('_', '-')} {old} → {new}"
         lines.append(text)
-    if waiting(info):
-        lines.append("- waiting: its suite continues it, and the checks run once it has ended")
     return lines

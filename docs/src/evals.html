@@ -67,8 +67,8 @@ minutes. If the end doesn't run at all, the newest copy that does is scored
     are replaced, because these folders are meant to be published ([[evals.report.finalize]]).</li>
   <li><strong>Check.</strong> The hidden tests run code that the agent wrote, so they get a sandbox that is stricter than the
     agent's. Before the first test, it tries to break out of itself ([[evals.checks.run_checks]]).</li>
-  <li><strong>Report.</strong> <code>report.md</code> has the score and what it cost ([[evals.report.report]]). bonsai also
-    updates the pages that count the run: the report of its suite's pass and <code>evals/runs/README.md</code>
+  <li><strong>Report.</strong> <code>report.md</code> has the outcome and what it cost ([[evals.runpage.render]]). bonsai also
+    updates the report of the suite's pass and <code>evals/runs/README.md</code>, which has the models side by side
     ([[evals.suitereport.update]]).</li>
 </ol>
 <p>Only one run at a time may use the local model. Two would take turns with the memory, and both times would be
@@ -116,7 +116,8 @@ you use.</p>
 <tr><td>[[evals.suites]], [[evals.suiterun]]</td><td>suites and passes: what is left to do, and doing it</td></tr>
 <tr><td>[[evals.interrupted]]</td><td>going on after an interruption</td></tr>
 <tr><td>[[evals.checks]], [[evals.scoring]]</td><td>running the hidden tests, and what they mean</td></tr>
-<tr><td>[[evals.report]], [[evals.summary]]</td><td>the page for one run, and the one for all</td></tr>
+<tr><td>[[evals.report]]</td><td>collecting a run and its numbers</td></tr>
+<tr><td>[[evals.runpage]], [[evals.suitereport]], [[evals.summary]]</td><td>the pages for one run, one pass and all runs</td></tr>
 <tr><td>[[evals.collection]], [[evals.listing]]</td><td>finding problems, suites and runs, and <code>eval list</code></td></tr>
 <tr><td>[[evals.authoring]]</td><td>new problems, and testing their tests</td></tr>
 <tr><td>[[evals.share]]</td><td>a pull request with your results</td></tr>

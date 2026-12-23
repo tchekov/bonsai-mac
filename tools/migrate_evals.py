@@ -20,6 +20,9 @@ The first only shows what would change. The second does it; then `git add -A eva
 Nothing is written while an eval or `bonsai task` is running, while an interrupted run that
 would move can still be continued, or when two things would end up in the same place. Running it
 twice changes nothing the second time. The rest of logs/, plan/ and checks/ stays as it was.
+
+With --apply, every report is also written again from saved data, in the layout of this version
+of bonsai. That works at any time, also when there is nothing left to convert.
 """
 from __future__ import annotations
 
@@ -36,7 +39,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from bonsai import runners  # noqa: E402
 from bonsai.machine import VIDEO_PROGRAMS, machine_tag_of  # noqa: E402
 from bonsai.models import CATEGORIES, MODELS, RENAMED_MODELS  # noqa: E402
-from bonsai_evals import collection, summary  # noqa: E402
+from bonsai_evals import collection, suitereport  # noqa: E402
 
 LEGACY = collection.LEGACY_DIR
 # An old id as a word of an id or text: qwen4, qwen4-fast, -p qwen4:fast, 16g-muse; not Qwen4
@@ -357,7 +360,7 @@ def main(argv: list[str] | None = None) -> int:
         print("nothing written")
     else:
         plan.apply()
-        summary.write(root)
+        suitereport.write_all(root)
         print("done; look at `git status`, then: git add -A evals")
     return 1 if plan.stop else 0
 

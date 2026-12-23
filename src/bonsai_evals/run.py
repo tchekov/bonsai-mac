@@ -222,7 +222,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         ui.fail(f"collecting the results failed: {exc}")
         ui.hint(f"try again: `bonsai eval check {rdir.name}`")
         return 1
-    suitereport.update(root, settings, info)
+    suitereport.update(root, info)
     if status in ("complete", "timeout", "stopped") and not suite:
         ui.hint(f"share the result, as a pull request: `bonsai eval share {rdir.name}`")
     return {"complete": 0, "interrupted": 130, "failed": 1}.get(status, 2)      # 2: cut short, with a result

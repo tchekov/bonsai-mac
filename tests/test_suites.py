@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -209,10 +210,10 @@ class PassTests(_SuiteBase):
         self.add_run("r1", suite="small", suite_entry="hello --mode single -p long", suite_run="2026-01-01-0800-x",
                      seconds=3600, checks=[{"name": "hidden", "passed": False,
                                             "summary": "/Users/someone/evals/problems/hello/check/run.sh: 2 failed"}])
-        suitereport.update(self.root, Settings.load(), {"suite": "small", "suite_run": "2026-01-01-0800-x"})
+        suitereport.update(self.root, {"suite": "small", "suite_run": "2026-01-01-0800-x"})
         self.assertIn("r1", (self.root / "runs" / "README.md").read_text())
         text = (self.root / "passes" / "small" / "2026-01-01-0800-x" / "report.md").read_text()
-        self.assertIn("| 1 | hello | single | bonsai PTQ1_0 | long | FAIL: hidden (~/evals/problems/", text)
+        self.assertIn("| 1 | hello | single | bonsai PTQ1_0 · long | hidden: ~/evals/problems/", text)
         self.assertNotIn("/Users/someone", text)
         self.assertIn("line 2 (hello, single, bonsai · lite): not run", text)
 
@@ -540,9 +541,9 @@ class SummaryTests(_SuiteBase):
         text = summary.render(self.root)
         self.assertLess(text.index("### Apple M1 Pro · 16 GB (`m1pro-16g`)"), text.index("### Apple M4 · 24 GB"))
         # two finished runs on the M1 Pro, one interrupted
-        self.assertIn("| hello | single | bonsai PTQ1_0 · fast · pi | 2 | 1/2 | 2.5/3 | 1.5 h | 4 | 8.0 | 12.5 | 1 |", text)
+        self.assertIn("| hello | single · fast | tests | 2–3/3 · 1.0–2.0\u00a0h · 2 runs |", text)
         self.assertIn("| bonsai PTQ1_0 · fast | 48K | f16 | 1 | 8.9 | 7.6 | 65 | 12.7 |", text)
-        self.assertIn("| interrupted | 1/1 | – |", text)
+        self.assertIn("| bonsai PTQ1_0 |  | – | interrupted | 1.0\u00a0h | 4 | 8.0 | 12.5 |", text)
         all_runs = text[text.index("## All runs"):]
         self.assertLess(all_runs.index("2026-12-04"), all_runs.index("[2026-12-01-0900](2026-12-01-0900-m4/report.md)"))
         self.capture(summary.write, self.root)
@@ -566,7 +567,41 @@ class SummaryTests(_SuiteBase):
         (self.root / "problems" / "CHANGELOG.md").write_text("# Problems\n\n## 1.2 (2027-01-01)\n\n## 1.1\n")
         self.assertEqual(collection.problems_version(self.root), "1.2")
         self.add("2026-12-05-0900-m1", self.M1, 3, problems="1.2")
-        self.assertIn("| bonsai PTQ1_0 · fast · pi · problems v1.2 | 1 |", summary.render(self.root))
+        text = summary.render(self.root)
+        self.assertIn("| hello | single · fast · problems v1.2 | tests | [3/3](2026-12-05-0900-m1/report.md) · 1.0\u00a0h |", text)
+        self.assertIn("| hello | single · fast · problems v1.0 | tests | 2–3/3", text)
+
+    def test_models_stand_side_by_side_in_the_order_of_the_suites(self):
+        for problem in ("large", "aside"):
+            shutil.copytree(self.root / "problems" / "hello", self.root / "problems" / problem)
+        self.write("16g-probes", "bench -p fast\nhello --mode single -p fast\n")
+        self.write("16g-jobs", "large -p fast\n")
+        parts = [{"name": n, "kind": "milestone", "passed": n == "a"} for n in "ab"]
+        for rid, extra in (("2026-12-06-0900-q", {"model": "qwen-35b", "quant": "UD-IQ2_XXS"}),
+                           ("2026-12-06-1000-c", {"model": "lab/big", "quant": None, "local": False, "status": "timeout"})):
+            self.add(rid, self.M1, 3, **extra)
+            (self.root / "runs" / rid / "run.json").write_text(json.dumps(
+                {**collection.read_info(self.root / "runs" / rid), "problem": "large", "mode": "multi", "checks": parts,
+                 **({"profile": None} if extra["quant"] is None else {})}))
+        self.add("2026-12-06-1100-a", self.M1, 3, problem="aside")
+        text = summary.render(self.root)
+        self.assertIn("| problem | how | scored by | bonsai PTQ1_0 | qwen-35b UD-IQ2_XXS | lab/big |", text)
+        self.assertIn("| large | multi · fast | milestones |  | [1/2](2026-12-06-0900-q/report.md) · 1.0\u00a0h | "
+                      "[1/2](2026-12-06-1000-c/report.md) · 1.0\u00a0h · time limit |", text)
+        self.assertLess(text.index("| hello |"), text.index("| large |"))
+        self.assertLess(text.index("| large |"), text.index("| aside |"))
+
+    def test_every_page_is_written_again_from_saved_data(self):
+        done, going_on, broken = (self.root / "runs" / rid for rid in
+                                  ("2026-12-02-0900-m1", "2026-12-04-0900-m1", "2026-12-03-0900-m1"))
+        for rdir, change in ((done, {}), (going_on, {"status": "running", "pid": os.getpid()}), (broken, {"checks": [{}]})):
+            (rdir / "run.json").write_text(json.dumps({**collection.read_info(rdir), "repo": "source", "commit": "c", **change}))
+        before = (done / "run.json").read_text()
+        _, out = self.capture(suitereport.write_all, self.root)
+        self.assertIn("**2 of 3 hidden tests passed after 2.0 h.**", (done / "report.md").read_text())
+        self.assertEqual((done / "run.json").read_text(), before)
+        self.assertEqual((going_on / "report.md").read_text(), "# report\n")
+        self.assertIn("the page of 2026-12-03-0900-m1 is not up to date", flat(out))
 
 
 if __name__ == "__main__":

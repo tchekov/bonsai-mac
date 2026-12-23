@@ -157,7 +157,7 @@ def _close(suite: Suite, stopped: bool = False) -> Pass:
     p.status, p.finished = "stopped" if left else "complete", datetime.now().isoformat(timespec="seconds")
     p.entries = len(suite.entries)
     suites.write_pass(suite.root, p)
-    suitereport.update(suite.root, suite.settings, {"suite": suite.name, "suite_run": p.id})
+    suitereport.update(suite.root, {"suite": suite.name, "suite_run": p.id})
     return p
 
 
@@ -268,7 +268,7 @@ def run_bench(suite: Suite, e: Entry) -> int:
     if rows:
         ui.table(["prompt", "prefill t/s", "decode t/s", *(["drafts kept"] if drafts else []),
                   "wired", "server", "swap", ""], rows, align="rrr" + ("r" if drafts else "") + "rrrl", indent=4)
-    suitereport.update(suite.root, suite.settings, info)
+    suitereport.update(suite.root, info)
     ui.hint(f"saved {ui.home_path(path)}")
     return 0 if ok else 1
 
