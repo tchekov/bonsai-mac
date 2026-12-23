@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.8.0 (unreleased)
+## 0.8.0 (2026-12-23)
 
 bonsai works on larger jobs, talks to cloud models, and runs on one agent instead of two. Some names
 changed, so read "What to do" if you used 0.7.1.

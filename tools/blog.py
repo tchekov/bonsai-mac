@@ -211,9 +211,8 @@ li { margin: 0 0 .3rem; }
 code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .86em;
        background: var(--code); padding: .1em .35em; border-radius: 4px; }
 strong { font-weight: 600; }
-/* A figure is wider than the text where the window has room */
-article .fig { --fw: min(860px, 100vw - 2.5rem, 100% + 8rem); width: var(--fw);
-               margin: 2rem 0 2rem calc((100% - var(--fw)) / 2); border: 1px solid var(--line); --card: #181825; }
+/* A figure is as wide as the text */
+article .fig { margin: 2rem 0; border: 1px solid var(--line); --card: #181825; }
 .appendix { margin-top: 3.5rem; padding-top: .4rem; border-top: 1px solid var(--line); font-size: .9rem; color: var(--muted); }
 .appendix h2 { color: var(--fg); font-size: 1.1rem; margin-top: 1.6rem; }
 .appendix strong { color: var(--fg); }

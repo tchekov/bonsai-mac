@@ -82,18 +82,23 @@ class CommandTests(IsolatedTest):
         with mock.patch.object(Sandbox, "wrap", lambda sb, argv: argv):
             return Sandbox(writable=[self.tmp], tmp=self.tmp).run(command, self.tmp, timeout)
 
+    @staticmethod
+    def running(pid):
+        """False once the process is gone or a zombie: in a container nothing may collect it."""
+        try:
+            os.kill(pid, 0)
+            return not Path("/proc").is_dir() or " Z " not in Path(f"/proc/{pid}/stat").read_text()
+        except (ProcessLookupError, FileNotFoundError):     # it can also go between the two lines
+            return False
+
     def test_no_program_outlives_its_check(self):
         for end, rc in (("true", 0), ("wait", 124)):         # the check ends, or it times out
             started = self.tmp / "pid"
             self.assertEqual(self.run_sh(f"sleep 60 >/dev/null 2>&1 & echo $! > {started}; {end}", 2)[0], rc)
             pid = int(started.read_text())
             for _ in range(100):
-                try:
-                    os.kill(pid, 0)
-                except ProcessLookupError:
+                if not self.running(pid):
                     break
-                if Path(f"/proc/{pid}/stat").exists() and " Z " in Path(f"/proc/{pid}/stat").read_text():
-                    break           # killed; in a container nothing may collect it
                 time.sleep(0.05)
             else:
                 self.fail(f"still running after a check that ends with `{end}`")
