@@ -195,7 +195,7 @@ Next: T0 - Break the goal into small tasks
 - (T0: derive these from the goal)
 
 ## Tasks
-- [ ] T0 - Break the goal into small tasks (planning only)
+- [ ] T0 - Break the goal into small tasks (verify: `true`)
 
 ## Policy
 - One task per session. Target <= {target}% of the context window per task, never more than {ceiling}%.
@@ -253,8 +253,10 @@ class Plan:
             "last_result": None,
         }
         write_json_atomic(self.state_path, state, self.project)
+        # Quoted: a goal's own headings and "Status:" lines must not look like the plan's.
+        quoted = "\n".join(f"> {line}".rstrip() for line in goal.strip().splitlines())
         write_text_safe(self.plan_path, self.project,
-                        PLAN_TEMPLATE.format(goal=goal.strip(), target=TARGET_PCT, ceiling=MAX_PCT))
+                        PLAN_TEMPLATE.format(goal=quoted, target=TARGET_PCT, ceiling=MAX_PCT))
         write_text_safe(self.journal_path, self.project, "")
         self.ensure_gitignore()
 
@@ -344,10 +346,11 @@ class Plan:
     @classmethod
     def overall_status(cls, state: dict) -> str:
         tasks = cls.tasks(state)
-        if state.get("status") == "blocked" or any(t.status == "blocked" for t in tasks):
-            return "blocked"
         if tasks and all(t.status == "done" for t in tasks):
             return "done"
+        # A blocked task doesn't block the others: the loop goes on with them first.
+        if any(t.status == "blocked" for t in tasks) and cls.next_task(state) is None:
+            return "blocked"
         if any(t.status in ("done", "in_progress") for t in tasks):
             return "in_progress"
         return "pending"
@@ -438,14 +441,7 @@ class Plan:
             task["read_ranges"] = event["read_ranges"]
         if result:
             state["last_result"] = result
-        if status == "blocked":
-            state["status"] = "blocked"
-        nxt = self.next_task(state)
-        state["next_task_id"] = nxt.id if nxt else None
-        if status != "blocked":
-            state["status"] = self.overall_status(state)
-        write_json_atomic(self.state_path, state, self.project)
-        self._update_plan_md(state)
+        nxt = self._save(state)
 
         if status == "done":
             following = f" The supervisor starts {nxt.id} in a fresh session." if nxt else " The plan is complete."
@@ -455,8 +451,112 @@ class Plan:
             return f"{task_id} is blocked: {result or next_action}. STOP NOW and end your turn."
         return f"checkpoint {task_id}: {next_action or task.get('next_action')}"
 
+    def _save(self, state: dict) -> Task | None:
+        """Write the state with its derived fields, and PLAN.md. Returns the next task."""
+        nxt = self.next_task(state)
+        state["next_task_id"] = nxt.id if nxt else None
+        state["status"] = self.overall_status(state)
+        write_json_atomic(self.state_path, state, self.project)
+        self._update_plan_md(state)
+        return nxt
+
+    # ------------------------------------------------------------ stuck tasks
+    def set_aside(self, task_id: str, why: str) -> None:
+        """Mark a task blocked, or note why the agent did, so the loop goes on with the others.
+        Its last checkpoint stays. `set_aside` holds the reason and how many tasks were done by
+        then (see to_retry); `stuck` says that the runner did it, not the agent."""
+        state = self.load()
+        raw = next((t.raw for t in self.tasks(state) if t.id == task_id), None)
+        if raw is None:
+            return
+        by_agent = raw.get("status") == "blocked"       # it is in the journal already
+        raw["status"] = "blocked"
+        retried = bool(self._aside(raw).get("retried"))
+        raw["set_aside"] = {"why": why, "tasks_done": self.counts(state)[0], "stuck": not by_agent,
+                            "retried": retried}
+        if not by_agent:
+            event = {"event": "task_set_aside", "task_id": task_id, "status": "blocked", "time": now(),
+                     "result": why, "retried": retried}
+            with open_for_write(self.journal_path, self.project, append=True) as fh:
+                fh.write(json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n")
+        self._save(state)
+
+    @staticmethod
+    def _aside(raw: dict) -> dict:
+        """What set_aside noted; the agent can edit state.json, so it may be anything."""
+        noted = raw.get("set_aside")
+        return noted if isinstance(noted, dict) else {}
+
+    @classmethod
+    def was_retried(cls, task: Task) -> bool:
+        return bool(cls._aside(task.raw).get("retried"))
+
+    @classmethod
+    def to_retry(cls, state: dict) -> Task | None:
+        """The first task set aside that is due its second try: once, and only if other tasks
+        were finished since, because otherwise nothing has changed for it."""
+        done = cls.counts(state)[0]
+        for t in cls.tasks(state):
+            noted = cls._aside(t.raw)
+            before = noted.get("tasks_done")
+            if t.status == "blocked" and not noted.get("retried") and isinstance(before, int) and done > before:
+                return t
+        return None
+
+    def stuck_in_a_row(self) -> list[str]:
+        """The tasks the runner set aside since a task was last finished, second tries left out.
+        From the journal, so an interruption doesn't lose the count."""
+        ids: list[str] = []
+        for line in self.journal_path.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            kind = ev.get("event") if isinstance(ev, dict) else ""
+            if kind in ("task_done", "tasks_reopened"):
+                ids = []
+            elif kind == "task_set_aside" and not ev.get("retried"):
+                ids.append(_printable(ev.get("task_id")))
+        return ids
+
+    @classmethod
+    def why_blocked(cls, state: dict) -> str:
+        """The blocked tasks and their reasons, as the end of a run says them."""
+        rows = []
+        for t in cls.tasks(state):
+            if t.status == "blocked":
+                progress = t.raw.get("progress") if isinstance(t.raw.get("progress"), dict) else {}
+                why = " ".join(_printable(cls._aside(t.raw).get("why") or progress.get("result") or "").split())
+                rows.append(f"{t.id} ({why[:119] + '…' if len(why) > 120 else why})" if why else t.id)
+        return ", ".join(rows)
+
+    def reopen_stuck(self) -> list[str]:
+        """The user started the loop again: tasks the runner set aside get a fresh start. What the
+        agent marked blocked needs an answer, so it stays."""
+        state = self.load()
+        ids = []
+        for t in self.tasks(state):
+            if t.status == "blocked" and self._aside(t.raw).get("stuck"):
+                t.raw["status"] = "pending"
+                del t.raw["set_aside"]
+                ids.append(t.id)
+        if ids:
+            with open_for_write(self.journal_path, self.project, append=True) as fh:
+                fh.write(json.dumps({"event": "tasks_reopened", "tasks": ids, "time": now()},
+                                    separators=(",", ":")) + "\n")
+            self._save(state)
+        return ids
+
+    def retry(self, task_id: str) -> None:
+        state = self.load()
+        raw = next(t.raw for t in self.tasks(state) if t.id == task_id)
+        raw["status"] = "in_progress"
+        raw["set_aside"] = {**self._aside(raw), "retried": True}
+        self._save(state)
+
     def _update_plan_md(self, state: dict) -> None:
-        """Keep the `Status:` / `Next:` lines and task checkboxes in PLAN.md current."""
+        """Keep the `Status:` / `Next:` lines and the task list in PLAN.md current. The list is
+        written from state.json, so the agent never has to write it twice."""
         try:
             text = self.plan_path.read_text(encoding="utf-8")
         except OSError:
@@ -464,10 +564,16 @@ class Plan:
         nxt = self.next_task(state)
         nxt_line = f"Next: {nxt.id} - {nxt.title}" if nxt else "Next: (none)"
         text = re.sub(r"(?m)^Status:.*$", f"Status: {state.get('status')}", text, count=1)
-        text = re.sub(r"(?m)^Next:.*$", nxt_line, text, count=1)
+        text = re.sub(r"(?m)^Next:.*$", lambda _: nxt_line, text, count=1)
+        rows = []
         for t in self.tasks(state):
             box = "x" if t.status == "done" else ("!" if t.status == "blocked" else " ")
-            text = re.sub(rf"(?m)^(\s*- )\[[ xX!~]\]( {re.escape(t.id)}\b)", rf"\g<1>[{box}]\g<2>", text)
+            verify = _printable(t.raw.get("verify") or "")
+            rows.append(f"- [{box}] {t.id} - {t.title}" + (f" (verify: `{verify}`)" if verify else ""))
+        section = "## Tasks\n" + "\n".join(rows) + "\n\n"
+        text, found = re.subn(r"(?ms)^## Tasks\b.*?(?=^## |\Z)", lambda _: section, text, count=1)
+        if not found:
+            text = text.rstrip("\n") + "\n\n" + section.rstrip("\n") + "\n"
         write_text_safe(self.plan_path, self.project, text)
 
     # ------------------------------------------------------------ lock

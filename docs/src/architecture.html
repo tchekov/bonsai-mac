@@ -109,6 +109,7 @@ one. Within the commands layer, the [[evals]] package reuses the task loop from 
 <tr><td>[[summary.py]]</td><td>the numbers after a session and at the end of a run</td><td>[[summary.session_details]], [[summary.print_run_report]]</td></tr>
 <tr><td>[[runners.py]]</td><td>which runs are going on now, so nothing cuts them off</td><td>[[runners.running_tasks]], [[runners.local_model_free]]</td></tr>
 <tr><td>[[watch.py]], [[clean.py]]</td><td><code>bonsai watch</code>; deleting a task run's harness sessions</td><td>[[watch.watch]], [[clean.tidy]]</td></tr>
+<tr><td>[[brief.py]]</td><td>what a session needs from the plan, for its first message</td><td>[[brief.brief]]</td></tr>
 <tr><td>[[plan.py]]</td><td>the plan files in <code>.bonsai/</code>: create, read, normalise, checkpoint, lock; link-proof writes</td><td>[[plan.Plan]], [[plan.open_dir]]</td></tr>
 <tr><td>[[events.py]]</td><td>parse the agent's JSON events, keep statistics, render the live view</td><td>[[events.Stats.add]], [[events.render]]</td></tr>
 <tr><td>[[cloud.py]]</td><td>cloud models: the service's address and key, what it says about a model, the gateway in front of it</td><td>[[cloud.look_up]], [[cloud.Gateway]]</td></tr>

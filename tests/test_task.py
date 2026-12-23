@@ -248,7 +248,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(done.note, "")
         fresh = Plan(self.tmp / "fresh")
         fresh.create("g")
-        self.assertIn("write the tasks to state.json and PLAN.md and mark T0 done",
+        self.assertIn("write the tasks to state.json and mark T0 done",
                       ContextNudge(40000, fresh, "T0")(finish(35000)))
         self.assertEqual(ContextNudge(0, p, "T1")(finish(10 ** 6)), "")   # window unknown
 
@@ -374,6 +374,108 @@ class TaskLoopTests(IsolatedTest):
         recs = self.records()
         self.assertEqual([r["replan"] for r in recs], [False, False, False, False, True, False, False])
 
+    def stuck(self, tid, n=6):
+        """The sessions of a task that never gets done: three, the re-plan, two more."""
+        return [step(f"bonsai checkpoint --task {tid} --next 'try {i}'") for i in range(n)]
+
+    def test_a_stuck_task_is_set_aside_and_gets_a_second_try_at_the_end(self):
+        # Four Bonsai runs in December ended at their first stuck task, three with others not started.
+        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
+        self.script(step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"), *self.stuck("T1"),
+                    step("bonsai checkpoint --task T2 --status done"),
+                    step("bonsai checkpoint --task T1 --status done"))
+        rc, out = self.run_task("Build it")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("T1 is still not done 2 sessions after it was re-planned; it is set aside", flat(out))
+        self.assertIn("plan complete", out)
+        self.assertEqual([r["task"] for r in self.records()], ["T0"] + ["T1"] * 6 + ["T2", "T1"])
+        self.assertEqual([r["retry"] for r in self.records()], [False] * 8 + [True])
+        self.assertIn("- T1 blocked: task T1", self.prompts()[7])
+        self.assertIn("This is its second and last try", self.prompts()[8])
+        self.assertIn("next step: try 5", self.prompts()[8])        # its last checkpoint is kept
+
+    def test_a_second_try_that_fails_ends_the_run_with_the_tasks_names(self):
+        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
+        self.script(step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"), *self.stuck("T1"),
+                    step("bonsai checkpoint --task T2 --status done"), *self.stuck("T1", 5))
+        opts = task.TaskOptions(directory=self.project, goal="Build it", unsafe_no_sandbox=True)
+        rc, out = self.capture(task.run_task, opts, self.settings)
+        self.assertEqual(rc, 2, out)
+        self.assertEqual(len(self.runs()), 10)               # two sessions for the second try
+        self.assertEqual(opts.stop_reason,
+                         "only blocked tasks are left: T1 (is still not done after 2 more sessions)")
+        # started again by the user, it gets a fresh start
+        self.script(step("bonsai checkpoint --task T1 --status done"))
+        rc, out = self.run_task()
+        self.assertEqual(rc, 0, out)
+
+    def test_an_interrupted_run_still_knows_what_was_set_aside(self):
+        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
+        self.script(step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"), *self.stuck("T1"))
+        self.run_task("Build it", max_iter=7)
+        self.script(step("bonsai checkpoint --task T2 --status done"), *self.stuck("T1", 1))
+        rc, out = self.run_task(resumed=True, max_iter=9)               # stops within the second try
+        self.assertEqual([r["task"] for r in self.records()][7:], ["T2", "T1"])
+        self.assertIn("--max-sessions 9", out)
+        self.script(*self.stuck("T1", 3))
+        rc, out = self.run_task(resumed=True)
+        self.assertEqual((rc, len(self.runs())), (2, 10), out)          # one more session, not two
+        self.assertIn("only blocked tasks are left: T1 (is still not done after 2 more sessions)", flat(out))
+
+    def test_three_stuck_tasks_in_a_row_stop_the_run(self):
+        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
+        self.script(step(f"{add} T1 T2 T3 T4 T5", "bonsai checkpoint --task T0 --status done"),
+                    *self.stuck("T1"), step("bonsai checkpoint --task T2 --status done"),
+                    *self.stuck("T3"), *self.stuck("T4"), *self.stuck("T5"))
+        rc, out = self.run_task("Build it", max_iter=60)
+        self.assertEqual(rc, 2, out)
+        self.assertEqual(len(self.runs()), 26)
+        self.assertIn("T3, T4, T5 got stuck in a row. Blocked now: T1 (", flat(out))
+
+    def test_a_task_the_agent_blocks_does_not_stop_the_others(self):
+        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
+        self.script(step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"),
+                    step("bonsai checkpoint --task T1 --status blocked --result 'needs T2'"),
+                    step("bonsai checkpoint --task T2 --status done"),
+                    step("bonsai checkpoint --task T1 --status blocked --result 'which port?'"))
+        rc, out = self.run_task("Build it")
+        self.assertEqual(rc, 2, out)
+        self.assertEqual([r["task"] for r in self.records()], ["T0", "T1", "T2", "T1"])
+        self.assertIn("only blocked tasks are left: T1 (which port?)", flat(out))
+        rc, out = self.run_task()                            # it asked something: only an answer helps
+        self.assertEqual((rc, len(self.runs())), (2, 4))
+
+    def test_a_session_without_progress_twice_sets_the_task_aside(self):
+        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
+        self.script(step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"), step(), step(),
+                    step("bonsai checkpoint --task T2 --status done"),
+                    step("bonsai checkpoint --task T1 --status done"))
+        rc, out = self.run_task("Build it")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("T1 made no progress", flat(out))
+
+    def test_t0_that_fills_its_context_keeps_the_tasks_it_wrote(self):
+        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
+        self.script(step(f"{add} T1", turns=FULL), step("echo a > a", turns=FULL), step("echo b > b", turns=FULL),
+                    step("bonsai checkpoint --task T1 --status done"),
+                    step("bonsai checkpoint --task T0 --status done"))
+        rc, out = self.run_task("Build it")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("re-plans", out)
+        self.assertEqual([r["task"] for r in self.records()], ["T0", "T0", "T0", "T1", "T0"])
+        self.assertIn("keep the tasks it wrote", self.prompts()[1])
+
+    def test_every_session_gets_the_brief(self):
+        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
+        self.script(step(f"{add} T1", "bonsai checkpoint --task T0 --status done --result 'one task'"),
+                    step("bonsai checkpoint --task T1 --status done"))
+        rc, out = self.run_task("Build it: exactly `f(a, b=1)`")
+        self.assertEqual(rc, 0, out)
+        for prompt in self.prompts():
+            self.assertIn("<goal> Build it: exactly `f(a, b=1)` </goal>", prompt)
+            self.assertNotIn("Read state.json", prompt)
+        self.assertIn("- T0 done: one task", self.prompts()[1])
+
     def test_a_task_that_hands_over_to_its_split_runs_it_first(self):
         # json-patch 2026-12-18-0234: the re-plan moved T1's failing tests to T1b and left T1
         # "next: T1b …"; the run went to T1 twice more and stopped.
@@ -437,7 +539,7 @@ class TaskLoopTests(IsolatedTest):
     def test_stall_detection(self):
         self.script(step(), step(), step())
         rc, out = self.run_task("Build it")
-        self.assertEqual(rc, 1)
+        self.assertEqual(rc, 2)         # T0 is set aside, and no other task is left
         self.assertEqual(len(self.runs()), 2)
         self.assertIn("no progress", out)
 

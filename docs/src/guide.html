@@ -44,7 +44,7 @@ calls, peak context, speed and what comes next. At the end a table lists every s
     terminal. The message reaches the agent after its current tool calls, before the model's next request,
     and shows in the output as <code>↪ you:</code>; if the session is just ending, the next one gets it.
     Steering nudges a session; to change the plan itself, stop the
-    run and edit <code>.bonsai/PLAN.md</code>. A steering message makes the server drop the agent's earlier
+    run and edit <code>.bonsai/state.json</code>; notes for every session go into <code>.bonsai/PLAN.md</code>. A steering message makes the server drop the agent's earlier
     reasoning and read the whole session again: several minutes at 25K, and a smaller context afterwards
     (<a href="https://github.com/tchekov/bonsai-mac/blob/main/docs/measurements.md#steering-re-reads-the-session">measurements</a>).
     bonsai sends one itself when a session passes 80% of its limit.</li>
@@ -52,9 +52,10 @@ calls, peak context, speed and what comes next. At the end a table lists every s
     thought, command, output and diff) or <code>bonsai status</code>. It finds the running task or eval run from any
     folder.</li>
   <li><strong>Limits.</strong> One call runs for at most 12 hours (<code>--max-minutes</code>). The run stops when the
-    plan is done or blocked, after repeated failures, when nothing changes, or when a task doesn't get done (filling
-    the context twice in a row, or three sessions however they end, gets it a session that only re-plans it; two more
-    sessions without it done stop the run); the last lines say why. A tool call that runs over 10 minutes ends its
+    plan is done, when only blocked tasks are left or after repeated failures; the last lines say why. A task that
+    doesn't get done (it fills the context twice in a row, or takes three sessions however they end) gets a session that
+    only re-plans it. After two more sessions without it done it is set aside: the others go on, and it gets a second try
+    after them. Three tasks stuck in a row stop the run. A tool call that runs over 10 minutes ends its
     session, and the next one is told which command hung (<code>tool_minutes</code> in <code>config.json</code>). The
     Mac stays awake, but closing the lid still sleeps it.</li>
   <li><strong>Memory.</strong> When the Mac is about to run out of memory (critical pressure, or wired memory within

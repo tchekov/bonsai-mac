@@ -57,7 +57,7 @@ the registry entry removed, <code>caffeinate</code> stopped and a cloud model's 
   <li><strong>Normalise the plan.</strong> [[plan.Plan.normalize]] recomputes <code>status</code> and
     <code>next_task_id</code> from the task list. The agent edits <code>state.json</code>, and a forgetful agent might
     leave <code>next_task_id</code> pointing at a finished task; the runner never trusts that field.</li>
-  <li><strong>Stop conditions.</strong> Plan <code>done</code> → exit 0. <code>blocked</code>, <code>--max-sessions</code>
+  <li><strong>Stop conditions.</strong> Plan <code>done</code> → exit 0. Only blocked tasks left, <code>--max-sessions</code>
     sessions or <code>--max-minutes</code> → exit 2.</li>
   <li><strong>Pick the task.</strong> [[plan.Plan.next_task]]: the <code>in_progress</code> task, else the first
     <code>pending</code> one. [[task.preflight_notes]] warns if it looks too big for the window.</li>
@@ -66,7 +66,9 @@ the registry entry removed, <code>caffeinate</code> stopped and a cloud model's 
 <pre><code>pi --mode rpc --offline --no-approve --no-extensions … --model bonsai/bonsai-fast --thinking high \
   --session-id &lt;id&gt; --name "proj #04 T3: write the token decoder"</code></pre>
     The message goes in on stdin: "Continue the plan in .bonsai/. This session's task: T3 — …". It comes from
-    [[task.session_message]] and names exactly one task. Before starting, the runner takes a
+    [[task.session_message]] and names exactly one task. The brief follows ([[brief.brief]]): what the session needs
+    from the plan files, so it doesn't read them. They were the largest thing a session read, 5.7-7.0K tokens in 45
+    runs, and they grow with the plan. Before starting, the runner takes a
     [[plan.Plan.fingerprint]] of the plan files, the commit and <code>git status</code>, for stall detection later.</li>
   <li><strong>Watch it.</strong> [[session.run_session]] streams the events (next section) until the session ends by
     itself or a guard ends it.</li>
@@ -86,14 +88,22 @@ the registry entry removed, <code>caffeinate</code> stopped and a cloud model's 
     tasks), otherwise split it, without editing source files. A task whose checkpoint names another task as its next step
     (<code>T4b: fix the tests</code>) waits: that task runs first ([[plan.Plan.next_task]]). In the December runs every task that filled its
     context twice had passed its check or found a bug, and filled it a third time. If the task fills the context as
-    often again after its re-plan, the run stops (exit 2) so you can split it by hand.
+    often again after its re-plan, it is set aside.
     Sessions that end by themselves count too: a task still not done after [[task.TASK_SESSIONS_REPLAN]] sessions
-    gets the re-plan, and [[task.TASK_SESSIONS_AFTER_REPLAN]] more sessions without it done stop the run. Sessions
-    ended by the memory guard don't count. The reason is kept in <code>TaskOptions.stop_reason</code>; an
+    gets the re-plan, and [[task.TASK_SESSIONS_AFTER_REPLAN]] more sessions without it done set it aside. Sessions
+    ended by the memory guard don't count. T0 is never re-planned: after [[task.TASK_SESSIONS_REPLAN]] sessions the loop
+    goes on with the tasks it wrote.</li>
+  <li><strong>Set aside.</strong> A stuck task is marked blocked with its last checkpoint kept
+    ([[plan.Plan.set_aside]]), and the loop goes on with the next one. When only blocked tasks are left, each gets one
+    second try of up to two sessions, if other tasks were finished since ([[plan.Plan.to_retry]]). The run stops (exit
+    2) with their names when that didn't help, or once [[task.STUCK_IN_A_ROW]] tasks got stuck with none finished in
+    between. Before, the first stuck task ended the run: four Bonsai runs in December, three with 3 to 8 tasks not
+    started. <code>bonsai task</code> gives the stuck tasks a fresh start. The reason is kept in <code>TaskOptions.stop_reason</code>; an
     eval run records it in <code>run.json</code> with the status <code>stopped</code>.
     <strong>Known limitation:</strong> Bonsai 2.5 doesn't keep to the re-plan message: its re-plan sessions went on
     checking the code instead of only deciding.</li>
-  <li><strong>Stall detection.</strong> Same fingerprint as before the session → a warning; twice in a row → exit 1.</li>
+  <li><strong>Stall detection.</strong> Same fingerprint as before the session → a warning; twice in a row → the task
+    is set aside.</li>
 </ol>
 <p>When the loop ends, [[task._final]] first shows how the sessions compared. With two sessions or more,
 [[summary.print_run_report]] prints a table with one row per session ([[summary.session_table]]: result, time, tools,
@@ -167,16 +177,18 @@ Eval reports get the same sessions table.</p>
 (<code>ended_early</code>) is not a failure; that is the normal way sessions end.</p>
 
 <h2 id="agent-side">6. Meanwhile, inside the session</h2>
-<p>The agent follows <code>src/bonsai/data/worker.md</code>: read <code>state.json</code>, <code>PLAN.md</code>
-and the end of the journal; mark the task in progress; work in small steps, reading line ranges rather than whole
+<p>The agent follows <code>src/bonsai/data/worker.md</code>: mark the task in progress; work in small steps, reading line ranges rather than whole
 files; run the task's <code>verify</code> command; then
 <code>bonsai checkpoint --task T3 --status done --command … --result …</code>. That command runs
 [[plan.Plan.checkpoint]] <em>inside the sandbox</em>: it appends to the journal, updates the task, and replies "STOP
 NOW". The runner sees the status change through [[task.OneTaskGuard]] and ends the session two steps later.</p>
 <p>T0 is special: its session writes the task list (as many small tasks as the goal needs, each worth a session of 10–40 minutes and each with a <code>verify</code>
 command that runs what the task changes, and an <code>estimate_pct</code>; a task that implements code adds a first
-test of it) into <code>state.json</code> and <code>PLAN.md</code> and edits no source
-files.</p>
+test of it) into <code>state.json</code> and edits no source files.</p>
+<p>The last task is a goal check, and a goal with independent parts gets one per part. It compares the goal, sentence
+by sentence, with what the result really does, and adds a fix task for each mismatch. It runs once. Before, the last
+task ran the project's tests again: 16 of 45 finished runs still failed a hidden check, and in 10 of these the last
+session had edited nothing. No run has used the goal check yet.</p>
 
 <h2 id="status">Task and plan states</h2>
 <svg class="diagram" viewBox="0 0 860 170" role="img" aria-label="Task status transitions">
@@ -190,18 +202,18 @@ files.</p>
   <path class="arrow" d="M420 94 L538 130"/><text x="455" y="130" class="small">--status blocked</text>
   <path class="arrow" d="M160 70 C 300 0, 420 0, 538 32"/><text x="300" y="18" class="small">done directly</text>
   <text x="700" y="44" class="small">all done → plan done (exit 0)</text>
-  <text x="700" y="138" class="small">any blocked → plan blocked (exit 2)</text>
+  <text x="700" y="138" class="small">only blocked left → plan blocked (exit 2)</text>
 </svg>
-<p>The plan's own status is derived, never trusted: [[plan.Plan.overall_status]] says <code>blocked</code> if any task
-is blocked, <code>done</code> if all are, <code>in_progress</code> if any task is done or in progress, else
+<p>The plan's own status is derived, never trusted: [[plan.Plan.overall_status]] says <code>done</code> if all tasks
+are, <code>blocked</code> if only blocked ones are left, <code>in_progress</code> if any task is done or in progress, else
 <code>pending</code>. A task the agent split (T4 → T4 and T4b) simply appears as new entries.</p>
 
 <h2 id="exit">Exit codes</h2>
 <table><thead><tr><th>code</th><th>meaning</th></tr></thead><tbody>
 <tr><td>0</td><td>plan complete</td></tr>
-<tr><td>1</td><td>something went wrong: two failed sessions, no progress twice, a task that never fits, an invalid
+<tr><td>1</td><td>something went wrong: two failed sessions, an invalid
 <code>state.json</code>, a safety check (sandbox changed, git settings planted, a link in <code>.bonsai/</code>)</td></tr>
-<tr><td>2</td><td>stopped on purpose: plan blocked, <code>--max-sessions</code>, <code>--max-minutes</code></td></tr>
+<tr><td>2</td><td>stopped on purpose: only blocked tasks left, three stuck in a row, <code>--max-sessions</code>, <code>--max-minutes</code></td></tr>
 <tr><td>130</td><td>interrupted (Ctrl-C or SIGTERM)</td></tr>
 </tbody></table>
 <p><a href="evals.html">Eval runs</a> map these to <code>complete</code>, <code>failed</code>, <code>stopped</code>/<code>timeout</code>

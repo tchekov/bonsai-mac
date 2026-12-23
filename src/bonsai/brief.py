@@ -1,0 +1,89 @@
+"""What a session needs to know about the plan, written by the runner into its first message.
+
+Until December 2026 every session read state.json, PLAN.md and the end of the journal itself.
+That was the largest thing it read: 5.7-7.0K tokens in 45 runs with up to 19 tasks, against
+2.9-4.4K of source code, with the goal in it twice. It grows with the plan. With 45 tasks and
+a goal of 10 KB it would be about 25K of the 43K a session on `fast` has; the brief is about 6K.
+"""
+from __future__ import annotations
+
+import json
+import re
+
+from .plan import Plan, Task
+
+NOTES_CHARS = 4000      # PLAN.md's notes; the largest in 67 plans had 3.6K
+RESULT_CHARS = 400      # of one checkpoint's result
+TITLE_CHARS = 140       # of another task's title
+CHECKPOINTS = 5         # the newest ones in the journal
+
+_SECTION = re.compile(r"(?ms)^## ([^\n]*)\n(.*?)(?=^## |\Z)")
+_PLACEHOLDER = re.compile(r"(?m)^- (\(T0: derive these from the goal\)|[\w ]+: \(none\))\n?")
+
+
+def _cut(text, limit: int) -> str:
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+
+
+def _list(value) -> str:
+    return ", ".join(str(v) for v in value) if isinstance(value, list) else str(value or "")
+
+
+def notes(plan_md: str) -> str:
+    """PLAN.md without what the brief has already: the goal, the task list and the policy."""
+    parts = []
+    for title, body in _SECTION.findall(plan_md):
+        body = _PLACEHOLDER.sub("", body).strip()
+        if body and not re.match(r"(tasks|policy|goal)\b", title.strip(), re.I):
+            parts.append(f"### {title.strip()}\n{body}")
+    text = "\n\n".join(parts)
+    if len(text) > NOTES_CHARS:
+        text = text[:NOTES_CHARS].rsplit("\n", 1)[0] + "\n… (cut; the rest is in .bonsai/PLAN.md)"
+    return text
+
+
+def _task(task: Task) -> str:
+    raw = task.raw
+    progress = raw.get("progress") if isinstance(raw.get("progress"), dict) else {}
+    rows = [("verify", raw.get("verify")), ("estimate", raw.get("estimate")), ("files", _list(raw.get("files"))),
+            ("read", _list(raw.get("read_ranges") or raw.get("read_files"))),
+            ("done so far", _list(progress.get("done"))), ("remaining", _list(progress.get("remaining"))),
+            ("last command", progress.get("last_command")), ("its result", progress.get("result")),
+            ("next step", raw.get("next_action") or progress.get("next_action"))]
+    return "\n".join([f"{task.id} — {task.title}", *(f"- {k}: {v}" for k, v in rows if v)])
+
+
+def _checkpoints(journal: str) -> str:
+    rows = []
+    for line in journal.splitlines()[-CHECKPOINTS:]:
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        what = [f"next: {_cut(ev['next_action'], RESULT_CHARS)}" if ev.get("next_action") else "",
+                _cut(ev.get("result"), RESULT_CHARS),
+                f"files: {_cut(_list(ev['files_changed']), RESULT_CHARS)}" if ev.get("files_changed") else ""]
+        rows.append(f"- {ev.get('task_id')} {ev.get('status')}: " + " · ".join(w for w in what if w))
+    return "\n".join(rows)
+
+
+def _read(path) -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def brief(plan: Plan, state: dict, task: Task) -> str:
+    """The goal, this task, the other tasks as one line each, PLAN.md's notes and the newest
+    checkpoints, as the plan files have them now."""
+    tasks = "\n".join(f"- {t.id} {t.status}: {_cut(t.title, TITLE_CHARS)}" + (" (this task)" if t.id == task.id else "")
+                      for t in Plan.tasks(state))
+    goal = str(state.get("goal") or "").strip()      # word for word; tagged, as it can have headings too
+    parts = [("Goal", f"<goal>\n{goal}\n</goal>" if goal else ""), ("This task", _task(task)), ("All tasks", tasks),
+             ("Notes in PLAN.md", notes(_read(plan.plan_path))),
+             ("Newest checkpoints", _checkpoints(_read(plan.journal_path)))]
+    return "\n\n".join(f"## {title}\n\n{body}" for title, body in parts if body)

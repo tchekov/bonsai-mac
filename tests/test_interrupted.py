@@ -316,6 +316,15 @@ class EarlierTests(unittest.TestCase):
         self.assertEqual(task.earlier([r("T1", rc=1), r("T1", "done")]).fails, 0)
         e = task.earlier([r("T1", memory_full=True, rc=143, ended_early="memory")])
         self.assertEqual((e.memory_pauses, e.tries, e.resume_why), (1, {}, "memory"))
+        e = task.earlier([r("T0"), r("T0"), r("T0")])           # a plan can't be re-planned
+        self.assertEqual((e.replan_for, e.tries), ("", {"T0": 3}))
+
+    def test_a_second_try_counts_from_zero(self):
+        r = self.record
+        aside = [r("T1"), r("T1"), r("T1"), r("T1", replan=True), r("T1"), r("T1"), r("T2", "done")]
+        e = task.earlier([*aside, r("T1", retry=True)])
+        self.assertEqual((e.tries["T1"], e.retried, e.replan_for), (1, {"T1"}, ""))
+        self.assertIn("T1", e.replanned)
 
 
 class PidTests(IsolatedTest):

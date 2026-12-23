@@ -66,6 +66,20 @@
 - **`bonsai eval analyze` is gone**, with its bundles (`analysis-prompt.md`) and the
   sending of one to a cloud model. The analyses it wrote stay in `evals/runs/legacy/`.
   A pass's `analysis.md` is still yours to write; bonsai never touched it.
+- **The task loop is ready for larger jobs.** No local model has run these changes yet;
+  runs before and after them don't compare.
+  - A session no longer reads the plan files. Its first message has what it needs: the
+    goal word for word, its task, the other tasks as one line each, the notes in
+    `PLAN.md` and the newest checkpoints. Reading the files took 5.7-7.0K tokens a
+    session in 45 runs, and would take about 25K with 45 tasks.
+  - A task that gets stuck is set aside instead of ending the run. The loop goes on
+    with the others, tries it once more after them, and names what stayed blocked. Three
+    stuck tasks in a row still stop the run. Tasks the agent marks blocked are handled
+    the same way.
+  - The plan's last task compares the result with the goal, sentence by sentence, and
+    adds a fix task for each mismatch. It used to run the tests again: 16 of 45 finished
+    runs still failed a hidden check.
+  - `bonsai checkpoint` writes the task list in `PLAN.md`, so the agent doesn't.
 - **Muse's profiles from `16g-muse`:** lite 11.9 GB and 6.5 → 5.6 tok/s, fast
   12.7 GB and 6.7 → 6.1, long 12.7 GB and 6.5 → 4.4 at 113K (were estimates).
   `max` is 192K instead of 256K, which failed on a 16 GB Mac; experimental and

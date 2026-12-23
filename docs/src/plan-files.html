@@ -1,11 +1,13 @@
 <!-- title: The plan in .bonsai/ | nav: Learn | order: 40 -->
 <h1>The plan in <code>.bonsai/</code></h1>
 <p class="lede">Every project that <code>bonsai task</code> works on gets a <code>.bonsai/</code> folder. It is the
-memory that sessions share: the agent writes it, the runner reads it. This page describes every file in it.</p>
+memory that sessions share: the agent writes it, and the runner puts what the next session needs into its first
+message ([[brief.brief]]): the goal word for word, the task, the other tasks as one line each, the notes in
+<code>PLAN.md</code> and the newest checkpoints. This page describes every file in it.</p>
 
 <pre><code>&lt;project&gt;/.bonsai/
   state.json        the plan: goal, policy, tasks           (agent + runner; source of truth)
-  PLAN.md           the same plan for humans, plus handoff   (agent; runner updates checkboxes)
+  PLAN.md           the same plan for humans, plus notes     (agent; bonsai writes the task list)
   JOURNAL.jsonl     one line per checkpoint, append-only     (bonsai checkpoint)
   .gitignore        logs/, lock, archive/
   lock              pid of the runner working here           (runner)
@@ -42,11 +44,12 @@ objects and fills in defaults).</p>
 <tr><td><code>progress</code></td><td>the latest checkpoint while in progress (<code>null</code> otherwise)</td></tr>
 <tr><td><code>next_action</code></td><td>the exact next step, for the next session</td></tr>
 <tr><td><code>evidence</code></td><td>on done: the verify command, its result and the time</td></tr>
+<tr><td><code>set_aside</code></td><td>on a blocked task: why, how many tasks were done by then, whether the runner did it (<code>stuck</code>) and whether it had its second try ([[plan.Plan.set_aside]])</td></tr>
 </tbody></table>
 <div class="note"><p><strong>Who may change what.</strong> The agent writes tasks (in T0, and when it splits one) and
-records progress through <code>bonsai checkpoint</code>. The runner rewrites only <code>status</code> and
+records progress through <code>bonsai checkpoint</code>. The runner rewrites <code>status</code> and
 <code>next_task_id</code>, in [[plan.Plan.normalize]], so a session can't stall the loop or mislabel the next
-session by forgetting them.</p></div>
+session by forgetting them, and it marks a stuck task blocked ([[plan.Plan.set_aside]]).</p></div>
 
 <h2 id="checkpoint"><code>bonsai checkpoint</code></h2>
 <p>The agent's one <code>bonsai</code> command, handled by [[cli.cmd_checkpoint]] → [[plan.Plan.checkpoint]]:</p>
@@ -57,26 +60,28 @@ session by forgetting them.</p></div>
   <li><code>--status in_progress</code> (the default) needs a <code>--next</code> action, or one recorded before.</li>
   <li><code>--status done</code> clears <code>progress</code> and <code>next_action</code> and stores
     <code>evidence</code>; the reply tells the agent to stop now.</li>
-  <li><code>--status blocked</code> blocks the whole plan; the runner stops with exit 2 and you read
-    <code>--result</code> to see the question.</li>
+  <li><code>--status blocked</code> sets the task aside; the runner goes on with the others and tries it once more
+    after them. If it stays blocked, the runner stops with exit 2 and names it with its <code>--result</code>, the
+    question. Once you have answered it, set the task to <code>pending</code> in <code>state.json</code>.</li>
   <li>Lists (<code>--done</code>, <code>--remaining</code>, <code>--files</code>, <code>--read-ranges</code>) are
     separated by <code>;</code> or <code>,</code> ([[plan._split]]).</li>
 </ul>
 <p>Each call appends one line to <code>JOURNAL.jsonl</code>, updates the task and the plan status, and refreshes the
-<code>Status:</code>, <code>Next:</code> and checkbox lines in <code>PLAN.md</code> ([[plan.Plan._update_plan_md]]).</p>
+<code>Status:</code> and <code>Next:</code> lines and the task list in <code>PLAN.md</code> ([[plan.Plan._update_plan_md]]).</p>
 
 <h2 id="journal">JOURNAL.jsonl</h2>
 <pre><code>{"event":"progress","task_id":"T3","status":"in_progress","time":"2026-12-01T23:41:10Z",
  "next_action":"add the ~1 escape case","done":["~0 decoding"],"remaining":["~1","invalid escapes"],
  "files_changed":["parson.c"],"last_command":"make","result":"ok","read_ranges":[]}</code></pre>
-<p><code>event</code> is <code>progress</code>, <code>task_done</code> or <code>task_blocked</code>. Sessions read
-the last 20 lines; nothing ever rewrites earlier ones.</p>
+<p><code>event</code> is <code>progress</code>, <code>task_done</code> or <code>task_blocked</code>; the runner adds
+<code>task_set_aside</code> and <code>tasks_reopened</code>. The newest [[brief.CHECKPOINTS]] go into the next
+session's first message; nothing ever rewrites earlier ones.</p>
 
 <h2 id="plan-md">PLAN.md</h2>
-<p>Starts from [[plan.PLAN_TEMPLATE]]: goal, <code>Status:</code> and <code>Next:</code> lines, acceptance criteria,
+<p>Starts from [[plan.PLAN_TEMPLATE]]: the goal as a quote, <code>Status:</code> and <code>Next:</code> lines, acceptance criteria,
 a checkbox list of tasks (<code>[ ]</code>, <code>[x]</code> done, <code>[!]</code> blocked), the sizing policy and a
-handoff section. It is for people and for the agent's orientation; <code>state.json</code> wins when they
-disagree.</p>
+handoff section. The task list is a copy of <code>state.json</code>, written with every checkpoint. The agent writes
+the other sections, and every session gets them ([[brief.notes]], cut at [[brief.NOTES_CHARS]] characters).</p>
 
 <h2 id="logs">logs/</h2>
 <p><code>iter-NN.jsonl</code> is the session's event stream: Pi's events in bonsai's shape

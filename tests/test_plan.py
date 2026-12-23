@@ -125,6 +125,43 @@ class PlanTests(IsolatedTest):
         self.assertIn("Status: done", text)
         self.assertIn("- [x] T0", text)
 
+    def test_a_blocked_task_blocks_the_plan_only_when_nothing_else_is_left(self):
+        add_tasks(self.plan, ("T1", "pending"), ("T2", "pending"))
+        self.plan.checkpoint(task_id="T1", next_action="write it", result="half done")
+        self.plan.set_aside("T1", "is stuck")
+        state = self.plan.load()
+        self.assertEqual((state["status"], state["next_task_id"]), ("in_progress", "T2"))
+        self.assertEqual(state["tasks"][1]["progress"]["result"], "half done")
+        self.assertEqual(self.plan.stuck_in_a_row(), ["T1"])
+        self.assertIsNone(Plan.to_retry(state))             # nothing was finished since
+        self.plan.checkpoint(task_id="T2", status="done")
+        self.assertEqual(self.plan.stuck_in_a_row(), [])
+        state = self.plan.load()
+        self.assertEqual(state["status"], "blocked")
+        self.assertEqual(Plan.to_retry(state).id, "T1")
+        self.plan.retry("T1")
+        self.assertEqual(self.plan.load()["status"], "in_progress")
+        self.plan.set_aside("T1", "is stuck again")
+        state = self.plan.load()
+        self.assertIsNone(Plan.to_retry(state))              # one second try
+        self.assertEqual(Plan.why_blocked(state), "T1 (is stuck again)")
+
+    def test_set_aside_notes_an_agent_changed_are_no_error(self):
+        state = add_tasks(self.plan, ("T1", "blocked"))
+        for noted in ("x", [], {"tasks_done": "2"}, None):
+            state["tasks"][1]["set_aside"] = noted
+            self.assertIsNone(Plan.to_retry(state))
+            self.assertEqual(Plan.why_blocked(state), "T1")
+
+    def test_plan_md_gets_the_task_list_and_leaves_the_goal_alone(self):
+        self.plan.create("Build it.\n\n## Tasks\nStatus: open\n")
+        add_tasks(self.plan, ("T1", "pending"))
+        self.plan.checkpoint(task_id="T0", status="done")
+        text = self.plan.plan_path.read_text()
+        self.assertIn("> ## Tasks\n> Status: open\n", text)
+        self.assertIn("## Tasks\n- [x] T0 - Break the goal into small tasks (verify: `true`)\n"
+                      "- [ ] T1 - task T1 (verify: `true`)\n\n## Policy", text)
+
     def test_unknown_task(self):
         with self.assertRaises(PlanError):
             self.plan.checkpoint(task_id="T9", next_action="x")
