@@ -2,7 +2,7 @@
   "kind": "bench",
   "suite": "16g-glimmer",
   "suite_run": "2026-12-19-1706-m1pro-16g",
-  "suite_entry": "bench -p glimmer:fast --sizes 4000,24000,46000 --max-tokens 128",
+  "suite_entry": "bench -m glimmer -p fast --sizes 4000,24000,46000 --max-tokens 128",
   "status": "complete",
   "model": "glimmer",
   "model_name": "Muse Glimmer 1.5 30B",

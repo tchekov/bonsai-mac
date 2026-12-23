@@ -4,7 +4,7 @@
   "mode": "multi",
   "harness": "pi",
   "profile": "lite",
-  "model": "bonsai/bonsai-lite",
+  "model": "bonsai",
   "local": true,
   "context": 49152,
   "kv": "q4_0",
@@ -102,5 +102,8 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "Q2_0"
 }

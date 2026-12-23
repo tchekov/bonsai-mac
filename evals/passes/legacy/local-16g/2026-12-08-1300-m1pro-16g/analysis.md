@@ -4,7 +4,7 @@ Written on 9 December 2026 from the runs, benchmarks and logs of this pass
 (tables: `report.md` next to this file). M1 Pro, 16 GB, bonsai 0.5.0, Pi 1.8.0.
 The questions that span all three December passes (context-full sessions,
 checkpoints, scratch programs, `/tmp`, the reasoning budget, q4 vs f16) are
-answered in `passes/dev/hard-16g/2026-12-08-2121-m1pro-16g/analysis.md`, which has
+answered in `passes/legacy/hard-16g/2026-12-08-2121-m1pro-16g/analysis.md`, which has
 the most evidence for them.
 
 ## The runs

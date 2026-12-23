@@ -28,7 +28,7 @@
   "llama_server": "prismml 12368 (cefef7c9d)",
   "no_compact": true,
   "suite": "16g-single-session",
-  "suite_entry": "sqlite-reports --mode single -p fast --max-minutes 240 --no-compact --harness pi",
+  "suite_entry": "sqlite-reports --mode single -p fast --max-minutes 240 --no-compact",
   "suite_run": "2026-12-17-0256-m1pro-16g-bonsai",
   "stop_reason": "the context is nearly full (47.9K)",
   "finished": "2026-12-17T03:38:49",
@@ -102,5 +102,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

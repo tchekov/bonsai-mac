@@ -28,7 +28,7 @@
   "llama_server": "13368 (7b923e60a)",
   "cpu_moe": 10,
   "suite": "16g-defaults",
-  "suite_entry": "parson-json-pointer --mode multi -p fast --max-minutes 420 --harness pi",
+  "suite_entry": "parson-json-pointer --mode multi -p fast --max-minutes 420",
   "suite_run": "2026-12-16-2319-m1pro-16g-qwen-35b",
   "finished": "2026-12-17T00:46:47",
   "seconds": 3183,
@@ -108,5 +108,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

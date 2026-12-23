@@ -3,7 +3,7 @@
   "problem": "parson-json-pointer",
   "mode": "multi",
   "profile": "lite",
-  "model": "bonsai/bonsai-lite",
+  "model": "bonsai",
   "local": true,
   "context": 49152,
   "kv": "q4_0",
@@ -16,12 +16,12 @@
   "status": "failed",
   "bonsai": "0.3.0",
   "kilo": "7.8.40",
-  "machine": "Apple M1 Pro \u00b7 16 GB",
+  "machine": "Apple M1 Pro · 16 GB",
   "machine_tag": "m1pro-16g",
   "macos": "26.7.3",
   "llama_server": "",
   "suite": "debug-16g",
-  "suite_entry": "parson-json-pointer --mode multi -p lite",
+  "suite_entry": "parson-json-pointer --mode multi -p lite --harness kilo",
   "finished": "2026-12-05T06:39:25",
   "seconds": 22699,
   "changed_files": [
@@ -68,7 +68,7 @@
       "name": "hidden pointer tests",
       "passed": false,
       "exit": 133,
-      "summary": "~/s/bonsai/evals/problems/parson-json-pointer/check/run.sh: line 16:\u2026",
+      "summary": "~/s/bonsai/evals/problems/parson-json-pointer/check/run.sh: line 16:…",
       "seconds": 0.5,
       "output": "checks/hidden-pointer-tests.txt",
       "sandboxed": true
@@ -78,5 +78,10 @@
     "check"
   ],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "harness": "kilo",
+  "problems": "1.0",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "Q2_0",
+  "suite_run": "2026-12-03-1300-m1pro-16g"
 }

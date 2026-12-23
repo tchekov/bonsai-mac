@@ -4,7 +4,6 @@
   "started": "2026-12-16T23:19:52",
   "finished": "2026-12-17T00:46:49",
   "status": "complete",
-  "harness": "kilo",
   "entries": 5,
   "model": "qwen-35b"
 }

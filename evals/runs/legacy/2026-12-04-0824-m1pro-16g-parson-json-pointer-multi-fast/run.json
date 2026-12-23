@@ -3,7 +3,7 @@
   "problem": "parson-json-pointer",
   "mode": "multi",
   "profile": "fast",
-  "model": "bonsai/bonsai-fast",
+  "model": "bonsai",
   "local": true,
   "context": 49152,
   "kv": "f16",
@@ -16,12 +16,12 @@
   "status": "interrupted",
   "bonsai": "0.3.0",
   "kilo": "7.8.40",
-  "machine": "Apple M1 Pro \u00b7 16 GB",
+  "machine": "Apple M1 Pro · 16 GB",
   "machine_tag": "m1pro-16g",
   "macos": "26.7.3",
   "llama_server": "",
   "suite": "debug-16g",
-  "suite_entry": "parson-json-pointer --mode multi -p fast",
+  "suite_entry": "parson-json-pointer --mode multi -p fast --harness kilo",
   "finished": "2026-12-04T10:29:00",
   "seconds": 7490,
   "changed_files": [
@@ -75,5 +75,10 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "harness": "kilo",
+  "problems": "1.0",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "Q2_0",
+  "suite_run": "2026-12-03-1300-m1pro-16g"
 }

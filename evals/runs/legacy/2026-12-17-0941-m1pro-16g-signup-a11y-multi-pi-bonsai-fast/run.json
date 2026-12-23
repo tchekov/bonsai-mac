@@ -27,7 +27,7 @@
   "macos": "26.7.3",
   "llama_server": "prismml 12368 (cefef7c9d)",
   "suite": "16g-variety",
-  "suite_entry": "signup-a11y --mode multi -p fast --max-minutes 480 --harness pi",
+  "suite_entry": "signup-a11y --mode multi -p fast --max-minutes 480",
   "suite_run": "2026-12-17-0703-m1pro-16g-bonsai",
   "finished": "2026-12-17T12:19:53",
   "seconds": 9528,
@@ -122,5 +122,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

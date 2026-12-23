@@ -27,7 +27,7 @@
   "macos": "26.7.3",
   "llama_server": "13368 (7b923e60a)",
   "suite": "16g-variety",
-  "suite_entry": "signup-a11y --mode multi -p fast --max-minutes 480 --harness pi",
+  "suite_entry": "signup-a11y --mode multi -p fast --max-minutes 480",
   "suite_run": "2026-12-22-0643-m1pro-16g-glimmer",
   "finished": "2026-12-22T10:07:50",
   "seconds": 3024,
@@ -109,5 +109,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

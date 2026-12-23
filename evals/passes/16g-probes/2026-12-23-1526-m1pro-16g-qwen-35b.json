@@ -1,0 +1,9 @@
+{
+  "id": "2026-12-23-1526-m1pro-16g-qwen-35b",
+  "suite": "16g-probes",
+  "started": "2026-12-23T15:26:59",
+  "finished": "2026-12-23T15:37:43",
+  "status": "stopped",
+  "entries": 7,
+  "model": "qwen-35b"
+}

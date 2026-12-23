@@ -2,7 +2,7 @@
   "kind": "bench",
   "suite": "16g-repeats",
   "suite_run": "2026-12-19-2350-m1pro-16g",
-  "suite_entry": "bench -p qwen-35b:lite --sizes 4000 --max-tokens 128",
+  "suite_entry": "bench -m qwen-35b -p lite --sizes 4000 --max-tokens 128",
   "status": "complete",
   "model": "qwen-35b",
   "model_name": "Qwen4 35B-A3B",

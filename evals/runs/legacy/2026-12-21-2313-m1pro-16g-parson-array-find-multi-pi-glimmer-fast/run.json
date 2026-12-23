@@ -27,7 +27,7 @@
   "macos": "26.7.3",
   "llama_server": "13368 (7b923e60a)",
   "suite": "16g-defaults",
-  "suite_entry": "parson-array-find --mode multi -p fast --max-minutes 90 --harness pi",
+  "suite_entry": "parson-array-find --mode multi -p fast --max-minutes 90",
   "suite_run": "2026-12-21-2234-m1pro-16g-glimmer",
   "finished": "2026-12-22T00:09:46",
   "seconds": 3400,
@@ -110,5 +110,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

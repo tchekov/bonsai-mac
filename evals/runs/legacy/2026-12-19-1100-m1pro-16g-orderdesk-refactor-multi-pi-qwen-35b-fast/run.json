@@ -28,7 +28,7 @@
   "llama_server": "13368 (7b923e60a)",
   "cpu_moe": 10,
   "suite": "16g-repeats",
-  "suite_entry": "orderdesk-refactor --mode multi -p qwen-35b:fast --max-minutes 480 --harness pi",
+  "suite_entry": "orderdesk-refactor --mode multi -m qwen-35b -p fast --max-minutes 480",
   "suite_run": "2026-12-19-1100-m1pro-16g",
   "finished": "2026-12-19T12:44:43",
   "seconds": 6265,
@@ -134,5 +134,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

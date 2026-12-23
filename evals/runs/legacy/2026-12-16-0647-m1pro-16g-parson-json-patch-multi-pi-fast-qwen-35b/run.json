@@ -4,7 +4,7 @@
   "mode": "multi",
   "harness": "pi",
   "profile": "fast-qwen-35b",
-  "model": "bonsai/bonsai-fast-qwen-35b",
+  "model": "qwen-35b",
   "local": true,
   "context": 49152,
   "kv": "f16",
@@ -28,7 +28,7 @@
   "spec": null,
   "cpu_moe": 8,
   "suite": "16g-profile-design",
-  "suite_entry": "parson-json-patch --mode multi -p fast-qwen-35b --max-minutes 720 --harness pi",
+  "suite_entry": "parson-json-patch --mode multi -p fast-qwen-35b --max-minutes 720",
   "suite_run": "2026-12-15-2049-m1pro-16g",
   "finished": "2026-12-16T07:38:37",
   "seconds": 3044,
@@ -114,5 +114,8 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0",
+  "model_name": "Qwen4 35B-A3B",
+  "quant": "UD-IQ2_XXS"
 }

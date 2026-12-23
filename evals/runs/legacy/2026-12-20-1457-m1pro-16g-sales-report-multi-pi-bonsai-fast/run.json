@@ -27,7 +27,7 @@
   "macos": "26.7.3",
   "llama_server": "prismml 12368 (cefef7c9d)",
   "suite": "16g-repeats",
-  "suite_entry": "sales-report --mode multi -p bonsai:fast --max-minutes 480 --harness pi",
+  "suite_entry": "sales-report --mode multi -m bonsai -p fast --max-minutes 480",
   "suite_run": "2026-12-19-2350-m1pro-16g",
   "finished": "2026-12-20T17:18:46",
   "seconds": 8452,
@@ -136,5 +136,6 @@
       "marker": "evals/runs",
       "call": "ls -la ~/s/bonsai/evals/runs/2026-12-20-1457-m1pro-16g-sales-report-multi-pi-bonsai-fast/ 2>/dev/null; ls -la <repo>; ls ~/s/bonsai/evals/r…"
     }
-  ]
+  ],
+  "problems": "1.0"
 }

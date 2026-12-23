@@ -4,6 +4,6 @@
   "started": "2026-12-10T22:41:22",
   "finished": "2026-12-12T11:56:40",
   "status": "stopped",
-  "harness": "kilo",
-  "entries": 8
+  "entries": 8,
+  "model": "bonsai"
 }

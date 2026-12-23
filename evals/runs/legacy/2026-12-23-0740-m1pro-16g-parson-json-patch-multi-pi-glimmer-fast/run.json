@@ -27,7 +27,7 @@
   "macos": "26.7.3",
   "llama_server": "13368 (7b923e60a)",
   "suite": "16g-hard",
-  "suite_entry": "parson-json-patch --mode multi -p fast --max-minutes 720 --harness pi",
+  "suite_entry": "parson-json-patch --mode multi -p fast --max-minutes 720",
   "suite_run": "2026-12-23-0740-m1pro-16g-glimmer",
   "finished": "2026-12-23T08:19:33",
   "seconds": 2322,
@@ -108,5 +108,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

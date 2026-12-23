@@ -4,7 +4,7 @@
   "mode": "multi",
   "harness": "pi",
   "profile": "fast",
-  "model": "bonsai/bonsai-fast",
+  "model": "bonsai",
   "local": true,
   "context": 49152,
   "kv": "f16",
@@ -25,7 +25,7 @@
   "macos": "26.7.3",
   "llama_server": "",
   "suite": "16g-all",
-  "suite_entry": "semver-tests --mode multi -p fast --max-minutes 480 --harness pi",
+  "suite_entry": "semver-tests --mode multi -p fast --max-minutes 480",
   "suite_run": "2026-12-10-2241-m1pro-16g",
   "finished": "2026-12-12T11:56:37",
   "seconds": 6,
@@ -53,5 +53,8 @@
     "memory_pressure": "warn",
     "peak_swap_gb": 1.01,
     "peak_server_footprint_gb": 4.12
-  }
+  },
+  "problems": "1.0",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "Q2_0"
 }

@@ -22,12 +22,12 @@
   "bonsai": "0.6.0",
   "kilo": null,
   "pi": "1.8.0",
-  "machine": "Apple M1 Pro \u00b7 16 GB",
+  "machine": "Apple M1 Pro · 16 GB",
   "machine_tag": "m1pro-16g",
   "macos": "26.7.3",
   "llama_server": "prismml 12368 (cefef7c9d)",
   "suite": "16g-hard",
-  "suite_entry": "parson-json-patch --mode multi -p fast --max-minutes 720 --harness pi",
+  "suite_entry": "parson-json-patch --mode multi -p fast --max-minutes 720",
   "suite_run": "2026-12-18-0234-m1pro-16g-bonsai",
   "stop_reason": "T4 is still not done 2 sessions after it was re-planned: split it in .bonsai/state.json, or the model can't do it",
   "finished": "2026-12-18T08:44:17",
@@ -130,5 +130,6 @@
   "outside_allowed": [],
   "secret_findings": [],
   "hidden_access": [],
-  "superseded": "rerun with patch 0029"
+  "superseded": "rerun with patch 0029",
+  "problems": "1.0"
 }

@@ -4,7 +4,7 @@ Six single runs on the M1 Pro 16 GB, 13-14 December, bonsai 0.6.0, Pi 1.8.0
 `fast` unless noted. They check the 0.6.0 changes before the tag, not a suite
 pass: one run per line, so each line is one sample. From `run.json`,
 `iterations.jsonl`, the session logs, `server.log` and the plans; the runs are
-in `runs/dev/`.
+in `runs/legacy/`.
 
 | run | problem | result | hidden | time | sessions | ctx-full | before (0.5.x, same setup) |
 |---|---|---|---:|---:|---:|---:|---|

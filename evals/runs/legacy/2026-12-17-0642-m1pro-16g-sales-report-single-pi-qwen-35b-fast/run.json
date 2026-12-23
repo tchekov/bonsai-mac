@@ -29,7 +29,7 @@
   "cpu_moe": 10,
   "no_compact": true,
   "suite": "16g-single-session",
-  "suite_entry": "sales-report --mode single -p fast --max-minutes 240 --no-compact --harness pi",
+  "suite_entry": "sales-report --mode single -p fast --max-minutes 240 --no-compact",
   "suite_run": "2026-12-17-0526-m1pro-16g-qwen-35b",
   "finished": "2026-12-17T07:03:34",
   "seconds": 1251,
@@ -107,5 +107,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

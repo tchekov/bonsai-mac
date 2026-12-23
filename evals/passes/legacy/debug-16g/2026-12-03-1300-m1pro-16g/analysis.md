@@ -1,4 +1,4 @@
-# debug-16g, first pass (`legacy`): findings
+# debug-16g, first pass (`2026-12-03-1300-m1pro-16g`): findings
 
 Written by hand (with Claude) from the runs, benchmarks and logs of this pass,
 not from the per-run `analysis.md` files alone. M1 Pro, 16 GB, bonsai 0.3.0,

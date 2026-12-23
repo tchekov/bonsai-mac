@@ -3,7 +3,7 @@
   "problem": "parson-json-pointer",
   "mode": "single",
   "profile": "max",
-  "model": "bonsai/bonsai-max",
+  "model": "bonsai",
   "local": true,
   "context": 131072,
   "kv": "q4_0",
@@ -18,5 +18,11 @@
   "kilo": "7.8.32",
   "machine": "Apple M1 Pro · 16 GB",
   "suite": "local",
-  "suite_entry": "parson-json-pointer --mode single -p max"
+  "suite_entry": "parson-json-pointer --mode single -p max --harness kilo",
+  "harness": "kilo",
+  "problems": "1.0",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "Q2_0",
+  "machine_tag": "m1pro-16g",
+  "suite_run": "2026-12-02-1324-m1pro-16g"
 }

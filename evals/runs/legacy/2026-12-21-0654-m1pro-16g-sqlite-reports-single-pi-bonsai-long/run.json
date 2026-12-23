@@ -28,7 +28,7 @@
   "llama_server": "prismml 12368 (cefef7c9d)",
   "no_compact": true,
   "suite": "16g-repeats",
-  "suite_entry": "sqlite-reports --mode single -p bonsai:long --max-minutes 360 --no-compact --harness pi",
+  "suite_entry": "sqlite-reports --mode single -m bonsai -p long --max-minutes 360 --no-compact",
   "suite_run": "2026-12-19-2350-m1pro-16g",
   "finished": "2026-12-21T09:03:11",
   "seconds": 7723,
@@ -130,5 +130,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

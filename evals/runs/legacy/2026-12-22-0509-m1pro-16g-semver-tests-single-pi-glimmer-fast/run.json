@@ -28,7 +28,7 @@
   "llama_server": "13368 (7b923e60a)",
   "no_compact": true,
   "suite": "16g-single-session",
-  "suite_entry": "semver-tests --mode single -p fast --max-minutes 240 --no-compact --harness pi",
+  "suite_entry": "semver-tests --mode single -p fast --max-minutes 240 --no-compact",
   "suite_run": "2026-12-22-0335-m1pro-16g-glimmer",
   "stop_reason": "the context is nearly full (43.4K)",
   "finished": "2026-12-22T06:09:23",
@@ -126,5 +126,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

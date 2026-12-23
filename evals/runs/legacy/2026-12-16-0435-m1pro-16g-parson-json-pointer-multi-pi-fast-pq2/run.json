@@ -4,7 +4,7 @@
   "mode": "multi",
   "harness": "pi",
   "profile": "fast-pq2",
-  "model": "bonsai/bonsai-fast-pq2",
+  "model": "bonsai",
   "local": true,
   "context": 49152,
   "kv": "f16",
@@ -27,7 +27,7 @@
   "weights": "bonsai-pq2",
   "spec": null,
   "suite": "16g-profile-design",
-  "suite_entry": "parson-json-pointer --mode multi -p fast-pq2 --max-minutes 420 --harness pi",
+  "suite_entry": "parson-json-pointer --mode multi -p fast-pq2 --max-minutes 420",
   "suite_run": "2026-12-15-2049-m1pro-16g",
   "finished": "2026-12-16T06:29:39",
   "seconds": 6848,
@@ -119,5 +119,8 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "PQ2_0"
 }

@@ -3,8 +3,8 @@
   "problem": "parson-json-pointer",
   "mode": "multi",
   "harness": "pi",
-  "profile": "qwen-35b-lite",
-  "model": "bonsai/bonsai-qwen-35b-lite",
+  "profile": "lite",
+  "model": "qwen-35b",
   "local": true,
   "context": 49152,
   "kv": "f16",
@@ -26,7 +26,7 @@
   "llama_server": "12977 (1579b0254)",
   "cpu_moe": 18,
   "suite": "16g-profile-design",
-  "suite_entry": "parson-json-pointer --mode multi -p qwen-35b:lite --max-minutes 420 --harness pi",
+  "suite_entry": "parson-json-pointer --mode multi -m qwen-35b -p lite --max-minutes 420",
   "suite_run": "2026-12-15-2049-m1pro-16g",
   "finished": "2026-12-16T16:05:48",
   "seconds": 4415,
@@ -118,5 +118,8 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0",
+  "model_name": "Qwen4 35B-A3B",
+  "quant": "UD-IQ2_XXS"
 }

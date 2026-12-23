@@ -4,7 +4,7 @@
   "mode": "multi",
   "harness": "pi",
   "profile": "fast",
-  "model": "bonsai/bonsai-fast",
+  "model": "bonsai",
   "local": true,
   "context": 49152,
   "kv": "f16",
@@ -26,7 +26,7 @@
   "macos": "26.7.3",
   "llama_server": "",
   "suite": "next-16g",
-  "suite_entry": "parson-json-pointer --mode multi -p fast --variant low --harness pi",
+  "suite_entry": "parson-json-pointer --mode multi -p fast --effort low",
   "suite_run": "2026-12-07-2145-m1pro-16g",
   "finished": "2026-12-08T09:45:32",
   "seconds": 16869,
@@ -129,5 +129,8 @@
     "debug_mb.c"
   ],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "Q2_0"
 }

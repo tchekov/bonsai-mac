@@ -27,7 +27,7 @@
   "macos": "26.7.3",
   "llama_server": "prismml 12368 (cefef7c9d)",
   "suite": "16g-vague-prompt",
-  "suite_entry": "ledger-import-vague --mode multi -p fast --max-minutes 240 --harness pi",
+  "suite_entry": "ledger-import-vague --mode multi -p fast --max-minutes 240",
   "suite_run": "2026-12-17-0046-m1pro-16g-bonsai",
   "finished": "2026-12-17T02:00:45",
   "seconds": 4436,
@@ -106,5 +106,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

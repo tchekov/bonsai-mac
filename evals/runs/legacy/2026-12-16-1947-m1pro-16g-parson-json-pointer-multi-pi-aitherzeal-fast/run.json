@@ -3,8 +3,8 @@
   "problem": "parson-json-pointer",
   "mode": "multi",
   "harness": "pi",
-  "profile": "aitherzeal-fast",
-  "model": "bonsai/bonsai-aitherzeal-fast",
+  "profile": "fast",
+  "model": "aitherzeal",
   "local": true,
   "context": 49152,
   "kv": "f16",
@@ -28,6 +28,9 @@
   "weights": "aitherzeal",
   "spec": null,
   "suite": "16g-showdown-candidates",
-  "suite_entry": "parson-json-pointer --mode multi -p aitherzeal-fast --max-minutes 60 --harness pi",
-  "suite_run": "2026-12-16-1834-m1pro-16g"
+  "suite_entry": "parson-json-pointer --mode multi -p aitherzeal-fast --max-minutes 60",
+  "suite_run": "2026-12-16-1834-m1pro-16g",
+  "problems": "1.0",
+  "model_name": "aitherzeal",
+  "quant": null
 }

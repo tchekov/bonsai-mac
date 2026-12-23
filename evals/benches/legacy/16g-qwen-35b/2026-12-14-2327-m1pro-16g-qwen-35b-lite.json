@@ -2,9 +2,9 @@
   "kind": "bench",
   "suite": "16g-qwen-35b",
   "suite_run": "2026-12-14-2318-m1pro-16g",
-  "suite_entry": "bench -p qwen-35b:lite --sizes 4000,16000,32000,46000 --max-tokens 128",
+  "suite_entry": "bench -m qwen-35b -p lite --sizes 4000,16000,32000,46000 --max-tokens 128",
   "status": "complete",
-  "profile": "qwen-35b-lite",
+  "profile": "lite",
   "context": 49152,
   "kv": "f16",
   "ubatch": 0,
@@ -48,7 +48,7 @@
   "idle_swap_gb": 0.52,
   "results": [
     {
-      "profile": "qwen-35b-lite",
+      "profile": "lite",
       "context": 49152,
       "kv": "f16",
       "target_tokens": 4000,
@@ -75,7 +75,7 @@
       "draft_accepted": 0
     },
     {
-      "profile": "qwen-35b-lite",
+      "profile": "lite",
       "context": 49152,
       "kv": "f16",
       "target_tokens": 16000,
@@ -102,7 +102,7 @@
       "draft_accepted": 0
     },
     {
-      "profile": "qwen-35b-lite",
+      "profile": "lite",
       "context": 49152,
       "kv": "f16",
       "target_tokens": 32000,
@@ -129,7 +129,7 @@
       "draft_accepted": 0
     },
     {
-      "profile": "qwen-35b-lite",
+      "profile": "lite",
       "context": 49152,
       "kv": "f16",
       "target_tokens": 46000,
@@ -155,5 +155,8 @@
       "draft_tokens": 0,
       "draft_accepted": 0
     }
-  ]
+  ],
+  "model": "qwen-35b",
+  "model_name": "Qwen4 35B-A3B",
+  "quant": "UD-IQ2_XXS"
 }

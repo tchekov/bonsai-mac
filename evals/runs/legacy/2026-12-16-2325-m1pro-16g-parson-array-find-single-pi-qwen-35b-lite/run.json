@@ -29,7 +29,7 @@
   "cpu_moe": 18,
   "no_compact": true,
   "suite": "16g-defaults",
-  "suite_entry": "parson-array-find --mode single -p lite --max-minutes 240 --no-compact --harness pi",
+  "suite_entry": "parson-array-find --mode single -p lite --max-minutes 240 --no-compact",
   "suite_run": "2026-12-16-2319-m1pro-16g-qwen-35b",
   "finished": "2026-12-16T23:36:54",
   "seconds": 701,
@@ -109,5 +109,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

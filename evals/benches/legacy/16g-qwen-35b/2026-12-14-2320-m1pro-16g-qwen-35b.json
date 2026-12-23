@@ -155,5 +155,8 @@
       "draft_tokens": 0,
       "draft_accepted": 0
     }
-  ]
+  ],
+  "model": "qwen-35b",
+  "model_name": "Qwen4 35B-A3B",
+  "quant": "UD-IQ2_XXS"
 }

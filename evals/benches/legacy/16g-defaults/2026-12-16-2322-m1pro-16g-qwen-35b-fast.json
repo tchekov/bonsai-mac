@@ -51,7 +51,7 @@
   "idle_swap_gb": 0.23,
   "results": [
     {
-      "profile": "qwen-35b-fast",
+      "profile": "fast",
       "context": 49152,
       "kv": "f16",
       "target_tokens": 4000,
@@ -78,7 +78,7 @@
       "draft_accepted": 0
     },
     {
-      "profile": "qwen-35b-fast",
+      "profile": "fast",
       "context": 49152,
       "kv": "f16",
       "target_tokens": 32000,

@@ -29,7 +29,7 @@
   "cpu_moe": 14,
   "no_compact": true,
   "suite": "16g-repeats",
-  "suite_entry": "orderdesk-refactor --mode single -p qwen-35b:long --max-minutes 240 --no-compact --harness pi",
+  "suite_entry": "orderdesk-refactor --mode single -m qwen-35b -p long --max-minutes 240 --no-compact",
   "suite_run": "2026-12-19-2350-m1pro-16g",
   "finished": "2026-12-21T05:48:16",
   "seconds": 2574,
@@ -147,5 +147,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

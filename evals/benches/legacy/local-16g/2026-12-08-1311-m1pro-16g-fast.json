@@ -84,5 +84,8 @@
       "ubatch": 0,
       "error": ""
     }
-  ]
+  ],
+  "model": "bonsai",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "Q2_0"
 }

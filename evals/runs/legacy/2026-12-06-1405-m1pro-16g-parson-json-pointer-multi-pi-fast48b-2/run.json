@@ -4,7 +4,7 @@
   "mode": "multi",
   "harness": "pi",
   "profile": "fast48b",
-  "model": "bonsai/bonsai-fast48b",
+  "model": "bonsai",
   "local": true,
   "context": 49152,
   "kv": "f16",
@@ -25,7 +25,7 @@
   "macos": "26.7.3",
   "llama_server": "",
   "suite": "harness-16g",
-  "suite_entry": "parson-json-pointer --mode multi -p fast48b --harness pi",
+  "suite_entry": "parson-json-pointer --mode multi -p fast48b",
   "suite_run": "2026-12-05-1532-m1pro-16g",
   "finished": "2026-12-06T18:01:59",
   "seconds": 14176,
@@ -116,5 +116,8 @@
     "dbg.c"
   ],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "Q2_0"
 }

@@ -28,7 +28,7 @@
   "llama_server": "13368 (7b923e60a)",
   "cpu_moe": 10,
   "suite": "16g-repeats",
-  "suite_entry": "sqlite-reports --mode multi -p qwen-35b:fast --max-minutes 480 --harness pi",
+  "suite_entry": "sqlite-reports --mode multi -m qwen-35b -p fast --max-minutes 480",
   "suite_run": "2026-12-19-2350-m1pro-16g",
   "finished": "2026-12-20T09:45:24",
   "seconds": 6019,
@@ -118,5 +118,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

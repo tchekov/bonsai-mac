@@ -27,7 +27,7 @@
   "macos": "26.7.3",
   "llama_server": null,
   "suite": "cloud-qwen3.8-27b-kilo",
-  "suite_entry": "parson-json-patch --mode single -m kilo/qwen/qwen3.8-27b",
+  "suite_entry": "parson-json-patch --mode single -m kilo/qwen/qwen3.8-27b --harness kilo",
   "suite_run": "2026-12-20-1902-m1pro-16g",
   "finished": "2026-12-20T19:33:03",
   "seconds": 1242,
@@ -91,5 +91,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

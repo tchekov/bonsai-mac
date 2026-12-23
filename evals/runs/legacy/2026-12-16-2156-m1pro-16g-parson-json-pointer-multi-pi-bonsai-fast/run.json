@@ -27,7 +27,7 @@
   "macos": "26.7.3",
   "llama_server": "prismml 12368 (cefef7c9d)",
   "suite": "16g-defaults",
-  "suite_entry": "parson-json-pointer --mode multi -p fast --max-minutes 420 --harness pi",
+  "suite_entry": "parson-json-pointer --mode multi -p fast --max-minutes 420",
   "suite_run": "2026-12-16-1728-m1pro-16g-bonsai",
   "finished": "2026-12-16T23:19:50",
   "seconds": 5005,
@@ -113,5 +113,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

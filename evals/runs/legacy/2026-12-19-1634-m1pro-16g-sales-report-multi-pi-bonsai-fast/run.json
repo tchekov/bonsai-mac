@@ -27,7 +27,7 @@
   "macos": "26.7.3",
   "llama_server": "prismml 12368 (cefef7c9d)",
   "suite": "16g-repeats",
-  "suite_entry": "sales-report --mode multi -p bonsai:fast --max-minutes 480 --harness pi",
+  "suite_entry": "sales-report --mode multi -m bonsai -p fast --max-minutes 480",
   "suite_run": "2026-12-19-1100-m1pro-16g",
   "finished": "2026-12-19T16:34:38",
   "seconds": 3,
@@ -72,5 +72,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

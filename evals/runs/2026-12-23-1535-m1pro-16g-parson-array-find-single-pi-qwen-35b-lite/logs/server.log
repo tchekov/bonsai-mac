@@ -1,0 +1,76 @@
+0.00.148.004 I srv  llama_server: initializing ...
+0.00.148.013 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.150.984 I srv    load_model: loading model '~/.local/share/bonsai/models/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf'
+0.00.566.722 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
+0.00.623.697 W model has unused tensor blk.40.hc_attn_norm.weight (size = 32768 bytes) -- ignoring
+0.00.623.702 W model has unused tensor blk.40.hc_attn_up.weight (size = 1179648 bytes) -- ignoring
+0.00.623.716 W model has unused tensor blk.40.hc_attn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.00.623.755 W model has unused tensor blk.40.hc_ffn_norm.weight (size = 32768 bytes) -- ignoring
+0.00.623.759 W model has unused tensor blk.40.hc_ffn_up.weight (size = 1179648 bytes) -- ignoring
+0.00.623.772 W model has unused tensor blk.40.hc_ffn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.00.623.826 W model has unused tensor blk.40.attn_q.weight (size = 9437184 bytes) -- ignoring
+0.00.623.841 W model has unused tensor blk.40.attn_k.weight (size = 589824 bytes) -- ignoring
+0.00.623.855 W model has unused tensor blk.40.attn_v.weight (size = 589824 bytes) -- ignoring
+0.00.623.874 W model has unused tensor blk.40.attn_output.weight (size = 4718592 bytes) -- ignoring
+0.00.623.889 W model has unused tensor blk.40.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.00.623.893 W model has unused tensor blk.40.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.00.623.898 W model has unused tensor blk.40.indexer.q_proj.weight (size = 2097152 bytes) -- ignoring
+0.00.623.912 W model has unused tensor blk.40.indexer.k_proj.weight (size = 524288 bytes) -- ignoring
+0.00.623.927 W model has unused tensor blk.40.indexer.q_norm.weight (size = 512 bytes) -- ignoring
+0.00.623.932 W model has unused tensor blk.40.indexer.k_norm.weight (size = 512 bytes) -- ignoring
+0.00.623.936 W model has unused tensor blk.40.ffn_gate_inp.weight (size = 2097152 bytes) -- ignoring
+0.00.623.949 W model has unused tensor blk.40.ffn_down_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.623.977 W model has unused tensor blk.40.ffn_gate_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.623.994 W model has unused tensor blk.40.ffn_up_exps.weight (size = 150994944 bytes) -- ignoring
+0.00.624.009 W model has unused tensor blk.40.ffn_gate_inp_shexp.weight (size = 8192 bytes) -- ignoring
+0.00.624.024 W model has unused tensor blk.40.ffn_gate_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.624.039 W model has unused tensor blk.40.ffn_up_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.624.058 W model has unused tensor blk.40.ffn_down_shexp.weight (size = 589824 bytes) -- ignoring
+0.00.624.073 W model has unused tensor blk.40.nextn.eh_proj.weight (size = 4718592 bytes) -- ignoring
+0.00.624.089 W model has unused tensor blk.40.nextn.enorm.weight (size = 8192 bytes) -- ignoring
+0.00.624.094 W model has unused tensor blk.40.nextn.hnorm.weight (size = 32768 bytes) -- ignoring
+0.00.624.098 W model has unused tensor blk.40.nextn.hc_head_norm.weight (size = 32768 bytes) -- ignoring
+0.00.624.102 W model has unused tensor blk.40.nextn.hc_head_down.weight (size = 1179648 bytes) -- ignoring
+0.00.624.117 W model has unused tensor blk.40.nextn.hc_head_up.weight (size = 1179648 bytes) -- ignoring
+0.02.894.781 W resolve_fused_ops: layer 3 is assigned to device MTL0 but Flash Attention over K/V rows is assigned to device CPU (usually due to missing support)
+0.02.894.786 W resolve_fused_ops: Flash Attention over K/V rows not supported, set to disabled
+0.02.934.133 I cmn          init: llama threadpool init, n_threads = 6
+0.03.707.038 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 49152, kv_unified = 'false'
+0.03.707.063 W srv          init: --cache-idle-slots requires --cache-ram, disabling
+0.03.713.144 I srv          init: chat template supports preserving reasoning, consider enabling it via --reasoning-preserve
+0.03.713.164 I srv  server_run_i: model loaded
+0.03.713.420 I srv  server_on_li: listening on http://127.0.0.1:10010
+[INFO] <bonsai-qwen-35b-lite> Health check passed on http://127.0.0.1:10010/health
+0.04.253.352 W srv    operator(): unauthorized: Invalid API Key
+0.04.257.119 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.04.257.262 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.06.364.983 I slot print_timing: id  0 | task 0 | prompt eval time =    2107.67 ms /    23 tokens (   91.64 ms per token,    10.91 tokens per second)
+0.06.364.989 I slot print_timing: id  0 | task 0 |        eval time =       0.00 ms /     1 tokens (    0.00 ms per token,     0.00 tokens per second)
+0.06.364.990 I slot print_timing: id  0 | task 0 |       total time =    2107.67 ms /    24 tokens
+0.06.365.073 I slot      release: id  0 | task 0 | stop processing: n_tokens = 23, truncated = 0
+0.06.980.594 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 23, t_last = 67216705592
+0.06.981.290 I slot launch_slot_: id  0 | task 4 | processing task, is_child = 0
+0.37.674.139 I slot print_timing: id  0 | task 4 | prompt processing, n_tokens =   1965, progress = 0.79, t =  30.69 s / 64.02 tokens per second
+0.45.513.668 I slot print_timing: id  0 | task 4 | prompt processing, n_tokens =   2241, progress = 0.90, t =  38.53 s / 58.16 tokens per second
+0.52.578.190 I slot print_timing: id  0 | task 4 | prompt processing, n_tokens =   2477, progress = 1.00, t =  45.60 s / 54.32 tokens per second
+0.56.596.709 I slot print_timing: id  0 | task 4 | prompt eval time =   46418.66 ms /  2481 tokens (   18.71 ms per token,    53.45 tokens per second)
+0.56.596.712 I slot print_timing: id  0 | task 4 |        eval time =    3196.74 ms /    40 tokens (   81.97 ms per token,    12.20 tokens per second)
+0.56.596.713 I slot print_timing: id  0 | task 4 |       total time =   49615.40 ms /  2521 tokens
+0.56.598.245 I slot      release: id  0 | task 4 | stop processing: n_tokens = 2520, truncated = 0
+0.56.639.604 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.977 (> 0.100 thold), f_keep = 1.000
+0.56.639.861 I slot launch_slot_: id  0 | task 48 | processing task, is_child = 0
+1.02.589.968 I slot print_timing: id  0 | task 48 | prompt eval time =    2156.29 ms /    59 tokens (   36.55 ms per token,    27.36 tokens per second)
+1.02.589.971 I slot print_timing: id  0 | task 48 |        eval time =    3793.75 ms /    63 tokens (   61.19 ms per token,    16.34 tokens per second)
+1.02.589.972 I slot print_timing: id  0 | task 48 |       total time =    5950.04 ms /   122 tokens
+1.02.591.006 I slot      release: id  0 | task 48 | stop processing: n_tokens = 2641, truncated = 0
+1.02.643.806 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.961 (> 0.100 thold), f_keep = 1.000
+1.02.644.068 I slot launch_slot_: id  0 | task 113 | processing task, is_child = 0
+1.04.750.475 W slot create_check: id  0 | task 113 | erasing old context checkpoint (pos_min = 1964, pos_max = 1964, n_tokens = 1965, size = 63.094 MiB)
+1.07.196.063 I slot print_timing: id  0 | task 113 | prompt eval time =    2653.43 ms /   106 tokens (   25.03 ms per token,    39.95 tokens per second)
+1.07.196.065 I slot print_timing: id  0 | task 113 |        eval time =    1898.53 ms /    27 tokens (   73.02 ms per token,    13.69 tokens per second)
+1.07.196.065 I slot print_timing: id  0 | task 113 |       total time =    4551.95 ms /   133 tokens
+1.07.196.880 I slot      release: id  0 | task 113 | stop processing: n_tokens = 2773, truncated = 0
+1.07.227.740 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.450 (> 0.100 thold), f_keep = 1.000
+1.07.228.056 I slot launch_slot_: id  0 | task 142 | processing task, is_child = 0
+1.38.853.443 I slot print_timing: id  0 | task 142 | prompt processing, n_tokens =   2048, progress = 0.78, t =  31.62 s / 64.76 tokens per second
+[WARN] metrics: no valid JSON data found in stream, path=/v1/chat/completions, recording minimal metrics

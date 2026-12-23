@@ -1,9 +1,9 @@
 {
-  "id": "legacy",
+  "id": "2026-12-03-1300-m1pro-16g",
   "suite": "debug-16g",
   "started": "2026-12-03T13:00:19",
   "finished": "2026-12-05T13:35:28",
   "status": "complete",
-  "harness": "kilo",
-  "entries": 13
+  "entries": 13,
+  "model": "bonsai"
 }

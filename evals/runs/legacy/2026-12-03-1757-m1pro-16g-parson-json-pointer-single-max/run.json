@@ -3,7 +3,7 @@
   "problem": "parson-json-pointer",
   "mode": "single",
   "profile": "max",
-  "model": "bonsai/bonsai-max",
+  "model": "bonsai",
   "local": true,
   "context": 131072,
   "kv": "q4_0",
@@ -21,7 +21,7 @@
   "macos": "26.7.3",
   "llama_server": "",
   "suite": "local",
-  "suite_entry": "parson-json-pointer --mode single -p max",
+  "suite_entry": "parson-json-pointer --mode single -p max --harness kilo",
   "finished": "2026-12-03T18:11:11",
   "seconds": 821,
   "changed_files": [],
@@ -71,5 +71,10 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "harness": "kilo",
+  "problems": "1.0",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "Q2_0",
+  "suite_run": "2026-12-02-1324-m1pro-16g"
 }

@@ -127,5 +127,8 @@
       "draft_tokens": 61,
       "draft_accepted": 57
     }
-  ]
+  ],
+  "model": "bonsai",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "PTQ1_0"
 }

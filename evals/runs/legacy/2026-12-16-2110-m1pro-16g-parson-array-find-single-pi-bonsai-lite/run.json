@@ -28,7 +28,7 @@
   "llama_server": "prismml 12368 (cefef7c9d)",
   "no_compact": true,
   "suite": "16g-defaults",
-  "suite_entry": "parson-array-find --mode single -p lite --max-minutes 240 --no-compact --harness pi",
+  "suite_entry": "parson-array-find --mode single -p lite --max-minutes 240 --no-compact",
   "suite_run": "2026-12-16-1728-m1pro-16g-bonsai",
   "finished": "2026-12-16T21:26:33",
   "seconds": 936,
@@ -108,5 +108,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

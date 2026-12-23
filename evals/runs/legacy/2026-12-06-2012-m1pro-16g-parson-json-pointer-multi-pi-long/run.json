@@ -4,7 +4,7 @@
   "mode": "multi",
   "harness": "pi",
   "profile": "long",
-  "model": "bonsai/bonsai-long",
+  "model": "bonsai",
   "local": true,
   "context": 98304,
   "kv": "q4_0",
@@ -25,7 +25,7 @@
   "macos": "26.7.3",
   "llama_server": "",
   "suite": "harness-16g",
-  "suite_entry": "parson-json-pointer --mode multi -p long --harness pi",
+  "suite_entry": "parson-json-pointer --mode multi -p long",
   "suite_run": "2026-12-05-1532-m1pro-16g",
   "finished": "2026-12-07T04:40:29",
   "seconds": 30496,
@@ -137,5 +137,8 @@
       "marker": "evals/runs",
       "call": "\"json_array_init|json_array_add_string|json_object_set_array\" in ."
     }
-  ]
+  ],
+  "problems": "1.0",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "Q2_0"
 }

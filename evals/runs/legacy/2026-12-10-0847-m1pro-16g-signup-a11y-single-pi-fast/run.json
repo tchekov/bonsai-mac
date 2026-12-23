@@ -4,7 +4,7 @@
   "mode": "single",
   "harness": "pi",
   "profile": "fast",
-  "model": "bonsai/bonsai-fast",
+  "model": "bonsai",
   "local": true,
   "context": 49152,
   "kv": "f16",
@@ -26,7 +26,7 @@
   "llama_server": "",
   "no_compact": true,
   "suite": "16g-breadth",
-  "suite_entry": "signup-a11y --mode single -p fast --max-minutes 240 --no-compact --harness pi",
+  "suite_entry": "signup-a11y --mode single -p fast --max-minutes 240 --no-compact",
   "suite_run": "2026-12-09-2135-m1pro-16g",
   "finished": "2026-12-10T09:59:47",
   "seconds": 4346,
@@ -126,5 +126,8 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "Q2_0"
 }

@@ -3,7 +3,7 @@
   "problem": "parson-json-pointer",
   "mode": "single",
   "profile": "max",
-  "model": "bonsai/bonsai-max",
+  "model": "bonsai",
   "context": 131072,
   "kv": "q4_0",
   "variant": "high",
@@ -64,5 +64,11 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "harness": "kilo",
+  "problems": "1.0",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "Q2_0",
+  "local": true,
+  "machine_tag": "m1pro-16g"
 }

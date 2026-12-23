@@ -1,0 +1,2 @@
+{"s": 0, "step": 0, "context": 0, "wired_gb": 10.76, "available_gb": 1.8, "swap_gb": 0.36, "compressed_gb": 3.63, "server_gb": 1.54, "pressure": "normal", "power_w": 40.3, "power_from": "battery"}
+{"s": 61, "step": 2, "context": 2642, "wired_gb": 10.56, "available_gb": 1.63, "swap_gb": 0.36, "compressed_gb": 4.46, "server_gb": 1.82, "pressure": "normal", "power_w": 20.0, "power_from": "battery"}

@@ -1,4 +1,4 @@
-# debug-16g, pass `legacy`
+# debug-16g, pass `2026-12-03-1300-m1pro-16g`
 
 - status: complete; started 2026-12-03T13:00:19, finished 2026-12-05T13:35:28
 - machine: Apple M1 Pro · 16 GB

@@ -27,7 +27,7 @@
   "macos": "26.7.3",
   "llama_server": "prismml 12368 (cefef7c9d)",
   "suite": "16g-defaults",
-  "suite_entry": "parson-array-find --mode multi -p fast --max-minutes 90 --harness pi",
+  "suite_entry": "parson-array-find --mode multi -p fast --max-minutes 90",
   "suite_run": "2026-12-16-1728-m1pro-16g-bonsai",
   "finished": "2026-12-16T21:56:22",
   "seconds": 1787,
@@ -107,5 +107,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

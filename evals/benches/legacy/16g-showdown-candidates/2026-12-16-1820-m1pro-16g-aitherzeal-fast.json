@@ -4,7 +4,7 @@
   "suite_run": "2026-12-16-1820-m1pro-16g",
   "suite_entry": "bench -p aitherzeal-fast --sizes 4000,24000,46000 --max-tokens 128",
   "status": "failed",
-  "profile": "aitherzeal-fast",
+  "profile": "fast",
   "context": 49152,
   "kv": "f16",
   "ubatch": 0,
@@ -49,7 +49,7 @@
   "idle_swap_gb": 0.73,
   "results": [
     {
-      "profile": "aitherzeal-fast",
+      "profile": "fast",
       "context": 49152,
       "kv": "f16",
       "target_tokens": 0,
@@ -75,5 +75,8 @@
       "draft_tokens": 0,
       "draft_accepted": 0
     }
-  ]
+  ],
+  "model": "aitherzeal",
+  "model_name": "aitherzeal",
+  "quant": null
 }

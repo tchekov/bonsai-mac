@@ -124,5 +124,10 @@
       "ubatch": 0,
       "error": ""
     }
-  ]
+  ],
+  "model": "bonsai",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "Q2_0",
+  "machine_tag": "m1pro-16g",
+  "suite_run": "2026-12-03-1300-m1pro-16g"
 }

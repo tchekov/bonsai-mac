@@ -28,7 +28,7 @@
   "llama_server": "13368 (7b923e60a)",
   "cpu_moe": 10,
   "suite": "16g-vague-prompt",
-  "suite_entry": "ledger-import-vague --mode multi -p fast --max-minutes 240 --harness pi",
+  "suite_entry": "ledger-import-vague --mode multi -p fast --max-minutes 240",
   "suite_run": "2026-12-17-0200-m1pro-16g-qwen-35b",
   "finished": "2026-12-17T02:56:02",
   "seconds": 3314,
@@ -114,5 +114,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }

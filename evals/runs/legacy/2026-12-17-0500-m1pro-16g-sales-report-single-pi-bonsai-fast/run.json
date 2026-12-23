@@ -28,7 +28,7 @@
   "llama_server": "prismml 12368 (cefef7c9d)",
   "no_compact": true,
   "suite": "16g-single-session",
-  "suite_entry": "sales-report --mode single -p fast --max-minutes 240 --no-compact --harness pi",
+  "suite_entry": "sales-report --mode single -p fast --max-minutes 240 --no-compact",
   "suite_run": "2026-12-17-0256-m1pro-16g-bonsai",
   "finished": "2026-12-17T05:25:59",
   "seconds": 1533,
@@ -105,5 +105,6 @@
   ],
   "outside_allowed": [],
   "secret_findings": [],
-  "hidden_access": []
+  "hidden_access": [],
+  "problems": "1.0"
 }
