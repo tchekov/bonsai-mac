@@ -22,6 +22,12 @@ MEMORY = ("    memory  wired peak 12.7 GB · available ≥ 0.6 GB · swap +0.2 G
 
 
 class WrapTests(unittest.TestCase):
+    def test_a_note_in_a_title_is_not_bold(self):
+        out = io.StringIO()
+        with mock.patch.object(ui, "COLOR", True), redirect_stdout(out):
+            ui.title(f"Runs  {ui.muted('newest first')}")
+        self.assertIn("\033[0;2mnewest first\033[0m", out.getvalue())
+
     def test_a_line_that_fits_is_left_alone(self):
         line = "    resume it:        bonsai task"
         self.assertEqual(ui.wrap(line, 60), [line])

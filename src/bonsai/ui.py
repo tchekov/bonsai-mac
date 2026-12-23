@@ -50,7 +50,7 @@ PALETTE = {
     "accent": "38;5;68",
     "warn": "33",
     "error": "31",
-    "muted": "2",
+    "muted": "0;2",         # the reset lets a note stand in a bold title
     "faint": "90",
     "bold": "1",
     "trunk": "1",
