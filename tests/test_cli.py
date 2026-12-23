@@ -28,7 +28,7 @@ class CliTests(IsolatedTest):
         known = {n.split()[0] for _, rows in cli.command_sections() for n, _ in rows} | {"checkpoint", "version", "help"}
         gone = {"autostart"}            # named only to say what happened to it
         files = [*(root / "src").rglob("*.py"), *(root / "docs/src").glob("*.html"),
-                 *(root / p for p in ("README.md", "evals/README.md", "docs/measurements.md"))]
+                 *(root / p for p in ("README.md", "evals/README.md", "evals/problems/README.md", "docs/measurements.md"))]
         wrong = [f"{f.relative_to(root)}: {m.group(0)}" for f in files
                  for m in re.finditer(r"(?:`|<code>)bonsai ([a-z][a-z-]*)", f.read_text())
                  if m.group(1) not in known | gone]

@@ -1,135 +1,92 @@
 <!-- title: Contributor recipes | nav: Guides | order: 10 -->
 <h1>Contributor recipes</h1>
-<p class="lede">Step-by-step changes that come up often, with the files each one touches. Run the tests at the end
-of every recipe; they also build these docs and fail on a broken reference.</p>
+<p class="lede">Changes that come up often, and the files each one touches.</p>
+<p>Run these after every change. All three have to pass:</p>
+<pre><code>python3 -m unittest discover -s tests
+ruff check --select F,E9,PLE --target-version py39 src tests tools
+python3 tools/gendocs.py</code></pre>
 
-<pre><code>python3 -m unittest discover -s tests      # must stay green
-python3 tools/gendocs.py                   # build docs/html/ to read the result</code></pre>
-
-<h2 id="profile">Add or retune a profile</h2>
-<p><strong>For yourself:</strong> no code change needed. <code>bonsai profile add &lt;name&gt; --from fast</code> asks
-for each value and writes it to <code>~/.config/bonsai/config.json</code>, under the chosen model's profiles
-(<code>-m qwen-35b</code> for another model's; <a href="configuration.html#settings">Configuration</a>).
-<code>bonsai start --restart</code> and the next task run pick it up.</p>
-<p><strong>For everyone:</strong></p>
+<h2 id="profile">Add or change a profile</h2>
+<p>For yourself you need no code: <code>bonsai profile add</code> asks for each value
+(<a href="guide.html#profiles">user guide</a>). To change it for everyone:</p>
 <ol class="steps">
-  <li>Measure it: <code>bonsai bench &lt;profile&gt;</code> after a fresh boot, with other apps closed, or as
-    <code>bench</code> lines in a suite. Stay well below [[profileedit.WIRED_CLIFF_GB]] GB wired.</li>
-  <li>Add it to its model's <code>profiles</code> in [[models.py]] with the measured <code>wired_gb</code> and
-    <code>decode</code>.</li>
-  <li>Add the numbers to <code>docs/measurements.md</code> and the profile tables in <code>docs/src/guide.html</code>.</li>
-  <li>Nothing else: llama-swap's config ([[server.swap_config]]) and Pi's model list
-    ([[harness.ensure_pi_config]]) are generated from the table. The tests in <code>tests/test_server.py</code> check that every profile
-    appears.</li>
+  <li>Measure it with <code>bonsai bench</code>, right after a restart and with other apps closed. Stay well below
+    [[profileedit.WIRED_CLIFF_GB]] GB of wired memory.</li>
+  <li>Add it to its model in [[models.py]] with the measured memory and speed. The server's and Pi's settings are made from
+    this table.</li>
+  <li>Update <code>docs/measurements.md</code> and the table in <code>docs/src/guide.html</code>.</li>
+  <li>If it becomes a default, finish a real job with <code>bonsai task</code> first.</li>
 </ol>
 
 <h2 id="command">Add a command</h2>
 <ol class="steps">
-  <li>Write <code>cmd_name(a, s)</code> in [[cli.py]]: <code>a</code> is the parsed arguments, <code>s</code> the
-    [[config.Settings]]. Return an exit code. Import heavy modules inside the function, as the others do, so
-    <code>bonsai --help</code> stays fast.</li>
-  <li>Register it in [[cli.build_parser]] with <code>add("name", cmd_name, "One-sentence description.")</code> and its
-    arguments, each with a <code>help</code> text (a test checks). Its <code>--help</code> is drawn by [[clihelp.help_lines]]
-    in the style of <code>bonsai --help</code>; an <code>epilog</code> starting with <code>examples:</code> becomes an
-    Examples section. Called without a required argument, a command shows that help instead of an error
-    ([[clihelp.incomplete_lines]]); if bonsai knows what the argument can be, set the parser's
-    <code>choices_help</code> to a function that lists it (as [[evals.cli._problem_choices]] does), so <code>--help</code> is never needed to get going.</li>
-  <li>Add it to [[cli.COMMANDS]] so it appears in <code>bonsai --help</code>. [[cli.main]] also uses that list to reject
-    unknown commands, so a command missing from it is unreachable (except the few listed by hand there).</li>
-  <li>Print through [[ui.py]] (<code>ui.ok</code>, <code>ui.warn</code>, <code>ui.fail</code>, <code>ui.hint</code>,
-    <code>ui.Spinner</code>), never with bare <code>print</code>, except for machine-readable output. Colours follow
-    one set of rules, written next to [[ui.PALETTE]]: <code>ui.title</code> (green, bold) once for what
-    the output is about, <code>ui.heading</code> (brown) for its sections, <code>ui.accent</code> (blue) for anything
-    the user can type, grey for notes. A hint ending in a command (<code>"retry with: bonsai …"</code>) shows the
-    command in blue by itself.</li>
-  <li>Add a test in <code>tests/test_cli.py</code>; the CLI reference page updates itself.</li>
+  <li>Write <code>cmd_name(a, s)</code> in [[cli.py]]. It gets the arguments and the settings, and returns the exit code.
+    Import large modules inside the function, so that <code>bonsai --help</code> stays fast.</li>
+  <li>Register it in [[cli.build_parser]], with a help text for each argument.</li>
+  <li>Add it to [[cli.COMMANDS]], which <code>bonsai --help</code> shows.</li>
+  <li>Print through [[ui.py]], never with <code>print</code>. The rules for colours are written next to
+    [[ui.PALETTE]].</li>
+  <li>Add a test in <code>tests/test_cli.py</code>. The reference page updates itself.</li>
 </ol>
 
-<h2 id="agent-prompt">Change how task sessions behave</h2>
-<p>Most behaviour comes from the worker prompt, <code>src/bonsai/data/worker.md</code>, and the per-session message, [[task.session_message]]. The next task run uses a changed prompt. Measure the effect
-with an eval suite before and after: small wording changes have moved results a lot, and changes that look obviously
-better often aren't (AGENTS.md).</p>
-<p>Runner-side behaviour (when a session ends) lives in the guards: [[rules.OneTaskGuard]], [[rules.ContextGuard]],
-[[rules.ContextNudge]], [[rules.MemoryGuard]] and the stop conditions in [[task._loop]]. Each has
-tests in <code>tests/test_task.py</code>.</p>
+<h2 id="agent-prompt">Change how the agent works</h2>
+<p>The agent's instructions are in <code>src/bonsai/data/worker.md</code>, and the first message of each session comes from
+[[brief.py]]. [[rules.py]] decides when a session ends and what follows from it.</p>
+<p>Be careful here. Small changes to the wording have moved results a lot, and changes that look obviously better often
+weren't. Look for the problem in several older runs before you fix it, keep the rule general, and compare eval runs from
+before and after.</p>
 
 <h2 id="eval-problem">Add an eval problem</h2>
-<ol class="steps">
-  <li><code>bonsai eval new my-problem --repo https://github.com/org/project.git</code> pins the current commit and writes
-    a skeleton ([[evals.authoring.new_problem]]).</li>
-  <li>Write <code>PROMPT.md</code>: everything a hidden check tests must be stated there.</li>
-  <li>Write the hidden checks in <code>check/run.sh</code> (it runs in the working copy, with <code>$PROBLEM_DIR</code> set,
-    inside the check sandbox: no network) and put a known-good solution in <code>check/reference.patch</code>.</li>
-  <li><code>bonsai eval check my-problem</code>: feature checks must fail on the baseline, and everything must pass with
-    the reference ([[evals.authoring.check_problem]]). Break the reference on purpose once to see that a test notices.</li>
-  <li><code>bonsai eval run my-problem --dry-run</code>, then for real.</li>
-  <li>To compare setups, add lines to a suite in <code>evals/suites/</code>. A profile only the experiment needs goes
-    in the suite file itself (<code>profile name {json}</code>), not in everyone's config. Write the comment block at
-    the top for a newcomer: what the suite compares and roughly how long it takes; it is shown before the suite
-    starts.</li>
-</ol>
+<p>This is explained in
+<a href="https://github.com/tchekov/bonsai-mac/blob/main/evals/problems/README.md#adding-a-problem">evals/problems/README.md</a>.</p>
 
-<h2 id="secret-pattern">Teach the scanner a new secret format</h2>
-<p>Add a <code>(name, regex)</code> pair to [[secretscan.PATTERNS]]. Make the regex specific (a prefix plus a length) so
-ordinary code doesn't match, and add a positive and a negative sample to <code>test_more_formats</code> in
-<code>tests/test_server.py</code>. In tests, build sample tokens from pieces (<code>"glpat-" + "x" * 20</code>) so the
-repository itself doesn't contain anything that looks like a real key.</p>
+<h2 id="secret-pattern">Teach the scanner a new kind of key</h2>
+<p>Add a name and a pattern to [[secretscan.PATTERNS]]. A fixed beginning and a length keep it from matching ordinary code.
+Add one example that matches and one that doesn't to <code>test_more_formats</code>, and put them together from pieces
+(<code>"glpat-" + "x" * 20</code>), or GitHub takes them for real keys.</p>
 
-<h2 id="sandbox-rule">Tighten the check sandbox</h2>
+<h2 id="sandbox-rule">Make the checks' sandbox stricter</h2>
 <ol class="steps">
-  <li>Add the rule to [[sandbox.seatbelt_profile]] (macOS) and/or [[sandbox.bwrap_args]] (Linux).</li>
-  <li>Add a probe to [[sandbox.Sandbox.verify]] that tries the forbidden thing and must fail, so a machine where the
-    rule doesn't hold refuses to run checks.</li>
-  <li>Run <code>tests/test_sandbox.py</code> on both systems (CI runs Linux with bubblewrap and macOS). A rule that
-    breaks the compiler shows up as "cannot run the C compiler" in the self-test.</li>
+  <li>Add the rule to [[sandbox.seatbelt_profile]] for macOS and to [[sandbox.bwrap_args]] for Linux.</li>
+  <li>Let [[sandbox.Sandbox.verify]] try the forbidden thing. A Mac on which the rule doesn't work then refuses to run
+    checks.</li>
+  <li>Run <code>tests/test_sandbox.py</code> on both systems. GitHub does that for you.</li>
 </ol>
 
 <h2 id="model">Try a new model</h2>
 <ol class="steps">
-  <li>Add one [[models.Model]] at the end of the table in [[models.py]]: a key, a name, the Hugging Face repository and
-    commit, and one [[models.File]] with its SHA-256 and size. No profiles yet.</li>
-  <li><code>bonsai setup --download &lt;key&gt;</code> fetches it.</li>
-  <li>Write a suite whose <code>profile</code> lines name it (<code>profile big {"file": "&lt;key&gt;", "context": 65536}</code>)
-    and whose <code>bench</code> lines measure them. <code>server_args</code> tries llama-server flags without a code change.</li>
-  <li>Give the model the profiles that did well, all of <code>lite</code>, <code>fast</code>, <code>long</code> and
-    <code>max</code>. <code>-m</code>, <code>bonsai model</code>, setup, the help and tab completion know it from the
-    table.</li>
+  <li>Add a [[models.Model]] at the end of the table in [[models.py]], with one pinned file and no profiles yet.
+    <code>bonsai setup --download &lt;key&gt;</code> fetches it.</li>
+  <li>Write a suite with <code>profile</code> lines that name the file, such as <code>profile big {"file": "&lt;key&gt;",
+    "context": 65536}</code>, and <code>bench</code> lines that measure them. To try flags of llama-server, put them into
+    <code>server_args</code>.</li>
+  <li>Give the model the settings that did well, as <code>lite</code>, <code>fast</code>, <code>long</code> and
+    <code>max</code>. Setup, <code>-m</code>, help and tab completion then know it from the table.</li>
 </ol>
-<p>A model that needs another llama.cpp, or a second model to draft with, takes code: a runtime in
-[[config.find_llama_server]] and its download in [[install.setup]].</p>
-
-<h2 id="model-pin">Move to a newer model upload</h2>
-<ol class="steps">
-  <li>Read the new commit, and the file's SHA-256 and size from the Hugging Face API, for Bonsai
-    <code>https://huggingface.co/api/models/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/revision/main?blobs=true</code>
-    (<code>sha</code>, and <code>lfs.sha256</code>/<code>lfs.size</code> of the GGUF).</li>
-  <li>Update the model's entry in [[models.py]] (commit, SHA-256 and size together).</li>
-  <li>Check whether the model repository's chat template changed; if so, refresh
-    <code>src/bonsai/data/chat_template.jinja</code> and keep the <code>high</code> → <code>xhigh</code> mapping.</li>
-  <li>Re-measure the profiles (<code>bonsai bench</code>) and update <code>docs/measurements.md</code>.</li>
-</ol>
-<p>Users with the old file get a warning from <code>bonsai setup</code> ([[install.verify_model]]) until they delete it
-and download again.</p>
+<p>A model that needs another build of llama.cpp also needs code, in [[config.find_llama_server]] and
+[[install.setup]].</p>
 
 <h2 id="pi-version">Move to a newer Pi</h2>
-<p><code>npm install -g</code> the new version yourself, run a task and a suite on it, then set [[harness.PI_VERSION]]:
-<code>bonsai setup</code> installs that version, and leaves a newer one alone.</p>
+<p>Install it yourself, finish a task and an eval suite with it, and then change [[harness.PI_VERSION]]. That is the version
+<code>bonsai setup</code> installs.</p>
 
-<h2 id="docs">Update these docs</h2>
-<ul>
-  <li>Learning pages: edit <code>docs/src/&lt;page&gt;.html</code>. The first line sets title, sidebar section and
-    order. Link to code with <code>&#91;&#91;module.function&#93;&#93;</code>, <code>&#91;&#91;module.Class.method&#93;&#93;</code>,
-    <code>&#91;&#91;module.CONSTANT&#93;&#93;</code> or <code>&#91;&#91;module.py&#93;&#93;</code>; add <code>|text</code> for custom link text.</li>
-  <li>Reference pages: change the docstrings or the code; the generator does the rest, including the search index
-    (<code>search-index.js</code>: every page section, function, class and constant).</li>
-  <li><code>python3 tools/gendocs.py</code> builds <code>docs/html/</code> for a look; it is not kept in git. Pushing
-    to <code>main</code> publishes the docs with GitHub Pages (<code>.github/workflows/docs.yml</code>).
-    <code>tests/test_docs.py</code> fails on a reference or link that doesn't resolve.</li>
-</ul>
+<h2 id="model-pin">Move to a newer file of a model</h2>
+<ol class="steps">
+  <li>Get the commit, the SHA-256 and the size from Hugging Face, and change all three in [[models.py]]. For Bonsai they
+    are at <code>https://huggingface.co/api/models/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/revision/main?blobs=true</code>.</li>
+  <li>If the model's chat template changed, update <code>src/bonsai/data/chat_template.jinja</code> and keep our one change,
+    <code>high</code> becoming <code>xhigh</code>.</li>
+  <li>Measure the profiles again.</li>
+</ol>
+<p>People who have the old file get a warning from <code>bonsai setup</code>.</p>
 
-<h2 id="screenshots">Refresh the README pictures</h2>
-<p><code>sh tools/screenshots.sh</code> renders <code>docs/images/*.svg</code> from bonsai-mac's real output with
-<code>tools/termshot.py</code>. The <code>bonsai task</code> pictures are made up but drawn with the
-real renderer: one session in the animation (<code>tools/example_task.py</code>), and the end of a
-twelve-session run (<code>tools/example_end.py</code>). Animations hold their last frame for 12 seconds
-(<code>--hold</code>), so there is time to read it.</p>
+<h2 id="docs">Change these pages</h2>
+<p>The pages are in <code>docs/src/</code>, and the first line of each sets its title and place in the menu. Write
+<code>&#91;&#91;module.function&#93;&#93;</code> to link to code. The build fails if the function doesn't exist. The
+reference is made from the code and its docstrings.</p>
+<p><code>python3 tools/gendocs.py</code> builds everything into <code>docs/html/</code>, which isn't in git. A push to
+<code>main</code> publishes it.</p>
+
+<h2 id="screenshots">Update the pictures in the README</h2>
+<p><code>sh tools/screenshots.sh</code> draws them with the code that prints the real output. The runs they show are made
+up, with numbers close to real ones.</p>

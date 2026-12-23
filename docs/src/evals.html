@@ -1,235 +1,122 @@
 <!-- title: Evaluations | nav: Learn | order: 70 -->
 <h1>Evaluations</h1>
-<p class="lede">How <code>bonsai eval</code> turns an agent run into a repeatable, comparable measurement: problems,
-runs, hidden checks, reports and suites. Code: the [[evals]] package, one module per command. The user guide is
-<code>evals/README.md</code>; this page is about how it works.</p>
+<p class="lede">Is a new model better? Did a change to the instructions help? <code>bonsai eval</code> answers that with
+real jobs instead of a feeling. This page explains the ideas; how to run one is in
+<a href="https://github.com/tchekov/bonsai-mac/blob/main/evals/README.md">evals/README.md</a>.</p>
 
-<h2 id="layout">The collection</h2>
-<pre><code>evals/
-  problems/&lt;name&gt;/problem.json   what to do: repo + commit, checks, limits
-  problems/&lt;name&gt;/PROMPT.md      the prompt (the goal, in multi-session mode)
-  problems/&lt;name&gt;/check/        hidden checks and reference.patch; never shown to the agent
-  problems/CHANGELOG.md         the version of all problems together ([[evals.collection.problems_version]])
-  suites/&lt;name&gt;.txt              queues of runs
-  passes/&lt;name&gt;/&lt;id&gt;.json      one pass through a suite, with its status
-  passes/&lt;name&gt;/&lt;id&gt;/report.md one page per pass (<code>bonsai eval report &lt;suite&gt;</code>), analysis.md beside it
-  runs/&lt;run-id&gt;/                 one run: run.json, report.md, changes.patch, logs/, plan/, checks/
-  runs/&lt;run-id&gt;/repo/            the working copy (git-ignored)
-  runs/&lt;run-id&gt;/snapshots/       copies of it made during the run (git-ignored; only with "working")
-  legacy/ in problems, suites, runs, passes and benches: what came before the current problems</code></pre>
-<p>The <code>legacy/</code> folders keep the problems and suites retired with v2.0 of the problems and every result from
-before it. [[evals.collection.run_dirs]] lists those runs only when asked (<code>legacy=True</code>), and
-[[evals.collection.resolve_run]] finds one by id when no other run matches, so they can be reported and analysed again.
-[[evals.collection.problem_dir]] finds a retired problem by name. Only a retired suite counts runs in
-<code>runs/legacy/</code>.</p>
-<p>A <em>problem</em> is what an eval asks the agent to solve. It is deliberately not called a task: tasks are the
-<code>T0</code> … <code>TN</code> entries of the plan that multi-session mode (<code>bonsai task</code>) splits the
-problem into.</p>
-<p>[[evals.collection.find_root]] finds <code>evals/</code> from the current folder upwards (or <code>--evals DIR</code>). The
-collection lives in the repository, not in the installed tool: without one, [[evals.listing.no_collection]] explains where to
-get it. <code>bonsai eval list</code> ([[evals.listing.list_runs]]) shows every problem, suite and run;
-<code>bonsai eval list &lt;problem&gt;</code> ([[evals.info.problem_info]]) shows what a problem is from its own files: its
-source, checks, allowed files, the start of its prompt and a table of its results per machine and setup;
-<code>bonsai eval list &lt;suite&gt;</code> ([[evals.listing.list_suite]]) shows a suite's description, its lines grouped under
-the comment above them with each line's model, profile and state in the latest pass (the chosen model's; <code>-m</code>
-another model's), its time limits, profiles, prices and passes.
-<code>bonsai eval</code> on its own runs [[evals.listing.overview]]: what the collection holds (problems, suites with
-their progress, the newest run) and the first commands to try, starting with a <code>--dry-run</code>.</p>
+<h2 id="idea">A run in one picture</h2>
+<div class="scroll"><svg class="diagram" viewBox="0 0 900 210" role="img" aria-label="An eval run: the project is cloned, the agent works on it in a sandbox, hidden tests check the result in a second sandbox, and a report is written">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
+  <rect class="box" x="10" y="50" width="150" height="80" rx="10"/>
+  <text x="85" y="84" text-anchor="middle" class="title">project</text>
+  <text x="85" y="105" text-anchor="middle" class="small">always the same version</text>
+  <rect class="zone" x="210" y="28" width="210" height="124" rx="12"/>
+  <text x="224" y="46" class="small">sandbox</text>
+  <rect class="box accent" x="228" y="56" width="174" height="80" rx="10"/>
+  <text x="315" y="90" text-anchor="middle" class="title">the agent works</text>
+  <text x="315" y="111" text-anchor="middle" class="small">knows only the prompt</text>
+  <rect class="zone" x="470" y="28" width="210" height="124" rx="12"/>
+  <text x="484" y="46" class="small">another sandbox</text>
+  <rect class="box warn" x="488" y="56" width="174" height="80" rx="10"/>
+  <text x="575" y="90" text-anchor="middle" class="title">hidden tests</text>
+  <text x="575" y="111" text-anchor="middle" class="small">the agent never saw them</text>
+  <rect class="box" x="730" y="50" width="160" height="80" rx="10"/>
+  <text x="810" y="84" text-anchor="middle" class="title">report</text>
+  <text x="810" y="105" text-anchor="middle" class="small">score, time, tokens, memory</text>
+  <path class="arrow" d="M160 90 H226"/><path class="arrow" d="M402 90 H486"/><path class="arrow" d="M662 90 H728"/>
+  <text x="315" y="184" text-anchor="middle" class="small">minutes to many hours, nobody helps</text>
+</svg></div>
+<p>The project, the prompt and the hidden tests together are called a <strong>problem</strong>. (A <em>task</em> is
+something else here: one step of the plan that <code>bonsai task</code> makes.)</p>
 
-<h3 id="problem-json">problem.json</h3>
-<p>The real <code>evals/problems/legacy/parson-json-pointer/problem.json</code>, with the optional keys added as comments:</p>
-<pre><code>{
-  "description": "medium: RFC 6901 JSON Pointer get/set for parson (the original benchmark)",
-  "repo": "https://github.com/kgabis/parson.git",   // or a path in the problem folder: a git
-                                     // repository, or a plain folder such as "source"
-  "commit": "ec53fb6",
-  "prompt": "PROMPT.md",
-  // "profile": "lite",              // pin a profile (default: the task default)
-  "allowed_files": ["parson.c", "parson.h", "tests.c"],   // paths or globs: "tests/test_*.py"
-  "max_iter": 40,                    // sessions, multi mode (default 30)
-  // "max_minutes": 1440,            // whole run (default EVAL_MAX_MINUTES)
-  // "working": "…",                 // passes when the program works at all; turns on snapshots
-  "checks": [                        // a check may have "kind": "milestone", "levels" or "critical"
-    {"name": "make test", "run": "make test &gt;/dev/null &amp;&amp; out=$(./test); printf '%s\\n' \"$out\"; printf '%s\\n' \"$out\" | grep -q '^Tests failed: 0$'", "timeout": 300},
-    {"name": "hidden pointer tests", "run": "sh \"$PROBLEM_DIR/check/run.sh\"", "timeout": 120}
-  ]
-}</code></pre>
-<p><code>bonsai eval new</code> ([[evals.authoring.new_problem]]) scaffolds this and pins the repository's current commit;
-<code>bonsai eval check</code> ([[evals.authoring.check_problem]]) proves the checks are meaningful: on the untouched baseline the
-feature checks must fail, and with <code>check/reference.patch</code> applied everything must pass.</p>
+<h2 id="hidden">Why the tests are hidden</h2>
+<p>The agent writes tests of its own, and by the end they usually pass. That says little, because a misunderstanding ends up in
+the code and in its tests. In one run, the agent "corrected" an error message that the prompt had asked for word for
+word.</p>
+<p>So someone else's tests decide. Two rules keep them fair:</p>
+<ul>
+  <li>The prompt states everything that they check. It says what to deliver, but not how to work.</li>
+  <li>They have to prove themselves. <code>bonsai eval check</code> runs them on the untouched project, where they must
+    fail, and on a known good solution, where they must pass.</li>
+</ul>
+<p>The agent's sandbox doesn't fully prevent it from finding the tests on your disk. bonsai therefore searches everything
+the agent read and ran for signs of them, and the report warns you if there are any
+([[evals.checks.hidden_access]]).</p>
 
-<h3 id="scoring">Milestones, levels, critical requirements</h3>
-<p>A check's <code>kind</code> says how it counts ([[evals.scoring]]). Each <em>milestone</em> of a large job counts on
-its own, and only complete; a <em>levels</em> check compares one measured number with thresholds; <em>critical</em>
-requirements must all hold for a problem to count as solved. Without kinds every check counts, as before. The guide in
-<code>evals/README.md</code> has an example of each.</p>
-<p>A problem with a <code>working</code> command gets <em>snapshots</em>: a thread of the eval process
-([[evals.snapshots.Snapshots]]) copies the working copy every [[evals.snapshots.SNAPSHOT_SECS]] seconds, during sessions
-too, linking files that didn't change. If the final state fails <code>working</code>, [[evals.checks.score]] checks the
-newest copy that passes instead. [[evals.checks.progress]] then runs the milestones on one copy per ten minutes, at most 48 copies ([[evals.checks.progress_stretch]]), to say
-when each was first reached.</p>
+<h2 id="scoring">What counts as good</h2>
+<p>For a small problem, the number of passed tests is enough. "43 of 44" says little about a large job, though, when the
+missing test is the one that starts the program. The large problems count differently ([[evals.scoring]]):</p>
+<dl>
+  <dt>Milestones</dt><dd>The job has eight parts, and a part counts only when it works completely.</dd>
+  <dt>Levels</dt><dd>One number is measured, such as the size of a compressed file, and compared with eight
+    thresholds.</dd>
+  <dt>Critical requirements</dt><dd>The problem is solved when all of them hold, and otherwise not.</dd>
+</dl>
+<p>An agent can also break at hour ten what worked at hour nine. For large jobs, bonsai copies the project every three
+minutes. If the end doesn't run at all, the newest copy that does is scored
+([[evals.snapshots.Snapshots]]).</p>
 
-<h2 id="run">A run, step by step</h2>
+<h2 id="run">What happens during a run</h2>
 <ol class="steps">
-  <li><strong>Name and folder.</strong> [[evals.run.run]] picks the target like <code>bonsai task</code> does and names the
-    run <code>&lt;date-time&gt;-&lt;machine&gt;-&lt;problem&gt;-&lt;mode&gt;-&lt;harness&gt;-&lt;model&gt;-&lt;profile&gt;</code>
-    ([[evals.names]]); a cloud model's id takes the place of model and profile.</li>
-  <li><strong>Sandbox required.</strong> The harness's sandbox must hold ([[harness.check_sandbox]]).</li>
-  <li><strong>The local model to itself.</strong> [[runners.local_model_free]] refuses to start while another run uses
-    the local model ([[runners.running_tasks]]): two profiles would be loaded in turn, each load ending the other run's
-    request, and even one shared model skews the measurement. A plain <code>bonsai task</code> may share a model with
-    a run using the same profile.</li>
-  <li><strong>Clone.</strong> [[evals.run.clone_problem]] clones the repository (a plain source folder in the problem is
-    committed first by [[evals.run.source_commit]], with fixed names and dates, so its commit pins its content and a changed
-    file stops the run), checks out the pinned commit on a branch
-    <code>eval</code>, removes the remote (nothing can be pushed), sets a local git identity and excludes build noise
-    (<code>*.dSYM/</code>, <code>.DS_Store</code>).</li>
-  <li><strong>Record.</strong> <code>prompt.md</code> and <code>run.json</code> (settings; the model, its file and
-    profile; the versions of the problems, bonsai-mac, the harness, llama-server and macOS; the machine) are written before anything
-    runs.</li>
-  <li><strong>Work.</strong> Multi mode calls [[task.run_task]] on the working copy with <code>--commit</code>, so the
-    working copy gets one commit per session. Single mode runs one agent session until it ends or hits the time limit,
-    compacting when it fills, or, with <code>--no-compact</code>, ending there. That is the comparison: the task loop
-    against one long session. A suite's run that was interrupted starts here, in its old folder
-    (<a href="#interrupted">below</a>).</li>
-  <li><strong>Collect.</strong> [[evals.report.finalize]] first refuses a working copy whose git config now runs programs
-    ([[evals.collection.require_clean_git]]), commits leftovers, exports <code>changes.patch</code> and <code>commits.txt</code>
-    without build noise ([[evals.report.export_changes]]), copies logs and plan files out of <code>repo/.bonsai/</code>,
-    replacing machine paths with <code>&lt;repo&gt;</code> and <code>~</code> ([[evals.collection.scrub]]), and computes
-    [[evals.report.metrics]]. Once the report is written, [[evals.collection.scrub_personal]] replaces your user and
-    computer names in every file of the run (not its working copy) with <code>&lt;user&gt;</code> and
-    <code>&lt;computer&gt;</code>: <code>ls -l</code> output in a log carries the user name.</li>
-  <li><strong>Check and report.</strong> [[evals.report.report]] runs the checks ([[evals.checks.score]]), compares changed files with
-    <code>allowed_files</code>, scans for secrets and for peeking at hidden checks, and writes <code>report.md</code>
-    and the final <code>run.json</code>.</li>
+  <li><strong>Prepare.</strong> bonsai copies the project at a fixed version into a new folder in
+    <code>evals/runs/</code> and removes the link to the original, so that nothing can be pushed. It writes down every
+    version and setting before anything starts ([[evals.run.run]]).</li>
+  <li><strong>Work.</strong> The agent works in the task loop (<code>multi</code>) or in one long session
+    (<code>single</code>). Comparing the two shows what the loop is worth.</li>
+  <li><strong>Collect.</strong> The changes, all logs and the plan go into the run's folder. Your user and computer name
+    are replaced, because these folders are meant to be published ([[evals.report.finalize]]).</li>
+  <li><strong>Check.</strong> The hidden tests run code that the agent wrote, so they get a sandbox that is stricter than the
+    agent's. Before the first test, it tries to break out of itself ([[evals.checks.run_checks]]).</li>
+  <li><strong>Report.</strong> <code>report.md</code> has the score and what it cost. It can be written again at any time
+    from the logs ([[evals.report.report]]).</li>
 </ol>
-<p><code>bonsai eval clean</code> ([[evals.clean.clean]]) deletes failed runs, interrupted ones that no suite can continue
-and run folders without <code>run.json</code>, or the runs it is given by name, including their agent sessions. The working copies hold files the
-agent wrote, so [[evals.clean._remove_tree]] removes links instead of following them, and makes folders the agent made
-read-only writable again (never through a link).</p>
-<p><code>bonsai eval report &lt;run&gt;</code> ([[evals.report.report_cmd]]) reruns steps 6–7 on an existing run; <code>bonsai eval report</code> without a run ([[evals.report.report_all]]) does it for every finished run that has no <code>report.md</code> yet, or with <code>--force</code> for every finished run. Every report also rewrites the page of all runs (below).</p>
+<p>Only one run at a time may use the local model. Two would take turns with the memory, and both times would be
+wrong.</p>
 
-<h2 id="interrupted">After an interruption</h2>
-<p>A suite's run goes on where it stopped when the suite is started again ([[evals.interrupted]]). Until the run has
-ended, <code>run.json</code> has a key <code>continue</code> with short hashes of what the result depends on: prompt,
-source, profile or cloud model, and bonsai's instructions to the agent ([[evals.interrupted.setup]]). If one of them is
-different at the next start, the problem starts over.</p>
+<h2 id="suites">Suites: a night's work</h2>
+<p>A comparison needs many runs, and one takes hours. A <strong>suite</strong> is a text file with one run per line. You
+start it in the evening, and it works through the list.</p>
+<pre><code># 16g-probes: what goes wrong that a large job wouldn't show?
+bench -p lite --sizes 4000,32000
+parson-array-find --mode single
+kennel --mode single</code></pre>
+<p>Going through it once is a <strong>pass</strong>. Each run writes down which pass it belongs to, and that is enough for
+bonsai to know what is left ([[evals.suites.Pass]]). Start the suite again after Ctrl-C and it goes on; start it again
+when it is complete and a new pass begins.</p>
+<p>A <code>bench</code> line measures a profile without an agent: how fast it reads and writes at different sizes, and
+the memory it takes. It takes minutes and repeats well, which makes it the better tool for questions about speed.</p>
+
+<h3 id="interrupted">After an interruption</h3>
+<p>The run that was cut off goes on too ([[evals.interrupted]]). The task loop resumes its plan, and a single session gets
+its whole conversation back. Two details matter for the result:</p>
 <ul>
-  <li><strong>Waiting.</strong> The working copy, plan and agent session stay as they are, and step 8 is left out: the
-    checks write hidden tests into the working copy, where the agent could read them.
-    <code>bonsai eval report &lt;run&gt;</code> checks the run as it is, and then it can't go on
-    ([[evals.interrupted.close]]).</li>
-  <li><strong>Task loop.</strong> [[task.run_task]] resumes the plan. The task that was cut off gets a new session with a
-    note, and [[rules.Progress.add]] restores the loop's counts (sessions, tries, failures) from
-    <code>iterations.jsonl</code>.</li>
-  <li><strong>Single session.</strong> Pi reopens its session file ([[harness.saved_session]]), and
-    [[evals.interrupted.CONTINUE]] is the next message. The answer or command it was in is lost.</li>
-  <li><strong>Time.</strong> Only work counts, for the limit too. After a crash nobody wrote the time down, so it is
-    taken from when the logs last grew ([[evals.interrupted.time_used]]), and the session that was cut off gets its
-    record from its log.</li>
-  <li><strong>Record.</strong> <code>continued</code> in <code>run.json</code> lists each interruption, with the versions
-    of bonsai-mac, Pi, llama-server and macOS that changed; <code>report.md</code> shows them.</li>
+  <li><strong>The hidden tests wait.</strong> They would leave files in the project, and the agent could read them when it
+    continues.</li>
+  <li><strong>Nothing may have changed.</strong> If the prompt, the profile or bonsai's instructions are different by then,
+    the problem starts over. Half a run on each version would be a result about neither.</li>
 </ul>
 
-<h2 id="checks">Running checks safely</h2>
-<p>Checks build and run code the agent wrote, so [[evals.checks.run_checks]] runs them in a separate OS sandbox
-([[sandbox.Sandbox]]), stricter than the agent's: no network, no reading of your home folder (except the working copy and
-the problem folder, as <code>$PROBLEM_DIR</code>), writes only to the working copy and a private temp folder, a short list of environment variables
-([[sandbox.check_env]]), and no terminal. Before the first check, [[sandbox.Sandbox.verify]] tries to break out
-(write outside, read a planted secret in your home folder, reach the network, open an app on macOS) and refuses to
-run checks if any attempt succeeds. Check output is truncated to [[evals.checks.CHECK_OUTPUT_LIMIT]] characters, and a
-summary line such as <code>12 passed, 0 failed</code> is picked out for the report ([[evals.checks._check_summary]]).</p>
+<h2 id="numbers">How to read the numbers</h2>
+<p><strong>One run is one sample.</strong> The model picks its words partly at random, so the same job goes differently every
+time. Identical runs have differed by two hours. A second pass is worth more than a third decimal place.</p>
+<p><strong>Compare tokens as well as time.</strong> The time depends on your Mac, the heat and what else is running. The
+number of tokens only depends on what the model did.</p>
+<p><strong>Look at the logs before you believe an explanation.</strong> A table shows that a run was slow. Why is in
+<code>logs/</code>, where every step of the agent is kept.</p>
+<p>What came out so far is in
+<a href="https://github.com/tchekov/bonsai-mac/blob/main/evals/capabilities.md">capabilities.md</a>.</p>
 
-<h2 id="integrity">Integrity: did the agent peek?</h2>
-<p>The hidden checks and the reference solution sit next to the working copy, and the agent's sandbox doesn't prevent
-reading them (it hides your home folder, but the collection may be elsewhere). So [[evals.checks.hidden_access]] scans every tool call's input and output for [[evals.checks.integrity_markers]]: the problem
-folder's path, <code>reference.patch</code>, <code>evals/problems</code> (and the old <code>evals/tasks</code>), the runs folder. Hits go into
-<code>report.md</code> under "Possible access to hidden checks": the result may not be a fair measurement.</p>
-
-<h2 id="secrets">Secrets in artifacts</h2>
-<p>Everything in a run folder except <code>repo/</code> and <code>snapshots/</code> is meant to be committable. Because the agent can read files
-anywhere, keys can end up in logs or patches. [[secretscan.scan_tree]] checks the artifacts for common key and token
-formats ([[secretscan.PATTERNS]]); hits are listed in the report. The scanner reports line numbers, never the secret.</p>
-
-<h2 id="share">Sharing results</h2>
-<p><code>bonsai eval share</code> ([[evals.share.share]]) turns finished runs and benchmark files into a pull request.
-It picks the ones git doesn't have yet, checks them ([[evals.share.check]]: finished, reported, no possible key, nothing
-naming you or your Mac) and offers to replace home folder, user and computer names ([[evals.share.redact]]). The commit is
-built with a temporary index on top of the repository's default branch ([[evals.share._commit]]), so the working copy and
-the current branch stay untouched, and <code>gh</code> pushes it (to a fork if needed) and opens the pull request. Run
-names carry a machine tag ([[machine.machine_tag]]) so runs from different Macs sort side by side.</p>
-
-<h2 id="metrics">The numbers</h2>
-<p>[[evals.report.metrics]] sums the per-session records (or, for old runs, re-reads the event logs): sessions and failed
-sessions, wall time, tool calls and errors, tokens processed, peak context, compactions and when the first one
-happened, sessions ended at full context, and start-up time (time to the first finished step, mostly the prefill of
-the harness's prompt), plus the average generation speed, the memory peaks and, on a MacBook, power and energy. These are what make "window vs speed" comparisons possible: a fast small-window profile ends more
-sessions at full context and pays more start-ups.</p>
-
-<h2 id="summary">All runs in one page</h2>
-<p>Every <code>bonsai eval report</code> ([[evals.summary.write]]) rewrites <code>runs/README.md</code>: a section per machine
-(the M1 Pro 16 GB first, [[evals.summary.FIRST_MACHINE]]) with the agent runs grouped by problem, mode and setup and the
-benchmarks by profile and prompt size, then every run in one table. It is counted from <code>run.json</code> and the
-benchmark files, with no date in it, so it changes only when the results do ([[evals.summary.render]]). It is a README
-so that GitHub shows it under the runs' file list. The runs in <code>runs/legacy/</code> and the benchmarks in
-<code>benches/legacy/</code> get a page of their own, <code>runs/legacy/README.md</code>, linked from the main one. <code>bonsai eval share</code> leaves it out, because every pull
-request would change it; it is rewritten after results are merged.</p>
-
-<h2 id="suites">Suites</h2>
-<p>A suite file has one <code>bonsai eval run</code> argument line per run. [[evals.suites.parse]] reads it into a
-[[evals.suites.Suite]]:</p>
-<ul>
-  <li><strong>Description.</strong> The comment block at the top ([[evals.suites.about]]) is shown with
-    <code>bonsai eval list &lt;suite&gt;</code> and before the suite starts; it is where a suite says what it compares and how long it
-    takes.</li>
-  <li><strong>Profiles.</strong> A line <code>profile fast36 {"context": 36864, "kv": "f16", "wired_gb": 12.5}</code>
-    defines a profile for this suite's runs, with the same keys as in <code>config.json</code>
-    ([[models.make_profile]]; a typo is an error rather than a silently different
-    experiment). Built-in names can't be redefined. The suite's runs get a copy of the settings with these profiles
-    added; your config is never changed.</li>
-  <li><strong>Benchmarks.</strong> A line <code>bench -p long --sizes 4000,32000</code> runs [[bench.bench_profile]] for
-    that profile ([[evals.suiterun.run_bench]]): one cold prompt per size, timed by llama-server, with memory sampled every
-    second. The result goes to <code>benches/&lt;suite&gt;/</code> as JSON, with the server flags and idle memory, and
-    counts as that line's finished run.</li>
-  <li><strong>Validation up front.</strong> Each run line is parsed with a small argument parser; an unknown problem or
-    profile marks the line invalid instead of failing hours later. A pass with cloud lines first asks the service for
-    each model and its price ([[cloud.look_up]]), and doesn't start without them or without a key.</li>
-  <li><strong>Models.</strong> A line without <code>-m</code> runs on the chosen model, so each model gets passes of its
-    own, with ids ending in the model (<code>…-m1pro-16g-qwen-35b</code>); <code>bonsai eval run &lt;suite&gt; -m qwen-35b</code>
-    starts or continues Qwen 35B's. A line that names its model (<code>-m qwen-35b -p fast</code>) runs on it in every pass,
-    and a profile the suite defines belongs to the model of its file.</li>
-  <li><strong>Passes.</strong> Every <code>bonsai eval run &lt;suite&gt;</code> works through one pass with its own id
-    ([[evals.suites.Pass]]). Runs and benchmarks record that id in their JSON (as <code>suite_run</code>), so each pass
-    is its own collection of results and a suite can be repeated and the passes compared. The suite goes on with
-    its latest pass ([[evals.suites.latest_pass]]) and starts a new one once that is complete; <code>--new</code> starts one
-    early, <code>--pass</code> selects one, and <code>bonsai eval list &lt;suite&gt;</code> lists them.</li>
-  <li><strong>Matching runs.</strong> Each line gets a canonical key ([[evals.suites.Entry.key]]), and runs remember the
-    suite, pass and key in <code>run.json</code>. A line may say <code>--harness kilo</code>: runs from when bonsai also
-    ran on Kilo still count for it, but it can't run again ([[evals.suites.KILO_GONE]]). Only lines without a finished run in the pass
-    (<code>complete</code>, <code>timeout</code> or <code>stopped</code>; [[evals.collection.DONE]]) run again, and a line
-    listed twice needs two finished runs. A <code>failed</code> run ends its line for the pass, so the next pass tries it again. A run still marked <code>running</code> whose process is
-    gone ([[evals.collection.effective_info]]) is shown as interrupted if it can go on, else as failed. An interrupted
-    run doesn't finish its line, so the line runs again and continues it
-    ([[evals.interrupted.latest]]).</li>
-  <li><strong>Retired suites.</strong> Because runs and passes record the suite's name, a suite that has runs is
-    never renamed or deleted: it moves to <code>suites/legacy/</code> ([[evals.suites.retired_names]]), with a first
-    comment line that says what replaced it. <code>list</code> and <code>report</code> still find it
-    ([[evals.suites.suite_file]]) and an unfinished pass can be finished, but [[evals.suiterun.run]] starts no new pass.
-    A test checks that every suite a run or benchmark names has a file.</li>
-</ul>
-<p>A line <code>price &lt;model&gt; {"input": …, "output": …, "cache_read": …}</code> ([[cloud.Price]], dollars per
-million tokens) lets the suite estimate its cloud runs ([[evals.costs.estimates]]) until the service has said its price
-itself. Pi puts a <code>cost</code> on every step, what OpenRouter billed or the tokens at the listed price, which [[events.Stats]] adds up per session and [[evals.report.metrics]] per run. A pending
-line on a model that already has finished, priced runs of the same problem and mode is estimated at what those cost;
-otherwise from the tokens of any finished run of that problem and mode ([[evals.report.token_volume]]): every prompt token at
-the input price for the high end, and for the low end only each session's largest context at the input price and the
-rest at the cache price.</p>
-<p>[[evals.suiterun.run]] then checks Pi and its sandbox once, prints [[evals.suiterun.plan_summary]] (runs left, time limits,
-local vs cloud, the cost estimate) and asks once (<code>-y</code> skips it). With cloud runs the default answer is no,
-and without a terminal only <code>-y</code> starts it. It writes the pass's record
-([[evals.suites.write_pass]]) and keeps the Mac awake, runs the lines one by one, and stops after two runs in a
-row that fail within [[evals.suiterun.QUICK_FAIL_SECONDS]] seconds, because that pattern points at the setup rather
-than at a problem.</p>
-<p>A suite profile the running model server doesn't know yet is handled in [[preflight.ensure_server]]:
-[[preflight.restart_server]] restarts llama-swap with the new profile table, unless another task run is using the
-server, it is pinned with <code>--pin</code>, or it wasn't started by <code>bonsai start</code>.</p>
+<h2 id="code">Where it is in the code</h2>
+<p>The evals are a package of their own, <code>src/bonsai_evals/</code>. Installing bonsai leaves it out, because only
+someone with a clone has the problems. It calls the same functions as <code>bonsai task</code>, so an eval measures what
+you use.</p>
+<table><thead><tr><th>module</th><th>what it does</th></tr></thead><tbody>
+<tr><td>[[evals.run]]</td><td>one run, from the copy to the report</td></tr>
+<tr><td>[[evals.suites]], [[evals.suiterun]]</td><td>suites and passes: what is left to do, and doing it</td></tr>
+<tr><td>[[evals.interrupted]]</td><td>going on after an interruption</td></tr>
+<tr><td>[[evals.checks]], [[evals.scoring]]</td><td>running the hidden tests, and what they mean</td></tr>
+<tr><td>[[evals.report]], [[evals.summary]]</td><td>the page for one run, and the one for all</td></tr>
+<tr><td>[[evals.collection]], [[evals.listing]]</td><td>finding problems, suites and runs, and <code>eval list</code></td></tr>
+<tr><td>[[evals.authoring]]</td><td>new problems, and testing their tests</td></tr>
+<tr><td>[[evals.share]]</td><td>a pull request with your results</td></tr>
+</tbody></table>
