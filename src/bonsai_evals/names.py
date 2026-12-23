@@ -4,7 +4,7 @@ Since 0.7 a local run.json (and a bench's record) says `"model": "qwen-35b"`, `"
 "Qwen4 35B-A3B"`, `"quant": "UD-IQ2_XXS"` and `"profile": "fast"`. Before, `model` was the harness's provider/model
 (`bonsai/bonsai-qwen-35b-fast`; benches had none) and `profile` the profile's full name
 (`qwen-35b-fast`), with `weights` (the file) only where it wasn't the model's own. These
-functions read both, so old runs show in tables next to new ones; `tools/migrate_names.py`
+functions read both, so old runs show in tables next to new ones; `tools/migrate_evals.py`
 rewrites old records in the new form.
 """
 from __future__ import annotations
@@ -130,27 +130,6 @@ def problems_note(info: dict) -> str:
     """For tables, so runs on different prompts stay apart: "problems v1.1", "" for v1.0."""
     version = problems_of(info)
     return f"problems v{version}" if version != FIRST_PROBLEMS else ""
-
-
-def new_form(info: dict) -> dict:
-    """The record with model, model_name and profile as 0.7 writes them (a copy; the rest
-    as it was). Used by tools/migrate_names.py."""
-    out = dict(info)
-    if not is_local(info):
-        return out
-    fresh = {"model": model_of(info), "model_name": model_name_of(info), "quant": quant_of(info) or None,
-             "profile": profile_of(info)}
-    # keep the key order: the four together, where model or profile were
-    ordered: dict = {}
-    for key, value in out.items():
-        if key in fresh:
-            for k in fresh:
-                ordered.setdefault(k, fresh[k])
-            continue
-        ordered[key] = value
-    for k in fresh:
-        ordered.setdefault(k, fresh[k])
-    return ordered
 
 
 def slug(info: dict) -> str:

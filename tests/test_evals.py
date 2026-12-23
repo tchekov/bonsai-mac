@@ -383,7 +383,7 @@ class EvalTests(_EvalBase):
         (rdir / "logs").mkdir(parents=True)
         (rdir / "repo").mkdir()
         # Node suggests the run's own file by a path relative to the session's temp folder,
-        # under the id the run had before tools/migrate_names.py renamed it
+        # under the id the run had before bonsai 0.7 renamed it
         hint = ('Did you mean to import "../../../../s/bonsai/evals/runs/'
                 '2026-01-01-0000-x-hello-multi-pi-fast/repo/validate.js"?')
         other = 'cat ../../evals/runs/2026-01-01-0001-x-hello-multi-pi-fast/repo/a.c'

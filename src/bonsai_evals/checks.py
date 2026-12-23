@@ -239,7 +239,7 @@ def hidden_access(rdir: Path, root: Path, problem: str) -> list[dict]:
     works there and may name it by its absolute path, and a tool may name it by a relative
     one (Node: `Did you mean to import "../../s/bonsai/evals/runs/<this run>/repo/x.js"?`).
     The run is matched by its id up to the mode, so the id it had before
-    tools/migrate_names.py renamed it counts as its own too."""
+    bonsai 0.7 renamed it counts as its own too."""
     markers = integrity_markers(root, problem)
     repo = rdir / "repo"
     own = sorted({str(repo.resolve()), str(repo.absolute()), ui.home_path(repo.resolve()),
