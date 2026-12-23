@@ -1201,6 +1201,9 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
         raise EvalError(f"suite {name} is retired, so no new pass starts"
                         + (f" ({note[0].rstrip('.')})" if note else "") + "; the current suites: bonsai eval list")
     suite = parse(root, name, settings, suite_run=target.id)
+    busy = live_pass(root, name)
+    if not busy and _check_ended(root, suite, unsafe):
+        suite = parse(root, name, settings, suite_run=target.id)
     suite.lines = lines
     entries = suite.entries
     if lines and not suite.todo and parse(root, name, settings, suite_run=target.id).todo:
@@ -1212,10 +1215,6 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
             cloud.look_up(settings, model_id)
     except cloud.CloudError as exc:
         raise EvalError(f"{exc}" + (f" ({exc.hint})" if exc.hint else "")) from None
-    busy = live_pass(root, name)
-    if not busy and _check_ended(root, suite, unsafe):
-        suite = parse(root, name, settings, suite_run=target.id)
-        suite.lines, entries = lines, suite.entries
     est = estimates(root, suite)
     show(suite, about=True, est=est)
     todo = suite.todo

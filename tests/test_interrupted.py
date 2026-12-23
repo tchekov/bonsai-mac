@@ -269,6 +269,17 @@ class LoopTests(_Base):
             self.assertEqual(done["changed_files"], ["hello.txt"])      # not what the checks left there
             self.assertNotIn("pid", done)
 
+    def test_checks_run_although_the_first_lines_are_done(self):
+        """A round with --lines comes back to a pass whose next lines are for later."""
+        (self.root / "suites" / "two.txt").write_text("hello --mode single -p fast\nhello --mode single -p fast\n")
+        self.script({"shell": ["echo hello > hello.txt"]})
+        with mock.patch.object(Sandbox, "run", side_effect=KeyboardInterrupt):
+            self.assertEqual(self.start("two", lines=1)[0], 130)
+        info = {**self.info(), "pid": 2 ** 22 + 1}
+        (self.runs()[0] / "run.json").write_text(json.dumps(info))
+        self.assertIn("nothing left to run in the first 1 line", self.start("two", lines=1)[1])
+        self.assertEqual([c["passed"] for c in self.info()["checks"]], [True])
+
     def test_clean_keeps_it_and_report_ends_it(self):
         rdir = self.interrupt_loop()
         rc, out = self.capture(clean.clean, self.root, [], assume_yes=True)
