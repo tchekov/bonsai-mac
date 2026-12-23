@@ -5,7 +5,7 @@
 # How long that takes isn't known yet: no local model has run them. Needs Pi and
 # Node 22.13 or newer.
 #
-# Start or continue:  bonsai eval run 16g-jobs   (Qwen4's pass: add -m qwen-35b)
+# Start or continue:  bonsai eval run 16g-jobs   (another model: add -m qwen-35b)
 # Progress:           bonsai eval list 16g-jobs
 # Several models, one job after the other: see `--lines` in evals/README.md
 #
