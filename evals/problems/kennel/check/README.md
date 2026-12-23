@@ -75,11 +75,14 @@ prompt and the documentation, not how hard it is for a local model: none has run
 The source commit pins `source/`. After a change to the program:
 
 ```sh
-node make_year.mjs /tmp/wednesday     # then replace source/wednesday; WEDNESDAY in run.py lists who is in the house
+node make_year.mjs /tmp/wednesday
 python3 variants.py
 python3 variants.py fuzz
-bonsai eval check kennel              # names the new commit for problem.json
+bonsai eval check kennel
 ```
+
+After the first, replace `source/wednesday` with the new folder; `WEDNESDAY` in `run.py` lists who
+is in the house. The last names the new commit for `problem.json`.
 
 If the problem turns out too easy, the draft's next step is a second list with the same
 flaw, such as walking groups.

@@ -22,9 +22,12 @@ calcurse.
 ## On a new Mac, or after a macOS update
 
 ```sh
-(cd evals/problems/calendar-rules/source && python3 ../check/run.py original)   # the untouched calcurse: 7 passed
-bonsai eval check calendar-rules                                                # the reference in the macOS sandbox
+(cd evals/problems/calendar-rules/source && python3 ../check/run.py original)
+bonsai eval check calendar-rules
 ```
+
+The first tests the untouched calcurse and should end with `7 passed`. The second tests the
+reference in the macOS sandbox.
 
 ## What has been tried
 

@@ -2,8 +2,9 @@
 
 bonsai runs Ternary Bonsai 2.5 27B (and Qwen4 35B-A3B, Muse Glimmer 1.5 30B) on a
 16 GB Mac behind Pi, which also takes cloud models; see README.md. Evals live in evals/ (evals/README.md),
-measurements and design notes in docs/measurements.md, the HTML docs in docs/src/
-(built by tools/gendocs.py), the write-up's figures in tools/figures/.
+their code in src/bonsai_evals/, which installing bonsai leaves out. Measurements and design
+notes are in docs/measurements.md, the HTML docs in docs/src/ (built by tools/gendocs.py), the
+write-up's figures in tools/figures/.
 
 ## Checks
 
@@ -35,7 +36,12 @@ Docs, analyses, changelog entries and commit messages:
 - Claims about runs come from the raw logs (`logs/iter-*.jsonl`, `server.log`,
   `iterations.jsonl`), not from model-written `analysis.md` files.
 - One run is one sample. Say so, and don't rank settings on it.
-- Plain words and full sentences.
+- Plain words and full sentences, in the tone of docs/blog/post.md. Say what someone does
+  or sees before the mechanism behind it, and explain a term where it first appears.
+- No `# comments` in commands that are meant to be copied: zsh runs them as arguments. The
+  explanation goes above the block or into a table.
+- docs/src/guide.html is for people who use bonsai, the other pages for people who want to
+  understand it. Those keep the reasons, and leave to the API reference what it says already.
 - Before the blog goes out, recompute its numbers from `run.json`.
 
 In the blog, bonsai is the tool and Bonsai the model. Figure colours must stay
@@ -43,7 +49,8 @@ apart for red-green colour weakness. Figure texts are short: a blog, not a paper
 
 Commit messages end with no `Claude-Session:` trailer.
 
-Where things go: a pass's analysis in `evals/passes/<suite>/<pass>/analysis.md`
+Where things go: how to run evals in evals/README.md, the problems and how to write one in
+evals/problems/README.md; a pass's analysis in `evals/passes/<suite>/<pass>/analysis.md`
 (the tables are its `report.md`); numbers behind a default in
 docs/measurements.md; what the model can do in evals/capabilities.md; user-facing
 changes in CHANGELOG.md under the version's existing subsections; which runs each

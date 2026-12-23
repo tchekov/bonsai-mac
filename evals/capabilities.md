@@ -1,19 +1,22 @@
 # What Bonsai 2.5 can and can't do with bonsai-mac
 
-Ternary Bonsai 2.5 27B (PTQ1_0) against Qwen4 35B-A3B (UD-IQ2_XXS) on one 16 GB
-M1 Pro, in the final round of 16 to 20 December 2026: one pass of
-`16g-defaults`, `16g-vague-prompt`, `16g-single-session`, `16g-variety` and
-`16g-hard` on each model, then `16g-repeats` for second samples. bonsai 0.6.0
-to 0.7.0 with Pi, on each model's `fast` (48K, f16 cache) unless noted. "Can"
-means an unattended run passed checks the agent never saw. Most cells are one
-run, and identical runs have differed by two hours and a few hidden tests, so
-read the numbers as examples, not rates. The runs are in `runs/legacy/`, summed up in
-[its README](runs/legacy/README.md).
+Given a precise description, it finishes medium-sized coding jobs on its own, but it
+needs hours for them. Given a vague one, it does the minimum. Qwen 35B gets similar
+scores in less time.
 
-All of it ran on problems v1.0, where five prompts (the three parson problems,
-orderdesk-refactor and sqlite-reports) also said how to work, four of them with
-cases to test. v1.1 says only what to deliver, so scores on it may be lower; these
-runs were not repeated on it ([what changed](problems/CHANGELOG.md)).
+This comes from one 16 GB M1 Pro, between 16 and 20 December 2026. Both models ran the
+same jobs unattended, and tests that the agent never saw scored them. **Most cells are
+one run.** Identical runs have differed by two hours and a few tests, so read the
+numbers as examples, not as rates.
+
+- Models: Ternary Bonsai 2.5 27B (PTQ1_0) and Qwen4 35B-A3B (UD-IQ2_XXS), both on their
+  `fast` profile (48K, f16 cache) unless noted, with bonsai 0.6.0 to 0.7.0 and Pi.
+- The runs are in `runs/legacy/`, with [a summary](runs/legacy/README.md). They belong to
+  the suites `16g-defaults`, `16g-vague-prompt`, `16g-single-session`, `16g-variety`,
+  `16g-hard` and `16g-repeats`.
+- Five of the prompts (parson, orderdesk-refactor, sqlite-reports) also said how to work,
+  which may have helped both models. Newer versions don't, and most of these problems have
+  since been [replaced by harder ones](problems/CHANGELOG.md) that no local model has run yet.
 
 ## The task loop (`bonsai task`)
 
@@ -67,30 +70,30 @@ runs were not repeated on it ([what changed](problems/CHANGELOG.md)).
 - **Vague requests.** On ledger-import-vague it made the two sample files import
   and stopped there: no handling of bad rows, missing files or a second import,
   README not updated (13 of 20; the samples alone give 11). Qwen 35B did more (17).
-- **It doesn't stop when told.** When a session nears its limit, or a re-plan
-  session should only decide, the agent first finishes the check it is in. In
-  the December development runs, none of 9 nudged sessions that went on to fill
-  their context wrote the checkpoint the nudge asked for.
-- **Throwaway checks of untested code.** Given a task whose check doesn't run
-  the new code, it writes small programs to try it and debugs those. Since 0.6.0
-  each implementation task plans a first test, which ended this on every problem
-  but json-patch in the check round.
+- **It doesn't stop when told.** bonsai asks the agent for a checkpoint before the
+  context is full, but it finishes the check it is in first. In the December
+  development runs, none of the 9 sessions that were asked and then filled their
+  context had written one.
+- **It debugs its own experiments.** If a task's check doesn't run the new code, the
+  agent writes small programs to try it, and then debugs those. Since 0.6.0 every task
+  that adds code also adds a first test, which ended this on all problems but
+  json-patch.
 - **Habits from other systems:** `/tmp`, GNU `sed -i`, C99 in C89 code. The
   prompt names each.
 
 ## What a job costs on a 16 GB Mac
 
-- `fast` wired 10.8-11.7 GB at peak in the loop, Qwen 35B's `fast` 11.9-12.6 GB.
-  Leave the Mac otherwise idle and the desktop still.
+- `fast` needed 10.8 to 11.7 GB of wired memory at its peak in the loop, Qwen 35B's
+  `fast` 11.9 to 12.6 GB. Leave the Mac alone meanwhile, without a moving wallpaper.
 - A job that fits one window can be five times faster as one session (signup-a11y,
   sales-report), but one misstep fills the window and scores nothing. The loop
   pays off once a job doesn't fit, or when you leave it overnight.
 
 ## How to give it work
 
-- Spec every behaviour you will check, the way the eval prompts do, and name the
+- Describe every behaviour you care about, the way the eval prompts do, and name the
   files that may change.
-- Name the test command: the plan's verify commands build on it.
+- Name the command that runs the tests. The checks in the plan build on it.
 - Small jobs: `bonsai code`. Jobs larger than one window, or that you leave
   overnight: `bonsai task`.
 

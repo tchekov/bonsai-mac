@@ -1,6 +1,8 @@
 # Measurements and design notes
 
-The numbers behind bonsai's defaults, all from one **16 GB Apple M1 Pro**.
+The numbers behind bonsai's defaults, all from one **16 GB Apple M1 Pro**. This is the
+notebook, not an introduction: [Models and memory](https://tchekov.github.io/bonsai-mac/concepts.html)
+explains the terms, and the first section below has each decision in a few lines.
 Speeds are llama-server's own timings. "Wired" is system-wide wired memory from
 `vm_stat`, so it includes ~2 GB that macOS wires anyway. Numbers vary from run
 to run, and one run is one sample: identical runs have differed by two hours and
@@ -375,8 +377,8 @@ process whose memory went to swap looks small. These do show it:
   pages included.
 - `vm_stat | grep 'stored in compressor'` (16 KiB pages) and
   `sysctl vm.swapusage` for the whole system.
-- To find who holds it: note both, stop one suspect (`kilo daemon stop`, then
-  `bonsai stop`), wait 30 seconds and look again. What stays belongs to other apps.
+- To find who holds it: note both, stop one suspect, such as another app and then
+  the server (`bonsai stop`), wait 30 seconds and look again. What stays belongs to other apps.
 
 Task runs record the model server's footprint per session as
 `peak_server_footprint_gb`, and eval runs keep a reading a minute in
@@ -475,18 +477,7 @@ compact.
 
 Prefill runs at about 55 tok/s on PTQ1_0. Pi's 4K prompt takes about a
 minute before the first token; Kilo's 15K took about 4.5 minutes.
-Later turns reuse the cached prefix. A full 128K prefill takes 40-45 minutes,
-which is why the timeout for Kilo was 90 minutes.
-
-## The date in Kilo's prompt (until 0.8.0)
-
-Kilo's system prompt includes today's date. The first request after midnight
-therefore differs from the cached prompt about 15K tokens in, at the end of Kilo's
-prompt. With no checkpoint that early, the whole session is processed again: 22
-minutes for 62K tokens in one run. `bonsai task` therefore ended a Kilo
-session at the first step after the date changed, if it held more than 32K tokens.
-Pi's system prompt has no date in it.
-
+Later turns reuse the cached prefix. A full 128K prefill takes 40-45 minutes.
 
 ## Ornith 35B-A3B (dropped)
 

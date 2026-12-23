@@ -16,9 +16,12 @@ last line is `11 passed, 1 failed`. `plots` also tries seven wrong calls.
 ## On a new Mac, or after a macOS update
 
 ```sh
-python3 evals/problems/waterbook/check/run.py original    # Apple's sqlite3 against the stored results
-bonsai eval check waterbook                               # the reference in the macOS sandbox
+python3 evals/problems/waterbook/check/run.py original
+bonsai eval check waterbook
 ```
+
+The first compares Apple's sqlite3 with the stored results. The second tests the reference in the
+macOS sandbox.
 
 The stored results are the same on SQLite 3.39.4, 3.43.2, 3.51.0 and 3.55.0, where
 3.51.0 was a build with ICU. That build found a trap: with ICU, `LIKE` ignores the
@@ -88,10 +91,13 @@ because the counters that start again for `usage` are in the same files.
 The source commit pins `source/`. After a change to the original or the samples:
 
 ```sh
-python3 make_cases.py samples                       # only if the samples should change
-python3 make_cases.py cases <sqlite3> [<sqlite3> …] # stops where the versions disagree
+python3 make_cases.py samples
+python3 make_cases.py cases <sqlite3> [<sqlite3> …]
 python3 make_cases.py fuzz <port> <sqlite3> 60
 python3 variants.py
 ```
+
+Leave out the first unless the samples should change. The second stops where the versions of sqlite3
+disagree.
 
 `make_cases.py` also checks every directory against the prompt's input rules.

@@ -3,12 +3,18 @@
 Figures of the evals, drawn from the runs and benchmarks in `evals/`, for one model or several.
 
 ```sh
-python3 tools/figures/figures.py                        # extract, then draw: build/figures/site/index.html
-python3 tools/figures/figures.py --models bonsai,qwen-35b  # only these models, in this order
-python3 tools/figures/figures.py --round v2             # another round of evals
-python3 tools/figures/figures.py --no-extract           # draw again from the same tables
-python3 tools/figures/extract.py                        # only the tables: build/figures/data/*.csv (about 10 seconds)
+python3 tools/figures/figures.py
 ```
+
+This reads the runs (about 10 seconds) and draws `build/figures/site/index.html`.
+
+| option | |
+|---|---|
+| `--models bonsai,qwen-35b` | only these models, in this order |
+| `--round v2` | another round of evals |
+| `--no-extract` | draw again from the same tables |
+
+`python3 tools/figures/extract.py` writes only the tables, to `build/figures/data/*.csv`.
 
 `extract.py` flattens every run (the older ones in `legacy/` too) and benchmark into tables keyed by run id:
 `runs.csv` (setup, status, score, metrics, what came before the first edit), `sessions.csv`,
@@ -158,8 +164,10 @@ its figures compare: `models: bonsai, qwen-35b`. `docs/blog/figures/` keeps the 
 copies, so new runs and models change the post only when someone draws them again:
 
 ```sh
-python3 tools/blog.py --figures     # draw the post's figures from evals/, preview in build/blog/
+python3 tools/blog.py --figures
 ```
+
+The preview is in `build/blog/`.
 
 The post quotes numbers that come from the figures. After drawing them again, check
 these against them, and keep the post about as long as it is (it grows by replacing

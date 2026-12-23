@@ -77,10 +77,12 @@ What costs more than one part, because the prompt states the rule there too:
 ## Changing something
 
 ```sh
-python3 make_cases.py                      # 20 seconds
-python3 make_cases.py fuzz <planner> 1 10  # 10 rounds from seed 1
-python3 variants.py                        # 1 minute
+python3 make_cases.py
+python3 make_cases.py fuzz <planner> 1 10
+python3 variants.py
 ```
+
+The first takes 20 seconds, the last a minute. `fuzz` plays 10 rounds from seed 1.
 
 A change in `source/` changes the commit in `problem.json`. Expectations that are easy to get
 wrong are written by hand in `make_cases.py` as well, and have to agree with `simple.py`.

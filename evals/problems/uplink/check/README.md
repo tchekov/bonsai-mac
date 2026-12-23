@@ -20,10 +20,13 @@ Evaluators only: the agent must not see how the days are made, nor this file.
 ## On a new Mac
 
 ```sh
-bonsai eval check uplink                                # level 0, then level 8 with 0.923
-python3 evals/problems/uplink/check/variants.py         # half a minute
-python3 evals/problems/uplink/check/calibrate.py        # a minute
+bonsai eval check uplink
+python3 evals/problems/uplink/check/variants.py
+python3 evals/problems/uplink/check/calibrate.py
 ```
+
+The first should reach level 0, then level 8 with 0.923. The other two take half a minute and a
+minute.
 
 The reference does its own arithmetic instead of calling `exp`, so its files should have
 the same size on every computer. zlib only matters for files it can't model.

@@ -81,11 +81,14 @@ make `january` or `corrections` critical.
 The source commit pins `source/`. After a change:
 
 ```sh
-python3 make_data.py                  # makes both databases; the same rows every time
+python3 make_data.py
 python3 variants.py
 python3 variants.py nights
-bonsai eval check sightings           # names the new commit for problem.json
+bonsai eval check sightings
 ```
+
+The first makes both databases, with the same rows every time. The last names the new commit for
+`problem.json`.
 
 `reference.patch` holds `current.db` as a binary difference. `git diff --binary` adds the
 whole old file for undoing it (`literal 2650112`); that part is cut out, `git apply` doesn't
