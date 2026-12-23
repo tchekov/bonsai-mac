@@ -393,6 +393,7 @@ class EvalTests(_EvalBase):
         start = _time.monotonic()
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single", max_minutes=0.03)
         self.assertLess(_time.monotonic() - start, 30)
+        self.assertEqual(rc, 2, out)                          # cut short, but with a result
         rdir = next((self.root / "runs").iterdir())
         info = json.loads((rdir / "run.json").read_text())
         self.assertEqual(info["status"], "timeout")

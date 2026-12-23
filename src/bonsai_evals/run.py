@@ -233,7 +233,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         return 1
     if status in ("complete", "timeout", "stopped") and not suite:
         ui.hint(f"to add it to the shared results (a pull request): bonsai eval share {rdir.name}")
-    return 0 if status == "complete" else 130 if status == "interrupted" else 1
+    return {"complete": 0, "interrupted": 130, "failed": 1}.get(status, 2)      # 2: cut short, with a result
 
 
 # A problem whose `repo` is a plain folder in the problem (no .git) is committed with these
@@ -249,7 +249,7 @@ def source_commit(source: Path, dest: Path) -> str:
     (no global git config, hooks or signing). Returns the full sha."""
     shutil.copytree(source, dest, ignore=shutil.ignore_patterns(*BUILD_NOISE_FILES))
     env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", **SOURCE_COMMIT_ENV)
-    for args in (["init", "-q"], ["add", "-A"],
+    for args in (["init", "-q"], ["-c", "core.excludesFile=/dev/null", "add", "-A"],     # not your own ignore file
                  ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-q",
                   "--no-verify", "-m", "problem source"]):
         res = subprocess.run(["git", "-C", str(dest), *args], capture_output=True, text=True, env=env)

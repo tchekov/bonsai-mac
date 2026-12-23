@@ -10,7 +10,7 @@ from unittest import mock
 from helpers import IsolatedTest, flat, terminal, too_wide
 from test_evals import _EvalBase
 
-from bonsai import bench, cli, cloud, harness
+from bonsai import bench, cli, cloud, harness, runners
 from bonsai.config import Settings
 from bonsai_evals import (collection, costs, info, listing, report, run, suiterun, suites, summary)
 from bonsai_evals.collection import EvalError
@@ -88,6 +88,12 @@ class PassTests(_SuiteBase):
         self.assertEqual(len(runs), 2)                          # the invalid line is shown as written, and skipped
         self.assertIn("hello --bogus", out)
         self.assertIn("2/3 done", out)
+        rc, out = self.start("nightly")                         # the pass waits for the line's mistake to be fixed
+        self.assertIn("fix the invalid lines first", flat(out))
+        self.assertEqual([p.status for p in suites.read_passes(self.root, "nightly")], ["stopped"])
+        text = (self.root / "suites" / "nightly.txt").read_text()
+        self.write("nightly", text.replace("hello --bogus\n", ""))
+        self.start("nightly")
         first = json.loads((runs[0] / "run.json").read_text())
         self.assertEqual((first["suite"], first["suite_entry"]), ("nightly", "hello --mode single -p long"))
         with self.finishes() as fake:
@@ -98,7 +104,7 @@ class PassTests(_SuiteBase):
         self.assertEqual([self.parse("nightly", p).done for p in (new, old)], [2, 2])
 
         rc, out = self.eval("list")
-        self.assertRegex(out, r"nightly\s+bonsai\s+2/3 done · 1 invalid\s+A test suite")
+        self.assertRegex(out, r"nightly\s+bonsai\s+2/2 done\s+A test suite")
         rc, out = self.eval("list", "nightly")
         self.assertEqual(out.split("Passes")[1].count(" complete "), 2)
         rc, out = self.eval("list", "nightly", "--pass", old.id)
@@ -136,6 +142,8 @@ class PassTests(_SuiteBase):
 
     def test_two_quick_failures_stop_the_suite(self):
         self.write("s", "hello -p long\nhello -p lite\nhello -p fast\n")
+        with mock.patch.object(run, "run", return_value=2) as fake:         # out of time: a result, not a failure
+            self.assertEqual((self.start("s")[0], fake.call_count), (0, 3))
         with mock.patch.object(run, "run", return_value=1) as fake:
             rc, out = self.start("s")
         self.assertEqual((rc, fake.call_count), (1, 2))
@@ -216,6 +224,7 @@ class PassTests(_SuiteBase):
 
         def measure(settings, profile, sizes, max_tokens):
             self.assertEqual((profile.name, profile.kv, sizes, max_tokens), ("wide", "q8_0", [4000, 32000], 128))
+            self.assertEqual(len(runners.live_projects()), 1)        # so nothing else loads its model meanwhile
             return [bench.Sample("wide", 65536, "q8_0", s, prompt_tokens=s, decode_tps=6.0 - s / 10000,
                                  peak_wired_gb=12.1) for s in sizes]
         with mock.patch.object(bench, "bench_profile", side_effect=measure), \

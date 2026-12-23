@@ -166,9 +166,11 @@ def plan_summary(suite: Suite, est: dict) -> list[str]:
 
 
 def _close(suite: Suite, stopped: bool = False) -> Pass:
-    """Write the pass's record at the end of an invocation: complete if nothing is left to do."""
+    """Write the pass's record at the end of an invocation: complete if nothing is left to do, and
+    no line has a mistake that can be fixed."""
     p = suite.pass_
-    left = stopped or suites.parse(suite.root, suite.name, suite.settings, p).todo
+    now = suites.parse(suite.root, suite.name, suite.settings, p)
+    left = stopped or now.todo or any(e.error not in ("", suites.KILO_GONE) for e in now.entries)
     p.status, p.finished = "stopped" if left else "complete", datetime.now().isoformat(timespec="seconds")
     p.entries = len(suite.entries)
     suites.write_pass(suite.root, p)
@@ -188,6 +190,7 @@ def _work(suite: Suite, unsafe: bool, verbose: bool) -> int:
             ui.say("")
             ui.say(ui.rule(f"{ui.style(f'suite {name}', 'leaf', 'bold')}  {i}/{len(todo)}  {e.key}"))
             rc = _run_line(suite, e, unsafe, verbose)
+            rc = 0 if rc == 2 else rc       # stopped early or out of time: a result like any other
             if rc == 130:
                 raise KeyboardInterrupt
             quick_fails = quick_fails + 1 if rc and time.monotonic() - started < QUICK_FAIL_SECONDS else 0
@@ -241,8 +244,12 @@ def run_bench(suite: Suite, e: Entry) -> int:
     t0 = time.monotonic()
     out = suites.results_dir(suite.root, "benches", suite.name)
     out.mkdir(parents=True, exist_ok=True)
-    results = bench.bench_profile(suite.settings, profile, e.sizes, e.max_tokens)
-    server.unload_all(suite.settings)
+    runners.register(out, local=True, profile=profile.tag, kind="single")   # no other run may load its model now
+    try:
+        results = bench.bench_profile(suite.settings, profile, e.sizes, e.max_tokens)
+        server.unload_all(suite.settings)
+    finally:
+        runners.unregister()
     tag = cfg.machine_tag()
     stem = f"{started:%Y-%m-%d-%H%M}-{tag}-{profile.slug}"
     path, n = out / f"{stem}.json", 2
@@ -327,5 +334,5 @@ def queue(root: Path, kinds: dict[str, str], settings: Settings, start, assume_y
             ui.hint(f"not started: {kind} {name}")
         else:
             (ui.ok if rc == 0 else ui.warn)(f"{kind} {name}: " + (
-                "done" if rc == 0 else "stopped (Ctrl-C)" if rc == 130 else f"exit {rc}, see above"))
+                {0: "done", 2: "ended early, with a result", 130: "stopped (Ctrl-C)"}.get(rc, f"exit {rc}, see above")))
     return max(results.values())
