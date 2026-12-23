@@ -850,8 +850,8 @@ def build_parser() -> argparse.ArgumentParser:
     e = esub.add_parser("run", help="run problems once, or work through suites (resumable)",
                         description="Run a problem once, or work through a suite: its lines in order, one "
                                     "pass at a time. Ctrl-C stops a suite; the same command continues its "
-                                    "pass, and once the pass is complete it starts the next one. Several "
-                                    "names run one after another; Ctrl-C stops them all, a failure doesn't, "
+                                    "pass, with the problem it was in, and once the pass is complete it "
+                                    "starts the next one. Several names run one after another; Ctrl-C stops them all, a failure doesn't, "
                                     "and a suite whose pass is complete is skipped, so the same command "
                                     "continues the queue (--new: run them all again).",
                         epilog="examples:\n  bonsai eval run parson-array-find --dry-run   # what it would do\n"
@@ -898,6 +898,8 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--force", action="store_true", help="without a name: also rewrite reports that exist")
     e.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE_HELP)
     e = esub.add_parser("clean", help="delete failed and interrupted runs, or finished runs' working copies (asks first)",
+                        description="Delete failed runs, interrupted runs that no suite can continue, and "
+                                    "leftover folders, or the runs you name.",
                         epilog="examples:\n  bonsai eval clean               # failed and interrupted runs, "
                                "leftover folders\n  bonsai eval clean 1353-parson   # this run, whatever its status\n"
                                "  bonsai eval clean --repos       # only the working copies of finished runs",

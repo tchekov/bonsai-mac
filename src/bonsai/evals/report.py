@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from .. import ui
-from . import names, scoring
+from . import interrupted, names, scoring
 from ..cloud import OPENROUTER
 from ..plan import Plan
 from ..secretscan import scan_tree
@@ -170,7 +170,7 @@ def _first_compaction_text(fc: dict | None) -> str:
 def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
     info = effective_info(rdir)
     repo = rdir / "repo"
-    if repo.is_dir():
+    if repo.is_dir() and not interrupted.waiting(info):
         if info.get("baseline"):
             require_clean_git(repo)
             export_changes(rdir, repo, info)
@@ -211,6 +211,7 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
     ]
     if versions:
         lines.append(f"- {versions}")
+    lines += interrupted.report_lines(info)
     if info.get("note"):
         lines += ["", f"> {info['note']}"]
     lines += ["", "## Checks", ""]
@@ -223,7 +224,8 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
             lines.append(f"| {c['name']} | {'pass' if c['passed'] else 'FAIL (exit %s)' % c['exit']} | "
                          f"{c.get('summary', '')} |")
     else:
-        lines.append("Not checked (the working copy is not present).")
+        lines.append("Not checked yet: the run was interrupted." if interrupted.waiting(info) else
+                     "Not checked (the working copy is not present).")
     lines += ["", "## Numbers", ""]
     if m.get("sessions"):
         lines += [
@@ -308,6 +310,7 @@ def report_cmd(root: Path, ref: str, unsafe: bool = False) -> int:
 
 
 def _report_one(root: Path, rdir: Path, unsafe: bool = False) -> int:
+    interrupted.close(rdir)
     info = effective_info(rdir)
     if (rdir / "repo").is_dir() and info.get("status") != "running":
         finalize(rdir, root, unsafe)
@@ -321,7 +324,7 @@ def report_all(root: Path, force: bool = False, unsafe: bool = False) -> int:
 
     Returns 1 if a run could not be reported; failing checks are results, not errors."""
     runs = run_dirs(root)
-    todo, have, running, broken = [], [], [], []
+    todo, have, running, waits, broken = [], [], [], [], []
     for rdir in runs:
         try:
             info = effective_info(rdir)
@@ -330,6 +333,8 @@ def report_all(root: Path, force: bool = False, unsafe: bool = False) -> int:
             continue
         if info.get("status") == "running":
             running.append(rdir.name)
+        elif interrupted.waiting(info):     # its suite goes on with it; named, it is checked as it is
+            waits.append(rdir.name)
         elif (rdir / "report.md").exists() and not force:
             have.append(rdir.name)
         else:
@@ -364,6 +369,8 @@ def report_all(root: Path, force: bool = False, unsafe: bool = False) -> int:
                 "--force rewrites those too")
     for name in running:
         ui.hint(f"skipped {name}: still marked running; once it has ended: bonsai eval report {name}")
+    for name in waits:
+        ui.hint(f"skipped {name}: interrupted, its suite continues it; to check it as it is: bonsai eval report {name}")
     for name, why in broken:
         ui.warn(f"{name}: not reported ({why})")
     ui.say("")
@@ -374,13 +381,16 @@ PATCH_LIMIT = 80_000
 
 
 def finalize(rdir: Path, root: Path, unsafe: bool = False) -> None:
-    """Commit leftovers, export patch + logs + plan, run checks, write report.md."""
+    """Commit leftovers, export patch + logs + plan, run checks, write report.md. A run that
+    waits to be continued (interrupted.py) only gets its logs and plan exported and a report
+    without checks: its working copy and sessions stay as they are."""
     info = effective_info(rdir)
+    waits = interrupted.waiting(info)
     repo = rdir / "repo"
     if repo.is_dir():
         require_clean_git(repo)
         with ui.Spinner("collecting results") as sp:
-            if git(repo, "status", "--porcelain", check=False).strip():
+            if not waits and git(repo, "status", "--porcelain", check=False).strip():
                 git(repo, "add", "-A", check=False)
                 git(repo, "commit", "-q", "-m", "eval: final working tree", check=False)
             changed = export_changes(rdir, repo, info)
@@ -404,7 +414,8 @@ def finalize(rdir: Path, root: Path, unsafe: bool = False) -> None:
             sp.update(text=f"{len(changed)} files changed")
     info["metrics"] = metrics(rdir)
     _write_info(rdir, info)
-    drop_sessions(rdir)
+    if not waits:
+        drop_sessions(rdir)
     report(rdir, root, unsafe)
     # Last, over every file the run wrote, whatever the harness or mode: `ls -l` output
     # in a log carries the user name, which no path replacement catches.
@@ -421,7 +432,7 @@ def _cost_source(info: dict) -> str:
 
 def drop_sessions(rdir: Path) -> None:
     """Delete the run's agent sessions once its logs are collected: logs/ keeps
-    everything that happened in them, and no eval session is ever resumed. A Pi run's
+    everything that happened in them, and the run has ended. A Pi run's
     settings folder goes too."""
     from .. import harness as harnesses
     try:

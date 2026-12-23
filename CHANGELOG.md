@@ -32,6 +32,14 @@
   each milestone was first reached. Existing problems and runs keep their results.
   - The first such problem is `waterbook`: eight reports written in SQL, to be
     rewritten in JavaScript with identical output. No local model has run it yet.
+- **An interrupted suite continues the problem it was in**, not only its list:
+  after Ctrl-C, a crash or a restart the same command goes on with the plan (task
+  loop) or the conversation (single session). It used to start the problem over.
+  - The pause doesn't count as time, and `report.md` names each interruption.
+  - Ctrl-C in a suite no longer runs the checks. They run when the run has ended,
+    or with `bonsai eval report <run>`, which also ends it.
+  - `bonsai eval clean` keeps runs that can go on; name one to delete it and start
+    over. Benchmarks and runs interrupted before this version start over.
 - **`bonsai eval analyze` is gone**, with its bundles (`analysis-prompt.md`) and the
   sending of one to a cloud model. The analyses it wrote stay in `evals/runs/dev/`.
   A pass's `analysis.md` is still yours to write; bonsai never touched it.

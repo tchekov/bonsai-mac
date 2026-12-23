@@ -127,6 +127,19 @@ class SnapshotTests(IsolatedTest):
                 snapshots.time.sleep(0.02)
         self.assertEqual([c.name for c in snapshots.taken(self.rdir)], ["000000"])
 
+    def test_a_continued_run_adds_to_its_copies(self):
+        self.take()
+        began = snapshots.time.monotonic() - 300                    # 300 s of work before the interruption
+        with snapshots.Snapshots(self.rdir, every=60, started=began):
+            pass                                                    # nothing changed since the last copy
+        self.assertEqual([snapshots.seconds(c) for c in snapshots.taken(self.rdir)], [60])
+        (self.repo / "src" / "b.js").write_text("two\n")
+        with snapshots.Snapshots(self.rdir, every=60, started=began):
+            pass
+        first, second = snapshots.taken(self.rdir)
+        self.assertIn(snapshots.seconds(second), range(300, 330))
+        self.assertEqual(os.stat(first / "src" / "a.js").st_ino, os.stat(second / "src" / "a.js").st_ino)
+
 
 class ScoredRunTests(_EvalBase):
     """Whole runs of a problem with milestones, on the stand-in for Pi."""

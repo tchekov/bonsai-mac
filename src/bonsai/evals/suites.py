@@ -26,12 +26,12 @@ KV cache type from.
 Every invocation works through one *pass*: a collection of eval runs with its
 own id, so the same suite can be repeated and its passes compared (eval runs
 name theirs as `suite_run` in run.json). A pass skips entries that already have
-a finished run in it, so it can be stopped (Ctrl-C) and started again; it
-continues with the next entry. Running the command after the last pass finished
-starts a new pass (`--new` starts one early, `--pass` selects one). Listing a
-line twice asks for two runs of it. A failed eval run ends its entry for that
-pass: `bonsai eval run <suite>` after the pass finished starts a new pass, which
-tries it again.
+a finished run in it, so it can be stopped (Ctrl-C) and started again; it goes on
+with the run it was in (interrupted.py), while a benchmark starts over. Running
+the command after the last pass finished starts a new pass (`--new` starts one
+early, `--pass` selects one). Listing a line twice asks for two runs of it. A
+failed eval run ends its entry for that pass: `bonsai eval run <suite>` after the
+pass finished starts a new pass, which tries it again.
 
 Runs and passes record their suite's name, so a suite that has runs is never renamed
 or deleted: it moves to suites/legacy/, where `bonsai eval list` and `report`
@@ -56,8 +56,8 @@ from .. import harness as harnesses
 from ..cloud import Price
 from ..config import Settings
 from ..proc import keep_awake
+from . import interrupted, scoring
 from . import run as eval_run
-from . import scoring
 from .collection import EvalError, effective_info, is_live, load_problem, read_info, short_ref
 from .names import harness_of
 from .report import token_volume
@@ -352,7 +352,7 @@ def complete_pass(root: Path, name: str, settings: Settings) -> str:
     """The id of the suite's latest pass if it is complete, else "": the chosen model's pass
     for a suite whose lines follow the model. A queue of several suites skips such a suite,
     so the same command run again carries on where the queue stopped."""
-    model = settings.model if follows_model(parse(root, name, settings, check_models=False)) else ""
+    model = settings.model if follows_model(parse(root, name, settings)) else ""
     passes = [r for r in read_passes(root, name) if not model or (r.model or cfg.DEFAULT_FAMILY) == model]
     return passes[0].id if passes and passes[0].status == "complete" else ""
 
@@ -760,6 +760,9 @@ def show(suite: Suite, about: bool = False, est: dict | None = None) -> None:
             tried = len(e.attempts)
             state = ui.warn_text("interrupted") if tried else ui.muted("pending")
             detail = ui.muted(f"{tried} unfinished attempt" + ("s" if tried != 1 else "")) if tried else ""
+            kept = interrupted.latest(suite.root, e.attempts) if suite.root is not None else None
+            if kept:
+                detail = ui.muted("continues after " + ui.duration(interrupted.time_used(kept)))
             if e.profile in suite.profiles:
                 detail = (detail + "  " if detail else "") + ui.muted(f"{e.profile}: defined in this suite")
             if e.kind != "bench" and suite.root is not None:
@@ -1048,7 +1051,7 @@ def plan_summary(root: Path, suite: Suite, est: dict | None = None) -> list[str]
     if cloud:
         lines.append("cloud runs send prompts, code and command output to the provider, and cost money")
         lines += cost_lines(suite, estimates(root, suite) if est is None else est)
-    lines.append("Ctrl-C stops; the same command continues with the next unfinished run")
+    lines.append("Ctrl-C stops; the same command continues where it stopped")
     return lines
 
 
@@ -1239,6 +1242,7 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
                     rc = run_bench(root, suite, e)
                 else:
                     rc = eval_run.run(root, e.problem, line_settings(suite, e), mode=e.mode, profile_name=e.profile,
+                                      resume=interrupted.latest(root, e.attempts),
                                       variant=e.variant, model=e.model, max_minutes=e.max_minutes, suite=name,
                                       suite_entry=e.key, suite_run=target.id, unsafe=unsafe,
                                       verbose=verbose, no_compact=e.no_compact)

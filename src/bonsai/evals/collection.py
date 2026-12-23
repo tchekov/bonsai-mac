@@ -119,15 +119,16 @@ def is_live(rdir: Path, live: set[Path] | None = None) -> bool:
 
 
 def effective_info(rdir: Path, info: dict | None = None, live: set[Path] | None = None) -> dict:
-    """run.json's info, with a leftover `running` marked failed: its process is gone,
+    """run.json's info, with a leftover `running` marked failed or interrupted: its process is gone,
     since nothing registers the working copy any more. (A run is only ever `running`
     while its process lives; a killed process cannot correct its own run.json.)"""
     info = read_info(rdir) if info is None else info
     if info.get("status") == "running" and not is_live(rdir, live):
         # Before it registers its working copy (model load, sandbox checks), a run records its pid.
         pid = info.get("pid")
-        if not (isinstance(pid, int) and pid_alive(pid)):
-            info = {**info, "status": "failed", "stale": True}
+        if not (isinstance(pid, int) and pid_alive(pid, (rdir / "run.json").stat().st_mtime)):
+            # A suite's run says in "continue" that it can go on (interrupted.py): it isn't lost.
+            info = {**info, "status": "interrupted" if info.get("continue") else "failed", "stale": True}
     return info
 
 

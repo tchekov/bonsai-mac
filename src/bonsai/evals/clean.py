@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from .. import ui
+from . import interrupted
 from .collection import DEV, WORK_FOLDERS, EvalError, _tracked, effective_info, resolve_run
 from .report import _run_sessions
 
@@ -57,10 +58,11 @@ def _repo_hint(root: Path) -> None:
 
 
 def clean(root: Path, refs: list[str], force: bool = False, assume_yes: bool = False) -> int:
-    """`bonsai eval clean`: delete failed and interrupted runs and leftover run folders,
-    or the runs named, with their working copies and the sessions in them."""
+    """`bonsai eval clean`: delete failed runs, interrupted ones nothing continues and leftover
+    run folders, or the runs named, with their working copies and the sessions in them."""
     runs_dir = root / "runs"
     found = []    # (folder, status)
+    kept = []     # interrupted runs their suite can still continue: deleted only by name
     if refs:
         for ref in refs:
             folder = runs_dir / ref
@@ -88,9 +90,14 @@ def clean(root: Path, refs: list[str], force: bool = False, assume_yes: bool = F
             except (OSError, ValueError):
                 found.append((folder, "unreadable run.json"))
                 continue
-            if status in CLEAN_STATUSES:
+            if interrupted.waiting(effective_info(folder)):
+                kept.append(folder)
+            elif status in CLEAN_STATUSES:
                 found.append((folder, status))
     found = list(dict.fromkeys(found))
+    for folder in kept:
+        ui.hint(f"kept {folder.name}: interrupted, its suite continues it; to start it over: "
+                f"bonsai eval clean {folder.name}")
     if not found:
         ui.ok("no failed or interrupted runs to delete")
         ui.hint("a finished run is deleted only by name: bonsai eval clean <run>")
@@ -143,7 +150,8 @@ def _repo_candidates(root: Path, refs: list[str]) -> list[tuple[Path, str]]:
             status = effective_info(rdir).get("status", "?")
         except (OSError, ValueError):
             continue
-        if status in KEEP_REPO_STATUSES or is_live(rdir) or not (rdir / "report.md").exists():
+        if status in KEEP_REPO_STATUSES or is_live(rdir) or not (rdir / "report.md").exists() \
+                or interrupted.waiting(effective_info(rdir)):
             continue
         out.append((rdir, status))
     return out

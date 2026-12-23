@@ -49,11 +49,12 @@ def _live(include_self: bool) -> list[dict]:
             info = json.loads(path.read_text())
             pid = int(info["pid"])
             project = Path(info["project"])
+            noted = path.stat().st_mtime
         except (OSError, ValueError, KeyError, TypeError):
             continue
         if pid == os.getpid() and not include_self:
             continue
-        alive = Plan(project).lock_owner() == pid if info.get("kind", "task") == "task" else pid_alive(pid)
+        alive = Plan(project).lock_owner() == pid if info.get("kind", "task") == "task" else pid_alive(pid, noted)
         if alive:
             found.append(info)
             continue

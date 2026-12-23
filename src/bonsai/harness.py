@@ -193,6 +193,7 @@ class Pi(Harness):
                        compact=True) -> Launch:
         from . import steer
         sid = session_id(1)
+        sid = saved_session(project) or sid     # an interrupted run's: Pi reopens it
         argv, env, cwd, _ = build_argv(project, settings, target, variant, title, sid, prompt,
                                        worker_prompt=False, unsafe=unsafe, rpc=True, compact=compact)
         return Launch(argv, env, cwd, prompt=prompt, session_id=sid, steer_inbox=steer.inbox(project),
@@ -578,6 +579,18 @@ def code_argv(project: Path, settings: cfg.Settings, target, variant: str = "hig
     elif not unsafe:
         raise HarnessError("no Pi sandbox available; run with --unsafe-no-sandbox in a VM or throwaway account")
     return argv, env, project
+
+
+def saved_session(project: Path) -> str:
+    """The id of the newest session Pi keeps for this project's task runs ("" if none). A
+    working copy is a fresh clone, so a single eval run finds one only when it was interrupted;
+    `--session-id` then reopens it, after SIGTERM and after a kill (tried with Pi 1.8.0)."""
+    try:
+        files = sorted(p for p in session_dir(project).rglob(f"*_{PI_SESSION_PREFIX}*.jsonl") if p.is_file())
+    except OSError:
+        return ""
+    sid = files[-1].stem.partition("_")[2] if files else ""
+    return sid if SESSION_ID.fullmatch(sid) and ".." not in sid else ""
 
 
 def delete_session(project: Path, sid: str) -> bool:

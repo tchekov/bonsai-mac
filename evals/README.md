@@ -70,21 +70,22 @@ bonsai eval run parson-json-pointer -m qwen/qwen3.8-27b   # a cloud model (needs
   model. Runs on cloud models can go alongside.
 - **Time limit.** 24 hours by default (`max_minutes` in `problem.json`, or
   `--max-minutes`). A session still running then is stopped, the run is
-  recorded as `timeout`, and the checks run on what exists. Eval runs aren't
-  resumed.
+  recorded as `timeout`, and the checks run on what exists.
 - **Compaction.** A single session compacts like `bonsai code` when its context
   fills. With `--no-compact` it ends there instead (status `stopped`), so the
   window, not the clock, ends it on a slow Mac or a fast one.
 - **Status.** `complete`, `timeout`, `stopped` (the window filled, or the task
   loop gave up; `run.json` has the `stop_reason`), `failed` or `interrupted`.
-  The checks run either way, so a stopped run can still pass every one.
+  The checks run either way, so a stopped run can still pass every one. Only an
+  interrupted run of a suite waits with them until it has been continued.
 - **Afterwards** bonsai commits what's left, exports the patch, logs and plan,
   runs the checks, writes `report.md` and deletes the run's agent sessions (the
   logs keep every event). Your home folder, user and computer names become `~`,
   `<user>` and `<computer>`, so everything but `repo/` can be committed.
 - **Cleaning up.** `bonsai eval clean` deletes failed and interrupted runs (it
-  lists them and asks); `bonsai eval clean <run>` deletes any run you name;
-  `--repos` deletes the working copies of finished runs.
+  lists them and asks), but not those a suite can continue; `bonsai eval clean
+  <run>` deletes any run you name; `--repos` deletes the working copies of
+  finished runs.
 
 `report.md` shows the check results, time, sessions, peak context, sessions
 ended at full context, start-up time, speed, memory and power peaks, the first
@@ -108,6 +109,21 @@ bonsai eval run 16g-defaults -m qwen4  # the same suite's pass on Qwen4
 bonsai eval run 16g-defaults --dry-run # what it would run
 bonsai eval run 16g-defaults 16g-hard -y   # one after the other; Ctrl-C stops the rest
 ```
+
+**After an interruption** (Ctrl-C, a crash, a restart, an empty battery) the same
+command also continues the problem the suite was in:
+
+- The task loop goes on with its plan. The task that was cut off gets a new
+  session, which keeps the files and is told what happened. A single session is
+  reopened with its whole conversation, without the answer or command it was in.
+- The time limit and the reported time count the work, not the pause. `report.md`
+  names each interruption, and the versions that changed in between.
+- The checks run once the run has ended, because they would leave hidden tests in
+  the working copy. To end a run early and check what is there, use `bonsai eval
+  report <run>`; to start it over, delete it with `bonsai eval clean <run>`.
+- If the prompt, source, profile or bonsai's own instructions to the agent changed
+  in between, the problem starts over. So does a benchmark, which takes minutes,
+  and a problem that was started on its own instead of by a suite.
 
 Several suites in one command skip each one whose latest pass is complete, so
 the same command carries on where it stopped (`--new` runs them all again).

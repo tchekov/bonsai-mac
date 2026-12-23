@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import gitsafe
+from .proc import pid_alive
 
 TARGET_PCT = 10   # target share of the conversation budget per task
 MAX_PCT = 20      # hard ceiling: the runner warns above this
@@ -474,9 +475,10 @@ class Plan:
         """PID of a live runner holding the lock, else None (stale locks are ignored)."""
         try:
             pid = int(self.lock_path.read_text().strip() or 0)
+            noted = self.lock_path.stat().st_mtime
         except (OSError, ValueError):
             return None
-        return pid if pid > 0 and pid_alive(pid) else None
+        return pid if pid > 0 and pid_alive(pid, noted) else None
 
     def acquire_lock(self) -> None:
         dfd = open_dir(self.project, self.dir, create=True)
@@ -511,16 +513,3 @@ class Plan:
             pass
         finally:
             os.close(dfd)
-
-
-def pid_alive(pid: int) -> bool:
-    """Is a process with this pid running (perhaps another user's)?"""
-    if pid <= 0:
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True

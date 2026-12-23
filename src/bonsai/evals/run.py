@@ -26,6 +26,7 @@ from ..proc import keep_awake
 from ..session import log_event, run_session, status_interval, tool_limit
 from ..summary import session_details, session_summary
 from ..task import ContextGuard, MemoryGuard, TaskOptions, run_task
+from . import interrupted
 from .collection import (BUILD_NOISE, BUILD_NOISE_FILES, EvalError, _write_info, git, load_problem,
                          problems_version)
 from .report import finalize
@@ -37,11 +38,13 @@ MODEL_SLUG_MAX = 28   # run ids stay readable: <date>-<time>-<machine>-<problem>
 
 def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profile_name: str = "",
         variant: str = "high", dry_run: bool = False, model: str = "", max_minutes: float = 0,
+        resume: Path | None = None,
         suite: str = "", suite_entry: str = "", suite_run: str = "", unsafe: bool = False,
         verbose: bool = False, no_compact: bool = False) -> int:
     """One run of `problem`. `unsafe`: without the harness sandbox and the check sandbox.
     `no_compact` (single mode): end the session at a full context instead of compacting, so a
-    run stops for its window and the time limit can be generous."""
+    run stops for its window and the time limit can be generous. `resume`: the folder of an
+    interrupted run of this suite line to go on with (interrupted.py)."""
     pdir, spec = load_problem(root, problem)
     if mode not in ("single", "multi"):
         raise EvalError("--mode must be single or multi")
@@ -52,6 +55,11 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
     target = resolve_target(settings, profile_name, model,
                             default_profile=spec.get("profile") or settings.default_task_profile())
     prompt = (pdir / spec.get("prompt", "PROMPT.md")).read_text()
+    setup = interrupted.setup(prompt, spec, target)
+    if resume and interrupted.changed(resume, setup):
+        ui.warn(f"{resume.name} was interrupted, but its {' and '.join(interrupted.changed(resume, setup))} "
+                "changed since: starting over")
+        resume = None
     # A local run: model and profile ("qwen4-fast", "bonsai-fast"); else the cloud model's id.
     slug = target.profile.slug if target.profile else cloud.slug(target.name)
     slug = slug[:MODEL_SLUG_MAX].rstrip("-.")
@@ -62,6 +70,8 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
     while rdir.exists():  # two runs of the same setup within a minute (e.g. one failed right away)
         rdir = root / "runs" / f"{run_id}-{n}"
         n += 1
+    if resume:
+        rdir = resume
     run_id = rdir.name
     repo = rdir / "repo"
 
@@ -71,6 +81,9 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
            ("time limit", ui.time_limit(limit) + " for the whole run (--max-minutes)"),
            ("source", f"{spec['repo']} @ {spec['commit']}"),
            ("checks", ", ".join(c["name"] for c in spec.get("checks", [])) or "none")])
+    used = interrupted.time_used(rdir) if resume else 0.0
+    if resume:
+        ui.info(f"interrupted earlier: it goes on after {ui.duration(used)} of work")
     if dry_run:
         ui.hint("dry run: nothing cloned or started")
         return 0
@@ -81,9 +94,9 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         return 1
 
     memory_notes(target.profile)
-    rdir.mkdir(parents=True, exist_ok=False)
+    rdir.mkdir(parents=True, exist_ok=bool(resume))
     try:
-        baseline = clone_problem(spec, pdir, repo)
+        baseline = "" if resume else clone_problem(spec, pdir, repo)
     except EvalError as exc:
         ui.fail(str(exc))
         return 1
@@ -127,15 +140,19 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         info.update(suite=suite, suite_entry=suite_entry)
         if suite_run:
             info["suite_run"] = suite_run
+        info[interrupted.KEY] = setup
+    if resume:
+        info = interrupted.reopen(rdir, info, used)
     _write_info(rdir, info)
 
-    start = time.monotonic()
-    copies = Snapshots(rdir) if spec.get("working") else nullcontext()
+    start = time.monotonic() - used     # the time limit and the run's time count from here
+    copies = Snapshots(rdir, started=start) if spec.get("working") else nullcontext()
     status = "complete"
     log_mark = server_log_mark() if target.profile is not None else None
     try:
         if mode == "multi":
-            opts = TaskOptions(directory=repo, goal=prompt, variant=variant,
+            opts = TaskOptions(directory=repo, goal=interrupted.goal(repo, prompt), variant=variant,
+                               resumed=bool(resume), time_used=used,
                                profile=target.profile.name if target.profile else "",
                                model="" if target.profile else target.name, commit=True, max_iter=int(spec.get("max_iter", 30)),
                                max_minutes=limit, verbose=verbose,
@@ -153,6 +170,8 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
                              profile=target.profile.tag if target.profile else "", kind="single")
             ensure_target(settings, target)
             log = rdir / "logs" / "iter-01.jsonl"
+            if resume:
+                prompt = interrupted.message(repo, prompt, log)
             launch = h.single_session(repo, settings, target, variant=variant, title=f"eval {run_id}",
                                       prompt=prompt, unsafe=unsafe, compact=not no_compact)
             cguard = ContextGuard(h.context_limit(target.window), resume=False) if no_compact else None
@@ -195,6 +214,8 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         target.close()
         runners.unregister()
     info.pop("pid", None)   # only a run that is going on keeps it
+    if status != "interrupted":
+        info.pop(interrupted.KEY, None)
     info.update(status=status, finished=datetime.now().isoformat(timespec="seconds"),
                 seconds=round(time.monotonic() - start))
     if not (rdir / "run.json").exists():
@@ -311,7 +332,8 @@ def save_server_log(dest: Path, mark: tuple[int, int]) -> None:
             or SWAP_LINE.search(line)]
     if keep:
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text("\n".join(keep) + "\n")
+        with open(dest, "a") as fh:         # after an interruption: the lines before it stay
+            fh.write("\n".join(keep) + "\n")
 
 
 def _machine() -> str:

@@ -17,7 +17,7 @@ import re
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -44,6 +44,8 @@ class TaskOptions:
     variant: str = "high"
     max_iter: int = 30
     max_minutes: float = cfg.TASK_MAX_MINUTES
+    resumed: bool = False   # go on as if the run had never stopped (evals/interrupted.py): its sessions
+    time_used: float = 0.0  # so far (earlier) and these seconds count for the limits
     commit: bool = False
     verbose: bool = False
     unsafe_no_sandbox: bool = False
@@ -57,6 +59,7 @@ RESUME_NOTE = {
     "context": "filled its context and was ended",
     "memory": "was ended because the Mac ran out of memory",
     "tool": "was ended because a command ran {limit} without finishing: {hung}",
+    "interrupted": "was cut off when the run was interrupted",
 }
 
 MEMORY_HEADROOM_GB = 1.0   # wired memory within this of the physical memory: the zone where macOS stalls
@@ -68,7 +71,8 @@ MEMORY_PAUSES_MAX = 3      # pauses in one run before it stops
 def session_message(task: Task, resumed: str = "", hung: str = "", limit: float = 0) -> str:
     """The prompt of a session. `resumed`: why the last session on this task was ended
     early, "context" (ContextGuard), "memory" (MemoryGuard) or "tool"
-    (a tool call ran past session.tool_limit: `hung` names it, `limit` is the limit in seconds)."""
+    (a tool call ran past session.tool_limit: `hung` names it, `limit` is the limit in seconds);
+    "interrupted": an eval run that goes on after an interruption."""
     if task.id == "T0":
         return ("Continue the plan in .bonsai/. This session's task: T0 — break the goal into small "
                 "tasks, each one function, one test group or one fix, with its own verify command, "
@@ -619,6 +623,73 @@ def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, t
             caffeinate.terminate()
 
 
+@dataclass
+class Earlier:
+    """What _loop had counted after a run's earlier sessions."""
+    sessions: int = 0
+    cut_off: int = 0        # sessions an interruption ended: they don't count for max_iter
+    fails: int = 0
+    full_task: str = ""
+    full_count: int = 0
+    replan_for: str = ""
+    replan_why: str = ""
+    replanned: set = field(default_factory=set)
+    tries: dict = field(default_factory=dict)
+    memory_pauses: int = 0
+    resume_task: str = ""
+    resume_why: str = ""
+
+
+def earlier(records: list[dict]) -> Earlier:
+    """_loop's counts after these sessions (iterations.jsonl), for a run that goes on after an
+    interruption. A session the interruption ended counts like one the memory guard ended: it
+    was the Mac, not the task. Not known from the records: whether the last session changed
+    nothing (`stalls`), so that starts at 0."""
+    e = Earlier(sessions=len(records))
+    for r in records:
+        tid, result = str(r.get("task") or ""), summary.session_result(r)
+        if e.replan_for != tid:
+            e.replan_for = ""
+        if result == "interrupted":
+            e.cut_off += 1
+            e.resume_task, e.resume_why = tid, "interrupted"
+            continue
+        if result == "failed":
+            e.fails += 1
+            continue
+        e.fails = 0
+        unfinished = r.get("task_status") not in ("done", "split")
+        full, memory = bool(r.get("context_full")), bool(r.get("memory_full"))
+        e.memory_pauses += memory
+        e.resume_task, e.resume_why = "", ""
+        if r.get("replan"):
+            e.replan_for, e.full_task, e.full_count = "", "", 0
+            e.replanned.add(tid)
+            e.tries[tid] = 0
+            continue
+        if full and unfinished:
+            e.full_count = e.full_count + 1 if e.full_task == tid else 1
+            e.full_task = tid
+            if e.full_count >= CONTEXT_FULL_REPLAN:
+                e.replan_for, e.replan_why = tid, f"filled its context {CONTEXT_FULL_REPLAN} sessions in a row"
+        else:
+            e.full_task, e.full_count = "", 0
+        if unfinished and not memory:
+            e.tries[tid] = e.tries.get(tid, 0) + 1
+            if tid not in e.replanned and e.tries[tid] >= TASK_SESSIONS_REPLAN and e.replan_for != tid:
+                e.replan_for, e.replan_why = tid, f"is not done after {e.tries[tid]} sessions"
+        if unfinished and (full or memory):
+            e.resume_task, e.resume_why = tid, "context" if full else "memory"
+    return e
+
+
+def session_records(plan: Plan) -> list[dict]:
+    try:
+        return [json.loads(x) for x in (plan.logs / "iterations.jsonl").read_text().splitlines() if x.strip()]
+    except (OSError, ValueError):
+        return []
+
+
 def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, target: preflight.Target) -> int:
     h = harnesses.current()
     started = time.monotonic()
@@ -635,6 +706,14 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
     # The agent can edit the project's .git/config. Remember how it was before it ran, and
     # check again after every session (see gitsafe).
     git_baseline = gitsafe.snapshot(plan.project)   # accepted by check_git_config in run_task
+    if opts.resumed:
+        past = earlier(session_records(plan))
+        started -= opts.time_used
+        iterations, fails, memory_pauses = past.sessions, past.fails, past.memory_pauses
+        opts.max_iter += past.cut_off
+        full_task, full_count, tries = past.full_task, past.full_count, past.tries
+        replan_for, replan_why, replanned = past.replan_for, past.replan_why, past.replanned
+        resume_task, resume_why = past.resume_task, past.resume_why
 
     while True:
         if folder_moved(plan.project, identity):

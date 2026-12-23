@@ -149,10 +149,14 @@ def run_session(launch, log_path: Path, *, root: str = "",
     start = time.monotonic()
     trusted = log_root
     mem = server.memory()
-    with open_for_write(log_path, trusted) as log, open_for_write(err_path, trusted) as err:
+    # Appended to: a single eval session that was interrupted goes on in the same logs.
+    with open_for_write(log_path, trusted, append=True) as log, \
+            open_for_write(err_path, trusted, append=True) as err:
         # Opened before the agent starts, like the logs: the agent can move or delete the
         # folder at once, and an open file keeps working (the loop then reports the folder gone).
-        memlog = open_for_write(memory_log, trusted) if mem is not None and memory_log is not None else None
+        memlog = None
+        if mem is not None and memory_log is not None:
+            memlog = open_for_write(memory_log, trusted, append=True)
         try:
             proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=err,
                                     stdin=subprocess.PIPE if prompt is not None else subprocess.DEVNULL,

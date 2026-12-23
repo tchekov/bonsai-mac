@@ -88,7 +88,8 @@ when each was first reached.</p>
   <li><strong>Work.</strong> Multi mode calls [[task.run_task]] on the working copy with <code>--commit</code>, so the
     working copy gets one commit per session. Single mode runs one agent session until it ends or hits the time limit,
     compacting when it fills, or, with <code>--no-compact</code>, ending there. That is the comparison: the task loop
-    against one long session.</li>
+    against one long session. A suite's run that was interrupted starts here, in its old folder
+    (<a href="#interrupted">below</a>).</li>
   <li><strong>Collect.</strong> [[evals.report.finalize]] first refuses a working copy whose git config now runs programs
     ([[evals.collection.require_clean_git]]), commits leftovers, exports <code>changes.patch</code> and <code>commits.txt</code>
     without build noise ([[evals.report.export_changes]]), copies logs and plan files out of <code>repo/.bonsai/</code>,
@@ -100,11 +101,33 @@ when each was first reached.</p>
     <code>allowed_files</code>, scans for secrets and for peeking at hidden checks, and writes <code>report.md</code>
     and the final <code>run.json</code>.</li>
 </ol>
-<p><code>bonsai eval clean</code> ([[evals.clean.clean]]) deletes failed and interrupted runs and run folders without
-<code>run.json</code>, or the runs it is given by name, including their agent sessions. The working copies hold files the
+<p><code>bonsai eval clean</code> ([[evals.clean.clean]]) deletes failed runs, interrupted ones that no suite can continue
+and run folders without <code>run.json</code>, or the runs it is given by name, including their agent sessions. The working copies hold files the
 agent wrote, so [[evals.clean._remove_tree]] removes links instead of following them, and makes folders the agent made
 read-only writable again (never through a link).</p>
 <p><code>bonsai eval report &lt;run&gt;</code> ([[evals.report.report_cmd]]) reruns steps 6–7 on an existing run; <code>bonsai eval report</code> without a run ([[evals.report.report_all]]) does it for every finished run that has no <code>report.md</code> yet, or with <code>--force</code> for every finished run. Every report also rewrites the page of all runs (below).</p>
+
+<h2 id="interrupted">After an interruption</h2>
+<p>A suite's run goes on where it stopped when the suite is started again ([[evals.interrupted]]). Until the run has
+ended, <code>run.json</code> has a key <code>continue</code> with short hashes of what the result depends on: prompt,
+source, profile or cloud model, and bonsai's instructions to the agent ([[evals.interrupted.setup]]). If one of them is
+different at the next start, the problem starts over.</p>
+<ul>
+  <li><strong>Waiting.</strong> The working copy, plan and agent session stay as they are, and step 8 is left out: the
+    checks write hidden tests into the working copy, where the agent could read them.
+    <code>bonsai eval report &lt;run&gt;</code> checks the run as it is, and then it can't go on
+    ([[evals.interrupted.close]]).</li>
+  <li><strong>Task loop.</strong> [[task.run_task]] resumes the plan. The task that was cut off gets a new session with a
+    note, and [[task.earlier]] restores the loop's counts (sessions, tries, failures) from
+    <code>iterations.jsonl</code>.</li>
+  <li><strong>Single session.</strong> Pi reopens its session file ([[harness.saved_session]]), and
+    [[evals.interrupted.CONTINUE]] is the next message. The answer or command it was in is lost.</li>
+  <li><strong>Time.</strong> Only work counts, for the limit too. After a crash nobody wrote the time down, so it is
+    taken from when the logs last grew ([[evals.interrupted.time_used]]), and the session that was cut off gets its
+    record from its log.</li>
+  <li><strong>Record.</strong> <code>continued</code> in <code>run.json</code> lists each interruption, with the versions
+    of bonsai-mac, Pi, llama-server and macOS that changed; <code>report.md</code> shows them.</li>
+</ul>
 
 <h2 id="checks">Running checks safely</h2>
 <p>Checks build and run code the agent wrote, so [[evals.checks.run_checks]] runs them in a separate OS sandbox
@@ -185,7 +208,9 @@ request would change it; it is rewritten after results are merged.</p>
     (<code>complete</code>, <code>timeout</code> or <code>stopped</code>; [[evals.suites.DONE]]) run again, and a line
     listed twice needs two finished runs. A <code>failed</code> run ends its line for the pass
     ([[evals.suites.FAILED]]), so the next pass tries it again. A run still marked <code>running</code> whose process is
-    gone ([[evals.collection.effective_info]]) is shown as failed, not as in progress.</li>
+    gone ([[evals.collection.effective_info]]) is shown as interrupted if it can go on, else as failed. An interrupted
+    run doesn't finish its line, so the line runs again and continues it
+    ([[evals.interrupted.latest]]).</li>
   <li><strong>Retired suites.</strong> Because runs and passes record the suite's name, a suite that has runs is
     never renamed or deleted: it moves to <code>suites/legacy/</code> ([[evals.suites.retired_names]]), with a first
     comment line that says what replaced it. <code>list</code> and <code>report</code> still find it

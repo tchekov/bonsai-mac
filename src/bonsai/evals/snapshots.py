@@ -64,17 +64,19 @@ def _copy(src: Path, dest: Path, before: Path | None, top: bool = True) -> bool:
 
 
 class Snapshots(threading.Thread):
-    """`with Snapshots(rdir):` around the agent's work."""
+    """`with Snapshots(rdir):` around the agent's work. `started`: when the run did, as
+    time.monotonic() has it. A run that goes on after an interruption passes the start that
+    leaves the pause out, and its copies go on from the earlier ones."""
 
-    def __init__(self, rdir: Path, every: float = 0):
+    def __init__(self, rdir: Path, every: float = 0, started: float | None = None):
         super().__init__(name="snapshots", daemon=True)
         self.repo, self.folder, self.every = rdir / "repo", rdir / FOLDER, every or SNAPSHOT_SECS
-        self.started = time.monotonic()
-        self.last: Path | None = None
+        self.started = time.monotonic() if started is None else started
+        self.last: Path | None = next(reversed(taken(rdir)), None)
         self.done = threading.Event()
 
     def __enter__(self) -> "Snapshots":
-        self.folder.mkdir()
+        self.folder.mkdir(exist_ok=True)
         self.start()
         return self
 
