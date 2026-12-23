@@ -58,7 +58,7 @@ bench -p max-qwen-35b --sizes 4000,128000,250000
 # 2. PQ2_0 as the default: the medium problem on fast-pq2 (Q2_0 on `fast`:
 #    3.9 h and 44/44 in 16g-defaults). Same weights, so the score should match
 #    and the time drop by its faster decode.
-parson-json-pointer -p fast-pq2 --harness pi --max-minutes 420
+parson-json-pointer -p fast-pq2 --max-minutes 420
 
 # Second day (after the first night's benches; docs/measurements.md). Dropped:
 # fast-qwen-35b's hard run, since 8 layers on the CPU decoded slower than `qwen-35b`'s
@@ -81,17 +81,17 @@ bench -p max192-qwen-35b --sizes 4000,128000,190000
 #    at 64K a session goes ~13K deeper before it is told to wrap up, and decodes
 #    slower there. The medium problem on each, PTQ1_0 at f16 (PQ2_0 at 48K:
 #    44/44 in 1h54m). About 2 h each.
-parson-json-pointer -p fast64-ptq1 --harness pi --max-minutes 420
-parson-json-pointer -p lite48-ptq1 --harness pi --max-minutes 420
+parson-json-pointer -p fast64-ptq1 --max-minutes 420
+parson-json-pointer -p lite48-ptq1 --max-minutes 420
 
 # 5. Is Qwen4's lite good enough to be its everyday profile? The medium problem
 #    on Qwen4's lite (on `qwen-35b`: 43/44 in 58 min). About 1.2 h.
-parson-json-pointer -m qwen-35b -p lite --harness pi --max-minutes 420
+parson-json-pointer -m qwen-35b -p lite --max-minutes 420
 
 # 6. Where a larger window should pay: the hard problem (124 hidden tests;
 #    Q2_0 on `fast` at 48K took 5.4-7.2 h) on fast64-ptq1. 3-5 h.
-parson-json-patch -p fast64-ptq1 --harness pi --max-minutes 720
+parson-json-patch -p fast64-ptq1 --max-minutes 720
 
 # 7. What the slow q4_0 cache costs in a real session: the medium problem on
 #    lite-ptq1 (64K, q4_0). The slowest line, so last; about 4 h.
-parson-json-pointer -p lite-ptq1 --harness pi --max-minutes 420
+parson-json-pointer -p lite-ptq1 --max-minutes 420

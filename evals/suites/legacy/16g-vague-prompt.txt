@@ -14,7 +14,7 @@
 # Reboot first and keep other apps closed, as for 16g-defaults. One run is one
 # sample: a second pass is the repeat. One session is not a line: a vague
 # request needs the planning more than a precise one. To try it anyway:
-#   bonsai eval run ledger-import-vague --mode single -p fast --harness pi --no-compact
+#   bonsai eval run ledger-import-vague --mode single -p fast --no-compact
 
 # 1. The task loop on the vague request
-ledger-import-vague -p fast --harness pi --max-minutes 240
+ledger-import-vague -p fast --max-minutes 240

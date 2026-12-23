@@ -36,18 +36,18 @@ bench -p qwen-35b-cpu6 --sizes 4000,14000
 
 # 2. 16g-defaults' easy problem in one session, on the profile that wires the
 #    least (Bonsai's `lite` there).
-parson-array-find --mode single -m qwen-35b -p lite --harness pi --no-compact --max-minutes 240
+parson-array-find --mode single -m qwen-35b -p lite --no-compact --max-minutes 240
 
 # 3. The easy and the medium problem in the task loop on `qwen-35b` (Bonsai's
 #    `fast` there: 3.9 h and 44/44 on the medium one on an M1 Pro).
-parson-array-find -p qwen-35b --harness pi --max-minutes 90
-parson-json-pointer -p qwen-35b --harness pi --max-minutes 420
+parson-array-find -p qwen-35b --max-minutes 90
+parson-json-pointer -p qwen-35b --max-minutes 420
 
 # 4. 16g-hard's hard problem (Bonsai on `fast`: 5.4-7.2 h, 124/124): where a
 #    weaker model shows first, in later tasks that build on earlier sessions.
-parson-json-patch -p qwen-35b --harness pi --max-minutes 720
+parson-json-patch -p qwen-35b --max-minutes 720
 
 # Not lines, by hand if you need them: 16g-variety's problems on Qwen4, and
 # Kilo's task profile for it:
-#   bonsai eval run sqlite-reports -p qwen-35b --harness pi
+#   bonsai eval run sqlite-reports -p qwen-35b
 #   bonsai eval run parson-json-pointer -m qwen-35b -p long --harness kilo

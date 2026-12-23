@@ -48,4 +48,4 @@ bench -p norot-qwen-35b-long --sizes 4000,64000
 # 4. MTP in a real session (~12 min): the easy problem, as on `qwen-35b` (15/15,
 #    12m54s, 18.7 tok/s, 72% of the output reasoning). Same answers expected;
 #    the generation speed is the measurement.
-parson-array-find -p mtp-qwen-35b --harness pi --max-minutes 30
+parson-array-find -p mtp-qwen-35b --max-minutes 30

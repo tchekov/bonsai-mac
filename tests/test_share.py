@@ -8,7 +8,7 @@ from unittest import mock
 
 import helpers  # noqa: F401  (puts src/ on the path)
 from bonsai import config as cfg
-from bonsai_evals import collection, share
+from bonsai_evals import collection, share, suites
 
 
 def git(repo, *args):
@@ -53,8 +53,10 @@ class ShareTests(unittest.TestCase):
         self.run_folder("2026-12-03-1100-m1pro-16g-hello-multi-long", "running")
         bench = self.root / "benches" / "debug"
         bench.mkdir(parents=True)
+        for name in ("p1", "p2"):
+            suites.write_pass(self.root, suites.Pass(name, "nightly", status="complete"))
         (bench / "2026-12-03-1300-m1pro-16g-lite.json").write_text(json.dumps(
-            {"kind": "bench", "status": "complete", "profile": "lite", "machine": "Apple M1 Pro · 16 GB",
+            {"kind": "bench", "status": "complete", "model": "bonsai", "profile": "lite", "machine": "Apple M1 Pro · 16 GB",
              "results": [{"decode_tps": 8.4, "peak_wired_gb": 10.6}, {"decode_tps": 4.5, "peak_wired_gb": 10.5}]}))
         self.patches = [mock.patch.object(collection.getpass, "getuser", return_value="alice"),
                         mock.patch.object(collection.socket, "gethostname", return_value="alice-mbp.local"),
@@ -72,7 +74,8 @@ class ShareTests(unittest.TestCase):
         (rdir / "repo").mkdir()
         (rdir / "repo" / "secret.c").write_text("never shared\n")
         (rdir / "run.json").write_text(json.dumps({"id": name, "problem": "hello", "mode": "multi",
-                                                    "profile": "long", "status": status, "seconds": 7200,
+                                                    "model": "bonsai", "quant": "PTQ1_0", "profile": "long",
+                                                    "suite": "nightly", "suite_run": "p1", "status": status, "seconds": 7200,
                                                     "machine": "Apple M1 Pro · 16 GB", "machine_tag": "m1pro-16g"}))
         (rdir / "report.md").write_text("# report\n")
         (rdir / "analysis.log.jsonl").write_text("{}\n")      # ignored: left out, not an error
@@ -101,13 +104,15 @@ class ShareTests(unittest.TestCase):
         files = git(self.clone, "ls-tree", "-r", "--name-only", branch).split()
         self.assertIn("evals/runs/2026-12-03-1014-m1pro-16g-hello-multi-long/run.json", files)
         self.assertIn("evals/benches/debug/2026-12-03-1300-m1pro-16g-lite.json", files)
+        self.assertIn("evals/passes/nightly/p1.json", files)               # or the run's pass isn't listed
+        self.assertNotIn("evals/passes/nightly/p2.json", files)
         self.assertIn("evals/problems/.keep", files)                       # on top of upstream main
         self.assertFalse(any("1100" in f for f in files))                  # still running: not shared
         self.assertFalse(any("/repo/" in f for f in files))                # working copies never
         self.assertFalse(any("analysis.log" in f for f in files))          # nor what .gitignore keeps out
         message = git(self.clone, "log", "-1", "--format=%B", branch)
         self.assertIn("Results from m1pro-16g: 1 run, 1 benchmark", message)
-        self.assertIn("| hello (multi) | bonsai Q2_0 · long | complete | 2.0 h |", message)
+        self.assertIn("| hello (multi) | bonsai PTQ1_0 · long | complete | 2.0 h |", message)
         # your working copy and branch are as they were
         self.assertEqual(git(self.clone, "rev-parse", "HEAD"), head)
         self.assertEqual(git(self.clone, "rev-parse", "--abbrev-ref", "HEAD").strip(), "main")

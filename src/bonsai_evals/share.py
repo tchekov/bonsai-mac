@@ -31,13 +31,12 @@ from pathlib import Path
 from bonsai import config as cfg
 from bonsai import server, ui
 from bonsai.secretscan import scan_text
-from . import names, scoring
-from .collection import (LEGACY_DIR, WORK_FOLDERS, EvalError, effective_info, resolve_run, run_files,
+from . import names, scoring, suites
+from .collection import (DONE, LEGACY_DIR, WORK_FOLDERS, EvalError, effective_info, resolve_run, run_files,
                          scrub_personal)
 from .collection import personal as collection_personal
 
 UPSTREAM = cfg.REPO_URL.removeprefix("https://github.com/")
-DONE = ("complete", "timeout", "stopped")
 LARGE_MB = 10      # a run bigger than this is worth a second look (logs of a very long run)
 PUSH_ROLES = ("ADMIN", "MAINTAIN", "WRITE")
 
@@ -105,6 +104,15 @@ def _resolve(root: Path, refs: list[str]) -> list[Path]:
             else:
                 raise
     return picked
+
+
+def _passes(root: Path, paths: list[Path]) -> list[Path]:
+    """The records of the passes that these runs and benchmarks belong to: without its record, a
+    pass isn't listed."""
+    infos = [_info(p) for p in paths]
+    records = {suites.results_dir(root, "passes", i["suite"]) / f"{i['suite_run']}.json"
+               for i in infos if i.get("suite") and i.get("suite_run")}
+    return sorted(p for p in records if p.is_file())
 
 
 # --------------------------------------------------------------------------
@@ -318,7 +326,7 @@ def share(root: Path, refs: list[str], dry_run: bool = False, assume_yes: bool =
         default = (_gh("repo", "view", target, "--json", "defaultBranchRef", "-q", ".defaultBranchRef.name")
                    .strip() if authed else "main") or "main"
         _git(top, "fetch", "--quiet", _url(target), default)
-    commit = _commit(top, paths, "FETCH_HEAD", title + "\n\n" + body)
+    commit = _commit(top, paths + _passes(root, paths), "FETCH_HEAD", title + "\n\n" + body)
 
     if not authed:
         _git(top, "branch", "--force", branch, commit)

@@ -27,7 +27,7 @@ for:</p>
 window for the work, and every session starts by reading that prompt at ~60 tokens a second. Up to 0.7 bonsai also ran
 on Kilo, whose prompt took ~15K. In <code>harness-16g</code>, the same task on <code>long</code> passed every hidden
 test in both Pi runs and in one of the two Kilo runs, in overlapping times. The runs of both are in
-<code>evals/runs/</code>; a run's <code>run.json</code> says which it used ([[evals.names.harness_of]]).</p>
+<code>evals/runs/</code>; a run's <code>run.json</code> says which it used.</p>
 
 <h2 id="context">Where a session ends</h2>
 <p>bonsai never lets a task session compact: a summary written by a 2-bit model is lossy and slow, and the checkpoint

@@ -26,14 +26,14 @@ before it. [[evals.collection.run_dirs]] lists those runs only when asked (<code
 <code>T0</code> … <code>TN</code> entries of the plan that multi-session mode (<code>bonsai task</code>) splits the
 problem into.</p>
 <p>[[evals.collection.find_root]] finds <code>evals/</code> from the current folder upwards (or <code>--evals DIR</code>). The
-collection lives in the repository, not in the installed tool: without one, [[evals.collection.no_collection]] explains where to
-get it. <code>bonsai eval list</code> ([[evals.collection.list_runs]]) shows every problem, suite and run;
+collection lives in the repository, not in the installed tool: without one, [[evals.listing.no_collection]] explains where to
+get it. <code>bonsai eval list</code> ([[evals.listing.list_runs]]) shows every problem, suite and run;
 <code>bonsai eval list &lt;problem&gt;</code> ([[evals.info.problem_info]]) shows what a problem is from its own files: its
 source, checks, allowed files, the start of its prompt and a table of its results per machine and setup;
-<code>bonsai eval list &lt;suite&gt;</code> ([[evals.suites.list_suite]]) shows a suite's description, its lines grouped under
+<code>bonsai eval list &lt;suite&gt;</code> ([[evals.listing.list_suite]]) shows a suite's description, its lines grouped under
 the comment above them with each line's model, profile and state in the latest pass (the chosen model's; <code>-m</code>
 another model's), its time limits, profiles, prices and passes.
-<code>bonsai eval</code> on its own runs [[evals.collection.overview]]: what the collection holds (problems, suites with
+<code>bonsai eval</code> on its own runs [[evals.listing.overview]]: what the collection holds (problems, suites with
 their progress, the newest run) and the first commands to try, starting with a <code>--dry-run</code>.</p>
 
 <h3 id="problem-json">problem.json</h3>
@@ -179,7 +179,7 @@ request would change it; it is rewritten after results are merged.</p>
 <p>A suite file has one <code>bonsai eval run</code> argument line per run. [[evals.suites.parse]] reads it into a
 [[evals.suites.Suite]]:</p>
 <ul>
-  <li><strong>Description.</strong> The comment block at the top ([[evals.suites._about]]) is shown with
+  <li><strong>Description.</strong> The comment block at the top ([[evals.suites.about]]) is shown with
     <code>bonsai eval list &lt;suite&gt;</code> and before the suite starts; it is where a suite says what it compares and how long it
     takes.</li>
   <li><strong>Profiles.</strong> A line <code>profile fast36 {"context": 36864, "kv": "f16", "wired_gb": 12.5}</code>
@@ -188,7 +188,7 @@ request would change it; it is rewritten after results are merged.</p>
     experiment). Built-in names can't be redefined. The suite's runs get a copy of the settings with these profiles
     added; your config is never changed.</li>
   <li><strong>Benchmarks.</strong> A line <code>bench -p long --sizes 4000,32000</code> runs [[bench.bench_profile]] for
-    that profile ([[evals.suites.run_bench]]): one cold prompt per size, timed by llama-server, with memory sampled every
+    that profile ([[evals.suiterun.run_bench]]): one cold prompt per size, timed by llama-server, with memory sampled every
     second. The result goes to <code>benches/&lt;suite&gt;/</code> as JSON, with the server flags and idle memory, and
     counts as that line's finished run.</li>
   <li><strong>Validation up front.</strong> Each run line is parsed with a small argument parser; an unknown problem or
@@ -200,37 +200,35 @@ request would change it; it is rewritten after results are merged.</p>
     and a profile the suite defines belongs to the model of its file.</li>
   <li><strong>Passes.</strong> Every <code>bonsai eval run &lt;suite&gt;</code> works through one pass with its own id
     ([[evals.suites.Pass]]). Runs and benchmarks record that id in their JSON (as <code>suite_run</code>), so each pass
-    is its own collection of results and a suite can be repeated and the passes compared. [[evals.suites.resolve_pass]]
-    resumes the latest unfinished pass and starts a new one once it is complete; <code>--new</code> starts one early,
-    <code>--pass</code> selects one, and <code>bonsai eval list &lt;suite&gt;</code> lists them. Runs from before passes had
-    ids form the <code>legacy</code> pass, so upgrading does not rerun everything.</li>
+    is its own collection of results and a suite can be repeated and the passes compared. The suite goes on with
+    its latest pass ([[evals.suites.latest_pass]]) and starts a new one once that is complete; <code>--new</code> starts one
+    early, <code>--pass</code> selects one, and <code>bonsai eval list &lt;suite&gt;</code> lists them.</li>
   <li><strong>Matching runs.</strong> Each line gets a canonical key ([[evals.suites.Entry.key]]), and runs remember the
     suite, pass and key in <code>run.json</code>. A line may say <code>--harness kilo</code>: runs from when bonsai also
-    ran on Kilo still count for it, but it can't run again ([[evals.suites.pass_harness]]). Only lines without a finished run in the pass
-    (<code>complete</code>, <code>timeout</code> or <code>stopped</code>; [[evals.suites.DONE]]) run again, and a line
-    listed twice needs two finished runs. A <code>failed</code> run ends its line for the pass
-    ([[evals.suites.FAILED]]), so the next pass tries it again. A run still marked <code>running</code> whose process is
+    ran on Kilo still count for it, but it can't run again ([[evals.suites.KILO_GONE]]). Only lines without a finished run in the pass
+    (<code>complete</code>, <code>timeout</code> or <code>stopped</code>; [[evals.collection.DONE]]) run again, and a line
+    listed twice needs two finished runs. A <code>failed</code> run ends its line for the pass, so the next pass tries it again. A run still marked <code>running</code> whose process is
     gone ([[evals.collection.effective_info]]) is shown as interrupted if it can go on, else as failed. An interrupted
     run doesn't finish its line, so the line runs again and continues it
     ([[evals.interrupted.latest]]).</li>
   <li><strong>Retired suites.</strong> Because runs and passes record the suite's name, a suite that has runs is
     never renamed or deleted: it moves to <code>suites/legacy/</code> ([[evals.suites.retired_names]]), with a first
     comment line that says what replaced it. <code>list</code> and <code>report</code> still find it
-    ([[evals.suites.suite_file]]) and an unfinished pass can be finished, but [[evals.suites.run]] starts no new pass.
+    ([[evals.suites.suite_file]]) and an unfinished pass can be finished, but [[evals.suiterun.run]] starts no new pass.
     A test checks that every suite a run or benchmark names has a file.</li>
 </ul>
 <p>A line <code>price &lt;model&gt; {"input": …, "output": …, "cache_read": …}</code> ([[cloud.Price]], dollars per
-million tokens) lets the suite estimate its cloud runs ([[evals.suites.estimates]]) until the service has said its price
+million tokens) lets the suite estimate its cloud runs ([[evals.costs.estimates]]) until the service has said its price
 itself. Pi puts a <code>cost</code> on every step, what OpenRouter billed or the tokens at the listed price, which [[events.Stats]] adds up per session and [[evals.report.metrics]] per run. A pending
 line on a model that already has finished, priced runs of the same problem and mode is estimated at what those cost;
 otherwise from the tokens of any finished run of that problem and mode ([[evals.report.token_volume]]): every prompt token at
 the input price for the high end, and for the low end only each session's largest context at the input price and the
 rest at the cache price.</p>
-<p>[[evals.suites.run]] then checks Pi and its sandbox once, prints [[evals.suites.plan_summary]] (runs left, time limits,
+<p>[[evals.suiterun.run]] then checks Pi and its sandbox once, prints [[evals.suiterun.plan_summary]] (runs left, time limits,
 local vs cloud, the cost estimate) and asks once (<code>-y</code> skips it). With cloud runs the default answer is no,
 and without a terminal only <code>-y</code> starts it. It writes the pass's record
 ([[evals.suites.write_pass]]) and keeps the Mac awake, runs the lines one by one, and stops after two runs in a
-row that fail within [[evals.suites.QUICK_FAIL_SECONDS]] seconds, because that pattern points at the setup rather
+row that fail within [[evals.suiterun.QUICK_FAIL_SECONDS]] seconds, because that pattern points at the setup rather
 than at a problem.</p>
 <p>A suite profile the running model server doesn't know yet is handled in [[preflight.ensure_server]]:
 [[preflight.restart_server]] restarts llama-swap with the new profile table, unless another task run is using the

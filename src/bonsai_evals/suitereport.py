@@ -17,8 +17,9 @@ from bonsai import ui
 from bonsai import config as cfg
 from bonsai.config import Settings
 from . import report as run_report
-from . import names, scoring
+from . import names, scoring, suites
 from .collection import EvalError, run_path
+from .suites import Entry, Suite
 from .timing import BANDS, band_label, hours
 
 DOC = "passes/<suite>/<pass>/"
@@ -71,29 +72,23 @@ def _run_and_checks(info: dict) -> str:
     return _checks(info)
 
 
-def _line(suite, e) -> str:
+def _line(suite: Suite, e: Entry) -> str:
     """A line's model and profile as the suite names them: "qwen-35b · fast"."""
-    from .suites import line_who
-    return f" {cfg.DOT} ".join(filter(None, line_who(suite, e)))
+    return f" {cfg.DOT} ".join(filter(None, suite.who(e)))
 
 
 def _ran(info: dict) -> list[str]:
     """A run's model with its quantization and its profile, as it recorded them."""
-    return [names.model_quant(info) or "?", names.profile_of(info)]
+    return [names.model_quant(info) or "?", info.get("profile") or ""]
 
 
-def build(root: Path, suite) -> str:
-    """The markdown for the suite's pass `suite.run`."""
-    run = suite.run
-    pass_id = run.id if run else "?"
-    lines = [f"# {suite.name}, pass `{pass_id}`", ""]
-    if run:
-        lines.append(f"- status: {run.status}; started {run.started or '?'}"
-                     + (f", finished {run.finished}" if run.finished else ""))
-    from .suites import follows_model
-    model = (run.model if run else "") or (cfg.DEFAULT_FAMILY if follows_model(suite) else "")
-    if model in cfg.FAMILIES:
-        lines.append(f"- model: {cfg.FAMILIES[model].name} (`{model}`): the lines without -m ran on it")
+def build(root: Path, suite: Suite) -> str:
+    """The markdown for the pass that `suite` is looked at in."""
+    p = suite.pass_
+    lines = [f"# {suite.name}, pass `{p.id}`", "",
+             f"- status: {p.status}; started {p.started or '?'}" + (f", finished {p.finished}" if p.finished else "")]
+    if p.model in cfg.FAMILIES:
+        lines.append(f"- model: {cfg.FAMILIES[p.model].name} (`{p.model}`): the lines without -m ran on it")
     rows, speed_rows, notes, versions, machines = [], [], [], set(), set()
     benches = []
     for i, e in enumerate(suite.entries, 1):
@@ -117,9 +112,9 @@ def build(root: Path, suite) -> str:
             m = run_report.metrics(rdir) if (rdir / "logs" / "iterations.jsonl").exists() else (
                 info.get("metrics") or {})
             mem = _memory(rdir)
-            harness = names.harness_of(info)
+            harness = info.get("harness", "?")
             versions.add(f"bonsai {info.get('bonsai')}, {harness} {info.get(harness) or '?'}, "
-                         f"problems v{names.problems_of(info)}")
+                         f"problems v{info.get('problems', '1.0')}")
             if info.get("machine"):
                 machines.add(info["machine"])
             dec, pre = m.get("decode_seconds") or 0, m.get("prefill_seconds") or 0
@@ -180,18 +175,16 @@ def build(root: Path, suite) -> str:
     return "\n".join(lines)
 
 
-def write(root: Path, name: str, settings: Settings, run_ref: str = "") -> int:
-    from . import suites   # suites imports this module's caller; avoid a cycle at import time
+def write(root: Path, name: str, settings: Settings, pass_ref: str = "") -> int:
     try:
-        full = suites.resolve_pass(root, name, ref=run_ref)[0].id if run_ref else ""
-        suite = suites.parse(root, name, settings, suite_run=full)
+        suite = suites.parse(root, name, settings, suites.find_pass(root, name, pass_ref) if pass_ref else None)
     except EvalError as exc:
         ui.fail(str(exc))
         return 1
-    if suite.run is None:
+    if not suite.pass_.id:
         ui.fail(f"suite {name} has no pass yet")
         return 1
-    out = suites.passes_dir(root, name) / suite.run.id / "report.md"
+    out = suites.results_dir(root, "passes", name) / suite.pass_.id / "report.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(build(root, suite))
     ui.ok(f"wrote {ui.home_path(out)}")

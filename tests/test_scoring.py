@@ -9,6 +9,7 @@ from test_evals import _EvalBase
 
 import bonsai_evals.authoring  # noqa: F401
 import bonsai_evals.info  # noqa: F401
+import bonsai_evals.listing  # noqa: F401
 import bonsai_evals.report  # noqa: F401
 import bonsai_evals.run  # noqa: F401
 import bonsai_evals as evals
@@ -204,7 +205,7 @@ class ScoredRunTests(_EvalBase):
         report = (rdir / "report.md").read_text()
         self.assertIn("**1/2 milestones**", report)
         self.assertRegex(report, r"\| two \| no \| 1/3 \| .*, lost later \|")
-        _, out = self.capture(evals.collection.list_runs, self.root)
+        _, out = self.capture(evals.listing.list_runs, self.root, Settings.load())
         self.assertIn("1/2 milestones", out)
         self.assertIn("| 1/2 |", summary.render(self.root))
 

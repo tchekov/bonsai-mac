@@ -10,8 +10,8 @@ from pathlib import Path
 
 from bonsai import ui
 from . import interrupted
-from .collection import LEGACY_DIR, WORK_FOLDERS, EvalError, _tracked, effective_info, resolve_run
-from .report import _run_sessions, unchecked
+from .collection import LEGACY_DIR, WORK_FOLDERS, EvalError, _tracked, effective_info, resolve_run, unchecked
+from .report import sessions_left
 
 
 CLEAN_STATUSES = ("failed", "interrupted")   # what `bonsai eval clean` removes without being told
@@ -110,7 +110,7 @@ def clean(root: Path, refs: list[str], force: bool = False, assume_yes: bool = F
             raise EvalError(f"{folder} is not a folder in {ui.home_path(runs_dir)}; not deleting it")
 
     sizes = {f: _folder_size(f) for f, _ in found}
-    sessions = {f: _run_sessions(f) for f, _ in found}
+    sessions = {f: sessions_left(f) for f, _ in found}
     ui.title(f"{len(found)} run{'s' if len(found) != 1 else ''} to delete")
     rows = [[ui.accent(f.name), ui.error_text(status) if status != "complete" else status, ui.size(sizes[f]),
              str(len(sessions[f]) or "")] for f, status in found]

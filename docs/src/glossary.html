@@ -36,7 +36,7 @@
 <tr><td>runner</td><td>The <code>bonsai task</code> process: unsandboxed, trusted, supervises the sessions ([[task.run_task]]).</td></tr>
 <tr><td>session</td><td>One agent conversation (one <code>pi</code> process), always working on one task. A task gets a fresh session; one that fills the context or hits the time limit continues in another.</td></tr>
 <tr><td>step</td><td>One model request and its tool calls; the event log has a <code>step_finish</code> event per step.</td></tr>
-<tr><td>suite</td><td>A text file of eval runs that resumes where it stopped ([[evals.suites.run]]).</td></tr>
+<tr><td>suite</td><td>A text file of eval runs that resumes where it stopped ([[evals.suiterun.run]]).</td></tr>
 <tr><td>task</td><td>One entry of the plan's task list, <code>T0</code> … <code>TN</code>: a small unit of work with its own check. The <code>bonsai task</code> command runs the whole plan. In an eval, what the agent solves is a <em>problem</em>, not a task.</td></tr>
 <tr><td>T0</td><td>The first task of every plan: break the goal into small tasks.</td></tr>
 <tr><td>target</td><td>What a task run talks to: a local profile or a cloud model ([[preflight.Target]]).</td></tr>

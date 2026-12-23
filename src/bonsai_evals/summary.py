@@ -11,21 +11,17 @@ model involved, and the same files always give the same page (no date of writing
 it only changes when the results do. It lives in runs/ as README.md because GitHub shows
 a folder's README under its file list: whoever opens the runs sees the summary first.
 `bonsai eval share` doesn't send it (contributions would conflict over it); run
-`bonsai eval report` after merging results. `write(check=True)` says whether the page is
-up to date.
+`bonsai eval report` after merging results.
 """
 from __future__ import annotations
 
-import json
 import re
 import statistics
 from pathlib import Path
 
 from bonsai import ui
-from bonsai.config import machine_tag_of
 from . import names, scoring
-from .collection import LEGACY_DIR, effective_info, run_dirs
-from .suites import DONE
+from .collection import DONE, LEGACY_DIR, read_benches, read_runs, run_dirs, seconds
 
 FILE = "README.md"
 FIRST_MACHINE = "m1pro-16g"   # ours: the reference the others compare with
@@ -38,13 +34,6 @@ def path(root: Path, legacy: bool = False) -> Path:
 # --------------------------------------------------------------------------
 # Reading
 
-def _machine(info: dict) -> tuple[str, str]:
-    """(tag, name): ('m1pro-16g', 'Apple M1 Pro · 16 GB')."""
-    name = info.get("machine") or ""
-    tag = info.get("machine_tag") or (machine_tag_of(name) if name else "unknown")
-    return tag, name or "unknown machine"
-
-
 def _machine_order(tag: str) -> tuple:
     """M1 Pro 16 GB first, then by memory, then by name; unknown last."""
     m = re.search(r"-(\d+)g$", tag)
@@ -53,7 +42,7 @@ def _machine_order(tag: str) -> tuple:
 
 def _setup(info: dict) -> str:
     """'bonsai · fast · pi', 'qwen/qwen3.8-27b@crusoe/bf16 · pi', with the effort when it isn't high."""
-    bits = [names.setup(info), names.harness_of(info)]
+    bits = [names.setup(info), info.get("harness", "?")]
     if info.get("variant") and info.get("variant") != "high":
         bits.append(f"effort {info['variant']}")
     if info.get("no_compact"):
@@ -75,33 +64,6 @@ def _hidden(info: dict) -> tuple[int, int] | None:
         if found and c.get("name") != "make test":
             return found
     return None
-
-
-def _seconds(info: dict) -> float:
-    return (info.get("metrics") or {}).get("seconds") or info.get("seconds") or 0
-
-
-def load_runs(root: Path, legacy: bool = False) -> list[tuple[str, dict]]:
-    out = []
-    for rdir in run_dirs(root, legacy):
-        try:
-            out.append((rdir.name, effective_info(rdir)))    # a killed run's `running` reads failed
-        except (OSError, ValueError):
-            continue
-    return out
-
-
-def load_benches(root: Path, legacy: bool = False) -> list[tuple[str, dict]]:
-    out = []
-    d = root / "benches" / (LEGACY_DIR if legacy else "")
-    for p in sorted(d.glob("*/*.json")) if d.is_dir() else []:
-        try:
-            info = json.loads(p.read_text())
-        except (OSError, ValueError):
-            continue
-        if isinstance(info, dict) and info.get("kind") == "bench":
-            out.append((p.relative_to(root).as_posix(), info))
-    return out
 
 
 # --------------------------------------------------------------------------
@@ -141,10 +103,10 @@ def _window(n: int) -> str:
     return f"{n // 1024}K" if n else "?"
 
 
-def _totals(runs: list[tuple[str, dict]]) -> dict[str, int]:
+def _totals(runs: list[dict]) -> dict[str, int]:
     """Each problem's number of hidden tests, from any run that counted them."""
     out: dict[str, int] = {}
-    for _, info in runs:
+    for info in runs:
         h = _hidden(info)
         if h:
             out[info.get("problem", "")] = max(out.get(info.get("problem", ""), 0), h[1])
@@ -168,9 +130,9 @@ def _passed_all(info: dict) -> bool:
     return scoring.full(info.get("checks") or [])
 
 
-def _agg_rows(runs: list[tuple[str, dict]], totals: dict[str, int]) -> list[list]:
+def _agg_rows(runs: list[dict], totals: dict[str, int]) -> list[list]:
     groups: dict[tuple, list[dict]] = {}
-    for _, info in runs:
+    for info in runs:
         key = (info.get("problem") or "?", info.get("mode") or "?", _setup(info))
         groups.setdefault(key, []).append(info)
     rows = []
@@ -184,7 +146,7 @@ def _agg_rows(runs: list[tuple[str, dict]], totals: dict[str, int]) -> list[list
             problem, mode, setup, len(done),
             f"{ok}/{len(done)}" if done else "–",
             (f"{frac:g}/{total}" if frac is not None and total else "–"),
-            _hours(_median([_seconds(i) for i in done]) or 0),
+            _hours(_median([seconds(i) for i in done]) or 0),
             _num(_median([(i.get("metrics") or {}).get("sessions") for i in done]), "{:g}"),
             _num(_median([(i.get("metrics") or {}).get("avg_tok_per_s") for i in done])),
             _num(max([(i.get("metrics") or {}).get("peak_wired_gb") or 0 for i in done] or [0]) or None),
@@ -193,13 +155,13 @@ def _agg_rows(runs: list[tuple[str, dict]], totals: dict[str, int]) -> list[list
     return rows
 
 
-def _bench_rows(benches: list[tuple[str, dict]]) -> tuple[list[str], list[list]]:
+def _bench_rows(benches: list[dict]) -> tuple[list[str], list[list]]:
     """One row per profile: median decode speed at each prompt size, prefill at the smallest,
     peak wired memory."""
     by_profile: dict[str, list[dict]] = {}
-    for _, info in benches:
+    for info in benches:
         by_profile.setdefault(names.setup(info), []).append(info)
-    sizes = sorted({r.get("target_tokens") for _, i in benches for r in i.get("results") or []
+    sizes = sorted({r.get("target_tokens") for i in benches for r in i.get("results") or []
                     if r.get("target_tokens") and not r.get("error")})
     headers = ["model · profile", "window", "KV", "benchmarks"] + [f"decode {_k(s)}" for s in sizes] + \
               ["prefill (smallest)", "peak wired GB"]
@@ -217,18 +179,15 @@ def _bench_rows(benches: list[tuple[str, dict]]) -> tuple[list[str], list[list]]
 
 
 def render(root: Path, legacy: bool = False) -> str:
-    runs = load_runs(root, legacy)
-    benches = load_benches(root, legacy)
+    records = read_runs(root, legacy)
+    runs, benches = [info for _, info in records], [info for _, info in read_benches(root, legacy)]
     up = "../../" if legacy else "../"
     totals = _totals(runs)
-    machines: dict[str, dict] = {}
-    for rid, info in runs:
-        tag, name = _machine(info)
-        machines.setdefault(tag, {"name": name, "runs": [], "benches": []})["runs"].append((rid, info))
-    for rel, info in benches:
-        tag, name = _machine(info)
-        machines.setdefault(tag, {"name": name, "runs": [], "benches": []})["benches"].append((rel, info))
-    dates = sorted(rid[:10] for rid, _ in runs)
+    machines: dict[str, tuple[list, list]] = {}         # tag -> its runs, its benchmarks
+    for n, infos in enumerate((runs, benches)):
+        for info in infos:
+            machines.setdefault(info.get("machine_tag") or "unknown", ([], []))[n].append(info)
+    dates = sorted(rdir.name[:10] for rdir, _ in records)
     lines = [
         ("# Older eval runs" if legacy else "# Eval runs"),
         "",
@@ -258,40 +217,40 @@ def render(root: Path, legacy: bool = False) -> str:
         "## By machine",
     ]
     for tag in sorted(machines, key=_machine_order):
-        m = machines[tag]
-        lines += ["", f"### {m['name']} (`{tag}`)", ""]
-        versions = sorted({i.get("macos") for _, i in m["runs"] + m["benches"] if i.get("macos")})
-        bonsai = sorted({i.get("bonsai") for _, i in m["runs"] + m["benches"] if i.get("bonsai")})
-        facts = [f"{len(m['runs'])} runs, {len(m['benches'])} benchmarks"]
+        its_runs, its_benches = machines[tag]
+        both = its_runs + its_benches
+        lines += ["", f"### {both[0].get('machine') or 'unknown machine'} (`{tag}`)", ""]
+        versions = sorted({i["macos"] for i in both if i.get("macos")})
+        bonsai = sorted({i["bonsai"] for i in both if i.get("bonsai")})
+        facts = [f"{len(its_runs)} runs, {len(its_benches)} benchmarks"]
         if versions:
             facts.append("macOS " + ", ".join(versions))
         if bonsai:
             facts.append("bonsai " + ", ".join(bonsai))
         lines += [" · ".join(facts) + ".", ""]
-        if m["runs"]:
+        if its_runs:
             lines += ["**Agent runs** by problem, mode and setup", ""]
             lines += _table(["problem", "mode", "setup", "runs", "all checks", "hidden tests", "time",
                              "sessions", "tok/s", "peak wired GB", "unfinished"],
-                            _agg_rows(m["runs"], totals), "lllrrrrrrrr")
+                            _agg_rows(its_runs, totals), "lllrrrrrrrr")
             lines.append("")
-        if m["benches"]:
-            headers, rows = _bench_rows(m["benches"])
+        if its_benches:
+            headers, rows = _bench_rows(its_benches)
             lines += ["**Benchmarks** by model and profile: decode speed (tokens per second, median) at each prompt "
                       "size, prefill at the smallest", ""]
             lines += _table(headers, rows, "lllr" + "r" * (len(headers) - 4))
             lines.append("")
     lines += ["", "## All runs", "", "Newest first; the run links to its report.md.", ""]
     rows = []
-    for rid, info in runs:
-        tag, _ = _machine(info)
-        rdir = path(root, legacy).parent / rid
-        report = f"[{rid[:15]}]({rid}/report.md)" if (rdir / "report.md").exists() else rid[:15]
+    for rdir, info in records:
+        when = rdir.name[:15]
+        report = f"[{when}]({rdir.name}/report.md)" if (rdir / "report.md").exists() else when
         suite = info.get("suite") or ""
         checks = info.get("checks") or []
-        rows.append([report, tag, info.get("problem") or "?", info.get("mode") or "?", _setup(info),
+        rows.append([report, info.get("machine_tag") or "unknown", info.get("problem") or "?", info.get("mode") or "?", _setup(info),
                      suite, info.get("status") or "?",
                      f"{sum(1 for c in checks if c.get('passed'))}/{len(checks)}" if checks else "–",
-                     _hidden_text(info, totals), _hours(_seconds(info)),
+                     _hidden_text(info, totals), _hours(seconds(info)),
                      (info.get("metrics") or {}).get("sessions") or "–"])
     lines += _table(["run", "machine", "problem", "mode", "setup", "suite", "status", "checks", "hidden tests",
                      "time", "sessions"], rows, "lllllllrrrr")
@@ -300,29 +259,16 @@ def render(root: Path, legacy: bool = False) -> str:
 
 
 def has_legacy(root: Path) -> bool:
-    return bool(run_dirs(root, legacy=True) or load_benches(root, legacy=True))
+    return bool(run_dirs(root, legacy=True) or read_benches(root, legacy=True))
 
 
-def write(root: Path, check: bool = False) -> int:
-    """Write runs/README.md (and runs/legacy/README.md if there are older results),
-    or with `check` say whether they are up to date (exit 1 if not)."""
-    rc = 0
+def write(root: Path) -> None:
+    """Write runs/README.md, and runs/legacy/README.md if there are older results."""
     for legacy in (False, True) if has_legacy(root) else (False,):
         out = path(root, legacy)
         text = render(root, legacy)
-        if check:
-            current = out.read_text() if out.exists() else ""
-            if current == text:
-                ui.ok(f"{ui.home_path(out)} is up to date")
-            else:
-                ui.fail(f"{ui.home_path(out)} is out of date")
-                ui.hint("rewrite it: bonsai eval report")
-                rc = 1
-            continue
         changed = not out.exists() or out.read_text() != text
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text)
-        runs, benches = load_runs(root, legacy), load_benches(root, legacy)
         ui.ok(f"{'wrote' if changed else 'unchanged:'} {ui.home_path(out)}  "
-              f"{ui.muted(f'{len(runs)} runs, {len(benches)} benchmarks')}")
-    return rc
+              + ui.muted(f"{len(read_runs(root, legacy))} runs, {len(read_benches(root, legacy))} benchmarks"))

@@ -13,22 +13,22 @@
 # limit unless a line sets --max-minutes. Close big apps: `fast` wires ~13.3 GB.
 
 # 1. Overhead of the task setup on a job one session handles easily (~1 h each)
-parson-array-find --mode single -p long
-parson-array-find -p long
+parson-array-find --mode single -p long --harness kilo
+parson-array-find -p long --harness kilo
 
 # 2. The reference job (about 5 h on long last time), then the same in one 128K session
-parson-json-pointer -p long
-parson-json-pointer --mode single -p max
+parson-json-pointer -p long --harness kilo
+parson-json-pointer --mode single -p max --harness kilo
 
 # 3. Window or speed: f16 KV decodes ~35% faster; sessions that fill the window
 #    end and resume from the checkpoint. fast36 trades 12K of fast's window for
 #    ~0.8 GB less memory; it is defined here, for this suite's runs only.
 profile fast36 {"context": 36864, "kv": "f16", "wired_gb": 12.5}
-parson-json-pointer -p fast
-parson-json-pointer -p fast36
+parson-json-pointer -p fast --harness kilo
+parson-json-pointer -p fast36 --harness kilo
 
 # 4. The hard job: how far one 128K session gets (and when it first compacts),
 #    then the task setup on the big and the fast window
-parson-json-patch --mode single -p max
-parson-json-patch -p long
-parson-json-patch -p fast
+parson-json-patch --mode single -p max --harness kilo
+parson-json-patch -p long --harness kilo
+parson-json-patch -p fast --harness kilo

@@ -32,39 +32,39 @@ bench -m qwen-35b -p lite --sizes 4000
 #    more tokens than Bonsai (98K vs 83K) and took 18 sessions to Bonsai's 9;
 #    one constructor signature that drifted between sessions failed 18 of 71
 #    hidden tests. Planning style or a bad night?
-orderdesk-refactor -m qwen-35b -p fast --harness pi --max-minutes 480
+orderdesk-refactor -m qwen-35b -p fast --max-minutes 480
 
 # 2. Qwen4 on parson-json-patch (~4.1 h): its two runs on nearly the same setup
 #    wrote 82K tokens in 1.8 h (15 Dec) and 154K in 4.1 h (showdown). Bonsai's
 #    three runs agree (155-176K). A third run says whether Qwen4 needs half
 #    Bonsai's tokens on the hard problem or about as many.
-parson-json-patch -m qwen-35b -p fast --harness pi --max-minutes 720
+parson-json-patch -m qwen-35b -p fast --max-minutes 720
 
 # 3. Qwen4 on sqlite-reports (~1.1 h): its one finished run came after four
 #    interrupted starts and wrote 28K tokens to Bonsai's 72K, the widest gap of
 #    any problem, with less reasoning than in any other run (74%).
-sqlite-reports -m qwen-35b -p fast --harness pi --max-minutes 480
+sqlite-reports -m qwen-35b -p fast --max-minutes 480
 
 # 4. Bonsai on sales-report (~2.0 h): 69K tokens here, 41K on the older Q2_0
 #    file; the Bonsai/Qwen4 token ratio on this problem rests on it.
-sales-report -m bonsai -p fast --harness pi --max-minutes 480
+sales-report -m bonsai -p fast --max-minutes 480
 
 # 5. The vague prompt on both (~2.2 h): how each model reads an underspecified
 #    job varies most from run to run; one sample each so far.
-ledger-import-vague -m qwen-35b -p fast --harness pi --max-minutes 240
-ledger-import-vague -m bonsai -p fast --harness pi --max-minutes 240
+ledger-import-vague -m qwen-35b -p fast --max-minutes 240
+ledger-import-vague -m bonsai -p fast --max-minutes 240
 
 # 6. Cheap filler (~20 min): Qwen4's single session on sales-report stopped
 #    at 14/25 while Bonsai's passed; the only single-session cell where Qwen4
 #    lost.
-sales-report --mode single -m qwen-35b -p fast --harness pi --no-compact --max-minutes 240
+sales-report --mode single -m qwen-35b -p fast --no-compact --max-minutes 240
 
 # 7. Does the reference job's one failed hidden test stick (~2.3 h)? Both
 #    models passed 43/44 on parson-json-pointer in the final round, and each failed
 #    the same test it had failed before: Qwen4 "huge index does not overflow"
 #    (also 15 Dec), Bonsai "no leaks or double frees" (also 8 Dec, on Q2_0).
-parson-json-pointer -m bonsai -p fast --harness pi --max-minutes 480
-parson-json-pointer -m qwen-35b -p fast --harness pi --max-minutes 480
+parson-json-pointer -m bonsai -p fast --max-minutes 480
+parson-json-pointer -m qwen-35b -p fast --max-minutes 480
 
 # 8. Is the task loop needed at all, once one session has room? (~6-8 h)
 #    Two questions hide in "one session or the task loop": what the loop
@@ -75,8 +75,8 @@ parson-json-pointer -m qwen-35b -p fast --harness pi --max-minutes 480
 #    from ~13 to ~4.6. So Qwen4 runs the larger problems in one session on long,
 #    and Bonsai only the problem where 48K cut it off hardest (sqlite-reports,
 #    0/32 at a full context). Most telling first.
-parson-json-pointer --mode single -m qwen-35b -p long --harness pi --no-compact --max-minutes 240
-orderdesk-refactor --mode single -m qwen-35b -p long --harness pi --no-compact --max-minutes 240
-parson-json-patch --mode single -m qwen-35b -p long --harness pi --no-compact --max-minutes 240
-sqlite-reports --mode single -m bonsai -p long --harness pi --no-compact --max-minutes 360
-ledger-import-vague --mode single -m qwen-35b -p long --harness pi --no-compact --max-minutes 240
+parson-json-pointer --mode single -m qwen-35b -p long --no-compact --max-minutes 240
+orderdesk-refactor --mode single -m qwen-35b -p long --no-compact --max-minutes 240
+parson-json-patch --mode single -m qwen-35b -p long --no-compact --max-minutes 240
+sqlite-reports --mode single -m bonsai -p long --no-compact --max-minutes 360
+ledger-import-vague --mode single -m qwen-35b -p long --no-compact --max-minutes 240

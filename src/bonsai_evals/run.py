@@ -108,8 +108,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
     info = {
         "id": run_id, "problem": problem, "mode": mode, "harness": harness.NAME,
         # model: short ("bonsai", "qwen-35b"; a cloud model's id), model_name in full,
-        # quant the file's quantization ("PTQ1_0"), profile without the model ("fast"). Before 0.7, model was the harness's provider/model
-        # (bonsai/bonsai-qwen-35b-fast) and profile the full name (qwen-35b-fast): evals/info.py reads both.
+        # quant the file's quantization ("PTQ1_0"), profile without the model ("fast")
         "model": target.model, "model_name": target.profile.family_name if target.profile else None,
         "quant": target.profile.quant if target.profile else None,
         "profile": target.profile.name if target.profile else None, "local": target.profile is not None,

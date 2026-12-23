@@ -5,16 +5,16 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from bonsai import ui
-from . import interrupted, names, scoring
+from bonsai import harness, ui
 from bonsai.cloud import OPENROUTER
 from bonsai.plan import Plan
-from bonsai.proc import pid_alive
 from bonsai.secretscan import scan_tree
 from bonsai.summary import power_text, power_totals, session_result, session_table
+from . import interrupted, names, scoring
 from .checks import hidden_access, progress_stretch, score
 from .collection import (NOISE_PATHSPEC, EvalError, NoSandbox, _write_info, effective_info, git, is_allowed,
-                         load_problem, read_info, run_dirs, require_clean_git, resolve_run, scrub, scrub_personal)
+                         load_problem, read_info, run_dirs, require_clean_git, resolve_run, scrub, scrub_personal,
+                         unchecked)
 from .timing import run_stats, time_lines
 
 EARLY_SECS = 3 * 3600      # report.md of a longer run says how far it was by then: speed, next to the end result
@@ -108,11 +108,8 @@ def _peak(recs: list[dict], key: str) -> float | None:
 
 
 def _sessions_markdown(rdir: Path, window: int) -> list[str]:
-    """A table of the sessions for report.md (from logs/iterations.jsonl)."""
-    try:
-        recs = [json.loads(x) for x in (rdir / "logs" / "iterations.jsonl").read_text().splitlines() if x.strip()]
-    except (OSError, ValueError):
-        return []
+    """A table of the sessions for report.md."""
+    recs = session_records(rdir)
     if len(recs) < 2:
         return []
     head, rows = session_table(recs, window)
@@ -208,13 +205,13 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
         f"# {info['id']}",
         "",
         f"- problem: `{info['problem']}` ({info.get('mode', '?')}-session)",
-        (f"- model: {names.model_text(info)} (`{names.model_of(info)}`), profile `{names.profile_of(info)}` "
-         if names.is_local(info) else f"- model: `{names.model_of(info)}` ")
+        (f"- model: {names.model_text(info)} (`{info['model']}`), profile `{info.get('profile')}` "
+         if info.get("local") else f"- model: `{info['model']}` ")
         + "(" + (f"{info['context'] // 1024}K, " if info.get("context") else "")
         + (f"{info['kv']} KV, " if info.get("kv") else "")
         + f"variant {info.get('variant')})",
-        f"- harness: {names.harness_of(info)}",
-        f"- source: {info['repo']} @ `{info['commit']}`, problems v{names.problems_of(info)}",
+        f"- harness: {info.get('harness', '?')}",
+        f"- source: {info['repo']} @ `{info['commit']}`, problems v{info.get('problems', '1.0')}",
         f"- status: **{info.get('status')}**" + (f" ({info['stop_reason']})" if info.get("stop_reason") else "")
         + (f", {ui.duration(seconds)} wall clock" if seconds else ""),
     ]
@@ -247,7 +244,8 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
             f"- compactions: {m.get('compactions', 0)}" + _first_compaction_text(m.get("first_compaction")),
         ]
         if m.get("cost"):
-            lines.append(f"- cost: ${m['cost']:.2f}, {_cost_source(info)}")
+            how = "as OpenRouter billed it" if info.get("service") == OPENROUTER else "at the listed prices"
+            lines.append(f"- cost: ${m['cost']:.2f}" + (f", {how}" if info.get("service") else ""))
         if info.get("mode") == "multi":
             lines.append(f"- sessions ended at full context: {m.get('context_full', 0)}")
         if m.get("startup_seconds"):
@@ -312,18 +310,6 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
                 "do not publish it before checking report.md")
     ui.say("")
     return 0 if scoring.full(checks) else 1
-
-
-def unchecked(rdir: Path, info: dict) -> bool:
-    """Has this run ended without its checks, though they can still run? (bonsai was stopped, or the
-    Mac restarted, while they ran.)"""
-    return "checks" not in info and (rdir / "repo" / ".git").is_dir()
-
-
-def checking(rdir: Path, info: dict) -> bool:
-    """Are this run's checks going on right now? Until they are done it keeps its process's pid."""
-    pid = info.get("pid")
-    return isinstance(pid, int) and pid_alive(pid, (rdir / "run.json").stat().st_mtime)
 
 
 def report_cmd(root: Path, ref: str, unsafe: bool = False) -> int:
@@ -445,39 +431,22 @@ def finalize(rdir: Path, root: Path, unsafe: bool = False) -> None:
     scrub_personal([rdir])
 
 
-def _cost_source(info: dict) -> str:
-    if names.harness_of(info) == "kilo":
-        return "as Kilo priced the requests"
-    if info.get("service") == OPENROUTER:
-        return "as OpenRouter billed it"
-    return "at the listed prices"
+def sessions_left(rdir: Path) -> list[str]:
+    """The ids of the run's agent sessions that weren't deleted yet."""
+    return [r["session_id"] for r in session_records(rdir) if r.get("session_id") and not r.get("session_deleted")]
 
 
 def drop_sessions(rdir: Path) -> None:
-    """Delete the run's agent sessions once its logs are collected: logs/ keeps
-    everything that happened in them, and the run has ended. A Pi run's
-    settings folder goes too."""
-    from bonsai import harness
-    try:
-        if names.harness_of(read_info(rdir)) == "kilo":
-            return      # an old run's: Kilo keeps its sessions in a list of its own
-    except (OSError, ValueError):
-        return
+    """Delete the run's agent sessions and Pi settings once its logs are collected: logs/ keeps
+    everything that happened in them, and the run has ended."""
     harness.forget_project(rdir / "repo")
-    sessions = _run_sessions(rdir)
-    if not sessions:
+    deleted = {sid for sid in sessions_left(rdir) if harness.delete_session(rdir / "repo", sid)}
+    if not deleted:
         return
-    deleted = {sid for sid in sessions if harness.delete_session(rdir / "repo", sid)}
-    path = rdir / "logs" / "iterations.jsonl"
-    if deleted and path.exists():
-        recs = session_records(rdir)
-        for r in recs:
-            if r.get("session_id") in deleted:
-                r["session_deleted"] = True
-        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs))
-    if deleted:
-        ui.ok(f"deleted the run's {len(deleted)} Pi session{'s' if len(deleted) != 1 else ''} "
-              f"{ui.muted('(logs/ keeps them)')}")
+    recs = [{**r, "session_deleted": True} if r.get("session_id") in deleted else r for r in session_records(rdir)]
+    (rdir / "logs" / "iterations.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs))
+    ui.ok(f"deleted the run's {len(deleted)} Pi session{'s' if len(deleted) != 1 else ''} "
+          f"{ui.muted('(logs/ keeps them)')}")
 
 
 def export_changes(rdir: Path, repo: Path, info: dict) -> list[str]:
@@ -493,7 +462,3 @@ def export_changes(rdir: Path, repo: Path, info: dict) -> list[str]:
                               check=False).splitlines() if f]
     info["changed_files"] = changed
     return changed
-
-
-def _run_sessions(rdir: Path) -> list[str]:
-    return [r["session_id"] for r in session_records(rdir) if r.get("session_id") and not r.get("session_deleted")]

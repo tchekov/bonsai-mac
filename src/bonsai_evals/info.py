@@ -2,7 +2,7 @@
 
 Everything shown is read from what is already there: problem.json, PROMPT.md and the
 check/ folder of the problem, the suites that name it, and run.json of the runs that
-exist. Nothing is run and nothing is written. A suite is shown by suites.list_suite.
+exist. Nothing is run and nothing is written. A suite is shown by listing.list_suite.
 """
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ import statistics
 from pathlib import Path
 
 from bonsai import ui
-from bonsai.config import Settings, machine_tag_of
+from bonsai.config import Settings
 from . import names, scoring, suites
-from .collection import LEGACY_DIR, EvalError, load_problem, problem_names, read_info, run_dirs
+from .collection import DONE, LEGACY_DIR, EvalError, load_problem, problem_names, read_runs
 
 SCORED_BY = {"milestone": "milestones reached", "levels": "level reached",
              "critical": "critical requirements: solved when all of them hold"}
@@ -48,18 +48,6 @@ def _prompt_lead(path: Path, limit: int = 500) -> tuple[str, int]:
     return (lead if len(lead) <= limit else lead[:limit - 1].rsplit(" ", 1)[0] + " …"), len(text.split())
 
 
-def _problem_runs(root: Path, name: str, legacy: bool = False) -> list[tuple[Path, dict]]:
-    out = []
-    for rdir in run_dirs(root, legacy):
-        try:
-            info = read_info(rdir)
-        except (OSError, ValueError):
-            continue
-        if info.get("problem") == name:
-            out.append((rdir, info))
-    return out
-
-
 def _hidden_total(runs: list[tuple[Path, dict]]) -> dict[str, int]:
     """How many tests each check counts, from the newest run whose summary says
     `N passed, M failed` (problem.json doesn't record it)."""
@@ -75,7 +63,7 @@ def _hidden_total(runs: list[tuple[Path, dict]]) -> dict[str, int]:
 def _who(info: dict) -> str:
     who = names.setup(info)
     note = names.problems_note(info)
-    return f"{who} · {names.harness_of(info)}" + (f" · {note}" if note else "")
+    return f"{who} · {info.get('harness', '?')}" + (f" · {note}" if note else "")
 
 
 def _passed_all(info: dict) -> bool:
@@ -86,10 +74,9 @@ def _results(runs: list[tuple[Path, dict]]) -> None:
     """One row per machine, mode and setup: runs, how many passed every check, median time."""
     groups: dict[tuple, list[dict]] = {}
     for _, info in runs:
-        if info.get("status") not in suites.DONE:
+        if info.get("status") not in DONE:
             continue
-        machine = info.get("machine_tag") or (machine_tag_of(info["machine"]) if info.get("machine") else "unknown")
-        key = (machine, info.get("mode") or "?", _who(info))
+        key = (info.get("machine_tag") or "unknown", info.get("mode") or "?", _who(info))
         groups.setdefault(key, []).append(info)
     if not groups:
         ui.hint("no finished run yet")
@@ -128,7 +115,8 @@ def problem_info(root: Path, name: str, settings: Settings) -> int:
     ui.title(f"problem {name}" + (f"  {ui.muted(level)}" if level else ""))
     _wrap(what)
     ui.say("")
-    runs, older = _problem_runs(root, name), _problem_runs(root, name, legacy=True)
+    runs, older = ([(rdir, info) for rdir, info in read_runs(root, legacy) if info.get("problem") == name]
+                   for legacy in (False, True))
     where = "runs/"
     if name not in problem_names(root):     # a retired problem: its older runs are its results
         runs, older, where = runs + older, [], f"runs/ and runs/{LEGACY_DIR}/"

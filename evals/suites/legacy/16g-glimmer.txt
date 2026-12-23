@@ -52,4 +52,4 @@ bench -p m48-f16-ub512 --sizes 4000,24000
 #    Bonsai 43/44 in 1h23m, Qwen4 43/44 in 53m). Capped at 3 h: at ~6 tok/s
 #    expect 2.5-3.5 h, and a stopped run still shows how far it got. The
 #    report's output tokens and reasoning share compare its thinking with theirs.
-parson-json-pointer -m glimmer -p fast --harness pi --max-minutes 180
+parson-json-pointer -m glimmer -p fast --max-minutes 180

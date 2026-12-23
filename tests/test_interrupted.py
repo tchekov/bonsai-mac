@@ -14,7 +14,7 @@ from helpers import IsolatedTest, flat
 
 from bonsai import harness, preflight, proc, task
 from bonsai.config import Settings
-from bonsai_evals import clean, collection, interrupted, report, suites
+from bonsai_evals import clean, collection, interrupted, listing, report, suiterun, suites
 from bonsai.plan import Plan
 from bonsai.sandbox import Sandbox
 
@@ -102,7 +102,7 @@ class _Base(IsolatedTest):
         return f"{sys.executable} -c \"{code.replace(chr(34), chr(92) + chr(34))}\""
 
     def start(self, suite, **kw):
-        return self.capture(suites.run, self.root, suite, Settings.load(), assume_yes=True, **kw)
+        return self.capture(suiterun.run, self.root, suite, Settings.load(), assume_yes=True, **kw)
 
     def runs(self):
         return sorted((self.root / "runs").glob("2*"))
@@ -137,7 +137,7 @@ class LoopTests(_Base):
         self.assertEqual((rdir / "repo" / "hello.txt").read_text(), "half\n")
         self.assertIn("waiting: its suite continues it", (rdir / "report.md").read_text())
         self.assertNotIn(str(self.home), (rdir / "logs" / "iter-03.jsonl").read_text())
-        rc, out = self.capture(suites.list_suite, self.root, "loop", Settings.load())
+        rc, out = self.capture(listing.list_suite, self.root, "loop", Settings.load())
         self.assertIn("continues after", out)
 
         info["seconds"] = 1000                                  # the time before the pause counts

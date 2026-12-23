@@ -31,5 +31,5 @@ bench -p fast-ptq1 --sizes 4000,32000
 # 2. The medium problem in the task loop: JSON Pointer get/set, 44 hidden
 #    tests (Bonsai on `fast`: 3.9 h and 44/44 on an M1 Pro). The MoE first,
 #    since it should take about half as long.
-parson-json-pointer -p qwen-35b --harness pi --max-minutes 420
-parson-json-pointer -p fast-ptq1 --harness pi --max-minutes 420
+parson-json-pointer -p qwen-35b --max-minutes 420
+parson-json-pointer -p fast-ptq1 --max-minutes 420

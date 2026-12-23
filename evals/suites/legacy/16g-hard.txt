@@ -15,17 +15,17 @@
 
 # 1. The hard problem on `bonsai task`'s default: parson-json-pointer's tasks fit
 #    `fast`'s 48K; do a larger job's tasks? (5.4-7.2 h in the dev passes)
-parson-json-patch -p fast --harness pi --max-minutes 720
+parson-json-patch -p fast --max-minutes 720
 
 # 2. Not parson, not C: restructure a procedural Python module into six
 #    modules with one job each (abstract bases, injected clock and repository,
 #    one-way imports), then add JSON storage. The plan has to follow the
 #    layers, and later tasks build on classes earlier sessions wrote; partial
 #    work scores partially (3.8 h in the dev passes).
-orderdesk-refactor -p fast --harness pi --max-minutes 480
+orderdesk-refactor -p fast --max-minutes 480
 
 # Not lines, by hand if you need them: the hard problem on `long` (11.2 h and
 # 123/124 in its one dev run), and on `fast64` (f16 at 64K), which crashed a
 # 16 GB Mac on this problem (only on an idle Mac with a still desktop):
-#   bonsai eval run parson-json-patch -p long --harness pi
-#   bonsai eval run parson-json-patch -p fast64 --harness pi
+#   bonsai eval run parson-json-patch -p long
+#   bonsai eval run parson-json-patch -p fast64

@@ -1,4 +1,4 @@
-# Retired in 0.6.0: answered (passes/debug-16g/); 16g-profiles keeps its benchmarks.
+# Retired in 0.6.0: answered (passes/legacy/debug-16g/); 16g-profiles keeps its benchmarks.
 # Kept so the runs and passes that name it keep their definition: `bonsai eval
 # list debug-16g` and `bonsai eval report debug-16g` work, and an unfinished pass
 # can be finished; a new pass can't start.
@@ -32,26 +32,26 @@ bench -p max-ub256 --sizes 4000,32000,120000
 
 # 2. The reference job on the task default, now without the host caches (13.9 h
 #    before them, under 8 h on older sampling settings).
-parson-json-pointer -p long
+parson-json-pointer -p long --harness kilo
 
 # 3. Medium reasoning effort instead of high (which the template turns into
 #    xhigh). Reasoning was two thirds of the generated text in the 13.9 h run.
 #    Is medium faster without costing quality? The repeat below shows how much
 #    two identical runs differ, to judge the difference against.
-parson-json-pointer -p long --effort medium
+parson-json-pointer -p long --effort medium --harness kilo
 
 # 4. The reference job again: how much two identical runs differ.
-parson-json-pointer -p long
+parson-json-pointer -p long --harness kilo
 
 # 5. 128K and f16: both sat at the wired-memory edge. Was that the edge, or the
 #    swap the caches caused?
-parson-json-pointer -p max
-parson-json-pointer -p fast
+parson-json-pointer -p max --harness kilo
+parson-json-pointer -p fast --harness kilo
 
 # 6. 48K with q4_0 KV: the window, output limit and reasoning budget of `fast`,
 #    so f16 against q4_0 is the only difference. `fast` and `long` differ in all
 #    four at once.
-parson-json-pointer -p lite
+parson-json-pointer -p lite --harness kilo
 
 # 7. One 128K session for the whole job.
-parson-json-pointer --mode single -p max
+parson-json-pointer --mode single -p max --harness kilo

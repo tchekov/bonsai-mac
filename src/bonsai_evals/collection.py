@@ -7,8 +7,6 @@
     evals/{problems,suites,runs,passes,benches}/legacy/
                                          what came before the current version of the problems:
                                          read like the others, but outside every pass
-
-`bonsai eval` with no subcommand (overview) and `bonsai eval list` live here too.
 """
 from __future__ import annotations
 
@@ -22,10 +20,12 @@ import subprocess
 from pathlib import Path, PurePosixPath
 
 from bonsai import config as cfg
-from bonsai import gitsafe, ui
-from bonsai.config import Settings
+from bonsai import gitsafe, runners, ui
 from bonsai.proc import pid_alive
 from . import scoring
+
+
+DONE = ("complete", "timeout", "stopped")      # the statuses of a finished run: it has a result
 
 
 class EvalError(RuntimeError):
@@ -139,7 +139,6 @@ def read_info(rdir: Path) -> dict:
 def is_live(rdir: Path, live: set[Path] | None = None) -> bool:
     """Is a process still working on this run? Every eval run keeps a runner entry
     for its working copy while it runs (see runners.py)."""
-    from bonsai import runners
     try:
         project = (rdir / "repo").resolve()
     except OSError:
@@ -153,13 +152,23 @@ def effective_info(rdir: Path, info: dict | None = None, live: set[Path] | None 
     since nothing registers the working copy any more. (A run is only ever `running`
     while its process lives; a killed process cannot correct its own run.json.)"""
     info = read_info(rdir) if info is None else info
-    if info.get("status") == "running" and not is_live(rdir, live):
-        # Before it registers its working copy (model load, sandbox checks), a run records its pid.
-        pid = info.get("pid")
-        if not (isinstance(pid, int) and pid_alive(pid, (rdir / "run.json").stat().st_mtime)):
-            # A suite's run says in "continue" that it can go on (interrupted.py): it isn't lost.
-            info = {**info, "status": "interrupted" if info.get("continue") else "failed", "stale": True}
+    # Before it registers its working copy (model load, sandbox checks), a run records its pid.
+    if info.get("status") == "running" and not is_live(rdir, live) and not has_process(rdir, info):
+        # A suite's run says in "continue" that it can go on (interrupted.py): it isn't lost.
+        info = {**info, "status": "interrupted" if info.get("continue") else "failed", "stale": True}
     return info
+
+
+def has_process(rdir: Path, info: dict) -> bool:
+    """Is the process of this run still there? The run keeps its pid until its checks are done."""
+    pid = info.get("pid")
+    return isinstance(pid, int) and pid_alive(pid, (rdir / "run.json").stat().st_mtime)
+
+
+def unchecked(rdir: Path, info: dict) -> bool:
+    """Has this run ended without its checks, though they can still run? (bonsai was stopped, or the
+    Mac restarted, while they ran.)"""
+    return "checks" not in info and (rdir / "repo" / ".git").is_dir()
 
 
 WORK_FOLDERS = ("repo", "snapshots")    # in a run folder: what git doesn't track and nobody shares
@@ -172,6 +181,38 @@ def run_dirs(root: Path, legacy: bool = False) -> list[Path]:
     d = root / "runs" / LEGACY_DIR if legacy else root / "runs"
     return sorted((p for p in d.iterdir() if (p / "run.json").exists()), key=lambda p: p.name,
                   reverse=True) if d.is_dir() else []
+
+
+def read_runs(root: Path, legacy: bool | None = None) -> list[tuple[Path, dict]]:
+    """(folder, effective info) of every run, newest first: those in runs/ and runs/legacy/, or with
+    `legacy` False or True only the ones or the others. Runs with an unreadable run.json are left out."""
+    dirs = [d for old in (False, True) if legacy in (None, old) for d in run_dirs(root, old)]
+    live, found = runners.live_projects(), []
+    for rdir in sorted(dirs, key=lambda p: p.name, reverse=True):
+        try:
+            found.append((rdir, effective_info(rdir, live=live)))
+        except (OSError, ValueError):
+            continue
+    return found
+
+
+def read_benches(root: Path, legacy: bool | None = None) -> list[tuple[Path, dict]]:
+    """(file, record) of every benchmark, by suite and age; `legacy` as for read_runs."""
+    found = []
+    folders = [root / "benches" / (LEGACY_DIR if old else "") for old in (False, True) if legacy in (None, old)]
+    for path in [p for folder in folders for p in sorted(folder.glob("*/*.json"))]:
+        try:
+            info = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(info, dict) and info.get("kind") == "bench":
+            found.append((path, info))
+    return found
+
+
+def seconds(info: dict) -> float:
+    """How long a run worked: its sessions' time, or the run's when there are none."""
+    return (info.get("metrics") or {}).get("seconds") or info.get("seconds") or 0
 
 
 def run_path(root: Path, rid: str) -> Path:
@@ -304,142 +345,6 @@ def scrub_personal(paths: list[Path], patterns: list | None = None) -> int:
                 f.write_text(new)
                 changed += 1
     return changed
-
-
-def no_collection() -> None:
-    """What to do when there is no evals/ folder (e.g. after installing with uv)."""
-    ui.fail("no evals/ folder here or in a folder above")
-    ui.hint("evals live next to your projects, not in the installed tool. The example problems and suites")
-    ui.hint("are in the bonsai-mac repository:")
-    ui.say(f"      git clone {cfg.REPO_URL} && cd bonsai-mac && bonsai eval")
-    ui.hint("or start your own collection in this folder:  bonsai eval new <name> --repo <git url>")
-    ui.hint("or point at one:  bonsai eval --evals DIR …")
-
-
-def overview(root: Path, settings: Settings) -> int:
-    """`bonsai eval` without a subcommand: what is here and how to start."""
-    from . import suites
-    problems = problem_names(root)
-    runs = run_dirs(root)
-    ui.title(f"Evals  {ui.muted(ui.home_path(root))}")
-    for line in ui.wrap("    An eval runs one problem (a repository at a pinned commit, a prompt and hidden checks) "
-                        "on one model, then checks the result in a sandbox and writes a report, so setups can "
-                        "be compared.", min(100, ui.width() - 2)):
-        ui.say(line)
-    suite_bits = []
-    for name in suites.names(root):
-        try:
-            suite = suites.parse(root, name, settings)
-            suite_bits.append(f"{name} {ui.muted(f'{suite.done}/{len(suite.entries)}')}")
-        except EvalError:
-            suite_bits.append(name)
-    newest = ""
-    if runs:
-        try:
-            status = effective_info(runs[0]).get("status", "?")
-        except (OSError, ValueError):
-            status = ""
-        newest = (runs[0].name, f" {ui.muted(f'({status})')}" if status else "")
-    rows = [["problems", str(len(problems)), problems, "bonsai eval list"],
-            ["suites", str(len(suite_bits)), suite_bits, "bonsai eval list"],
-            ["runs", str(len(runs)), newest, "bonsai eval list"]]
-    ui.say("")
-    w0 = max(len(r[0]) for r in rows)
-    w1 = max(len(r[1]) for r in rows)
-    wcmd = max(len(r[3]) for r in rows)
-    # what's there gets the room the terminal has left; lists end in "+N more"
-    room = max(24, min(ui.width(), 104) - 4 - w0 - 2 - w1 - 2 - 2 - wcmd)
-    fitted = []
-    for label, count, items, cmd in rows:
-        if not items:
-            what = ui.muted("none yet" if label != "suites" else "none")
-        elif label == "runs":
-            name, status = items
-            what = "newest " + ui.middle(name, max(15, room - 7 - ui.visible_len(status)), 15) + status
-        else:
-            what = ui.fit_list(items, room)
-        fitted.append((label, count, what, cmd))
-    wwhat = max(ui.visible_len(f[2]) for f in fitted)
-    for label, count, what, cmd in fitted:
-        pad = " " * (wwhat - ui.visible_len(what))
-        ui.say(f"    {label.ljust(w0)}  {count.rjust(w1)}  {what}{pad}  {ui.accent(cmd)}")
-    ui.heading("Getting started")
-    first = problems[0] if problems else ""
-    if "parson-array-find" in problems:
-        first = "parson-array-find"
-    steps = []
-    if first:
-        steps += [(f"bonsai eval run {first} --dry-run", "what a run would do; nothing is started"),
-                  (f"bonsai eval run {first}", "one run of the task loop, unattended (about an hour)"),
-                  ("bonsai eval list", "runs and their results; report.md in each run folder")]
-    if suite_bits:
-        name = suites.names(root)[0]    # the first choice first
-        steps += [(f"bonsai eval list {name}", "a planned series of runs, and what it compares"),
-                  (f"bonsai eval run {name}", "work through it; Ctrl-C stops, the same command continues")]
-    if not problems:
-        steps += [("bonsai eval new <name> --repo <git url>", "create the first problem")]
-    pad = max(len(c) for c, _ in steps)
-    for cmd, what in steps:
-        ui.say(f"    {ui.accent(cmd.ljust(pad))}  {ui.muted(what)}")
-    guide = root / "README.md"
-    ui.say("")
-    ui.hint(f"guide: {ui.home_path(guide)}" if guide.exists() else "guide: evals/README.md in the bonsai-mac repository")
-    ui.hint("all commands: bonsai eval --help")
-    ui.say("")
-    return 0
-
-
-def list_runs(root: Path, settings: Settings | None = None) -> int:
-    """`bonsai eval list`: problems, suites (with their latest pass) and runs."""
-    problems = problem_names(root)
-    ui.title(f"Evals  {ui.muted(ui.home_path(root))}")
-    ui.heading("Problems")
-    pad = max((len(t) for t in problems), default=0)
-    room = max(30, min(ui.width(), 140) - 4 - pad - 2)
-    for t in problems:
-        _, spec = load_problem(root, t)
-        ui.say(f"    {ui.accent(t.ljust(pad))}  {ui.shorten(spec.get('description', ''), room)}")
-    if problems:
-        ui.hint("one problem, its checks, prompt and results:  bonsai eval list <problem>")
-        ui.hint("run:  bonsai eval run <problem>                  multi-session (bonsai task loop)")
-        ui.hint("      bonsai eval run <problem> --mode single    one long agent session")
-    from . import suites
-    if suites.names(root):
-        ui.heading("Suites")
-        suites.suites_table(root, settings or Settings.load())
-    runs = run_dirs(root)
-    ui.heading("Runs" + (f"  {ui.muted('newest first')}" if len(runs) > 1 else ""))
-    old = len(run_dirs(root, legacy=True))
-    if old:
-        ui.hint(f"and {old} older ones in {ui.home_path(root / 'runs' / LEGACY_DIR)}: summed up in its README.md, "
-                "found by id like the others")
-    if not runs:
-        ui.hint("none yet: bonsai eval run <problem>")
-        return 0
-    rows = []
-    for r in runs:
-        try:
-            info = effective_info(r)
-        except (OSError, ValueError):
-            rows.append([ui.accent(r.name), ui.error_text("unreadable run.json")])
-            continue
-        checks = info.get("checks") or []
-        verdict = (ui.muted("not checked") if not checks else
-                   (ui.leaf if scoring.full(checks) else ui.error_text)(scoring.text(checks)))
-        m = info.get("metrics") or {}
-        # The run id already names the machine, problem, mode and model: <date>-<time>-<machine>-<problem>-<mode>-<model>
-        rows.append([ui.accent(r.name), info.get("status", "?"),
-                     verdict, ui.duration(m["seconds"]) if m.get("seconds") else "–", str(m.get("sessions", "")),
-                     str(m.get("compactions", "")), f"${m['cost']:.2f}" if m.get("cost") else ""])
-    headers = ["run", "status", "checks", "time", "sessions", "compactions", "cost"]
-    if not any(len(row) > 6 and row[-1] for row in rows):   # only local runs: no cost column
-        headers, rows = headers[:-1], [row[:6] for row in rows]
-    ui.table(headers, rows, align="lllrrrr", indent=4, shrink=[0], keep_start=15)
-    example = short_ref(runs[0].name, [r.name for r in runs])
-    ui.hint("a run id is date-time-machine-problem-mode-model; any unique part of it names the run")
-    ui.hint(f"for example:  bonsai eval report {example}")
-    ui.say("")
-    return 0
 
 
 def _tracked(root: Path, folders: list[Path]) -> int:

@@ -26,16 +26,16 @@ bench -p fast --sizes 4000,32000
 #    function (~15 min).
 #    It ends at a full context instead of compacting (status `stopped`), so the
 #    4-hour limit only stops a session that is stuck, on a slow Mac too.
-parson-array-find --mode single -p lite --harness pi --no-compact --max-minutes 240
+parson-array-find --mode single -p lite --no-compact --max-minutes 240
 
 # 3. `bonsai task`'s default (`fast`, 48K) on the same problem: what the plan
 #    and its fresh sessions cost on a job one session handles (~30 min).
-parson-array-find -p fast --harness pi --max-minutes 90
+parson-array-find -p fast --max-minutes 90
 
 # 4. `bonsai task`'s default on the medium problem, the reference job: JSON
 #    Pointer get/set, 44 hidden tests (~1.5 h with Bonsai's PTQ1_0;
 #    3.9 h on Q2_0 before it, 5.9-8.5 h on `long`).
-parson-json-pointer -p fast --harness pi --max-minutes 420
+parson-json-pointer -p fast --max-minutes 420
 
 # The hard problem (parson-json-patch, 124 hidden tests) takes longer than a
 # night: see the `16g-hard` suite.

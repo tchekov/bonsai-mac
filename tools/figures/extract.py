@@ -26,10 +26,8 @@ logs; writes one table per level, each row keyed by the run id (`run`):
                      requirement of a problem that has them; `label` is for sorting by hand
   tasks.csv          the tasks T0 planned (plan/state.json)
 
-Records from before 0.7 name model and profile the old way; bonsai_evals.names reads
-both, so every row says model (bonsai, qwen-35b), quant (Q2_0, PTQ1_0, …) and profile
-(fast, long, …). A run's harness comes from its run.json (pass records before patch
-0027 say kilo for every pass). Standard library only, like bonsai.
+Every row says model (bonsai, qwen-35b), quant (Q2_0, PTQ1_0, …) and profile (fast, long, …),
+as the run or benchmark recorded them. Standard library only, like bonsai.
 """
 from __future__ import annotations
 
@@ -134,7 +132,7 @@ def score(info: dict) -> tuple[int | None, int | None, str]:
 
 
 def run_dirs() -> list[Path]:
-    """Every run's folder: those in runs/, and in a folder there (legacy/, which was dev/)."""
+    """Every run's folder: those in runs/, and in runs/legacy/."""
     base = ROOT / "evals" / "runs"
     return [p.parent for p in sorted([*base.glob("*/run.json"), *base.glob("*/*/run.json")])]
 
@@ -178,18 +176,18 @@ def run_row(rdir: Path, info: dict) -> dict:
         "run": info.get("id") or rdir.name,
         "stretches": ";".join(f"{start}+{secs}" for start, secs in stretches(info)),
         "date": (info.get("started") or "")[:10],
-        "harness": info.get("harness") or "kilo",       # runs from before Pi recorded none
-        "model": names.model_of(info), "model_name": names.model_name_of(info),
-        "quant": names.quant_of(info), "profile": names.profile_of(info), "setup": names.setup(info),
+        "setup": names.setup(info),
         "hours": round((info.get("seconds") or 0) / 3600, 3),
         "score_passed": passed, "score_total": total, "score_unit": unit,
         "check_name": check.get("name") if check else "",
         "check_summary": (check.get("summary") or "") if check else "",
         "all_checks_passed": int(bool(checks) and all(c.get("passed") for c in checks)),
     }
-    for key in ("started", "finished", "suite", "suite_run", "problem", "mode", "context", "kv",
+    for key in ("started", "finished", "suite", "suite_run", "problem", "mode", "harness", "model",
+                "model_name", "quant", "profile", "context", "kv",
                 "variant", "spec", "cpu_moe", "bonsai", "llama_server", "status", "stop_reason"):
         row[key] = info.get(key)
+    row["model_name"] = info.get("model_name") or info.get("model")     # a cloud model has only its id
     metrics = info.get("metrics") or {}
     for key in METRICS:
         row[key] = metrics.get(key)
@@ -575,16 +573,14 @@ def bench_rows():
         info = read_json(path)
         if info is None:
             continue
-        info.setdefault("kind", "bench")
         for r in info.get("results") or []:
             if not isinstance(r, dict):
                 continue
-            rec = dict(info, profile=r.get("profile") or info.get("profile"))
             row = {k: r.get(k) for k in FIELDS["benches"]}
             row.update({"bench": path.stem, "suite": info.get("suite"),
                         "suite_run": info.get("suite_run"), "started": info.get("started"),
-                        "model": names.model_of(rec), "quant": names.quant_of(rec),
-                        "profile": names.profile_of(rec), "setup": names.setup(rec),
+                        "model": info.get("model"), "quant": info.get("quant"),
+                        "profile": info.get("profile"), "setup": names.setup(info),
                         "llama_server": info.get("llama_server"), "idle_wired_gb": info.get("idle_wired_gb"),
                         "spec": r.get("spec") or info.get("spec"),
                         "cpu_moe": r.get("cpu_moe") if r.get("cpu_moe") is not None else info.get("cpu_moe")})

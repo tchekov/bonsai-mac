@@ -9,7 +9,7 @@
 # Reboot first and keep other apps closed: swap and compressed memory carry over
 # between runs, and a browser changes the numbers. The same sizes across profiles
 # where the window allows. Kept from debug-16g, whose overnight runs chose the
-# profiles (passes/legacy/debug-16g/legacy/analysis.md).
+# profiles (passes/legacy/debug-16g/2026-12-03-1300-m1pro-16g/analysis.md).
 
 # The chosen model's profiles (`bonsai model`); for the other one, a pass of its
 # own: BONSAI_MODEL=qwen-35b bonsai eval run 16g-profile-benchmarks

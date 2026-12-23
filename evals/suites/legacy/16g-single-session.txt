@@ -19,8 +19,8 @@
 # 1. One session per problem, ending at a full context instead of compacting
 #    (status `stopped`): the window decides how far it gets, and the time
 #    limit only stops a session that is stuck.
-parson-array-find --mode single -p fast --harness pi --no-compact --max-minutes 240
-sqlite-reports --mode single -p fast --harness pi --no-compact --max-minutes 240
-signup-a11y --mode single -p fast --harness pi --no-compact --max-minutes 240
-semver-tests --mode single -p fast --harness pi --no-compact --max-minutes 240
-sales-report --mode single -p fast --harness pi --no-compact --max-minutes 240
+parson-array-find --mode single -p fast --no-compact --max-minutes 240
+sqlite-reports --mode single -p fast --no-compact --max-minutes 240
+signup-a11y --mode single -p fast --no-compact --max-minutes 240
+semver-tests --mode single -p fast --no-compact --max-minutes 240
+sales-report --mode single -p fast --no-compact --max-minutes 240

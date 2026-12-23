@@ -1,10 +1,10 @@
-# Retired in 0.6.0: answered (passes/harness-16g/); 16g-harness repeats the comparison.
+# Retired in 0.6.0: answered (passes/legacy/harness-16g/); 16g-harness repeats the comparison.
 # Kept so the runs and passes that name it keep their definition: `bonsai eval
 # list harness-16g` and `bonsai eval report harness-16g` work, and an unfinished pass
 # can be finished; a new pass can't start.
 #
 # Kilo or Pi, and what else fits in 16 GB. Follows debug-16g (see
-# passes/debug-16g/legacy/analysis.md): there, wall time was ~75% decoding
+# passes/legacy/debug-16g/2026-12-03-1300-m1pro-16g/analysis.md): there, wall time was ~75% decoding
 # and ~25% prompt reading, f16 KV decoded 45% faster than q4_0 at 30-40K, but the
 # 48K window (Kilo's prompt takes 15K of it) cost restarts and one failed run.
 # About 3 h of benchmarks, then ~30 h of runs; lines are in order of priority,
@@ -13,8 +13,7 @@
 # Start or continue:  bonsai eval run harness-16g
 # Progress:           bonsai eval list harness-16g
 #
-# Needs Pi (https://pi.dev) for the --harness pi lines. Reboot first and keep
-# other apps closed, as for debug-16g. bonsai's worker prompt changed after
+# Reboot first and keep other apps closed, as for debug-16g. bonsai's worker prompt changed after
 # debug-16g (tests run in the task that writes them), so the Kilo `long` lines
 # here are the baseline for the Pi lines, not debug-16g's runs.
 
@@ -51,24 +50,24 @@ bench -p max --sizes 4000,32000,120000
 
 # 2. The harness alone: the task default on Kilo, then on Pi. Same profile, same
 #    worker prompt; Pi's own prompt and tools are far smaller than Kilo's.
+parson-json-pointer -p long --harness kilo
 parson-json-pointer -p long
-parson-json-pointer -p long --harness pi
 
 # 3. Does Pi's room make f16 at 48K work? debug-16g's `fast` decoded at 7.5 t/s
 #    but restarted three tasks at full context and ended 42/44.
-parson-json-pointer -p fast48b --harness pi
+parson-json-pointer -p fast48b
 
 # 4. Repeats: two identical long runs on Kilo differed by 3 sessions and one
 #    hidden test in debug-16g. A difference smaller than that is noise.
-parson-json-pointer -p long --harness pi
 parson-json-pointer -p long
+parson-json-pointer -p long --harness kilo
 
 # 5. The cheap problem on both harnesses: how much of a small job is overhead
 #    (planning, per-session start-up, prompt reading)?
+parson-array-find -p long --harness kilo
+parson-array-find -p long --mode single --harness kilo
 parson-array-find -p long
 parson-array-find -p long --mode single
-parson-array-find -p long --harness pi
-parson-array-find -p long --harness pi --mode single
 
 # 6. (Dropped) Compaction: one Kilo session on `long` compacts near 88K instead of 123K
 #    (debug-16g's single `max` run: one compaction, 44/44, 6.9 h, 3.2 t/s on
@@ -78,4 +77,4 @@ parson-array-find -p long --harness pi --mode single
 
 # 7. (Dropped: the mixed-KV benchmarks fell off the GPU attention path, see the
 #    pass's analysis.md.)
-# parson-json-pointer -p kf16-vq4 --harness pi
+# parson-json-pointer -p kf16-vq4

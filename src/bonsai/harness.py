@@ -2,7 +2,7 @@
 
 Everything else (the task loop, guards, statistics, logs, `bonsai watch`, eval runs) reads the
 events in the shape PiAdapter gives them. Runs record the harness's name: up to 0.7 bonsai also
-ran on Kilo, and those runs stay readable (bonsai_evals.names.harness_of).
+ran on Kilo.
 
 Pi sessions are deliberately lean: one model, a small tool set, no MCP
 servers, extensions, skills, prompt templates or project context files, and an

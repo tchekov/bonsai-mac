@@ -40,8 +40,8 @@ bench -p fast-ngram --sizes 4000,16000,32000
 #    cost time, so only a whole session shows whether they pay. No n-gram run:
 #    its bench decoded slower than PTQ1_0 without drafts, even on a prompt that
 #    flatters it.
-parson-json-pointer -p fast-ptq1 --harness pi --max-minutes 420
-parson-json-pointer -p fast-mtp --harness pi --max-minutes 420
+parson-json-pointer -p fast-ptq1 --max-minutes 420
+parson-json-pointer -p fast-mtp --max-minutes 420
 
 # What the 1.6 GB PTQ1_0 saves could buy (f16 at 64K, fast64-ptq1) moved to
 # 16g-profile-design, with the other windows per packing.

@@ -5,7 +5,6 @@ installed with `uv tool install --editable .`. Installing bonsai alone leaves it
 """
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 from bonsai import config as cfg
@@ -22,7 +21,7 @@ EXAMPLE = ("bonsai eval run 16g-probes", "measure the agent on small problems wi
 
 
 def cmd_eval(a, s: Settings) -> int:
-    from . import authoring, clean, collection, share, suites
+    from . import authoring, clean, collection, listing, share
     from .collection import EvalError
     unsafe = bool(getattr(a, "unsafe_no_sandbox", False))
     try:
@@ -37,27 +36,12 @@ def cmd_eval(a, s: Settings) -> int:
             try:
                 root = collection.find_root()
             except EvalError:
-                collection.no_collection()
+                listing.no_collection()
                 return 1 if a.eval_cmd else 0
         if not a.eval_cmd:
-            return collection.overview(root, s)
+            return listing.overview(root, s)
         if a.eval_cmd == "list":
-            is_suite = bool(a.name) and suites.exists(root, a.name)
-            if a.pass_ref and not is_suite:
-                raise EvalError("--pass goes with a suite: bonsai eval list <suite> --pass <pass>")
-            if getattr(a, "local_model", "") and a.name and not is_suite:
-                raise EvalError("-m goes with suites: bonsai eval list [<suite>] -m <model>")
-            if not a.name:
-                return collection.list_runs(root, s)
-            is_problem = collection.is_problem(root, a.name)
-            if is_suite and is_problem:
-                raise EvalError(f"`{a.name}` is both a problem and a suite; rename one of them")
-            if is_suite:
-                return suites.list_suite(root, a.name, s, pass_ref=a.pass_ref or "")
-            if is_problem:
-                from . import info
-                return info.problem_info(root, a.name, s)
-            raise EvalError(f"no problem or suite `{a.name}`; see: bonsai eval list")
+            return _eval_list(a, s, root)
         if a.eval_cmd == "new":
             return authoring.new_problem(root, a.name, a.repo, a.commit, a.description)
         if a.eval_cmd == "check":
@@ -80,14 +64,27 @@ def cmd_eval(a, s: Settings) -> int:
     return 2
 
 
+def _eval_list(a, s: Settings, root: Path) -> int:
+    """`bonsai eval list [problem|suite]`: everything, or one of them."""
+    from . import info, listing, suites
+    from .collection import EvalError
+    kind = suites.kind(root, a.name) if a.name else ""
+    if a.pass_ref and kind != "suite":
+        raise EvalError("--pass goes with a suite: bonsai eval list <suite> --pass <pass>")
+    if getattr(a, "local_model", "") and kind == "problem":
+        raise EvalError("-m goes with suites: bonsai eval list [<suite>] -m <model>")
+    if kind == "suite":
+        return listing.list_suite(root, a.name, s, pass_ref=a.pass_ref or "")
+    return info.problem_info(root, a.name, s) if kind else listing.list_runs(root, s)
+
+
 def _eval_report(a, s: Settings, root: Path, unsafe: bool) -> int:
     """`bonsai eval report [run|suite]`: one run, a suite's pass, or every finished run without
     a report; each also rewrites the page of every run (runs/README.md)."""
-    from . import report, suites, summary
+    from . import report, suitereport, suites, summary
     from .collection import EvalError
     if a.run and suites.exists(root, a.run):
-        from . import suitereport
-        rc = suitereport.write(root, a.run, s, run_ref=a.pass_ref or "")
+        rc = suitereport.write(root, a.run, s, pass_ref=a.pass_ref or "")
     elif a.pass_ref or getattr(a, "local_model", ""):
         flag = "--pass" if a.pass_ref else "-m"
         raise EvalError(f"{flag} goes with a suite; `{a.run or ''}` is not one (see `bonsai eval list`)")
@@ -97,7 +94,8 @@ def _eval_report(a, s: Settings, root: Path, unsafe: bool) -> int:
         rc = report.report_cmd(root, a.run, unsafe=unsafe)
     else:
         rc = report.report_all(root, force=a.force, unsafe=unsafe)
-    return summary.write(root) or rc
+    summary.write(root)
+    return rc
 
 
 PROBLEM_OPTIONS = (("mode", "--mode"), ("profile", "-p"), ("model", "-m"), ("variant", "--effort"),
@@ -106,86 +104,42 @@ PROBLEM_OPTIONS = (("mode", "--mode"), ("profile", "-p"), ("model", "-m"), ("var
 
 def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
     """`bonsai eval run NAME…`: a problem once, or a suite's next pass (or the one it stopped in).
-    Several names run one after another, all checked before the first starts. Ctrl-C (130)
-    stops the rest; a failed one doesn't, so a night's queue keeps going."""
-    from . import collection, run, suites
+    Several names run one after another, all checked before the first starts."""
+    from . import listing, run, suiterun, suites
     from .collection import EvalError
-    from bonsai.proc import keep_awake
-    names = list(dict.fromkeys(a.name))     # a name given twice runs once
-    kinds = {}
-    for name in names:
-        is_suite, is_problem = suites.exists(root, name), collection.is_problem(root, name)
-        if is_suite and is_problem:
-            raise EvalError(f"`{name}` is both a problem and a suite; rename one of them")
-        if not is_suite and not is_problem:
-            raise EvalError(f"no problem or suite `{name}`; see: bonsai eval list")
-        kinds[name] = "suite" if is_suite else "problem"
+    kinds = {name: suites.kind(root, name) for name in a.name}      # a name given twice runs once
     given = [flag for dest, flag in PROBLEM_OPTIONS if getattr(a, dest) is not None]
-    for name in names:
-        if kinds[name] == "suite" and given:
+    for name, kind in kinds.items():
+        if kind == "suite" and given:
             raise EvalError(f"{', '.join(given)}: a suite's lines set these; edit "
-                            f"{ui.home_path(suites.suites_dir(root) / (name + '.txt'))}"
-                            + ("; run its problems with their options as a separate command" if len(names) > 1 else ""))
-        if kinds[name] == "problem" and (a.new or a.pass_ref):
+                            f"{ui.home_path(suites.suite_file(root, name))}"
+                            + ("; run its problems with their options as a separate command" if len(kinds) > 1 else ""))
+        if kind == "problem" and (a.new or a.pass_ref):
             raise EvalError(f"--new and --pass are for suites; `{name}` is a problem")
-        if kinds[name] == "problem" and a.lines is not None:
+        if kind == "problem" and a.lines is not None:
             raise EvalError(f"--lines is for suites; `{name}` is a problem")
     if a.lines is not None and a.lines < 1:
         raise EvalError("--lines needs a number of at least 1")
-    if a.pass_ref and len(names) > 1:
+    if a.pass_ref and len(kinds) > 1:
         raise EvalError("--pass names one suite's pass: give that suite alone")
+    model_flag = getattr(a, "local_model", "")
 
-    def one(name: str, assume_yes: bool) -> int:
-        if kinds[name] == "suite":
-            return suites.run(root, name, s, list_only=a.dry_run, assume_yes=assume_yes, unsafe=unsafe,
-                              fresh=a.new, run_ref=a.pass_ref or "", verbose=a.verbose,
-                              model_flag=getattr(a, "local_model", ""), lines=a.lines or 0)
-        return run.run(root, name, s, mode=a.mode or "multi", profile_name=a.profile or "",
-                       variant=a.variant or "high", dry_run=a.dry_run, model=a.model or "",
-                       max_minutes=a.max_minutes or 0, unsafe=unsafe, verbose=a.verbose,
-                       no_compact=bool(a.no_compact))
+    def start(name: str, assume_yes: bool = True) -> int:
+        if kinds[name] == "problem":
+            return run.run(root, name, s, mode=a.mode or "multi", profile_name=a.profile or "",
+                           variant=a.variant or "high", dry_run=a.dry_run, model=a.model or "",
+                           max_minutes=a.max_minutes or 0, unsafe=unsafe, verbose=a.verbose,
+                           no_compact=bool(a.no_compact))
+        if a.dry_run:
+            return listing.preview(root, name, s, pass_ref=a.pass_ref or "", model_flag=model_flag)
+        return suiterun.run(root, name, s, assume_yes=assume_yes, unsafe=unsafe, fresh=a.new,
+                            pass_ref=a.pass_ref or "", verbose=a.verbose, model_flag=model_flag, lines=a.lines or 0)
 
-    if len(names) == 1:
-        return one(names[0], a.yes)
-    # Ask once, before the first: a question between two suites would stop the queue overnight.
-    listed = ", then ".join(f"{kinds[n]} {n}" for n in names)
-    cloud = [n for n in names if kinds[n] == "suite" and suites.has_cloud_lines(root, n, s)]
-    if cloud and not a.dry_run and not a.yes and not sys.stdin.isatty():
-        raise EvalError(f"{', '.join(cloud)}: cloud runs cost money; start with -y to confirm")
-    question = f"Run {listed}?" + (f" The cloud runs of {', '.join(cloud)} cost money." if cloud else "")
-    if not a.dry_run and sys.stdin.isatty() and not ui.confirm(question, default=not cloud, assume_yes=a.yes):
-        return 0
-    results = []
-    # One caffeinate for the whole queue: each suite releases its own when it ends, and a Mac
-    # idle for hours sleeps in the seconds before the next one takes it. Then the next suite
-    # ran only in the Mac's short maintenance wakes (16g-prismml after 16g-qwen-35b, 2026-12-15).
-    caffeinate = keep_awake() if not a.dry_run else None
-    try:
-        for i, name in enumerate(names, 1):
-            ui.say("")
-            ui.say(ui.rule(f"{ui.style(f'{i}/{len(names)}', 'leaf', 'bold')}  {kinds[name]} {name}"))
-            done = suites.complete_pass(root, name, s) if kinds[name] == "suite" and not a.new else ""
-            if done:    # run again, the same queue carries on where it stopped
-                ui.ok(f"pass {done} is complete, so {name} is skipped; --new starts another")
-            try:
-                rc = 0 if done else one(name, True)
-            except (EvalError, cfg.ConfigError) as exc:     # e.g. no key for a cloud suite: the next one can run
-                ui.fail(str(exc))
-                rc = 1
-            results.append((name, rc))
-            if rc == 130:
-                break
-    finally:
-        if caffeinate:
-            caffeinate.terminate()
-    if not a.dry_run:
-        ui.say("")
-        for name, rc in results:
-            (ui.ok if rc == 0 else ui.warn)(f"{kinds[name]} {name}: " + (
-                "done" if rc == 0 else "stopped (Ctrl-C)" if rc == 130 else f"exit {rc}, see above"))
-        for name in names[len(results):]:
-            ui.hint(f"not started: {kinds[name]} {name}")
-    return 130 if results[-1][1] == 130 else max(rc for _, rc in results)
+    if a.dry_run:
+        return max([start(name) for name in kinds])
+    if len(kinds) == 1:
+        return start(a.name[0], a.yes)
+    return suiterun.queue(root, kinds, s, start, assume_yes=a.yes, fresh=a.new)
 
 
 # --------------------------------------------------------------------------
@@ -217,17 +171,9 @@ def _problems(words):
 def _runs(words):
     from . import collection, scoring
     root = _root_in(words)
-    runs = collection.run_dirs(root) if root else []
-    out = []
-    for r in runs:
-        try:
-            info = collection.effective_info(r)
-        except (OSError, ValueError):
-            info = {}
-        checks = info.get("checks") or []
-        verdict = scoring.text(checks) if checks else "not checked"
-        out.append((r.name, f"{info.get('status', '?')}, {verdict}"))
-    return out
+    return [(folder.name, f"{info.get('status', '?')}, "
+                          + (scoring.text(info["checks"]) if info.get("checks") else "not checked"))
+            for folder, info in (collection.read_runs(root) if root else [])]
 
 
 def _suites(words):
@@ -237,7 +183,7 @@ def _suites(words):
     # Retired suites (suites/legacy/) still work when typed, but Tab offers only the ones to run.
     for name in suites.names(root) if root else []:
         try:
-            about = suites._about(suites.suite_file(root, name).read_text().splitlines())
+            about = suites.about(suites.suite_file(root, name))
         except OSError:
             about = []
         out.append((name, about[0] if about else "suite"))
