@@ -41,7 +41,8 @@ changed, so read "What to do" if you used 0.7.1.
 - **Interruptions.** Closing the terminal ends a run cleanly, and `bonsai task` goes on from there. It also
   remembers which command hung before the interruption.
 - **Notes and messages reach the agent.** Some notes in `PLAN.md` were left out, and of several `bonsai steer`
-  messages that came late, only the first arrived.
+  messages that came late, only the first arrived. A message could also get lost if it came just as bonsai
+  looked for new ones.
 - **Progress is recognized.** Without `--commit`, further edits to an already changed file counted as "no
   progress".
 - `bonsai task` refuses right away when a run with another profile is going on, and stops with the server's
