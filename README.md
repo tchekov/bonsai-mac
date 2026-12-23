@@ -132,8 +132,8 @@ local model has run yet.
 - **Be precise about the goal.** Say what you will check at the end, which command runs the tests and
   which files may change. The agent does little that it isn't told.
 - **Restart the Mac before a long run, and close other apps.** The model's memory can't be swapped out.
-  Past about 13.8 GB of it, macOS stalls or crashes instead of slowing down. Afterwards,
-  `bonsai stop` gives the memory back.
+  With too much of the Mac's memory taken up like that, it slows down and can stall or crash.
+  Afterwards, `bonsai stop` gives the memory back.
 - **Use a still wallpaper.** Moving ones and the Aerial screen saver decode video, and took 4.5 to 4.9 GB
   before the two runs that used the most memory.
 - **Want to use the browser meanwhile? Take `lite`.** It needs 2 GB less than `fast`, and slows down more

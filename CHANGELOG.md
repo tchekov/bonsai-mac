@@ -18,6 +18,18 @@
   a new goal, because the model makes that in the first session.
 - `bonsai setup` names the macOS version next to the chip.
 
+### Changed
+
+- **bonsai warns about memory only when it matters.** `bonsai status` told you to close other apps as soon as
+  macOS reported "warn", which a loaded model causes by itself: it came up in 623 of 917 recorded sessions, and
+  they ran at a similar speed to the others. Now bonsai goes by wired memory, the part that can't be swapped out.
+  On 16 GB it says that memory is getting full from 14 GB (2 of those sessions) and that it is almost full from
+  14.5 GB (1 of them). It suggests what helps: a still wallpaper, and no videos, games or other local models,
+  because other apps' ordinary memory can be swapped out. Sessions, summaries and benchmarks use the same levels.
+  The rule that ends a session at 15 GB is unchanged, and records still keep macOS's level.
+- The README, the docs and `bonsai profile edit` no longer say that a 16 GB Mac stalls from 13.8 GB wired. A
+  session at 14.35 GB ran at normal speed. 13.8 GB stays the most that a profile should wire.
+
 ### Fixed
 
 - **`bonsai task` ended after planning.** The agent had written numbers where each task's status belongs, so no

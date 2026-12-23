@@ -300,6 +300,18 @@ def _agent_text() -> str:
     return f"Pi {harness.version() or ''}".rstrip()
 
 
+def _memory_warning(level: str) -> str:
+    """What to do when wired memory nears its limit. Closing just any app doesn't help, because macOS
+    can swap an app's ordinary memory out. What an app keeps for the GPU or for video can be wired."""
+    from .preflight import VIDEO_WARN_GB
+    video = machine.video_memory()
+    advice = (f"macOS holds {video:.1f} GB for video; use a still wallpaper and stop videos"
+              if video >= VIDEO_WARN_GB else "stop videos, games and other local models, which use the GPU")
+    if level == "critical":
+        return ui.marked(f"! memory is almost full: {advice}, or run `bonsai stop`", ui.error_text)
+    return ui.warn_text(f"! memory is getting full: {advice}")
+
+
 def status_lines(s: Settings, agent: str) -> list[str]:
     from .runners import running_tasks
     tree = ui.width() >= STATUS_WITH_TREE
@@ -313,9 +325,8 @@ def status_lines(s: Settings, agent: str) -> list[str]:
         bar = ui.progress_bar(mem.wired / mem.total, 10) + "  " if mem.total else ""
         rows.append(("memory", f"{bar}{ui.gib(mem.wired)} wired {ui.DOT} {ui.gib(mem.free)} free {ui.DOT} "
                                f"{ui.gib(mem.swap_used)} swap"))
-        if mem.pressure in ("warn", "critical"):
-            rows.append(("", (ui.warn_text if mem.pressure == "warn" else ui.error_text)(
-                f"! memory pressure ({mem.pressure}): close other apps")))
+        if mem.level:
+            rows.append(("", _memory_warning(mem.level)))
     here = Path.cwd().resolve()
     runs = sorted(running_tasks(), key=lambda r: str(r.get("started", "")), reverse=True)
     mine = next((r for r in runs if Path(r["project"]).resolve() == here), None)

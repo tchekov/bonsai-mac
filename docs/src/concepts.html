@@ -41,8 +41,9 @@ the whole table of profiles ([[models.PROFILES]]).</p>
 
 <h2 id="wired">Why running out of memory is worse here</h2>
 <p>On Apple Silicon, CPU and GPU share the same memory. What the GPU uses, which is the model and its KV cache, is
-<strong>wired</strong>: macOS can't compress it or move it to disk. If wired memory grows past about 13.8 GB on a 16 GB
-Mac, the machine doesn't get slower step by step. It stalls, and sometimes it crashes.</p>
+<strong>wired</strong>: macOS can't compress it or move it to disk. With too much of it, the
+Mac slows down and can stall or crash. bonsai's own profiles stay under 13.8 GB on a 16 GB Mac, which leaves some room for
+what other programs wire.</p>
 <div class="scroll"><svg class="diagram" viewBox="0 0 900 150" role="img" aria-label="Wired memory of the fast profile: 11.7 of 16 GB">
   <rect class="box" x="10" y="40" width="880" height="44" rx="6"/>
   <rect class="zone" x="10" y="40" width="110" height="44" style="stroke-dasharray:none"/>
@@ -53,7 +54,7 @@ Mac, the machine doesn't get slower step by step. It stalls, and sometimes it cr
   <text x="274" y="67" text-anchor="middle">the model, 5.6 GB</text>
   <text x="510" y="67" text-anchor="middle">KV cache, 3 GB</text>
   <path class="limit" d="M769 22 V102"/>
-  <text x="763" y="18" text-anchor="end" class="small">13.8 GB: macOS stalls</text>
+  <text x="763" y="18" text-anchor="end" class="small">13.8 GB: the most for a profile</text>
   <text x="593" y="104" text-anchor="middle" class="small">compute buffers</text>
   <text x="645" y="67" class="small">&#160; other apps</text>
   <text x="10" y="135" class="small">0</text><text x="890" y="135" text-anchor="end" class="small">16 GB</text>

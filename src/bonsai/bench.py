@@ -19,6 +19,7 @@ from . import config as cfg
 from . import machine, proc, server, ui
 from .config import Settings
 from .models import Profile
+from .summary import level_text
 
 PARAGRAPH = ("The engineer reviews the repository, reads the build logs, runs the unit tests, and "
              "writes a short summary of every change, noting risks and follow-up work. ")
@@ -41,7 +42,8 @@ class Sample:
     peak_wired_gb: float = 0.0
     min_free_gb: float = 0.0
     swap_growth_gb: float = 0.0
-    pressure: str = ""
+    pressure: str = ""          # macOS's own level
+    level: str = ""             # bonsai's (machine.Memory.level)
     peak_swap_gb: float = 0.0
     peak_compressed_gb: float = 0.0
     peak_server_footprint_gb: float = 0.0
@@ -97,6 +99,10 @@ class MemorySampler:
             return 0.0, 0.0, 0.0
         return (max(s.swap_used for s in self.samples) / 2**30, max(s.stored for s in self.samples) / 2**30,
                 max(self.footprints, default=0) / 2**30)
+
+    def level(self) -> str:
+        """The worst of the samples' levels."""
+        return max((s.level for s in self.samples), key=("", "low", "critical").index, default="")
 
     def paged_in(self) -> float:
         """GiB read back from disk between the first sample and the last."""
@@ -189,6 +195,7 @@ def bench_profile(settings: Settings, profile: Profile, sizes: list[int], max_to
         s.peak_wired_gb, s.min_free_gb, s.swap_growth_gb, s.pressure = (
             round(wired, 2), round(free, 2), round(swap, 2), pressure)
         s.peak_swap_gb, s.peak_compressed_gb, s.peak_server_footprint_gb = (round(x, 2) for x in mem.peaks())
+        s.level = mem.level()
         s.paged_in_gb = round(mem.paged_in(), 2)
         out.append(s)
     return out
@@ -233,7 +240,7 @@ def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int 
     ui.say("")
     rows = []
     drafts = any(s.draft_tokens for s in results)
-    pressed = any(s.pressure in ("warn", "critical") for s in results)
+    short = any(s.level for s in results)
     for s in results:
         if s.error:
             rows.append([s.profile, "", ui.error_text("failed: " + ui.shorten(s.error, 40))])
@@ -244,11 +251,11 @@ def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int 
             f"{s.peak_wired_gb:.1f} GB" if s.peak_wired_gb else "–",
             f"{s.min_free_gb:.1f} GB" if s.peak_wired_gb else "–",
             f"{s.swap_growth_gb:.1f} GB" if s.peak_wired_gb else "–",
-            *([ui.warn_text(s.pressure) if s.pressure in ("warn", "critical") else ""] if pressed else []),
+            *([level_text(s.level) if s.level else ""] if short else []),
         ])
     ui.table(["profile", "prompt", "prefill t/s", "decode t/s",
               *(["drafts kept"] if drafts else []), "peak wired", "min free", "+swap",
-              *(["pressure"] if pressed else [])],
+              *([""] if short else [])],
              rows, align="lrrr" + ("r" if drafts else "") + "rrrl")
     for s in results:
         if s.paged_in_gb >= PAGED_IN_NOTE_GB:

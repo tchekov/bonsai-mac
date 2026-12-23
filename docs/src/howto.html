@@ -11,7 +11,7 @@ python3 tools/gendocs.py</code></pre>
 (<a href="guide.html#profiles">user guide</a>). To change it for everyone:</p>
 <ol class="steps">
   <li>Measure it with <code>bonsai bench</code>, right after a restart and with other apps closed. Stay well below
-    [[profileedit.WIRED_CLIFF_GB]] GB of wired memory.</li>
+    [[profileedit.WIRED_MAX_GB]] GB of wired memory.</li>
   <li>Add it to its model in [[models.py]] with the measured memory and speed. The server's and Pi's settings are made from
     this table.</li>
   <li>Update <code>docs/measurements.md</code> and the table in <code>docs/src/guide.html</code>.</li>

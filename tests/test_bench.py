@@ -42,6 +42,13 @@ class BenchTests(IsolatedTest):
         sampler.samples = sampler.samples[:1]
         self.assertEqual(sampler.paged_in(), 0.0)
 
+    def test_the_worst_memory_level_counts(self):
+        gb = 2**30
+        sampler = bench.MemorySampler()
+        self.assertEqual(sampler.level(), "")
+        sampler.samples = [machine.Memory(wired=int(w * gb), total=16 * gb) for w in (12, 15.1, 14.1)]
+        self.assertEqual(sampler.level(), "critical")
+
 
 class BenchBannerTests(IsolatedTest):
     def test_bench_names_the_model_of_its_profiles(self):

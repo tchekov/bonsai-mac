@@ -186,7 +186,8 @@ class _Meter:
     def _add(self) -> None:
         m, stats, seconds = self.memory, self._stats, time.monotonic() - self._start
         footprint, power = server.model_footprint(), machine.power()
-        stats.add_memory(m.wired, m.free, m.swap_used, m.pressure, self.swap_before, m.stored, footprint)
+        stats.add_memory(m.wired, m.free, m.swap_used, m.pressure, self.swap_before, m.stored, footprint,
+                         m.level)
         if power is not None:
             stats.add_power(seconds, power.watts, power.accumulated, power.count)
         if self._readings % MEMORY_LOG_EVERY == 0:
@@ -426,12 +427,12 @@ def _steer(agent: _Agent, inbox: Path, status) -> None:
 
 
 def memory_trouble(mem, baseline_swap: int = 0) -> list[str]:
-    """'swap +0.4 GB' and 'pressure warn', if it has come to that."""
+    """'swap +0.4 GB' and 'memory low', if it has come to that."""
     bits = []
     if mem.swap_used - baseline_swap > 64 * 2**20:
         bits.append(ui.warn_text(f"swap +{ui.gib(mem.swap_used - baseline_swap)}"))
-    if mem.pressure and mem.pressure != "normal":
-        bits.append(ui.warn_text(f"pressure {mem.pressure}"))
+    if mem.level:
+        bits.append(summary.level_text(mem.level))
     return bits
 
 

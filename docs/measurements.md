@@ -187,7 +187,7 @@ same in every quant and the smallest version of it).
 **Fitting it.** llama.cpp keeps the table on the CPU and reads it from the SSD
 as needed (`-ot per_layer_token_embd=CPU --load-mode mmap --lazy-mode on`, from
 Unsloth's guide), so only the first file goes to the GPU. With every layer there,
-48K f16 would wire ~14 GB, past the cliff, so `--n-cpu-moe N` keeps the
+48K f16 would wire ~14 GB, more than a profile should, so `--n-cpu-moe N` keeps the
 experts of the first N layers in ordinary memory and runs them on the CPU
 (~0.23 GiB less wired a layer). That memory is a mapped file, not wired, so
 macOS can evict it under pressure and read it back from the SSD: slower, but
@@ -309,9 +309,9 @@ to show the answers don't suffer.
 
 macOS has compressed memory and swap files, and both apply only to ordinary CPU
 memory such as browser tabs and app heaps. The model weights, KV cache and
-compute buffers are Metal-wired and can never be swapped out. Going past the
-wired limit (about 13.8 GB on 16 GB) does not degrade gracefully: it stalls the
-machine and can panic it.
+compute buffers are Metal-wired and can never be swapped out. With too much of it
+the machine can stall or panic. Profiles stay below 13.8 of 16 GB, which leaves
+room for what else wires memory (the numbers are below).
 
 - Use a still wallpaper and no Aerial screen saver for long runs. macOS's moving
   wallpaper decodes video on the GPU: before two task runs in December,
@@ -326,7 +326,47 @@ machine and can panic it.
 - Swap and compressor usage persist across model reloads. Reboot for a clean
   baseline before you judge a profile.
 - macOS keeps "Pages free" near zero by design. `bonsai status` reports
-  available memory (free + inactive + purgeable) and the kernel's pressure level.
+  available memory (free + inactive + purgeable), and warns by wired memory.
+
+**The warning: from 14 GB wired on 16 GB, critical from 14.5 GB** (`machine.Memory.level`: 2 and
+1.5 GB not wired). Up to 0.8.0 bonsai passed on the kernel's level, and `warn` came up in 623 of 917
+recorded sessions (68%). The kernel sets it once compressed memory takes up more than half of what
+isn't wired
+([`VM_PRESSURE_NORMAL_TO_WARNING`](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/vm/vm_pageout.c)),
+and with 11-13 GB wired that takes only 1.5-2.5 GB. Those sessions decoded at a similar speed to
+the others: 0.4% slower in the median of 51 comparisons, each within one run and at a similar
+context. 485 of the 623 added less than 0.1 GB of swap. The kernel never reported `critical`.
+
+bonsai goes by wired memory. Available memory says little more (correlation -0.95 over the sessions),
+and it also falls when other apps fill memory that macOS can swap out. The sessions that wired the
+most show where it starts to hurt, by the speed of their first step (about 4K tokens of context):
+
+| wired | profile | first step | the profile's other runs |
+|---:|---|---:|---:|
+| 13.57 GB (13.84 later) | Muse Glimmer `fast` | 6.76 tok/s | 6.63-6.78 |
+| 14.35 GB | Bonsai `long` | 8.30 | 7.72-8.38 |
+| 15.06 GB | Bonsai `fast` | 6.14 | 8.78-8.95 |
+
+All three started while macOS's video decoder held 1.6-3.9 GB. The 15.06 GB lasted less than a
+minute, judging by the log while the model loaded. After that the session stayed at 12.3-12.7 GB and ran at normal speed.
+So the trouble starts somewhere between 14.35 and 15.06 GB, on one sample each. Two early benchmarks were
+slow at 13.8 GB already (5 tok/s instead of more than 8), which no run has shown since. What was
+wired when a Mac crashed on 9 December isn't known, because the logs were lost.
+
+The memory guard ends a session at 15 GB, in `bonsai task` and `bonsai eval run`. A warning at the
+same point would come too late there, so critical starts half a GB earlier, a distance that is chosen
+and not measured. A quick rise like the one to 15.06 GB can still skip both warnings. `bonsai code`
+and `bonsai bench` have no guard, so the warning is all there is. 2 of the 917 sessions reached 14 GB
+and one of them 14.5.
+
+The warning doesn't ask to close other apps in general. macOS can swap out an app's ordinary memory,
+and how much the other programs held at the start says little about how much a session wired
+(correlation 0.21-0.28 on the four profiles with the most sessions). What adds to it is memory for
+the GPU and for video, so `bonsai status` names those, and the video decoder's share if that is 0.5
+GB or more.
+
+All of this is from one 16 GB Mac; the same distances on Macs with more memory are a guess. Records
+keep the kernel's level as `memory_pressure`, and bonsai's as `memory_level`.
 
 `llama-server` memory-maps the GGUF, so wired memory looks small right after a
 load. GPU buffers are wired on the first request, so measure after sending one;
@@ -568,8 +608,9 @@ Decode tok/s after one cold prompt (`debug-16g`, host caches off):
 - **The slowdown with context is the quantized cache.** f16 hardly slows down;
   q8_0 slows down the most. Prefill speed is the same for all three. In task runs
   q4_0 fell from 6.6 tok/s below 16K to 2.6 above 96K.
-- **64K f16** crossed the wired-memory cliff then (13.8 GB, the 7.7 GB file) and
-  crashed a Mac in a task run; on PTQ1_0 it fits but is slower in tasks.
+- **64K f16** wired 13.8 GB then (with the 7.7 GB file) and was slow. A
+  task run with it crashed a Mac; its logs were lost, so the cause isn't known.
+  On PTQ1_0 it fits but is slower in tasks.
 - **192K q4_0** reached 13.8 GB wired with 7% free.
 - **Mixed K/V types** (q8_0 keys, q4_0 values, or f16 with q4_0) leave the GPU
   flash-attention path: prefill fell from 39 to 5 tok/s by 28K tokens, and decode

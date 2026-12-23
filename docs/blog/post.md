@@ -31,7 +31,7 @@ Much of what the models write is thinking out loud. Both use "wait" about once e
 
 [Figure memory: Where the memory goes]
 
-macOS takes about 2 GB and Bonsai's weights 5.6 GB. The KV cache and compute buffers come on top. Above roughly 13.3 GB of wired memory, everything becomes very slow. Bonsai stays below that. Qwen 35B is a mixture-of-experts model and only fits if some of its experts run on the CPU.
+macOS takes about 2 GB and Bonsai's weights 5.6 GB. The KV cache and compute buffers come on top. macOS can't move any of this to disk. In the one run that reached 15 GB, the model was about 30% slower until that was over. Bonsai alone stays well below that. Qwen 35B is a mixture-of-experts model and only fits if some of its experts run on the CPU.
 
 On 9 December, a run with a larger context crashed the Mac. The logs weren't saved, so I can't be sure why. My best guess is the moving macOS wallpaper, which had used almost 4 GB of video buffers next to the model in a run the night before. Since then, bonsai warns about the wallpaper and pauses the model when memory gets critical.
 

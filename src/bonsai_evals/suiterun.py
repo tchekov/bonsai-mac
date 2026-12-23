@@ -263,7 +263,7 @@ def run_bench(suite: Suite, e: Entry) -> int:
     rows = [[ui.tokens(r.prompt_tokens or r.target_tokens), f"{r.prefill_tps:.0f}", f"{r.decode_tps:.1f}",
              *([bench.accepted(r)] if drafts else []),
              f"{r.peak_wired_gb:.1f} GB", f"{r.peak_server_footprint_gb:.1f} GB", f"{r.peak_swap_gb:.1f} GB",
-             ui.error_text(ui.shorten(r.error, 40)) if r.error else (r.pressure or "")] for r in results]
+             ui.error_text(ui.shorten(r.error, 40)) if r.error else r.level and f"memory {r.level}"] for r in results]
     if rows:
         ui.table(["prompt", "prefill t/s", "decode t/s", *(["drafts kept"] if drafts else []),
                   "wired", "server", "swap", ""], rows, align="rrr" + ("r" if drafts else "") + "rrrl", indent=4)

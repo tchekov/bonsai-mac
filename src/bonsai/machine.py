@@ -68,6 +68,24 @@ class Memory:
     pageins: int = 0       # bytes read back from disk into memory since boot (vm_stat's Pageins): grows
                            # when evicted file pages, such as model weights not wired (cpu_moe), are needed
 
+    @property
+    def level(self) -> str:
+        """"" | "low" | "critical": when to tell the user."""
+        room = (self.total - self.wired) / 2**30 if self.total else float("inf")
+        if room <= CRITICAL_ROOM_GB or self.pressure == "critical":
+            return "critical"
+        return "low" if room <= LOW_ROOM_GB else ""
+
+
+# Memory that isn't wired, in GB, from which down bonsai warns. Everything else can be compressed or
+# swapped out; wired memory can't. On 16 GB the model still ran at its normal speed with 14.35 GB wired,
+# and about 30% slower at 15.06 (docs/measurements.md). Critical comes before rules.MemoryGuard ends a
+# session at 15 GB, while there is still something to do. macOS's own "warn" comes much earlier, when
+# compressed memory takes up more than half of what isn't wired: 623 of 917 recorded sessions had it, at
+# a similar speed to the others.
+LOW_ROOM_GB = 2.0
+CRITICAL_ROOM_GB = 1.5
+
 
 _libsystem = None
 

@@ -312,9 +312,11 @@ class MemoryStatsTests(unittest.TestCase):
         gb = 2**30
         s = events.Stats()
         s.add_memory(12 * gb, 1 * gb, 2 * gb, "normal", 2 * gb, stored=5 * gb, server=1 * gb)
-        s.add_memory(int(12.5 * gb), gb // 2, 6 * gb, "warn", 2 * gb, stored=11 * gb, server=7 * gb)
+        s.add_memory(int(12.5 * gb), gb // 2, 6 * gb, "warn", 2 * gb, stored=11 * gb, server=7 * gb, level="critical")
+        s.add_memory(12 * gb, gb, 2 * gb, "warn", 2 * gb, level="low")
         d = s.as_dict()
         self.assertEqual(d["peak_swap_gb"], 6.0)
+        self.assertEqual((d["memory_pressure"], d["memory_level"]), ("warn", "critical"))      # the worst stays
         self.assertEqual(d["peak_compressed_gb"], 11.0)
         self.assertEqual(d["peak_server_footprint_gb"], 7.0)
         self.assertIn("model server 7.0 GB", dict(summary.session_details(s, 0))["memory"])
@@ -402,7 +404,7 @@ class FitTests(unittest.TestCase):
         from bonsai import events, session
         from bonsai.server import REASONING_BUDGET_MESSAGE
         st = N(steps=8, context=33000, peak_context=50000, tok_per_s=5.1, avg_tok_per_s=5.6, compactions=1)
-        mem = N(wired=int(11.9 * 2**30), free=int(0.8 * 2**30), swap_used=2**30, pressure="warn")
+        mem = N(wired=int(11.9 * 2**30), free=int(0.8 * 2**30), swap_used=2**30, pressure="warn", level="low")
         line = session.status_line(1200, st, 98304, mem, 0)
         self.assertLessEqual(len(line), 120)
         self.assertIn("compacted ×1", line)        # before the memory figures, so it survives
@@ -412,7 +414,7 @@ class FitTests(unittest.TestCase):
         self.assertIn("running 6m00s", line)       # a command that may hang comes before the figures
         calm = N(steps=118, context=43100, peak_context=50000, tok_per_s=13.4, avg_tok_per_s=11.6, compactions=0)
         with mock.patch.object(ui, "width", return_value=80):
-            line = ui.strip_ansi(session.status_line(12345, calm, 49152, N(**{**vars(mem), "pressure": "normal"}), 2**30))
+            line = ui.strip_ansi(session.status_line(12345, calm, 49152, N(**{**vars(mem), "level": ""}), 2**30))
         self.assertLessEqual(len(line), 80)
         self.assertTrue(line.endswith("0.8 GB free"), line)      # details go, not the end of the line
         ev = {"type": "tool_use", "part": {"tool": "bash", "state": {

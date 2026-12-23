@@ -8,6 +8,7 @@ import sys
 import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -310,8 +311,22 @@ class CliTests(IsolatedTest):
         proj = self.home / "s/bonsai/evals/runs/2026-12-04-1102-m1pro-16g-parson-json-pointer-multi-long/repo"
         Plan(proj).create("goal")
         mem = machine.Memory(wired=int(11.6 * 2**30), free=2**30, swap_used=3 * 2**30, total=2**34, pressure="warn")
+        low, full = replace(mem, wired=int(14.2 * 2**30)), replace(mem, wired=int(14.6 * 2**30))
+        for reading, video, said in (
+                (mem, 3.9, ""), (low, 0.0, "getting full: stop videos, games and other local models, which use the GPU"),
+                (low, 3.9, "getting full: macOS holds 3.9 GB for video; use a still wallpaper and stop videos"),
+                (full, 3.9, "almost full: macOS holds 3.9 GB for video; use a still wallpaper and stop videos, or run "
+                            "`bonsai stop`")):
+            with mock.patch.object(server, "is_up", return_value=False), \
+                    mock.patch.object(machine, "video_memory", return_value=video), \
+                    mock.patch.object(machine, "memory", return_value=reading), terminal(60):
+                rc, out = self.capture(cli.main, ["status"])
+            self.assertEqual(too_wide(out, 60), [], out)
+            self.assertEqual("! memory" in flat(out), bool(said), out)      # macOS's own "warn" says nothing
+            self.assertIn(said, flat(out))
         with mock.patch.object(server, "is_up", return_value=False), \
-                mock.patch.object(machine, "memory", return_value=mem), \
+                mock.patch.object(machine, "memory", return_value=low), \
+                mock.patch.object(machine, "video_memory", return_value=0.0), \
                 mock.patch.object(Plan, "lock_owner", return_value=5123), \
                 mock.patch.object(runners, "running_tasks", return_value=[{"project": str(proj), "pid": 5123}]):
             for cols in (120, 100, 80, 60):
@@ -320,7 +335,7 @@ class CliTests(IsolatedTest):
                 self.assertEqual(rc, 0)
                 self.assertEqual("▀" in out, cols >= 100, out)      # the tree, where it has room
                 self.assertEqual(too_wide(out, cols), [], out)
-                for text in ("memory pressure (warn)", "2026-12-04-11", "running", "0 of 1 tasks done", "T0 ",
+                for text in ("memory is getting full", "2026-12-04-11", "running", "0 of 1 tasks done", "T0 ",
                              "bonsai watch"):
                     self.assertIn(text, flat(out))              # nothing is cut off
 

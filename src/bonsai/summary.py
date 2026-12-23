@@ -81,16 +81,21 @@ def session_line(stats: events.Stats, window: int) -> str:
     return ui.muted(f" {ui.DOT} ").join(b if "\x1b" in b else ui.muted(b) for b in bits)
 
 
+def level_text(level: str) -> str:
+    """'memory low' in yellow or 'memory critical' in red (machine.Memory.level)."""
+    return (ui.error_text if level == "critical" else ui.warn_text)(f"memory {level}")
+
+
 def _memory_warnings(records: list[dict]) -> list[str]:
-    """'swap +0.4 GB' and 'pressure warn', if it came to that."""
+    """'swap +0.4 GB' and 'memory low', if it came to that."""
     out = []
     swap = max((r.get("swap_growth_gb") or 0 for r in records), default=0)
     if swap >= 0.1:
         out.append(ui.warn_text(f"swap +{swap:.1f} GB"))
-    worst = {r.get("memory_pressure") for r in records}
-    for level in ("critical", "warn"):
-        if level in worst:
-            return out + [ui.warn_text(f"pressure {level}")]
+    levels = {r.get("memory_level") for r in records}
+    for level in ("critical", "low"):
+        if level in levels:
+            return out + [level_text(level)]
     return out
 
 

@@ -743,8 +743,8 @@ class TaskLoopTests(IsolatedTest):
     def fake_memory(self):
         gb = 2**30
         readings = iter([machine.Memory(wired=11 * gb, free=3 * gb, swap_used=1 * gb, pressure="normal")]
-                        + [machine.Memory(wired=int(12.6 * gb), free=int(0.8 * gb), swap_used=int(1.5 * gb),
-                                         pressure="warn")] * 1000)
+                        + [machine.Memory(wired=int(14.2 * gb), free=int(0.8 * gb), swap_used=int(1.5 * gb),
+                                         total=16 * gb, pressure="warn")] * 1000)
         return mock.patch.object(machine, "memory", side_effect=lambda: next(readings))
 
     def test_status_lines_and_session_stats(self):
@@ -756,20 +756,20 @@ class TaskLoopTests(IsolatedTest):
             rc, out = self.run_task("Build it", profile="long")
         self.assertEqual(rc, 0, out)
         self.assertIn("⏱", out)                                       # periodic line, also without a TTY
-        self.assertIn("12.6 GB wired, 0.8 GB free", out)
+        self.assertIn("14.2 GB wired, 0.8 GB free", out)
         self.assertIn("ctx 41.0K/90K (44%)", out)    # against where the session ends (long: 96K less 6K)
-        self.assertIn("pressure warn", out)
-        self.assertRegex(flat(out), r"41\.0K of 96K context · 1\.9K written · .* t/s · 0 tool calls · 12\.6 GB wired · "
-                              r"swap \+0\.5 GB · pressure warn")         # after the session
+        self.assertIn("memory low", out)
+        self.assertRegex(flat(out), r"41\.0K of 96K context · 1\.9K written · .* t/s · 0 tool calls · 14\.2 GB wired · "
+                              r"swap \+0\.5 GB · memory low")         # after the session
         memlog = [json.loads(l) for l in (self.project / ".bonsai/logs/memory-01.jsonl").read_text().splitlines()]
         self.assertGreaterEqual(len(memlog), 1)                         # a reading a minute, the first at once
         self.assertEqual((memlog[0]["s"], memlog[0]["wired_gb"]), (0, 11.0))
         self.assertEqual((memlog[0]["power_w"], memlog[0]["power_from"]), (31.5, "adapter"))
         rec = self.records()[-1]
         self.assertEqual((rec["peak_wired_gb"], rec["min_available_gb"], rec["swap_growth_gb"],
-                          rec["memory_pressure"]), (12.6, 0.8, 0.5, "warn"))
+                          rec["memory_pressure"], rec["memory_level"]), (14.2, 0.8, 0.5, "warn", "low"))
         self.assertIn("memory", out)                                   # run totals at the end
-        self.assertIn("wired peak 12.6 GB", out.split("tasks done")[-1])
+        self.assertIn("wired peak 14.2 GB", out.split("tasks done")[-1])
         self.assertEqual((rec["peak_power_w"], rec["avg_power_w"]), (31.5, 31.5))
         self.assertGreater(rec["energy_wh"], 0)
         self.assertIn("peak 32 W · average 32 W", out.split("tasks done")[-1])      # run totals too
@@ -851,7 +851,10 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(rows["work"], "18 steps · 14 tool calls, 1 failed · start-up 44s–53s")
         self.assertEqual(rows["tokens"], "context peak 60.0K of 96K (61%) · 1.2M in (1.2M from cache) · 8.0K out")
         self.assertEqual(rows["speed"], "5.7 t/s average · 5.4–6.0 per session")
-        self.assertEqual(rows["memory"], "wired peak 12.2 GB · free ≥ 0.7 GB · swap +3.3 GB · pressure warn")
+        self.assertEqual(rows["memory"], "wired peak 12.2 GB · free ≥ 0.7 GB · swap +3.3 GB")
+        for levels, said in ((("low", None), "· memory low"), (("critical", "low"), "· memory critical")):
+            tight = [dict(r, memory_level=level) for r, level in zip(recs, levels)]
+            self.assertTrue(ui.strip_ansi(dict(summary.run_summary(tight, 98304))["memory"]).endswith(said))
         self.assertNotIn("cost", rows)
         self.assertEqual(summary.run_summary([], 98304), [])
         paid = [dict(recs[0], cost=0.0246), dict(recs[1], cost=0.31)]

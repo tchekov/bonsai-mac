@@ -142,7 +142,8 @@ and in the code, not by accident.
   A task's label is left out where the next one is too close. `STUCK` in the code
   says what a run was stuck on; read its log before adding one.
 - **sessions:** per model the slowest run of the long job that passed every hidden test.
-- **memory:** `fast` and `long` of each model on a 16 GB track.
+- **memory:** `fast` and `long` of each model on a 16 GB track. The dashed line is where
+  `MemoryGuard` (rules.py) ends a session.
 - **settings:** means over every benchmark of a setting. `QWEN4_LAYERS` is what the fast profile uses.
 - **reference-job:** the JSON Pointer job in the task loop, for Bonsai and Qwen 35B only up to
   17 December (`STORY_ENDS`), before the repeats. With Glimmer it goes on to the latest run.

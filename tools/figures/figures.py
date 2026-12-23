@@ -1112,7 +1112,7 @@ MEMORY = [   # model, profile, bench, its profile there, context, KV cache, GiB 
     (GLIMMER, "fast", "2026-12-19-1944", "fast", 49152, "f16", 10740580128 / GIB, 13, 0),
     (GLIMMER, "long", "2026-12-19-2023", "long", 131072, "q4_0", 10740580128 / GIB, 13, 0),
 ]
-LIMIT_GB = 13.3
+LIMIT_GB = 15      # where bonsai ends a session (rules.MemoryGuard)
 
 
 def memory(d: Data) -> str:
@@ -1141,7 +1141,8 @@ def memory(d: Data) -> str:
                                                                              "KV cache type": kv}), f"{v:.1f}" if name != paged[0] else "",
                                 "away" if name == paged[0] else "")
                 at += v
-            items.append((f"{profile}, {context // 1024}K", [cell + limit + words(99, f"{wired:.1f} GB", cls="strong end " + from_px(6000 / max(100 - scale(max(at, LIMIT_GB)), 0.1)))]))
+            total = words(scale(LIMIT_GB) - 1, f"{wired:.1f} GB", cls="strong l " + from_px(6000 / max(scale(LIMIT_GB) - scale(at), 0.1)))
+            items.append((f"{profile}, {context // 1024}K", [cell + limit + total]))
         if items:
             groups.append((model.name, items))
     if not groups:
@@ -1149,7 +1150,7 @@ def memory(d: Data) -> str:
     used = parts + ([paged] if QWEN in d.models else [])
     return figure(
         "memory", "Where the memory goes",
-        f"Peak wired memory on a 16 GB Mac. Everything gets very slow to the right of the dashed line, at about {LIMIT_GB} GB."
+        f"Peak wired memory on a 16 GB Mac. The dashed line, at {LIMIT_GB} GB, is where bonsai stops the model."
         + (f" {MODELS[QWEN].name}'s experts on the CPU aren't wired, so they don't count." if QWEN in d.models else "")
         + " Weights and cache are calculated, the rest is measured.",
         f'<div class="bars">{rows(groups, [("", scale, [(v, f"{v} GB" if v else "0") for v in range(0, 17, 4)], "")])}</div>',

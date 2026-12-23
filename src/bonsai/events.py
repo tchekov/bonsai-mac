@@ -78,6 +78,7 @@ class Stats:
     min_available: int = 0     # bytes apps could still get (free + inactive + purgeable)
     swap_growth: int = 0       # bytes of swap added since the session started
     pressure: str = ""         # worst kernel memory pressure seen: normal | warn | critical
+    level: str = ""            # worst machine.Memory.level seen: "" | low | critical
     peak_swap: int = 0         # bytes of swap in use, system-wide
     peak_stored: int = 0       # bytes held compressed (in RAM or swap), system-wide
     peak_server: int = 0       # bytes: the model server's footprint (server.model_footprint)
@@ -96,7 +97,7 @@ class Stats:
         return self.speed_sum / self.speed_n if self.speed_n else 0.0
 
     def add_memory(self, wired: int, available: int, swap_used: int, pressure: str, baseline_swap: int,
-                   stored: int = 0, server: int = 0) -> None:
+                   stored: int = 0, server: int = 0, level: str = "") -> None:
         self.peak_wired = max(self.peak_wired, wired)
         self.peak_swap = max(self.peak_swap, swap_used)
         self.peak_stored = max(self.peak_stored, stored)
@@ -106,6 +107,8 @@ class Stats:
         order = {"": 0, "normal": 1, "warn": 2, "critical": 3}
         if order.get(pressure, 0) > order.get(self.pressure, 0):
             self.pressure = pressure
+        if level == "critical" or not self.level:
+            self.level = level
 
     def add_power(self, seconds: float, watts: float, accumulated: int = 0, count: int = 0) -> None:
         """One power reading at `seconds` (any monotonic clock). `watts` is the power
@@ -214,7 +217,7 @@ class Stats:
             "peak_wired_gb": round(self.peak_wired / 2**30, 2) if self.peak_wired else None,
             "min_available_gb": round(self.min_available / 2**30, 2) if self.peak_wired else None,
             "swap_growth_gb": round(max(0, self.swap_growth) / 2**30, 2) if self.peak_wired else None,
-            "memory_pressure": self.pressure or None,
+            "memory_pressure": self.pressure or None, "memory_level": self.level or None,
             "peak_swap_gb": round(self.peak_swap / 2**30, 2) if self.peak_wired else None,
             "peak_compressed_gb": round(self.peak_stored / 2**30, 2) if self.peak_stored else None,
             "peak_server_footprint_gb": round(self.peak_server / 2**30, 2) if self.peak_server else None,

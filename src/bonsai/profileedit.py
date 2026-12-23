@@ -23,7 +23,7 @@ from .config import ConfigError, Settings, config_profiles, read_config, write_c
 from .models import KV_TYPES, MODELS, PROFILE_NAME, PROFILES, Profile, make_profile
 
 MIN_CONTEXT, MAX_CONTEXT = 8 * 1024, 256 * 1024
-WIRED_CLIFF_GB = 13.8      # past this, a 16 GB Mac stalled or crashed (docs/measurements.md)
+WIRED_MAX_GB = 13.8        # the most a profile should wire on 16 GB, to leave room for what else is wired
 
 
 class Invalid(ValueError):
@@ -206,8 +206,8 @@ def check(p: Profile) -> list[str]:
     room = harness.room(p)
     if room < 16_000:
         out.append(f"a task session would have only {ui.tokens(room)} tokens for its work")
-    if p.wired_gb >= WIRED_CLIFF_GB and not p.experimental:
-        out.append(f"{p.wired_gb:g} GB wired is past where a 16 GB Mac stalled ({WIRED_CLIFF_GB:g} GB); "
+    if p.wired_gb >= WIRED_MAX_GB and not p.experimental:
+        out.append(f"{p.wired_gb:g} GB wired leaves a 16 GB Mac little room (bonsai's own profiles stay under {WIRED_MAX_GB:g} GB); "
                    "on such a Mac, mark it experimental")
     return out
 

@@ -50,7 +50,11 @@ requests. Loading takes about 40 seconds from the disk and 6 when switching prof
 <h2 id="memory">Watching memory</h2>
 <p>[[machine.memory]] asks macOS how much memory is wired, free and swapped, and how much pressure the system reports.
 <code>bonsai status</code> shows it, and during a session bonsai looks every 15 seconds. macOS keeps truly free memory near
-zero on purpose, so what bonsai calls "free" also counts what macOS could free right away.</p>
+zero on purpose, so what bonsai calls "free" also counts what macOS could free right away. The warnings go by wired
+memory, because everything else can be swapped out. With 14 of 16 GB wired, bonsai says that memory is getting full, and
+from 14.5 GB that it is almost full. From 15 GB, <code>bonsai task</code> and <code>bonsai eval run</code> end the session
+on their own ([[rules.MemoryGuard]]); <code>bonsai code</code> and <code>bonsai bench</code> don't. macOS's own warning comes much earlier. A loaded model is
+enough to set it off, so bonsai records it but doesn't show it.</p>
 
 <h2 id="bench"><code>bonsai bench</code></h2>
 <p>[[bench.run]] loads a profile, sends prompts of different sizes and notes how fast the model reads and writes. Each
