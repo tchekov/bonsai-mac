@@ -113,6 +113,7 @@ class PlanTests(IsolatedTest):
         self.assertEqual(self.plan.load()["tasks"][1]["next_action"], "run tests")
 
     def test_odd_values_in_a_task_do_not_stop_the_loop(self):
+        # orderdesk-refactor 2026-12-19-1100 had a sentence as a task's progress
         for odd in ({"progress": "half done"}, {"read_files": 3}, {"read_files": [{"path": "a.c"}]},
                     {"read_files": ["a.c"], "read_ranges": 3}, {"next_action": "add \ud83d"},
                     {"estimate_pct": float("nan")}):
@@ -125,6 +126,13 @@ class PlanTests(IsolatedTest):
                 self.assertEqual(current.id, "T1")
                 self.assertEqual(planned_reads(current, self.plan.project), [])
                 self.assertIn("T1", brief(self.plan, state, current))
+        # one file as a string is meant as a list; a note about being set aside that isn't ours is none
+        state["tasks"][0].update(read_files="parson.c", status="blocked")
+        self.assertEqual(Plan.tasks(state)[0].read_files, ["parson.c"])
+        for noted in ("x", [], {"tasks_done": "2"}, None):
+            state["tasks"][0]["set_aside"] = noted
+            self.assertIsNone(Plan.to_retry(state))
+            self.assertEqual(Plan.why_blocked(state), "T1")
 
     def test_checkpoint_blocked_stops_the_plan(self):
         add_tasks(self.plan, ("T1", "pending"))
@@ -161,20 +169,6 @@ class PlanTests(IsolatedTest):
         state = self.plan.load()
         self.assertIsNone(Plan.to_retry(state))              # one second try
         self.assertEqual(Plan.why_blocked(state), "T1 (is stuck again)")
-
-    def test_whatever_the_agent_wrote_into_a_task_is_no_error(self):
-        state = add_tasks(self.plan, ("T1", "blocked"))
-        for noted in ("x", [], {"tasks_done": "2"}, None):
-            state["tasks"][1]["set_aside"] = noted
-            self.assertIsNone(Plan.to_retry(state))
-            self.assertEqual(Plan.why_blocked(state), "T1")
-        # orderdesk-refactor 2026-12-19-1100 had a sentence as a task's progress
-        state["tasks"][1].update(status="in_progress", progress="13 tasks written", read_files=3,
-                                 read_ranges=[{"a.c": 1}], estimate_pct=float("nan"))
-        task = Plan.next_task(state)
-        self.assertEqual((task.id, task.read_files, task.read_ranges, task.estimate_pct), ("T1", [], [], None))
-        state["tasks"][1].update(read_files="parson.c")
-        self.assertEqual(Plan.next_task(state).read_files, ["parson.c"])
 
     def test_plan_md_gets_the_task_list_and_leaves_the_goal_alone(self):
         self.plan.create("Build it.\n\n## Tasks\nStatus: open\n")

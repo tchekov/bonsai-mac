@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""A stand-in for the `pi` CLI in JSON mode, used by the tests.
+"""A stand-in for the `pi` CLI in RPC mode, used by the tests.
 
 Replays one scripted session per invocation from ~/.fake-pi/script.json (a JSON
 list, consumed in order via a counter file; bonsai passes Pi a filtered environment,
 so the fake finds its files through HOME):
 
-    {"shell": ["bonsai checkpoint …"],   # commands run in the working directory first
+    {"shell": ["bonsai checkpoint …"],   # commands run in the working directory first; "add T1 T2"
+                                          # puts tasks into the plan
+     "cli": false,                        # run `bonsai checkpoint` as a program; otherwise it is only
+                                          # the call it ends in, which saves starting Python
      "total": 16000,                      # the context after the assistant's step
      "turns": [{…}],                      # the assistant's steps, instead of one checkpoint call:
                                           # total, input, output, thinking, text, and a call:
@@ -13,18 +16,18 @@ so the fake finds its files through HOME):
      "sleep": 0,                          # seconds of silence after them, or until a record comes
      "error": "",                         # an assistant message that failed with this text (alone,
                                           # without "turns"); Pi exits with 0 all the same
-     "await_steer": false,                # RPC mode: wait for a steer record after the tool call
-     "hang": false,                       # RPC mode: then start a bash call that never ends, until
+     "await_steer": false,                # wait for a steer record after the tool call
+     "hang": false,                       # then start a bash call that never ends, until
                                           # an abort record (like Pi, it kills the call's process)
      "exit": 0}
 
-In RPC mode (`--mode rpc`, what bonsai uses) the prompt arrives on stdin, there is no
-session header, and the fake exits once stdin closes after `agent_settled`, like Pi.
+The prompt arrives on stdin, and the fake exits once stdin closes after `agent_settled`, like Pi.
 
 Every invocation's argv is appended to ~/.fake-pi/pi.log.
 """
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -43,16 +46,38 @@ counter = os.path.join(home, "script.json.n")
 n = int(open(counter).read()) if os.path.exists(counter) else 0
 open(counter, "w").write(str(n + 1))
 step = script[n] if n < len(script) else {}
-rpc = "rpc" in args
-if rpc:
-    first = json.loads(sys.stdin.readline())
-    assert first.get("type") == "prompt", first
-    with open(os.path.join(home, "prompts.txt"), "a") as fh:
-        fh.write(first.get("message", "").replace("\n", " ") + "\n")
-    print(json.dumps({"type": "response", "command": "prompt", "success": True,
-                      "data": {"disposition": "started"}}), flush=True)
+first = json.loads(sys.stdin.readline())
+assert first.get("type") == "prompt", first
+with open(os.path.join(home, "prompts.txt"), "a") as fh:
+    fh.write(first.get("message", "").replace("\n", " ") + "\n")
+print(json.dumps({"type": "response", "command": "prompt", "success": True,
+                  "data": {"disposition": "started"}}), flush=True)
+
+
+def checkpoint(options):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "src"))
+    from pathlib import Path
+    from bonsai.plan import Plan
+    names = {"--task": "task_id", "--next": "next_action"}
+    Plan(Path(".")).checkpoint(**{names.get(k, k[2:]): v for k, v in zip(options[::2], options[1::2])})
+
+
+def add_tasks(ids):
+    with open(".bonsai/state.json") as fh:
+        state = json.load(fh)
+    state["tasks"] += [{"id": tid, "title": "task " + tid, "status": "pending", "effort": "small",
+                        "estimate_pct": 8, "verify": "true"} for tid in ids]
+    with open(".bonsai/state.json", "w") as fh:
+        json.dump(state, fh, indent=2)
+
+
 for cmd in step.get("shell", []):
-    subprocess.run(cmd, shell=True, check=False)
+    if cmd.startswith("add "):
+        add_tasks(cmd.split()[1:])
+    elif cmd.startswith("bonsai checkpoint ") and not step.get("cli"):
+        checkpoint(shlex.split(cmd)[2:])
+    else:
+        subprocess.run(cmd, shell=True, check=False)
 
 sid = args[args.index("--session-id") + 1] if "--session-id" in args else f"s{n}"
 if "--session-dir" in args:      # Pi keeps every session in a file
@@ -66,8 +91,6 @@ def emit(ev):
     print(json.dumps(ev), flush=True)
 
 
-if not rpc:
-    emit({"type": "session", "id": sid, "timestamp": "2026-12-07T10:00:00Z"})
 emit({"type": "message_end", "message": {"role": "user", "content": [{"type": "text", "text": "prompt"}]}})
 total = int(step.get("total", 16000))
 default = [] if step.get("error") else [{"thinking": "plan", "command": "bonsai checkpoint"}]
@@ -88,7 +111,7 @@ for i, turn in enumerate(step.get("turns") or default):
 if step.get("sleep"):
     import select
     select.select([sys.stdin], [], [], step["sleep"])
-if rpc and step.get("await_steer"):
+if step.get("await_steer"):
     import select
     open(os.path.join(home, "waiting"), "w").close()
     ready, _, _ = select.select([sys.stdin], [], [], 20)
@@ -104,7 +127,7 @@ if rpc and step.get("await_steer"):
     emit({"type": "message_end", "message": {
         "role": "assistant", "timestamp": now, "stopReason": "stop", "content": [{"type": "text", "text": "ok"}],
         "usage": {"input": 10, "output": 5, "cacheRead": total, "cacheWrite": 0, "totalTokens": total + 15}}})
-if rpc and step.get("hang"):
+if step.get("hang"):
     emit({"type": "tool_execution_start", "toolCallId": "c2", "toolName": "bash",
           "args": {"command": "sqlite3 velo.db < reports/03_revenue_by_month.sql"}})
     child = subprocess.Popen(["sleep", "60"], start_new_session=True)   # Pi's bash runs detached
@@ -128,7 +151,6 @@ if step.get("error"):
     emit({"type": "message_end", "message": {
         "role": "assistant", "timestamp": now, "stopReason": "error", "errorMessage": step["error"],
         "content": [], "usage": {"input": 0, "output": 0, "totalTokens": 0}}})
-if rpc:
-    emit({"type": "agent_settled", "aborted": False})
-    sys.stdin.read()        # Pi exits once bonsai closes stdin
+emit({"type": "agent_settled", "aborted": False})
+sys.stdin.read()        # Pi exits once bonsai closes stdin
 sys.exit(step.get("exit", 0))

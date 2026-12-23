@@ -10,23 +10,12 @@ from unittest import mock
 
 from helpers import FAKE_PI, IsolatedTest, flat, terminal, too_wide
 
-from bonsai import cloud, events, harness, preflight, proc, runners, session, summary, task
+from bonsai import cloud, events, harness, preflight, proc, rules, runners, session, summary, task
 from bonsai import config as cfg
 from bonsai.config import Settings
 from bonsai.plan import Plan
 
 SRC = Path(__file__).resolve().parents[1] / "src"
-
-ADD_TASKS = """import json, sys
-p = '.bonsai/state.json'
-d = json.load(open(p))
-for tid in sys.argv[1:]:
-    d['tasks'].append({'id': tid, 'title': 'task ' + tid, 'status': 'pending', 'effort': 'small',
-                       'estimate_pct': 8, 'verify': 'true'})
-if '--forget' not in sys.argv:
-    pass
-json.dump(d, open(p, 'w'), indent=2)
-"""
 
 FORGETFUL_T0 = """import json
 p = '.bonsai/state.json'
@@ -69,7 +58,6 @@ class TaskLoopTests(IsolatedTest):
         (self.bin / "bonsai").write_text(
             f"#!/bin/sh\nPYTHONPATH={SRC} exec {sys.executable} -m bonsai \"$@\"\n")
         (self.bin / "bonsai").chmod(0o755)
-        (self.tmp / "add_tasks.py").write_text(ADD_TASKS)
         (self.tmp / "forgetful.py").write_text(FORGETFUL_T0)
         self._path = os.environ["PATH"]
         os.environ["PATH"] = f"{self.bin}:{self._path}"
@@ -117,9 +105,8 @@ class TaskLoopTests(IsolatedTest):
         return [json.loads(l) for l in path.read_text().splitlines()]
 
     def test_happy_path(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
         self.script(
-            step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done --result '2 tasks'"),
+            step("add T1 T2", "bonsai checkpoint --task T0 --status done --result '2 tasks'", cli=True),
             step("bonsai checkpoint --task T1 --status done --command true --result ok"),
             step("bonsai checkpoint --task T2 --status done --command true --result ok"),
         )
@@ -147,11 +134,10 @@ class TaskLoopTests(IsolatedTest):
     def test_a_run_fits_a_narrow_terminal(self):
         """The live view, each session's summary, T0's note on its plan, a failed session
         and the end of the run, at the narrowest width bonsai lays out for."""
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
         said = "a sentence the model wrote that goes on for longer than any terminal is wide " * 2
         talk = [{"thinking": said, "text": f"{said}\n- {said}", "command": "bonsai checkpoint"}]
         self.script(
-            step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done --result '2 tasks'", turns=talk),
+            step("add T1 T2", "bonsai checkpoint --task T0 --status done --result '2 tasks'", turns=talk),
             step(error="Connection refused " * 8),
             step("bonsai checkpoint --task T1 --status done --command true --result ok"),
             step("bonsai checkpoint --task T2 --status done --command true --result ok"),
@@ -173,10 +159,9 @@ class TaskLoopTests(IsolatedTest):
                          ["proj #01 T0", "proj #02 T1", "proj #03 T2"])
 
     def test_session_is_ended_when_the_agent_keeps_going(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
         turns = [{}, {"command": "bonsai checkpoint --task T2 --next 'go on'"}, {}, {}]
         self.script(
-            step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"),
+            step("add T1 T2", "bonsai checkpoint --task T0 --status done"),
             # T1 is marked done, then the agent carries on into T2 in the same session
             step("bonsai checkpoint --task T1 --status done", turns=turns),
             step("bonsai checkpoint --task T2 --status done"),
@@ -185,109 +170,6 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(rc, 0, out)
         self.assertIn("ending the session: T1 is finished and the agent started T2", out)
         self.assertEqual([t.split(":")[0] for t in self.titles()], ["proj #01 T0", "proj #02 T1", "proj #03 T2"])
-
-    def test_grace_steps_after_done(self):
-        from bonsai.rules import OneTaskGuard
-        p = Plan(self.project)
-        p.create("g")
-        guard = OneTaskGuard(p, "T0", grace_steps=2)
-        finish = {"type": "step_finish", "part": {}}
-        self.assertEqual(guard(finish), "")          # still working
-        p.checkpoint(task_id="T0", status="done")
-        self.assertEqual(guard(finish), "")          # done noticed
-        self.assertEqual(guard(finish), "")          # summary step
-        self.assertIn("fresh session", guard(finish))
-
-    def test_context_guard(self):
-        from bonsai.rules import ContextGuard
-        long = self.settings.profile("long")                      # 96K, 2K reasoning and 2K answer reserved
-        self.assertEqual(harness.context_limit(long), 98304 - (2048 + 2048) - 2048)
-        # nothing caps a cloud model's reasoning: a whole answer has to fit
-        self.assertEqual(harness.context_limit(cloud.CloudModel("a/b", context=128000, output=32000)),
-                         128000 - 32000 - 2048)
-        guard = ContextGuard(harness.context_limit(long))
-        finish = lambda total: {"type": "step_finish", "part": {"tokens": {"total": total}}}
-        self.assertEqual(guard(finish(60000)), "")
-        self.assertFalse(guard.fired)
-        self.assertIn("context is nearly full (92.2K)", guard(finish(92160)))
-        self.assertTrue(guard.fired)
-        # a single session has no next one to resume
-        single = ContextGuard(harness.context_limit(long), resume=False)
-        self.assertEqual(single(finish(92160)), "the context is nearly full (92.2K)")
-        # a request the server refused as too long counts as full, another error doesn't
-        refused = ContextGuard(harness.context_limit(long))
-        self.assertEqual(refused({"type": "error", "error": {"data": {"message": "fetch failed"}}}), "")
-        self.assertIn("the context is full", refused({"type": "error", "error": {"data": {"message":
-                      "400 the request exceeds the available context size, try increasing it"}}}))
-        self.assertTrue(refused.fired)
-
-    def test_context_nudge_once_past_its_share_with_the_verify_command(self):
-        from bonsai.rules import ContextNudge
-        p = Plan(self.project)
-        p.create("g")
-        d = json.loads(p.state_path.read_text())
-        d["tasks"] += [{"id": "T1", "title": "a", "status": "in_progress", "verify": "make test"},
-                       {"id": "T2", "title": "b", "status": "pending"}]
-        p.state_path.write_text(json.dumps(d))
-        finish = lambda total: {"type": "step_finish", "part": {"tokens": {"total": total}}}
-        nudge = ContextNudge(40000, p, "T1")
-        self.assertEqual(nudge(finish(31999)), "")
-        self.assertEqual(nudge({"type": "tool_use", "part": {}}), "")
-        note = nudge(finish(32000))
-        self.assertTrue(note.startswith(events.RUNNER_NOTE))
-        self.assertIn("`make test`", note)
-        self.assertIn("If T1 is finished and `make test` passes, mark it done", note)
-        self.assertNotIn("later tasks", note)
-        self.assertIn("bonsai checkpoint --task T1 --next", note)
-        self.assertEqual(nudge(finish(39000)), "")          # once per session
-        # a finished task: nothing to say
-        p.checkpoint(task_id="T1", status="done")
-        done = ContextNudge(40000, p, "T1")
-        self.assertEqual(done(finish(35000)), "")
-        self.assertEqual(done.note, "")
-        fresh = Plan(self.tmp / "fresh")
-        fresh.create("g")
-        self.assertIn("write the tasks to state.json and mark T0 done",
-                      ContextNudge(40000, fresh, "T0")(finish(35000)))
-        self.assertEqual(ContextNudge(0, p, "T1")(finish(10 ** 6)), "")   # window unknown
-
-    def test_full_context_ends_the_session_and_resumes_the_task(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(
-            step(f"{add} T1", "bonsai checkpoint --task T0 --status done"),
-            step("bonsai checkpoint --task T1 --next 'part 2'", turns=FULL),
-            step("bonsai checkpoint --task T1 --status done"),
-        )
-        rc, out = self.run_task("Build it")
-        self.assertEqual(rc, 0, out)
-        self.assertIn("ending the session: the context is nearly full (90.0K)", out)
-        self.assertIn("context full", out)
-        runs = self.prompts()
-        self.assertNotIn("filled its context", runs[1])
-        self.assertIn("The previous session on T1 filled its context", runs[2])
-        recs = self.records()
-        self.assertEqual([r["context_full"] for r in recs], [False, True, False])
-        self.assertGreater(recs[0]["first_step_s"], 0)
-
-    def test_memory_guard_needs_strikes_in_a_row(self):
-        from bonsai.server import Memory
-        from bonsai.rules import MemoryGuard
-        gb = 2 ** 30
-        guard = MemoryGuard()
-        ok = Memory(wired=13 * gb, total=16 * gb, pressure="warn")
-        tight = Memory(wired=int(15.1 * gb), total=16 * gb, pressure="warn")
-        self.assertEqual(guard(tight), "")
-        self.assertEqual(guard(ok), "")               # one high reading alone is not enough
-        self.assertEqual(guard(tight), "")
-        self.assertIn("wired memory is at 15.1 of 16 GB", guard(tight))
-        self.assertTrue(guard.fired)
-        critical = MemoryGuard(strikes=1)
-        self.assertIn("pressure is critical", critical(Memory(wired=8 * gb, total=16 * gb, pressure="critical")))
-        self.assertEqual(MemoryGuard(strikes=1)(None), "")
-        self.assertEqual(MemoryGuard(strikes=1, resume=False)(Memory(wired=8 * gb, total=16 * gb,
-                                                                     pressure="critical")),
-                         "memory pressure is critical")
-        self.assertEqual(MemoryGuard(strikes=1)(Memory(wired=15 * gb)), "")     # total unknown
 
     def test_memory_notes_name_the_wallpaper_and_the_profile_to_use_meanwhile(self):
         big = cfg.profile_override({}, "big", {"wired_gb": 13.3})     # at the cliff
@@ -309,9 +191,8 @@ class TaskLoopTests(IsolatedTest):
         from bonsai.server import Memory
         gb = 2 ** 30
         flag = self.tmp / "tight"
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1", "bonsai checkpoint --task T0 --status done"),
-                    step("bonsai checkpoint --task T1 --next 'go on'", f"touch {flag}", "sleep 2"),
+        self.script(step("add T1", "bonsai checkpoint --task T0 --status done"),
+                    step("bonsai checkpoint --task T1 --next 'go on'", f"touch {flag}", "sleep 0.5"),
                     step("bonsai checkpoint --task T1 --status done"))
 
         def reading():
@@ -334,14 +215,16 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual([r["memory_full"] for r in recs], [False, True, False])
 
     def test_task_that_never_fits_is_replanned_then_stops_the_run(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1", "bonsai checkpoint --task T0 --status done"),
+        self.script(step("add T1", "bonsai checkpoint --task T0 --status done"),
                     *[step(f"bonsai checkpoint --task T1 --next 'try {i}'", turns=FULL) for i in range(7)])
         rc, out = self.run_task("Build it")
         self.assertEqual(rc, 2)                              # stopped, not failed
         runs = self.prompts()
         # T0, two full sessions, the re-plan (its own full context doesn't count), two more full ones
         self.assertEqual(len(runs), 6)
+        self.assertIn("ending the session: the context is nearly full (90.0K)", out)
+        self.assertNotIn("filled its context", runs[1])
+        self.assertIn("The previous session on T1 filled its context", runs[2])
         self.assertIn("This session re-plans T1", runs[3])
         self.assertIn("Do not edit source files", runs[3])
         self.assertNotIn("re-plans", runs[4])
@@ -350,37 +233,17 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("T1 filled the context 2 sessions in a row after it was re-planned", out)
         recs = self.records()
         self.assertEqual([r["replan"] for r in recs], [False, False, False, True, False, False])
-
-    def test_task_that_never_gets_done_stops_the_run_however_its_sessions_end(self):
-        # Ornith's json-pointer run: sessions that ended by themselves, between
-        # context-full ones, kept the streak from ever reaching the stop, for 7 sessions on T1.
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1", "bonsai checkpoint --task T0 --status done"),
-                    step("bonsai checkpoint --task T1 --next 'a'"),
-                    step("bonsai checkpoint --task T1 --next 'b'", turns=FULL),
-                    step("bonsai checkpoint --task T1 --next 'c'"),
-                    step("bonsai checkpoint --task T1 --next 'still failing'"),   # the re-plan
-                    step("bonsai checkpoint --task T1 --next 'd'", turns=FULL),
-                    step("bonsai checkpoint --task T1 --next 'e'"),
-                    *[step("bonsai checkpoint --task T1 --next 'more'") for _ in range(3)])
-        rc, out = self.run_task("Build it")
-        self.assertEqual(rc, 2, out)                         # stopped, not failed
-        runs = self.prompts()
-        self.assertEqual(len(runs), 7)                       # T0, three on T1, the re-plan, two more
-        self.assertIn("T1 is not done after 3 sessions; their file edits are kept", runs[4])
-        self.assertIn("T1 is not done after 3 sessions: this session only re-plans it", out)
-        self.assertIn("T1 is still not done 2 sessions after it was re-planned", out)
-        recs = self.records()
-        self.assertEqual([r["replan"] for r in recs], [False, False, False, False, True, False, False])
+        self.assertEqual([r["context_full"] for r in recs], [False] + [True] * 5)
+        self.assertGreater(recs[0]["first_step_s"], 0)
 
     def stuck(self, tid, n=6):
-        """The sessions of a task that never gets done: three, the re-plan, two more."""
+        """The sessions of a task that never gets done: three, the re-plan, two more. They end by
+        themselves; test_rules has the other ways, and how they mix."""
         return [step(f"bonsai checkpoint --task {tid} --next 'try {i}'") for i in range(n)]
 
     def test_a_stuck_task_is_set_aside_and_gets_a_second_try_at_the_end(self):
         # Four Bonsai runs in December ended at their first stuck task, three with others not started.
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"), *self.stuck("T1"),
+        self.script(step("add T1 T2", "bonsai checkpoint --task T0 --status done"), *self.stuck("T1"),
                     step("bonsai checkpoint --task T2 --status done"),
                     step("bonsai checkpoint --task T1 --status done"))
         rc, out = self.run_task("Build it")
@@ -389,18 +252,23 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("plan complete", out)
         self.assertEqual([r["task"] for r in self.records()], ["T0"] + ["T1"] * 6 + ["T2", "T1"])
         self.assertEqual([r["retry"] for r in self.records()], [False] * 8 + [True])
+        self.assertIn("T1 is not done after 3 sessions: this session only re-plans it", out)
+        self.assertIn("T1 is not done after 3 sessions; their file edits are kept", self.prompts()[4])
         self.assertIn("- T1 blocked: task T1", self.prompts()[7])
         self.assertIn("This is its second and last try", self.prompts()[8])
         self.assertIn("next step: try 5", self.prompts()[8])        # its last checkpoint is kept
 
-    def test_a_second_try_that_fails_ends_the_run_with_the_tasks_names(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"), *self.stuck("T1"),
-                    step("bonsai checkpoint --task T2 --status done"), *self.stuck("T1", 5))
-        opts = task.TaskOptions(directory=self.project, goal="Build it", unsafe_no_sandbox=True)
+    def test_an_interrupted_second_try_goes_on_and_ends_the_run_when_it_fails(self):
+        self.script(step("add T1 T2", "bonsai checkpoint --task T0 --status done"), *self.stuck("T1"))
+        self.run_task("Build it", max_iter=7)
+        self.script(step("bonsai checkpoint --task T2 --status done"), *self.stuck("T1", 1))
+        rc, out = self.run_task(resumed=True, max_iter=9)               # stops within the second try
+        self.assertEqual([r["task"] for r in self.records()][7:], ["T2", "T1"])
+        self.assertIn("--max-sessions 9", out)
+        self.script(*self.stuck("T1", 3))
+        opts = task.TaskOptions(directory=self.project, resumed=True, unsafe_no_sandbox=True)
         rc, out = self.capture(task.run_task, opts, self.settings)
-        self.assertEqual(rc, 2, out)
-        self.assertEqual(len(self.runs()), 10)               # two sessions for the second try
+        self.assertEqual((rc, len(self.runs())), (2, 10), out)          # one more session, not two
         self.assertEqual(opts.stop_reason,
                          "only blocked tasks are left: T1 (is still not done after 2 more sessions)")
         # started again by the user, it gets a fresh start
@@ -408,32 +276,19 @@ class TaskLoopTests(IsolatedTest):
         rc, out = self.run_task()
         self.assertEqual(rc, 0, out)
 
-    def test_an_interrupted_run_still_knows_what_was_set_aside(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"), *self.stuck("T1"))
-        self.run_task("Build it", max_iter=7)
-        self.script(step("bonsai checkpoint --task T2 --status done"), *self.stuck("T1", 1))
-        rc, out = self.run_task(resumed=True, max_iter=9)               # stops within the second try
-        self.assertEqual([r["task"] for r in self.records()][7:], ["T2", "T1"])
-        self.assertIn("--max-sessions 9", out)
-        self.script(*self.stuck("T1", 3))
-        rc, out = self.run_task(resumed=True)
-        self.assertEqual((rc, len(self.runs())), (2, 10), out)          # one more session, not two
-        self.assertIn("only blocked tasks are left: T1 (is still not done after 2 more sessions)", flat(out))
-
     def test_three_stuck_tasks_in_a_row_stop_the_run(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1 T2 T3 T4 T5", "bonsai checkpoint --task T0 --status done"),
-                    *self.stuck("T1"), step("bonsai checkpoint --task T2 --status done"),
-                    *self.stuck("T3"), *self.stuck("T4"), *self.stuck("T5"))
-        rc, out = self.run_task("Build it", max_iter=60)
+        self.script(step("add T1 T2 T3 T4 T5", "bonsai checkpoint --task T0 --status done"),
+                    *self.stuck("T1", 3), step("bonsai checkpoint --task T2 --status done"),
+                    *self.stuck("T3", 3), *self.stuck("T4", 3), *self.stuck("T5", 3))
+        with mock.patch.multiple(rules, TASK_SESSIONS_REPLAN=1, TASK_SESSIONS_AFTER_REPLAN=1):
+            rc, out = self.run_task("Build it")
         self.assertEqual(rc, 2, out)
-        self.assertEqual(len(self.runs()), 26)
+        self.assertEqual([r["task"] for r in self.records()],
+                         ["T0", "T1", "T1", "T1", "T2"] + ["T3"] * 3 + ["T4"] * 3 + ["T5"] * 3)
         self.assertIn("T3, T4, T5 got stuck in a row. Blocked now: T1 (", flat(out))
 
     def test_a_task_the_agent_blocks_does_not_stop_the_others(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"),
+        self.script(step("add T1 T2", "bonsai checkpoint --task T0 --status done"),
                     step("bonsai checkpoint --task T1 --status blocked --result 'needs T2'"),
                     step("bonsai checkpoint --task T2 --status done"),
                     step("bonsai checkpoint --task T1 --status blocked --result 'which port?'"))
@@ -445,8 +300,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual((rc, len(self.runs())), (2, 4))
 
     def test_a_session_without_progress_twice_sets_the_task_aside(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"), step(), step(),
+        self.script(step("add T1 T2", "bonsai checkpoint --task T0 --status done"), step(), step(),
                     step("bonsai checkpoint --task T2 --status done"),
                     step("bonsai checkpoint --task T1 --status done"))
         rc, out = self.run_task("Build it")
@@ -454,8 +308,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("T1 made no progress", flat(out))
 
     def test_t0_that_fills_its_context_keeps_the_tasks_it_wrote(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1", turns=FULL), step("echo a > a", turns=FULL), step("echo b > b", turns=FULL),
+        self.script(step("add T1", turns=FULL), step("echo a > a", turns=FULL), step("echo b > b", turns=FULL),
                     step("bonsai checkpoint --task T1 --status done"),
                     step("bonsai checkpoint --task T0 --status done"))
         rc, out = self.run_task("Build it")
@@ -465,8 +318,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("keep the tasks it wrote", self.prompts()[1])
 
     def test_every_session_gets_the_brief(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1", "bonsai checkpoint --task T0 --status done --result 'one task'"),
+        self.script(step("add T1", "bonsai checkpoint --task T0 --status done --result 'one task'"),
                     step("bonsai checkpoint --task T1 --status done"))
         rc, out = self.run_task("Build it: exactly `f(a, b=1)`")
         self.assertEqual(rc, 0, out)
@@ -478,8 +330,7 @@ class TaskLoopTests(IsolatedTest):
     def test_a_task_that_hands_over_to_its_split_runs_it_first(self):
         # json-patch 2026-12-18-0234: the re-plan moved T1's failing tests to T1b and left T1
         # "next: T1b …"; the run went to T1 twice more and stopped.
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1 T1b T2", "bonsai checkpoint --task T0 --status done"),
+        self.script(step("add T1 T1b T2", "bonsai checkpoint --task T0 --status done"),
                     step("bonsai checkpoint --task T1 --next 'T1b: fix the tests, then make test'"),
                     step("bonsai checkpoint --task T1b --status done"),
                     step("bonsai checkpoint --task T1 --status done"),
@@ -491,21 +342,8 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("This session's task: T1b", runs[2])
         self.assertIn("This session's task: T1 ", runs[3])
 
-    def test_a_task_done_in_its_third_session_needs_no_replan(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"),
-                    step("bonsai checkpoint --task T1 --next 'a'"),
-                    step("bonsai checkpoint --task T1 --next 'b'"),
-                    step("bonsai checkpoint --task T1 --status done"),
-                    step("bonsai checkpoint --task T2 --status done"))
-        rc, out = self.run_task("Build it")
-        self.assertEqual(rc, 0, out)
-        self.assertNotIn("re-plans", out)
-        self.assertEqual(len(self.runs()), 5)
-
     def test_a_replan_that_finds_the_task_done_lets_the_run_go_on(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done"),
+        self.script(step("add T1 T2", "bonsai checkpoint --task T0 --status done"),
                     step("bonsai checkpoint --task T1 --next 'a'", turns=FULL),
                     step("bonsai checkpoint --task T1 --next 'b'", turns=FULL),
                     step("bonsai checkpoint --task T1 --status done"),       # the re-plan: verify passes
@@ -543,8 +381,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("no progress", out)
 
     def test_max_iter(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1 T2 T3", "bonsai checkpoint --task T0 --status done"),
+        self.script(step("add T1 T2 T3", "bonsai checkpoint --task T0 --status done"),
                     step("bonsai checkpoint --task T1 --status done"))
         rc, out = self.run_task("Build it", max_iter=2)
         self.assertEqual(rc, 2)
@@ -606,11 +443,11 @@ class TaskLoopTests(IsolatedTest):
         import time as _time
         self.script(step("bonsai checkpoint --task T0 --next 'keep going'", sleep=60))
         start = _time.monotonic()
-        rc, out = self.run_task("Build it", max_minutes=0.03)  # 1.8 s
+        rc, out = self.run_task("Build it", max_minutes=0.02)  # 1.2 s
         self.assertLess(_time.monotonic() - start, 20)
         self.assertEqual(rc, 2, out)
         self.assertIn("ending the session: the time limit was reached", out)
-        self.assertIn("reached --max-minutes 0.03 during T0", out)
+        self.assertIn("reached --max-minutes 0.02 during T0", out)
         self.assertIn("limit   1s, until", out)  # announced in the banner
         self.assertTrue(self.records()[-1]["timed_out"])
 
@@ -642,21 +479,6 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(rc, 2)
         self.assertEqual(self.runs(), [])
 
-    def test_commit_after_each_session(self):
-        subprocess.run(["git", "init", "-q", str(self.project)], check=True)
-        subprocess.run(["git", "-C", str(self.project), "config", "user.email", "t@t"], check=True)
-        subprocess.run(["git", "-C", str(self.project), "config", "user.name", "t"], check=True)
-        self.script(step("echo hi > a.txt", "bonsai checkpoint --task T0 --status done"))
-        rc, out = self.run_task("Build it", commit=True)
-        self.assertEqual(rc, 0, out)
-        log = subprocess.run(["git", "-C", str(self.project), "log", "--format=%s"], capture_output=True,
-                             text=True).stdout
-        self.assertIn("bonsai: #01 T0", log)
-        files = subprocess.run(["git", "-C", str(self.project), "ls-files"], capture_output=True,
-                               text=True).stdout.split()
-        self.assertIn(".bonsai/state.json", files)
-        self.assertFalse(any(f.startswith(".bonsai/logs") for f in files))
-
 
     # -- the agent can write anything in the project; the runner must not trust it --
 
@@ -664,6 +486,20 @@ class TaskLoopTests(IsolatedTest):
         subprocess.run(["git", "init", "-q", str(self.project)], check=True)
         subprocess.run(["git", "-C", str(self.project), "config", "user.email", "t@t"], check=True)
         subprocess.run(["git", "-C", str(self.project), "config", "user.name", "t"], check=True)
+
+    def test_commit_after_each_session(self):
+        self._git_init()
+        subprocess.run(["git", "-C", str(self.project), "config", "core.hooksPath", ".husky"], check=True)
+        self.script(step("echo hi > a.txt", "bonsai checkpoint --task T0 --status done"))
+        rc, out = self.run_task("Build it", commit=True)
+        self.assertEqual(rc, 0, out)                    # settings the user made before are fine
+        log = subprocess.run(["git", "-C", str(self.project), "log", "--format=%s"], capture_output=True,
+                             text=True).stdout
+        self.assertIn("bonsai: #01 T0", log)
+        files = subprocess.run(["git", "-C", str(self.project), "ls-files"], capture_output=True,
+                               text=True).stdout.split()
+        self.assertIn(".bonsai/state.json", files)
+        self.assertFalse(any(f.startswith(".bonsai/logs") for f in files))
 
     def test_commit_does_not_run_hooks_the_agent_wrote(self):
         self._git_init()
@@ -681,8 +517,7 @@ class TaskLoopTests(IsolatedTest):
     def test_git_config_that_runs_programs_stops_the_run(self):
         self._git_init()
         marker = self.home / "fsmonitor-ran"
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1", f"git config core.fsmonitor 'touch {marker}; false'",
+        self.script(step("add T1", f"git config core.fsmonitor 'touch {marker}; false'",
                          "git config filter.x.clean 'touch {marker}'",
                          "bonsai checkpoint --task T0 --status done"),
                     step("bonsai checkpoint --task T1 --status done"))
@@ -699,18 +534,10 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(len(self.runs()), 1)
         self.assertFalse(marker.exists())
 
-    def test_existing_git_settings_of_the_user_are_fine(self):
-        self._git_init()
-        subprocess.run(["git", "-C", str(self.project), "config", "core.hooksPath", ".husky"], check=True)
-        self.script(step("echo hi > a.txt", "bonsai checkpoint --task T0 --status done"))
-        rc, out = self.run_task("Build it", commit=True)
-        self.assertEqual(rc, 0, out)
-
     def test_symlinked_logs_are_not_written_through(self):
         victim = self.home / ".zshrc"
         victim.write_text("# mine\n")
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1", f"ln -s {victim} .bonsai/logs/iterations.jsonl",
+        self.script(step("add T1", f"ln -s {victim} .bonsai/logs/iterations.jsonl",
                          f"ln -s {victim} .bonsai/logs/iter-02.jsonl",
                          "bonsai checkpoint --task T0 --status done"),
                     step("bonsai checkpoint --task T1 --status done"))
@@ -722,8 +549,7 @@ class TaskLoopTests(IsolatedTest):
     def test_symlinked_bonsai_folder_is_refused(self):
         elsewhere = self.home / "elsewhere"
         elsewhere.mkdir()
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1", f"rm -rf .bonsai/logs && ln -s {elsewhere} .bonsai/logs",
+        self.script(step("add T1", f"rm -rf .bonsai/logs && ln -s {elsewhere} .bonsai/logs",
                          "bonsai checkpoint --task T0 --status done"),
                     step("bonsai checkpoint --task T1 --status done"))
         rc, out = self.run_task("Build it")
@@ -741,8 +567,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(victim.read_text(), "keep\n")
 
     def test_an_overflow_resumes_the_task(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
-        self.script(step(f"{add} T1", "bonsai checkpoint --task T0 --status done"),
+        self.script(step("add T1", "bonsai checkpoint --task T0 --status done"),
                     step("bonsai checkpoint --task T1 --next 'part 2'",
                          error="400 the request exceeds the available context size, try increasing it"),
                     step("bonsai checkpoint --task T1 --status done"))
@@ -756,7 +581,7 @@ class TaskLoopTests(IsolatedTest):
     def test_a_steering_message_reaches_the_running_session(self):
         from bonsai import steer
         self.script(
-            {"shell": [f"{sys.executable} {self.tmp / 'add_tasks.py'} T1",
+            {"shell": ["add T1",
                        "bonsai checkpoint --task T0 --status done"]},
             {"shell": ["bonsai checkpoint --task T1 --status done"], "await_steer": True},
         )
@@ -780,9 +605,8 @@ class TaskLoopTests(IsolatedTest):
     def test_a_tool_call_that_never_ends_ends_the_session_and_resumes_the_task(self):
         # sqlite-reports, 2026-12-17: a recursive CTE that never ended held the session for
         # 8 minutes until Ctrl-C, with the run's limit at 480. Pi's bash has no default timeout.
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
         self.script(
-            {"shell": [f"{add} T1", "bonsai checkpoint --task T0 --status done"]},
+            {"shell": ["add T1", "bonsai checkpoint --task T0 --status done"]},
             {"shell": ["bonsai checkpoint --task T1 --next 'run the report'"], "hang": True},
             {"shell": ["bonsai checkpoint --task T1 --status done"]},
         )
@@ -808,9 +632,8 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("tool_start", [e["type"] for e in log])            # the log shows what was running
 
     def test_a_nearly_full_context_tells_the_agent_to_wrap_up(self):
-        add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
         self.script(
-            {"shell": [f"{add} T1", "bonsai checkpoint --task T0 --status done"]},
+            {"shell": ["add T1", "bonsai checkpoint --task T0 --status done"]},
             # past 80% of fast's limit (~43K for Pi), while T1 is still in progress
             {"shell": ["bonsai checkpoint --task T1 --next 'tests'"], "total": 36000, "await_steer": True},
             {"shell": ["bonsai checkpoint --task T1 --status done"]},
@@ -835,12 +658,11 @@ class TaskLoopTests(IsolatedTest):
         return mock.patch.object(server, "memory", side_effect=lambda: next(readings))
 
     def test_status_lines_and_session_stats(self):
-        os.environ["BONSAI_HEARTBEAT_SECS"] = "1"
-        self.addCleanup(os.environ.pop, "BONSAI_HEARTBEAT_SECS", None)
-        self.script(step("bonsai checkpoint --task T0 --status done", sleep=2.5, turns=[
+        self.script(step("bonsai checkpoint --task T0 --status done", sleep=0.8, turns=[
             {"total": 30000, "input": 29000, "output": 900}, {"total": 41000, "input": 40000, "output": 1000}]))
         from bonsai import server
-        with self.fake_memory(), mock.patch.object(session, "MEMORY_SAMPLE_SECS", 0.5), \
+        with self.fake_memory(), mock.patch.object(session, "MEMORY_SAMPLE_SECS", 0.1), \
+                mock.patch.object(session, "status_interval", return_value=0.3), \
                 mock.patch.object(server, "power", return_value=server.Power(31.5, "adapter")):
             rc, out = self.run_task("Build it", profile="long")
         self.assertEqual(rc, 0, out)
