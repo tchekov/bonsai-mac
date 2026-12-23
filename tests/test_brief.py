@@ -45,6 +45,23 @@ class BriefTests(IsolatedTest):
         self.assertNotIn("One task per session", text)       # the policy is in the worker prompt
         self.assertNotIn("x" * 150, text.split("## All tasks")[1])
 
+    def test_notes_are_kept_wherever_the_agent_wrote_them(self):
+        text = self.plan.plan_path.read_text()
+        text = text.replace("\nStatus:", "\nBuild parser.c first.\n\nStatus:", 1)
+        text = text.replace("## Acceptance", "Then the tests.\n\n## Goal check\n- 61 characters\n\n## Acceptance", 1)
+        text = text.replace("## Tasks", "## Tasks (build order)", 1)
+        self.assertEqual(brief.notes(text), "### Goal check\n- 61 characters\n\n"
+                                                  "### Other notes\nBuild parser.c first.\n\nThen the tests.")
+        self.assertEqual(brief.notes(text.replace("Goal:\n>", "Goal:\nShorter:\n>", 1)),
+                         "### Goal check\n- 61 characters\n\n### Other notes\nThen the tests.")
+        self.assertEqual(brief.notes("Build parser.c first."), "### Other notes\nBuild parser.c first.")
+
+    def test_a_reopened_plan_adds_no_empty_checkpoint(self):
+        self.add(1)
+        self.plan.set_aside("T1", "is stuck")
+        self.plan.reopen_stuck()
+        self.assertTrue(self.text("T1").endswith("- T1 blocked: is stuck"))
+
     def test_long_notes_and_journals_are_cut(self):
         self.add(1)
         for i in range(9):

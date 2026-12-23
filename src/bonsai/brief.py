@@ -18,6 +18,7 @@ TITLE_CHARS = 140       # of another task's title
 CHECKPOINTS = 5         # the newest ones in the journal
 
 _SECTION = re.compile(r"(?ms)^## ([^\n]*)\n(.*?)(?=^## |\Z)")
+_KNOWN = re.compile(r"(tasks|policy|goal)\s*([(:].*)?$", re.I)     # but not "Goal check"
 _PLACEHOLDER = re.compile(r"(?m)^- (\(T0: derive these from the goal\)|[\w ]+: \(none\))\n?")
 
 
@@ -31,12 +32,21 @@ def _list(value) -> str:
 
 
 def notes(plan_md: str) -> str:
-    """PLAN.md without what the brief has already: the goal, the task list and the policy."""
+    """PLAN.md without what the brief has already: the goal, the task list and the policy.
+
+    Notes above the first heading go last, so that they are what gets cut. Three of 120 recorded
+    plans have some, next to the goal; a goal the agent put in its own words isn't one."""
+    top = re.split(r"(?m)^## ", plan_md, maxsplit=1)[0]
+    top = re.sub(r"(?m)^Goal:\n(>.*\n?)+", "", top)              # as Plan.create quotes it
+    top = re.sub(r"(?ms)^Goal:.*?(?=^Status:|\Z)", "", top)
+    top = re.sub(r"(?m)^(# Plan\b|Status:|Next:).*\n*", "", top).strip()
     parts = []
     for title, body in _SECTION.findall(plan_md):
         body = _PLACEHOLDER.sub("", body).strip()
-        if body and not re.match(r"(tasks|policy|goal)\b", title.strip(), re.I):
+        if body and not _KNOWN.match(title.strip()):
             parts.append(f"### {title.strip()}\n{body}")
+    if top:
+        parts.append(f"### Other notes\n{top}")
     text = "\n\n".join(parts)
     if len(text) > NOTES_CHARS:
         text = text[:NOTES_CHARS].rsplit("\n", 1)[0] + "\n… (cut; the rest is in .bonsai/PLAN.md)"
@@ -61,7 +71,7 @@ def _checkpoints(journal: str) -> str:
             ev = json.loads(line)
         except ValueError:
             continue
-        if not isinstance(ev, dict):
+        if not isinstance(ev, dict) or not ev.get("task_id"):       # "tasks_reopened" names none
             continue
         what = [f"next: {_cut(ev['next_action'], RESULT_CHARS)}" if ev.get("next_action") else "",
                 _cut(ev.get("result"), RESULT_CHARS),
