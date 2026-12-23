@@ -1,151 +1,132 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (unreleased)
 
-- **Models have new short ids: `qwen-35b` (was `qwen4`) and `glimmer` (was
-  `muse`).** An id is now the model's name without a version, with the size
-  only where a reader needs it; `bonsai` stays. It is what `-m`, `bonsai model`,
-  config.json, suite lines, run, pass and benchmark ids and the tables use, and
-  the server's model ids follow (`bonsai-qwen-35b-fast`). Breaking, with no
-  aliases:
-  - In `~/.config/bonsai/config.json`, change `"model": "qwen4"` or `"muse"`, and
-    the keys under `"profiles"`, to the new ids. bonsai stops with a message that
-    names the new id until then, and also for `BONSAI_MODEL`. Profiles still in
-    the flat form from before 0.7 (`"qwen4-fast": {…}`) go under their model now:
-    `{"qwen-35b": {"fast": {…}}}`. Downloaded model files keep their names.
-  - A model server started before the update serves the old ids: `bonsai start
-    --restart`.
-  - The runs, passes and benchmarks in evals/ were renamed with
-    `tools/rename_models.py`, the suites `16g-qwen4` and `16g-muse` too
-    (`16g-qwen-35b`, `16g-glimmer`, both retired). Run it again for runs recorded
-    under the old ids elsewhere; raw logs keep the old ids.
-- **Installing bonsai no longer installs the evals.** `bonsai eval` and its code
-  (`src/bonsai_evals/`) come with a clone: `git clone`, then `uv tool install
-  --editable . --force`. Elsewhere `bonsai eval` says so.
-- **Fixes for long unattended runs.**
-  - An eval run whose checks were interrupted counted as done and never got a score.
-    The suite's next start runs them, and so does `bonsai eval report`.
-  - One broken line, or a suite that can't start, no longer ends the whole queue.
-  - Servers that a check started end with it. On macOS they lived on and held their
-    ports for the next check.
-  - Output or a changed file that isn't UTF-8 no longer ends a suite.
-  - A model server restarted during a run no longer replaces earlier requests in the
-    run's speed and times.
-  - `bonsai task` stops with the server's error when the model server is gone. It used
-    to set tasks aside as stuck.
-  - Each session is shown all of the agent's notes in `PLAN.md`. Notes under a heading
-    that starts with "Goal", and those above the first heading, were left out.
-  - A plan with an odd value in `state.json` no longer ends the run.
-  - Half an emoji in the model's answer no longer hangs a session for good.
-  - Waterbook's original program printed no names for the main meters in `losses` with
-    the `sqlite3` of macOS, so a port that copied it would have failed that check.
-- **Security: a cloud run no longer runs Python files from the project.** A file such as
-  `threading.py` in the project folder was run outside the sandbox with every cloud
-  run. If you used cloud models in repositories you don't trust, look for such files.
-- **Kilo is gone; the agent is Pi.** Breaking, so the next release is 0.8.0.
-  Pi leaves ~39K of a 48K window for the work against Kilo's ~24K, and passed 3
-  of 3 runs of `harness-16g` against 1 of 2. Removed: `--harness`, the `harness`
-  setting, `BONSAI_HARNESS`, `bonsai watch --tui`, Kilo's part of `setup`,
-  `status` and `uninstall`. `bonsai task` always defaults to `fast` (Kilo's was
-  `long`).
-  - Runs made on Kilo still show in lists and reports and count for their suite
-    lines, but can't run again. Their cloud suite is now `cloud-qwen3.8-27b-kilo`,
-    in `suites/legacy/`; `cloud-qwen3.8-27b` is the same three problems on Pi. The
-    two other cloud suites, which have no runs yet, use OpenRouter's model ids.
-  - bonsai leaves what it set up for Kilo in place. To remove it, delete
-    `provider.bonsai` from `~/.config/kilo/config.json`, and
-    `agent/bonsai-task.md` and `command/bonsai-next.md` in that folder.
-- **Cloud models run on Pi**, in the same sandbox: `-m qwen/qwen3.8-27b` for
-  `code`, `task` and `eval run`, from OpenRouter by default. `-m
-  qwen/qwen3.8-27b@crusoe/bf16` allows only that provider. The new `bonsai cloud`
-  saves the key (`--key`), shows a model's window, price and providers (`bonsai
-  cloud qwen/qwen3.8-27b`) and switches to another OpenAI-compatible service
-  (`--url`, setting `cloud_url`). The agent never gets the key: a second
-  llama-swap serves the one model to it and adds the key.
-- **What a cloud run costs** is in its summary, `eval list` and `report.md`, as
-  the service billed it.
-- **Evals for large jobs.** A check in `problem.json` can be a `milestone`, a
-  measured number with `levels`, or a `critical` requirement; `eval list` and the
-  reports then show `3/8 milestones`, `level 5/8` or `solved`. With a `working`
-  command, bonsai copies the working copy every 3 minutes during the run: if the
-  end is broken, the newest copy that works is scored, and the report says when
-  each milestone was first reached. Existing problems and runs keep their results.
-  - The first such problem is `waterbook`: eight reports written in SQL, to be
-    rewritten in JavaScript with identical output. No local model has run it yet.
-- **An interrupted suite continues the problem it was in**, not only its list:
-  after Ctrl-C, a crash or a restart the same command goes on with the plan (task
-  loop) or the conversation (single session). It used to start the problem over.
-  - The pause doesn't count as time, and `report.md` names each interruption.
-  - Ctrl-C in a suite no longer runs the checks. They run when the run has ended,
-    or with `bonsai eval report <run>`, which also ends it.
-  - `bonsai eval clean` keeps runs that can go on; name one to delete it and start
-    over. Benchmarks and runs interrupted before this version start over.
-- **Every table names the model next to the profile.** `bonsai eval list <suite>`
-  has model and profile columns (the harness shows only for old Kilo lines), its
-  passes and the suites in `bonsai eval list` have a model column, and a pass's
-  `report.md` has both. `eval list` and `eval report` take `-m` for another
-  model's latest pass. `bonsai status` and `start` say `pinned to qwen-35b · fast`
-  instead of the server's id, messages about a profile name its model, and
-  `bonsai bench` shows the model and saves it with the results.
-  - A suite line counts only runs recorded as `-p qwen-35b:fast`; the old spelling
-    `-p qwen4-fast` is no longer read as the same line. The five records that
-    used it (Qwen's from 16g-qwen-35b, 16g-profile-design and
-    16g-showdown-candidates) were rewritten, and their passes count as before.
-- **`bonsai eval run <suite> --lines N`** stops after the first N lines of the pass, so a
-  loop can take several models through a suite of long jobs one job at a time.
-- **Problems v2.0** (`evals/problems/CHANGELOG.md`): four large jobs with eight
-  milestones or levels each, and four small problems with a trap. A job runs until the
-  agent says it is finished, at most 16 hours; `report.md` also says how far it was after
-  3. Two suites replace five: `16g-probes`, now the one to run and share, and
-  `16g-jobs`. The cloud suites run the same lines. No local model has run them yet.
-  - Six problems and the five old suites moved to `legacy/`. Results from before v2.0
-    belong in `runs/legacy/`, `passes/legacy/` and `benches/legacy/`, together with what
-    was in `dev/`. No list shows them, but commands still find them by name.
-- **Eval problems can use local ports.** `"local_ports": [4171, 4172]` in
-  `problem.json` lets the agent and the checks run a server and connect to it, on
-  127.0.0.1 and these ports only. Everything else stays closed in both sandboxes.
-  A server the agent leaves running is stopped when its session ends; on macOS it would
-  otherwise answer the next session with old code.
-  `airtime` needs it on macOS; not tried on a Mac yet.
-- **`bonsai eval analyze` is gone**, with its bundles (`analysis-prompt.md`) and the
-  sending of one to a cloud model. The analyses it wrote stay in `evals/runs/legacy/`.
-  A pass's `analysis.md` is still yours to write; bonsai never touched it.
-- **The task loop is ready for larger jobs.** No local model has run these changes yet;
-  runs before and after them don't compare.
-  - A session no longer reads the plan files. Its first message has what it needs: the
-    goal word for word, its task, the other tasks as one line each, the notes in
-    `PLAN.md` and the newest checkpoints. Reading the files took 5.7-7.0K tokens a
-    session in 45 runs, and would take about 25K with 45 tasks.
-  - A task that gets stuck is set aside instead of ending the run. The loop goes on
-    with the others, tries it once more after them, and names what stayed blocked. Three
-    stuck tasks in a row still stop the run. Tasks the agent marks blocked are set
-    aside too, but don't count towards the three.
-  - The plan's last task compares the result with the goal, sentence by sentence, and
-    adds a fix task for each mismatch. It used to run the tests again: 16 of 45 finished
-    runs still failed a hidden check.
-  - `bonsai checkpoint` writes the task list in `PLAN.md`, so the agent doesn't.
-- **Muse's profiles from `16g-glimmer`:** lite 11.9 GB and 6.5 → 5.6 tok/s, fast
-  12.7 GB and 6.7 → 6.1, long 12.7 GB and 6.5 → 4.4 at 113K (were estimates).
-  `max` is 192K instead of 256K, which failed on a 16 GB Mac; experimental and
-  not measured yet.
-- **`16g-defaults` takes less time than its description said:** about 2.5 hours
-  with Bonsai and 1.5 with Qwen4 on an M1 Pro, one pass each (it said 6-7).
-- **New figures**, for any number of models: `tools/figures/figures.py --models
-  bonsai,qwen-35b,glimmer`. Muse is in all it has runs for, as Glimmer, and Qwen4 is Qwen 35B there. They are plain HTML and SVG
-  instead of Vega-Lite, fit a phone, and work offline; the ⋯ menu that saved them
-  as pictures is gone. Colours differ in brightness as well as in hue. The page with all figures
-  has three sections and a menu, and every figure has a link and a faint number that stays with it. Labels
-  show where they have room, at any width. The write-up keeps its
-  own copies, with Bonsai and Qwen 35B only. Where one number per model sums a figure up, it
-  stands above it in the model's colour.
-  - New: which model did better on each job, by pairs of models; what the models do before
-    their first change; and where the time goes in the task loop, by phase. Before the
-    first edit of a task is the largest part for all three models.
-- **Problems v1.1:** five eval prompts no longer say how to work (a plan first,
-  the cases to test, the build order), and all problems now share a version
-  (`evals/problems/CHANGELOG.md`), recorded in each run and shown in the tables.
-  Every run so far used v1.0, the final round of Bonsai and Qwen4 included; none
-  was repeated on v1.1, so what the hints were worth is not measured.
+bonsai works on larger jobs, talks to cloud models, and runs on one agent instead of two. Some names
+changed, so read "What to do" if you used 0.7.1.
+
+### New
+
+- **Larger jobs in `bonsai task`.**
+  - A session no longer reads the plan's files. bonsai puts the goal, its task and the notes into the
+    first message, which saved about 6K tokens a session in the runs we checked.
+  - A stuck task is set aside. The others go on, and it gets another try at the end. Before, one stuck
+    task ended the run.
+  - The last task compares the result with your goal, sentence by sentence, and adds a task for
+    everything that is missing.
+  - No local model has finished a run with these changes yet, so they aren't measured.
+- **Cloud models run in the same sandbox as local ones.** `bonsai cloud --key` saves your OpenRouter key,
+  `bonsai cloud qwen/qwen3.8-27b` shows a model's window and price, and `-m qwen/qwen3.8-27b` uses it
+  for `code`, `task` and `eval run`. The agent never sees the key, and the summary says what a run
+  cost. `bonsai cloud --url` switches to another service that is compatible with OpenAI's.
+- **Clearer output.** `bonsai status` shows how far the running task is, and with `--live` it stays on
+  the screen and keeps itself up to date. `bonsai watch` shows the whole run, not only its end. Tables
+  name the model next to the profile. Colours follow your terminal's theme. A mistyped command gets a
+  suggestion, and the examples in `--help` can be copied as they are.
+- **New docs.** The [user guide](https://tchekov.github.io/bonsai-mac/guide.html) is shorter, and
+  [one page](https://tchekov.github.io/bonsai-mac/tour-task.html) follows a real run from the first
+  command to the result. All pages work on a phone.
+
+### Fixed
+
+- **Security.** We went looking for ways out of the sandbox and closed the ones we found. Before, the agent
+  could have bonsai read or delete files outside the project through links in `.bonsai/`, or leave git
+  settings behind that run a program later, by moving the `.git` folder. If your project's git settings
+  have hooks or a signing command that bonsai doesn't know, it now asks once whether to trust them.
+- **Interruptions.** Closing the terminal ends a run cleanly, and `bonsai task` goes on from there. It also
+  remembers which command hung before the interruption.
+- **Notes and messages reach the agent.** Some notes in `PLAN.md` were left out, and of several `bonsai steer`
+  messages that came late, only the first arrived.
+- **Progress is recognized.** Without `--commit`, further edits to an already changed file counted as "no
+  progress".
+- `bonsai task` refuses right away when a run with another profile is going on, and stops with the server's
+  error when the model server is gone.
+- `bonsai setup` checks for free disk space, recovers from a broken download and installs the version of Pi
+  that bonsai was tested with.
+- `bonsai … | head` no longer ends with a Python error.
+
+### What breaks
+
+- **The models have new names:** `qwen-35b` was `qwen4`, and `glimmer` was `muse`. bonsai stops at the old
+  ones and tells you the new name.
+- **Mistakes in `config.json` stop bonsai,** with a message that names the place. Before, it skipped them, and
+  a typo in a profile meant that you ran with the default.
+- **Profiles have fewer keys.** A profile's `model` is now `file`. `server_args` takes flags of llama-server
+  and replaces `spec`, `spec_draft`, `kv_v`, `attn_rot` and `runtime`.
+- **Kilo is gone.** bonsai only runs on Pi, whose instructions leave about 39K of a 48K window for the
+  work, against 24K with Kilo. `--harness`, the `harness` setting, `BONSAI_HARNESS` and
+  `bonsai watch --tui` went with it.
+- **Installing bonsai leaves out the evals.** `bonsai eval` needs a clone of the repository.
+- **`bonsai eval analyze` is gone.** The analyses it wrote are still there.
+- **Glimmer's `max` has a window of 192K** instead of 256K, which failed on a 16 GB Mac.
+- The files `bonsai-mtp` and `bonsai-pq2-mtp` can't be downloaded any more.
+
+### What to do
+
+1. Let running tasks and evals finish, then update:
+
+   ```sh
+   uv tool upgrade bonsai-mac
+   ```
+
+2. If you use Qwen 35B or Glimmer, `bonsai model qwen-35b` or `bonsai model glimmer` corrects the chosen
+   model. For profiles of your own, open `~/.config/bonsai/config.json` and change `qwen4` to `qwen-35b` and
+   `muse` to `glimmer` under `"profiles"`. Profiles in the form from before 0.7, such as
+   `"qwen4-fast": {…}`, now belong under their model: `{"qwen-35b": {"fast": {…}}}`. The downloaded files
+   keep their names.
+3. Restart the model server, which still knows the old names:
+
+   ```sh
+   bonsai start --restart
+   ```
+
+4. For cloud models you need llama-swap 184 or later: `brew upgrade llama-swap`.
+5. If you had Kilo, bonsai leaves its settings alone. To remove them, delete `provider.bonsai` from
+   `~/.config/kilo/config.json`, and the files `agent/bonsai-task.md` and `command/bonsai-next.md` in the
+   same folder.
+6. If you run evals, install from a clone with `uv tool install --editable . --force`. With results of your
+   own in it, bring them into the new form before the next run. The first command only shows what would
+   change:
+
+   ```sh
+   python3 tools/migrate_evals.py
+   python3 tools/migrate_evals.py --apply
+   ```
+
+   A run that was interrupted before the update starts over.
+
+If you come from a version before 0.6.0 and used `bonsai autostart`, remove its login item yourself, because
+bonsai no longer does:
+
+```sh
+launchctl bootout gui/$UID/dev.bonsai.server
+rm ~/Library/LaunchAgents/dev.bonsai.server.plist
+```
+
+### Evals
+
+- **Harder problems (version 2.0).** Four large jobs with eight milestones or levels each, and four small
+  ones with a trap. The older problems were too easy to tell the models apart. No local model has run
+  the new ones yet. [What changed](evals/problems/CHANGELOG.md).
+- **Two suites replace five:** `16g-probes`, the one to run and share, and `16g-jobs`. The old suites,
+  problems and results are in `legacy/` folders. Lists leave them out, but every command still finds
+  them by name.
+- **An interrupted run goes on where it stopped,** also after a crash or a restart. The pause doesn't
+  count as time, and the report mentions it.
+- **`--lines N`** stops a suite after its first N lines, so a loop can take several models through long jobs
+  one job at a time.
+- **Milestones, levels and critical requirements** score a large job better than a count of tests. During
+  the run bonsai keeps copies of the project, and scores the newest one that works if the end is broken.
+- **A problem can use local ports,** for an agent that builds a web server. Tried on Linux only.
+- **Unattended rounds survive more.** A broken line or a suite that can't start no longer ends the queue, a
+  pass with a mistake in a line stays open until you fix it, and checks that were interrupted are made up
+  for. Servers that a check started end with it.
+- **`bonsai eval run` ends with exit code 2** when a run was cut short but has a result. A suite no longer
+  counts it as failed.
+- **New figures** for any number of models, as plain HTML that works offline and on a phone:
+  `python3 tools/figures/figures.py --models bonsai,qwen-35b,glimmer`.
+- **Glimmer's profiles are measured:** 6.5 to 6.7 tokens per second with a short context, 11.9 GB on `lite`
+  and 12.7 GB on `fast` and `long`.
 
 ## 0.7.1 (2026-12-20)
 
