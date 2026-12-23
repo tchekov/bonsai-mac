@@ -12,8 +12,8 @@ fence as the agent itself, and a little more:
   login keychain, a file there, and on macOS the keychain services are closed too);
 * only a short list of environment variables (no tokens or keys from your
   shell), no terminal, and no way to hand work to something outside the
-  sandbox: on macOS no LaunchServices (`open`), Apple Events, launchd jobs or
-  clipboard, on Linux no session bus (`systemd-run --user`) and a private /tmp.
+  sandbox: on macOS no LaunchServices (`open`), Apple Events, launchd jobs,
+  clipboard, changed app settings or signals to other programs, on Linux no session bus (`systemd-run --user`) and a private /tmp.
 
 macOS uses Seatbelt (`sandbox-exec`), Linux uses bubblewrap (`bwrap`). Before
 first use in a process, `verify()` proves the fence holds on this machine by
@@ -34,6 +34,7 @@ from pathlib import Path
 from . import config as cfg
 
 SEATBELT = "/usr/bin/sandbox-exec"
+USER_TEMP = '(subpath "/private/var/folders")'
 
 # What a build or test needs from the caller's environment. Everything else
 # (API keys, GH_TOKEN, AWS_*, SSH_AUTH_SOCK, …) stays outside.
@@ -76,6 +77,17 @@ KEYCHAIN_SERVICES = " ".join(f'(global-name "{name}")' for name in (
     "com.apple.security.authhost"))
 
 
+def _above(protected: list[Path], writable: list[Path]) -> list[Path]:
+    """The folders between each protected path and the writable folder it is in, that one included."""
+    return sorted({d for p in protected for w in writable if w in p.parents
+                   for d in p.parents if d == w or w in d.parents})
+
+
+def _if_known(name: str, *rules: str) -> str:
+    """The rules, for a macOS that has the operation `name`: another would refuse the whole profile."""
+    return "\n".join(f"(if (defined? '{name}) {rule})" for rule in rules)
+
+
 def seatbelt_profile(writable: list[Path], readable: list[Path], home: Path,
                      network: tuple[str, ...] = (), protected: list[Path] | None = None,
                      local_ports: tuple[int, ...] = ()) -> str:
@@ -83,30 +95,45 @@ def seatbelt_profile(writable: list[Path], readable: list[Path], home: Path,
 
     `network`: localhost ports the sandbox may reach, such as "localhost:1235" for a
     local model server. Empty means no network at all (the default for checks).
-    `protected`: paths inside `writable` that stay read-only (a project's .git/config
-    and hooks: git outside the sandbox would run what they name).
+    `protected`: paths inside `writable` that stay read-only (gitsafe.protected_paths). The
+    folders above them can't be moved either: `mv .git x`, an edit in x and a move back would
+    get around the rule, which goes by path.
     `local_ports`: ports on this Mac where programs in the sandbox may both listen and
     connect, for work on a server. "localhost" keeps them off the network: listening on
     every address stays refused."""
     real = lambda p: Path(os.path.realpath(p))  # noqa: E731  /tmp -> /private/tmp etc.
-    writes = " ".join(f"(subpath {_sb_str(real(p))})" for p in writable)
-    reads = " ".join(f"(subpath {_sb_str(real(p))})" for p in readable + writable)
+    subpaths = lambda paths: " ".join(f"(subpath {_sb_str(p)})" for p in paths)  # noqa: E731
+    writable, protected = [real(p) for p in writable], [real(p) for p in protected or []]
+    writes, reads = subpaths(writable), subpaths([real(p) for p in readable] + writable)
     allow_net = "".join(f'(allow network-outbound (remote ip {_sb_str(_loopback(host))}))' for host in network)
     for port in local_ports:
         here = _sb_str(_loopback(f"localhost:{port}"))
         allow_net += (f"(allow network-bind (local ip {here}))(allow network-inbound (local ip {here}))"
                       f"(allow network-outbound (remote ip {here}))")
-    keep = " ".join(f"(subpath {_sb_str(real(p))})" for p in protected or [])
-    deny_keep = f"\n(deny file-write* {keep})" if keep else ""
+    deny_keep = ""
+    if protected:
+        fixed = " ".join(f"(literal {_sb_str(d)})" for d in _above(protected, writable))
+        deny_keep = f"\n(deny file-write* {subpaths(protected)})\n(deny file-write-unlink {fixed})"
     return f"""(version 1)
 (allow default)
 (deny network*){allow_net}
 (deny file-write*)
 (allow file-write* {writes}
-  (subpath "/private/var/folders")
+  {USER_TEMP}
   (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (regex #"^/dev/fd/")){deny_keep}
 (deny file-read-data (subpath {_sb_str(real(home))}))
 (allow file-read-data {reads})
+; A hard link or a clone is a new name or a copy inside the project of a file outside it
+{_if_known("file-link", "(deny file-link)", f'(allow file-link {writes} {USER_TEMP})')}
+{_if_known("file-clone", f"(deny file-clone (subpath {_sb_str(real(home))}))", f"(allow file-clone {reads})")}
+; Your other programs: `pkill node` would end them too
+(deny signal)
+(allow signal (target same-sandbox))
+(allow signal (signal-number 0))
+; `defaults write` goes through a service outside the sandbox (Terminal's settings can name a command to run)
+{_if_known("user-preference-write", "(deny user-preference-write)")}
+; Typing into the terminal, which your shell would read once `bonsai code` ends
+{_if_known("TIOCSTI", "(deny file-ioctl (ioctl-command TIOCSTI))")}
 (deny job-creation)
 (deny lsopen)
 (deny appleevent-send)

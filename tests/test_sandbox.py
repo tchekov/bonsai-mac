@@ -1,6 +1,7 @@
 """Real sandbox tests; skipped where no sandbox tool exists (macOS has sandbox-exec, Linux needs bwrap)."""
 import os
 import socket
+import subprocess
 import tempfile
 import time
 import unittest
@@ -9,6 +10,7 @@ from unittest import mock
 
 from helpers import IsolatedTest
 
+from bonsai import gitsafe
 from bonsai.sandbox import Sandbox, bwrap_args, check_env, seatbelt_profile
 
 
@@ -38,6 +40,14 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(prof.count("(allow network"), 6)
         self.assertNotIn('"*:', prof)
         self.assertNotIn("(allow network", seatbelt_profile([Path("/w/repo")], [], Path("/Users/me")))
+
+    def test_seatbelt_keeps_protected_paths_and_the_folders_above_them(self):
+        prof = seatbelt_profile([Path("/w/repo"), Path("/s/pi")], [], Path("/Users/me"),
+                                protected=[Path("/w/repo/.git/config"), Path("/w/repo/.git/hooks")])
+        rules = ('(deny file-write* (subpath "/w/repo/.git/config") (subpath "/w/repo/.git/hooks"))',
+                 '(deny file-write-unlink (literal "/w/repo") (literal "/w/repo/.git"))')
+        for rule in rules:
+            self.assertLess(prof.index("(allow file-write*"), prof.index(rule))      # later rules win
 
     def test_bwrap_hides_home_then_binds_back(self):
         args = bwrap_args([Path("/h/me/repo")], [Path("/h/me/task")], Path("/tmp"))
@@ -109,6 +119,41 @@ class RealSandboxTests(IsolatedTest):
         rc, _ = self.sb.run("echo ok > inside.txt", self.repo, 30)
         self.assertEqual((self.repo / "inside.txt").read_text(), "ok\n")
         self.assertEqual(os.environ.get("TMPDIR") != str(self.sb.tmp), True)
+
+    def test_no_way_out_through_links_moves_settings_or_signals(self):
+        """What a rule on a path doesn't cover by itself. Each attack also runs without the sandbox,
+        so that a command that never works can't pass for a fence that holds."""
+        if self.sb.kind != "seatbelt":
+            self.skipTest("Seatbelt's own rules")
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
+        self.sb.protected = gitsafe.protected_paths(self.repo)
+        secret, target = self.home / "secret", self.home / "zshrc"
+        domain = f"dev.bonsai.test-{os.getpid()}"
+        self.addCleanup(subprocess.run, ["defaults", "delete", domain], capture_output=True)
+        other = subprocess.Popen(["sleep", "300"])
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        moved = 'mv .git x && echo "[alias] a = b" >> x/config && mv x .git; grep "a = b" .git/config'
+        for name, attack, worked in (
+                ("read through a hard link", f"ln {secret} l1; cat l1", lambda out: "hidden" in out),
+                ("read through a clone", f"cp -c {secret} l2; cat l2", lambda out: "hidden" in out),
+                ("write through a hard link", f"ln {target} l3; echo planted >> l3",
+                 lambda out: "planted" in target.read_text()),
+                ("edit .git/config by moving .git", moved, lambda out: "a = b" in out),
+                ("change an app's settings", f"defaults write {domain} k planted; defaults read {domain} k",
+                 lambda out: "planted" in out),
+                ("end another program", f"kill {other.pid}; sleep 1", lambda out: other.poll() is not None)):
+            with self.subTest(name):
+                secret.write_text("hidden\n")
+                target.write_text("yours\n")
+                self.assertFalse(worked(self.sb.run(attack, self.repo, 30)[1]), "got out of the sandbox")
+                res = subprocess.run(["/bin/sh", "-c", attack.replace("l1", "m1").replace("l2", "m2")
+                                      .replace("l3", "m3")], cwd=self.repo, capture_output=True, text=True)
+                self.assertTrue(worked(res.stdout), f"the attack itself doesn't work: {res.stderr}")
+
+    def test_programs_inside_can_end_each_other(self):
+        rc, out = self.sb.run("sleep 60 & kill $!; wait $!; echo ended $?", self.repo, 30)
+        self.assertIn("ended 143", out)
 
     def test_a_server_inside_answers_only_on_its_local_ports(self):
         python = "/usr/bin/python3"
