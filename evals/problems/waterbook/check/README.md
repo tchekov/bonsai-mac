@@ -25,6 +25,10 @@ The stored results are the same on SQLite 3.39.4, 3.43.2, 3.51.0 and 3.55.0, whe
 case of umlauts too. So the original uses `LIKE` only with patterns of plain
 letters, and `NOCASE` for "Häckseln".
 
+Apple's own 3.51.0 found another: an empty result of `printf` is missing there, not
+empty, so the main meters in `losses` had no name. The original no longer relies on
+it. Before that, a port that did what the original did on such a Mac would have failed `losses`.
+
 The checks need Node 22.13 or newer. Before 22.13 there is no `--permission`, only
 `--experimental-permission`. Tried with 22.13.0, 22.24.0 and 26.15.0: starting a
 program or a worker, reading elsewhere, writing, and `node:sqlite` all fail.

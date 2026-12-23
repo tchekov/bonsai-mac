@@ -1,7 +1,7 @@
 {
   "description": "hard: port eight reports from SQL (SQLite) to JavaScript with byte-identical output; 8 milestones",
   "repo": "source",
-  "commit": "1668743",
+  "commit": "ebbfff9",
   "prompt": "PROMPT.md",
   "max_iter": 200,
   "max_minutes": 960,

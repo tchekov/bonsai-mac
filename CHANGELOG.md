@@ -33,6 +33,8 @@
   - Each session is shown all of the agent's notes in `PLAN.md`. Notes under a heading
     that starts with "Goal", and those above the first heading, were left out.
   - A plan with an odd value in `state.json` no longer ends the run.
+  - Waterbook's original program printed no names for the main meters in `losses` with
+    the `sqlite3` of macOS, so a port that copied it would have failed that check.
 - **Security: a cloud run no longer runs Python files from the project.** A file such as
   `threading.py` in the project folder was run outside the sandbox with every cloud
   run. If you used cloud models in repositories you don't trust, look for such files.
