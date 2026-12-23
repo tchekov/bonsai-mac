@@ -463,6 +463,21 @@ class PiSecurityTests(IsolatedTest):
         self.assertIn(self.project / ".git/hooks", sb.protected)
         self.assertIn(harness.agent_dir(self.project), sb.writable)
         self.assertEqual(sb.local_ports, ())            # only an eval problem that names some opens any
+        self.assertFalse(sb.strict)
+
+    def test_the_setting_makes_the_agents_sandbox_strict(self):
+        for setting in ("normal", "strict"):
+            self.settings.sandbox = setting
+            with self.subTest(setting), mock.patch("bonsai.sandbox.Sandbox.kind", "seatbelt"), \
+                    mock.patch.object(harness, "require", return_value=Path("/bin/pi")), \
+                    mock.patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, "", "")) as run, \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertTrue(harness.check_sandbox(self.project, self.settings))
+                launch = harness.task_session(self.project, self.settings, self.target, variant="high", title="t",
+                                              message="m", n=1)
+            for argv in (run.call_args_list[0].args[0], launch.argv):
+                self.assertEqual("(deny default" in argv[2], setting == "strict")
+            self.assertEqual("strict sandbox works" in out.getvalue(), setting == "strict")
 
     def test_a_sandbox_that_does_not_start_says_why(self):
         """macOS refuses the rules, or it refuses any sandbox: only the first is bonsai's bug."""

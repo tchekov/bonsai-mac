@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import helpers  # noqa: F401  (the path to src/)
+from helpers import only_if_changed
 
 PROBLEM = Path(__file__).resolve().parents[1] / "evals" / "problems" / "uplink"
 CHECK, SOURCE = PROBLEM / "check", PROBLEM / "source"
@@ -32,6 +32,9 @@ READING = "00:03:17;S07;412;1834;1;0058213;2c;+11.4;3.982"
 
 def day(*readings: str) -> bytes:
     return "".join(line + "\n" for line in ("GWLOG;G12;2031-04-07", *readings)).encode()
+
+
+load_tests = only_if_changed("uplink")
 
 
 class UplinkTests(unittest.TestCase):

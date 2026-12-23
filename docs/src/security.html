@@ -70,8 +70,12 @@ before printing.</p>
 <tr><td>it writes, reads or connects elsewhere</td><td>The sandbox allows writing in the project and its own temporary
   folder, hides your home folder except for a few files that Pi, git and bonsai need, and opens one port, the model's.
   Commands get a short list of environment variables. On macOS, they also can't change app settings, end
-  programs outside the session or read their environment, where exported keys are. No sandbox, no run. ([[harness.sandbox_for]],
-  [[sandbox.seatbelt_profile]], [[sandbox.check_env]])</td></tr>
+  programs outside the session or read their environment, where exported keys are. No sandbox, no run.
+  <code>bonsai doctor --sandbox</code> tries the ways out on your Mac. ([[harness.sandbox_for]],
+  [[sandbox.seatbelt_profile]], [[sandbox.check_env]], [[sandboxcheck.ATTACKS]])</td></tr>
+<tr><td>it finds a door that this list doesn't know</td><td>Only if you ask for it, with <code>"sandbox": "strict"</code>
+  in <code>config.json</code>: that sandbox starts with everything closed. See <a href="#strict">below</a>.
+  ([[sandbox.STRICT]], [[sandboxcheck.STRICT_ATTACKS]])</td></tr>
 <tr><td>a repository or an earlier session gives Pi an extension</td><td>Pi's settings are outside the project and written
   again before every start. ([[harness.reset_agent_dir]])</td></tr>
 <tr><td>it sends messages to itself or to another run</td><td>The inbox for <code>bonsai steer</code> is outside the
@@ -106,10 +110,22 @@ before printing.</p>
 <tr><td>uninstall deletes too much</td><td>Only folders that are clearly bonsai's. ([[install.safe_to_delete]])</td></tr>
 </tbody></table>
 
+<h2 id="strict">Closed first, or open first</h2>
+<p>The normal sandbox starts with "everything is allowed", and bonsai adds what is forbidden. Every tool works, but each door
+has to be known before it can be closed, and a new macOS can bring new ones. The <a href="guide.html#strict">strict
+sandbox</a> starts with "nothing is allowed" and opens what compilers, git, Python, Node and similar tools need. The two
+have opposite faults: the first forgets a door, the second forgets a tool.</p>
+<p>The strict rules come first and all the normal ones after them. Where two rules disagree, macOS follows the later one, so
+whatever the normal sandbox forbids stays forbidden. What every program on a Mac needs comes from a file that Apple keeps up
+to date (<code>system.sb</code>). Swift's package manager uses it in the same way.</p>
+<p>The normal sandbox is still the default, because the strict one is new, and because eval results are only comparable
+if every run had the same. <code>bonsai eval run &lt;problem&gt; --sandbox strict</code> tries it on one problem.</p>
+
 <h2 id="residual">What isn't covered</h2>
 <ul>
   <li><strong>Everything in the project</strong> can be changed or deleted, also by accident. Use git.</li>
-  <li><strong>Files outside your home folder</strong>, on another disk for example, can be read. The agent could copy them
+  <li><strong>Files outside your home folder</strong>, on another disk for example, can be read, except in the strict
+    sandbox. The agent could copy them
     into your project, so look at the diff before you publish it.</li>
   <li><strong>The code the agent wrote</strong> is as trustworthy as code from a stranger. When you run it, it runs without
     a sandbox. The same goes for git in that folder: if bonsai stopped because of git settings, clean

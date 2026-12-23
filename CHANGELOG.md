@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **`bonsai doctor` looks for what is wrong.** It checks this Mac, the programs, the model file, your settings,
+  the model server and the agent's sandbox, changes nothing, and names the command that fixes each problem.
+  `bonsai doctor --sandbox` tries 19 ways out of the sandbox one by one, which is worth it after a macOS
+  update. It replaces `tools/check_sandbox.py`.
+- **`bonsai task --dry-run` checks that a run could start, and starts nothing.** It shows the goal, the model and
+  the limits. If the folder has a plan, it also shows the tasks and which one is next. It can't show a plan for
+  a new goal, because the model makes that in the first session.
+- **A strict sandbox, if you want it.** With `"sandbox": "strict"` in `config.json`, everything is closed to the
+  agent except what its tools need. It can't read your other disks, the settings of your apps or `/tmp`, and
+  it reaches only a few services of macOS. Some tools may stop working, and `xcodebuild` probably does. The
+  normal sandbox stays the default. `bonsai doctor --sandbox` tries the sandbox you chose, and
+  `bonsai eval run <problem> --sandbox strict` tries it on one problem.
+- `bonsai setup` names the macOS version next to the chip.
+
+### Fixed
+
+- Both sandboxes refuse two rare macOS calls that can change a file which is only open for reading. Judging by
+  Apple's source, they could at most have damaged a file that the agent may read, not written anything into it.
+
+### Evals
+
+- **Your own git ignore file no longer counts in a run's working copy.** A file it names was missing from the
+  run's changed files and patch. Scores don't change, because the checks look at the files themselves.
+
 ## 0.8.0 (2026-12-23)
 
 bonsai works on larger jobs, talks to cloud models, and runs on one agent instead of two. Some names

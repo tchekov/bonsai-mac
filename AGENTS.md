@@ -16,8 +16,13 @@ ruff check --select F,E9,PLE --target-version py39 src tests tools
 python3 tools/gendocs.py
 ```
 
-After a change to src/bonsai/sandbox.py, also run `python3 tools/check_sandbox.py` on a Mac: it
-tries the ways out one by one.
+The first leaves out the tests of eval problems that are as on origin/main. GitHub runs all of them,
+and publishes the docs once its Linux tests have passed. A branch named `try/…` runs the tests on
+GitHub's Macs without touching main.
+
+After a change to src/bonsai/sandbox.py, also run `bonsai doctor --sandbox` on a Mac, from this
+checkout: it tries the ways out one by one (src/bonsai/sandboxcheck.py). After a change to its `STRICT` rules,
+run `python3 tools/compare_sandboxes.py` there too: it shows which tools stop working.
 
 The code runs on macOS with the Command Line Tools' Python 3.9 and the standard
 library only.
@@ -92,7 +97,7 @@ says if their runs were repeated. Prompts say what to deliver, not how to work.
   older runs and prefer a general rule. What a prompt can't fix goes under known
   limitations.
 - Console output goes through `ui.wrap`, with tests at 60 and 80 columns.
-- Tests pass on CI's macOS runner (long temp paths, no Pi) and in a real Mac
+- Tests pass on CI's macOS runner (long temp paths, Pi only for test_real_pi.py) and in a real Mac
   checkout (.DS_Store files, Pi on PATH).
 - The repo is public and anonymous: no personal names, user names, emails or home
   paths in files, commit messages or commit identities. Write "the maintainer".

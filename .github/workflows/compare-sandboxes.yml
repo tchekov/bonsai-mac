@@ -1,0 +1,43 @@
+name: compare sandboxes
+
+# Only for try/… branches: tools/compare_sandboxes.py on GitHub's Macs. The report is on the run page, as
+# annotations, which are visible without signing in.
+
+on:
+  push:
+    branches: ["try/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Pi, as `bonsai setup` installs it
+        run: $(PYTHONPATH=src /usr/bin/python3 -c "from bonsai import harness; print(*harness.INSTALL_COMMAND)")
+      - name: both sandboxes
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@localhost
+          PYTHONUNBUFFERED=1 /usr/bin/python3 tools/compare_sandboxes.py --probe 2>&1 | tee report.log
+      - name: the report as annotations
+        if: always()
+        run: |
+          /usr/bin/python3 - <<'EOF'
+          from pathlib import Path
+          log = Path("report.log").read_text(errors="replace")
+          size = 12000
+          for n in range(min(9, -(-len(log) // size))):
+              part = log[n * size:(n + 1) * size].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::notice title=${{ matrix.runner }} part {n + 1}::{part}")
+          EOF

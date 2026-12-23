@@ -10,7 +10,7 @@ import time
 import unittest
 from pathlib import Path
 
-import helpers  # noqa: F401  (the path to src/)
+from helpers import only_if_changed
 
 CHECK = Path(__file__).resolve().parents[1] / "evals" / "problems" / "airtime" / "check"
 sys.path.insert(0, str(CHECK))
@@ -43,6 +43,9 @@ def alive(pid: int) -> bool:
     except OSError:
         return False
     return True
+
+
+load_tests = only_if_changed("airtime")
 
 
 class AirtimeTests(unittest.TestCase):

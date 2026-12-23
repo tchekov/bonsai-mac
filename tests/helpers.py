@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -25,6 +26,34 @@ sys.stdin = open(os.devnull)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FAKE_PI = Path(__file__).parent / "fake_pi.py"
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def changed_here(*paths: str) -> bool:
+    """Do these files differ from what GitHub has (origin/main), committed or not? Yes if git can't tell."""
+    try:
+        found = [subprocess.run(["git", "-C", str(REPO), *args, "--", *paths], capture_output=True, text=True, timeout=30)
+                 for args in (["diff", "--name-only", "origin/main"], ["ls-files", "--others", "--exclude-standard"])]
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return any(res.returncode or res.stdout.strip() for res in found)
+
+
+def only_if_changed(problem: str):
+    """`load_tests` for the tests of an eval problem, which are slow: a run of all tests leaves them out
+    where the problem and its tests are as on GitHub. GitHub always runs them, and so does naming the file:
+    `cd tests && python3 -m unittest test_kennel`."""
+    def load_tests(loader, tests, pattern):
+        files = f"evals/problems/{problem}", f"tests/test_{problem.replace('-', '_')}.py", "tests/helpers.py"
+        if pattern != "test*.py" or os.environ.get("CI") or changed_here(*files):
+            return tests
+
+        def unchanged(self):
+            self.skipTest(f"{problem} is as on GitHub, which tests it")
+        return unittest.TestSuite([type("UnchangedProblem", (unittest.TestCase,), {f"test_{problem}": unchanged})(f"test_{problem}")])
+    return load_tests
+
 
 ENV_KEYS = ("HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "BONSAI_CONFIG_DIR",
             "BONSAI_STATE_DIR", "BONSAI_PORT", "BONSAI_MODEL_DIR", "BONSAI_LLAMA_SERVER", "BONSAI_LLAMA_SWAP",

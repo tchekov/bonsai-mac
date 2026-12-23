@@ -129,6 +129,81 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(records[0]["session_id"], self.runs()[0][self.runs()[0].index("--session-id") + 1])
         self.assertIsNone(Plan(self.project).lock_owner())
 
+    def files(self):
+        return {str(p.relative_to(self.tmp)): p.read_bytes() for p in self.tmp.rglob("*") if p.is_file()}
+
+    def dry_run(self, goal="", **kw):
+        """`bonsai task --dry-run`: it must start nothing and write nothing anywhere."""
+        before = self.files()
+        with mock.patch.object(task.server, "unavailable", return_value=""), \
+                mock.patch.object(preflight, "ensure_target") as ensure:
+            rc, out = self.run_task(goal, dry_run=True, **kw)
+        ensure.assert_not_called()
+        self.assertEqual(self.files(), before)
+        return rc, flat(out)
+
+    def test_dry_run_of_a_new_goal(self):
+        with mock.patch.object(task.server, "is_up", return_value=False), \
+                mock.patch.object(task.server.cfg, "find_llama_swap", return_value=Path("/bin/llama-swap")):
+            rc, out = self.dry_run("Build it; make test must pass")
+        self.assertEqual(rc, 0, out)
+        for text in ("Build it; make test must pass", "fast (48K", "made in the first session", "or 30 sessions",
+                     "the model server is stopped; a run would start it and load bonsai · fast",
+                     "nothing was started"):
+            self.assertIn(text, out)
+        self.assertNotIn("bonsai watch", out)
+        self.assertEqual(self.runs(), [])
+
+    def test_dry_run_of_a_plan_names_the_task_that_the_run_then_starts_with(self):
+        plan = Plan(self.project)
+        plan.create("Build it")
+        state = plan.load()
+        state["tasks"][0]["status"] = "done"
+        state["tasks"] += [{"id": f"T{n}", "title": f"task {n}", "status": "pending"} for n in (1, 2)]
+        plan.state_path.write_text(json.dumps(state))
+        plan.set_aside("T1", "changed nothing twice")
+        rc, out = self.dry_run()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("1 of 3 tasks done", out)
+        self.assertIn("the first session would work on T1, task 1, which gets a fresh start", out)
+        self.assertIn("with 1 of 3 tasks done, would be archived", self.dry_run("Another", restart=True)[1])
+        self.assertEqual(self.dry_run("Another")[0], 1)         # a plan is here, and no --new
+        self.script(step("bonsai checkpoint --task T1 --status done"), step("bonsai checkpoint --task T2 --status done"))
+        self.assertEqual(self.run_task()[0], 0)
+        self.assertEqual(self.titles()[0], "proj #01 T1: task 1")
+        self.assertIn("the plan is complete, so a run would do nothing", self.dry_run()[1])
+
+    def test_dry_run_when_only_the_agents_blocked_tasks_are_left(self):
+        plan = Plan(self.project)
+        plan.create("Build it")
+        plan.checkpoint("T0", status="blocked", result="which database?")
+        rc, out = self.dry_run()
+        self.assertIn("a run would stop at once: T0 (which database?)", out)
+
+    def test_dry_run_says_what_would_stop_the_run(self):
+        with mock.patch.object(task.server, "unavailable", return_value="the model is missing; run `bonsai setup`"):
+            rc, out = self.run_task("Build it", dry_run=True)
+        self.assertEqual(rc, 1)
+        self.assertIn("the model is missing", out)
+        with mock.patch.object(task.server, "is_up", return_value=False), \
+                mock.patch.object(task.server.cfg, "find_llama_swap", return_value=None):
+            rc, out = self.dry_run("Build it")
+        self.assertEqual(rc, 1)
+        self.assertIn("llama-swap not found; run `bonsai setup`", out)
+        subprocess.run(["git", "init", "-q", str(self.project)], check=True)
+        task.trust_git_config(self.project.resolve(), task.gitsafe.snapshot(self.project))
+        subprocess.run(["git", "-C", str(self.project), "config", "core.fsmonitor", "/tmp/x"], check=True)
+        rc, out = self.dry_run("Build it")
+        self.assertIn("a run would first ask if you trust a new git setting that runs a program: core.fsmonitor", out)
+
+    def test_dry_run_fits_a_narrow_terminal(self):
+        plan = Plan(self.project)
+        plan.create("a goal that goes on for longer than any terminal is wide " * 9)
+        for cols in (60, 80):
+            with terminal(cols), mock.patch.object(task.server, "unavailable", return_value=""):
+                _, out = self.run_task(dry_run=True)
+            self.assertEqual(too_wide(out, cols), [])
+
     def test_a_run_fits_a_narrow_terminal(self):
         """The live view, each session's summary, a failed session and the end of the run, at the
         narrowest width bonsai lays out for."""
@@ -271,6 +346,25 @@ class TaskLoopTests(IsolatedTest):
         self.script(step("bonsai checkpoint --task T1 --status done"))
         rc, out = self.run_task()
         self.assertEqual(rc, 0, out)
+
+    def test_a_crash_in_the_first_session_of_a_second_try_does_not_shorten_it(self):
+        self.script(step("add T1 T2", "bonsai checkpoint --task T0 --status done"), *self.stuck("T1"),
+                    step("bonsai checkpoint --task T2 --status done"))
+        real = session.run_session
+
+        def crash(launch, *args, **kw):
+            if "second and last try" in launch.prompt:
+                raise SystemExit("the Mac restarted")
+            return real(launch, *args, **kw)
+        with mock.patch.object(session, "run_session", crash), self.assertRaises(SystemExit):
+            self.run_task("Build it")
+        self.assertEqual([r["task"] for r in self.records()], ["T0"] + ["T1"] * 6 + ["T2"])     # no record of it
+        self.script(*self.stuck("T1", 3))
+        opts = task.TaskOptions(directory=self.project, resumed=True, unsafe_no_sandbox=True)
+        rc, out = self.capture(task.run_task, opts, self.settings)
+        self.assertEqual((rc, [r["task"] for r in self.records()][8:]), (2, ["T1", "T1"]), out)
+        self.assertEqual(opts.stop_reason,
+                         "only blocked tasks are left: T1 (is still not done after 2 more sessions)")
 
     def test_three_stuck_tasks_in_a_row_stop_the_run(self):
         self.script(step("add T1 T2 T3 T4 T5", "bonsai checkpoint --task T0 --status done"),

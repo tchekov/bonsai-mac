@@ -177,6 +177,7 @@ has the details.
 | `bonsai profile` · `bench` | list the profiles with their memory and speed (`profile add` for your own) · measure them on your Mac |
 | `bonsai eval list` · `run` · `share` | list problems, suites and results · run them unattended, each with a report · share your results as a pull request ([evals/](evals/README.md)) |
 | `bonsai start` · `stop` | start the model server (`code` and `task` do this themselves) · free its memory |
+| `bonsai doctor` | find out what is wrong with the installation, the model server or the sandbox |
 
 Every command has `--help`, and `bonsai --help` also lists the ones not shown here.
 

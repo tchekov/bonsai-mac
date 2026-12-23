@@ -50,6 +50,7 @@ def _extras(info: dict, versions: list[str]) -> list[str]:
     """What sets a run apart. The version of the problems only on a page that has several (`versions`)."""
     return [f"effort {info['variant']}" if info.get("variant") not in (None, "high") else "",
             "no compaction" if info.get("no_compact") else "",
+            f"{info['sandbox']} sandbox" if info.get("sandbox") else "",
             info["harness"] if info.get("harness") not in (None, "pi") else "",
             f"problems v{_version(info)}" if len(versions) > 1 else ""]
 

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import helpers  # noqa: F401  (the path to src/)
+from helpers import only_if_changed
 
 PROBLEM = Path(__file__).resolve().parents[1] / "evals" / "problems" / "calendar-rules"
 CHECK, SOURCE = PROBLEM / "check", PROBLEM / "source"
@@ -26,6 +26,9 @@ finally:
     for _name in NAMES:
         sys.modules.pop(_name, None)
     sys.modules.update(_others)
+
+
+load_tests = only_if_changed("calendar-rules")
 
 
 class CalendarRulesTests(unittest.TestCase):

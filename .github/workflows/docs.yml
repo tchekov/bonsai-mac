@@ -2,19 +2,14 @@ name: docs
 
 # Builds the HTML docs from docs/src and the code, the write-up from docs/blog/post.md and the
 # page with all figures from evals/, and publishes them with GitHub Pages.
+# test.yml starts it once the Linux tests have passed.
 # One-time setup: Settings → Pages → Build and deployment → Source: GitHub Actions.
 
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
 
 jobs:
   build:
@@ -31,6 +26,8 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
     permissions:
       pages: write
       id-token: write
@@ -38,5 +35,12 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Tests of an older push can end after those of a newer one: its docs would replace the newer ones.
+      - id: newest
+        shell: bash
+        run: |
+          main=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          echo "main=$main" >> "$GITHUB_OUTPUT"
       - id: deployment
+        if: steps.newest.outputs.main == github.sha
         uses: actions/deploy-pages@v4

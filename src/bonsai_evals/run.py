@@ -131,6 +131,8 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         info["price"] = asdict(target.cloud.price) if target.cloud.price else None
     if no_compact:
         info["no_compact"] = True
+    if settings.sandbox != cfg.SANDBOXES[0]:
+        info["sandbox"] = settings.sandbox
     if problems_version(root):
         info["problems"] = problems_version(root)
     if suite:
@@ -273,6 +275,8 @@ def clone_problem(spec: dict, pdir: Path, dest: Path) -> str:
         git(dest, "remote", "remove", "origin", check=False)
         git(dest, "config", "user.name", "bonsai-eval")
         git(dest, "config", "user.email", "bonsai-eval@localhost")
+        # Not your own ignore file: the same run has the same changed files on every Mac
+        git(dest, "config", "core.excludesFile", "/dev/null")
         exclude = dest / ".git" / "info" / "exclude"
         exclude.parent.mkdir(parents=True, exist_ok=True)
         with open(exclude, "a") as fh:

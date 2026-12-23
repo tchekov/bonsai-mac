@@ -16,6 +16,9 @@ fence as the agent itself, and a little more:
   clipboard, changed app settings, signals to other programs or a look at their
   environment, on Linux no session bus (`systemd-run --user`) and a private /tmp.
 
+The agent's sandbox on macOS can also be strict (`"sandbox": "strict"` in config.json): closed
+except for what STRICT opens, instead of open except for what the rules close.
+
 macOS uses Seatbelt (`sandbox-exec`), Linux uses bubblewrap (`bwrap`). Before
 first use in a process, `verify()` proves the fence holds on this machine by
 trying to break out of it; if the proof fails, callers refuse to run checks.
@@ -23,6 +26,7 @@ trying to break out of it; if the proof fails, callers refuse to run checks.
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -90,9 +94,78 @@ def _if_known(name: str, *rules: str) -> str:
     return "\n".join(f"(if (defined? '{name}) {rule})" for rule in rules)
 
 
+# Where a strict sandbox may read besides the project and what bonsai lists: the system and its
+# tools. Not your other disks, other users' folders, /tmp, or the data of Homebrew's servers.
+STRICT_READS = ("/System", "/usr", "/bin", "/sbin", "/opt", "/nix", "/Applications",
+                *(f"/Library/{name}" for name in ("Apple", "Developer", "Frameworks", "Java", "Perl", "Python", "Ruby",
+                                                  "TeX", "Fonts", "Preferences/Logging", "Preferences/.GlobalPreferences.plist",
+                                                  # whether Xcode's license is accepted; cc and git stop without it
+                                                  "Preferences/com.apple.dt.Xcode.plist")),
+                "/private/etc", "/private/var/db", "/private/var/select")
+STRICT_NO_READS = ("/opt/homebrew/var", "/usr/local/var",
+                   "/private/var/db/diagnostics", "/private/var/db/uuidtext")       # macOS's log
+STRICT_TAG = "bonsai-strict"        # in macOS's log, next to what was refused
+
+# What a strict sandbox opens, and for whom. Everything else is closed: files, services of macOS and
+# other programs, devices, and what a later macOS brings. The rules after it are those of the normal
+# sandbox, and later rules win, so a strict one never opens more than that.
+STRICT = """(deny default (with message "@TAG"))
+; What Apple says every program needs, kept up to date by each macOS. Swift's package manager starts
+; its own sandbox the same way
+(import "system.sb")
+; These answer questions about certificates, and may fetch an address from one
+(deny mach-lookup (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent"))
+(allow process-exec* process-fork file-map-executable)
+(allow process-info* (target same-sandbox))
+(allow file-read* (literal "/") (literal "/dev") (literal "/private/var/run/resolv.conf") @READS)
+(deny file-read-data @NO_READS)
+; Whether a file exists, anywhere. Without it git, Python and npm stop at a settings file they can't
+; look for in your home folder, instead of going on without one
+(allow file-read-metadata)
+@EXISTS
+(allow file-read-data (regex #"^/dev/(null|zero|random|urandom|tty|stdin|stdout|stderr|fd/.*)$"))
+; Terminal settings (`bonsai code`), and the size of files
+(allow file-ioctl (regex #"^/dev/(null|zero|random|urandom|tty|ttys[0-9]+|dtracehelper|fd/.*)$") @WRITES)
+; CPU, memory, macOS version, the list of processes
+(allow sysctl-read)
+; Java and Node say which processor cores they prefer; it counts as writing
+(allow sysctl-write (sysctl-name "kern.grade_cputype") (sysctl-name "kern.tcsm_enable"))
+; Semaphores and shared memory: Python's multiprocessing, databases in tests. The settings of your
+; apps are in shared memory too
+(allow ipc-posix-sem ipc-posix-shm* ipc-sysv*)
+(deny ipc-posix-shm* (ipc-posix-name-prefix "apple.cfprefs."))
+; The names of users and groups (`ls -l`, git), the folders for temporary files, and the types of
+; files (Swift packages)
+(allow mach-lookup (global-name "com.apple.system.opendirectoryd.libinfo")
+  (global-name "com.apple.system.opendirectoryd.membership") (global-name "com.apple.bsd.dirhelper")
+  (global-name "com.apple.lsd.mapdb"))
+; Debuggers and profilers (lldb, sample), on the agent's own programs
+@DEBUG"""
+
+
+def user_temp() -> list[Path]:
+    """Your account's folders for temporary files and caches, which xcrun, `mktemp` and compilers use
+    whatever $TMPDIR says. Next to them are others, such as one with your notifications."""
+    found = []
+    for name in (65537, 65538):         # _CS_DARWIN_USER_TEMP_DIR and _CACHE_DIR, which Python has no names for
+        try:
+            found.append(Path(os.confstr(name) or ""))
+        except (OSError, ValueError):
+            pass
+    return [p for p in found if p.is_absolute()]
+
+
+def _strict_opening(writes: str, reads: str) -> str:
+    subpaths = lambda paths: " ".join(f"(subpath {_sb_str(Path(p))})" for p in paths)  # noqa: E731
+    values = {"@TAG": STRICT_TAG, "@READS": f"{subpaths(STRICT_READS)} {reads}", "@NO_READS": subpaths(STRICT_NO_READS),
+              "@WRITES": writes, "@EXISTS": _if_known("file-test-existence", "(allow file-test-existence)"),
+              "@DEBUG": _if_known("mach-priv-task-port", "(allow mach-priv-task-port (target same-sandbox))")}
+    return re.sub("|".join(sorted(values, key=len, reverse=True)), lambda m: values[m[0]], STRICT)
+
+
 def seatbelt_profile(writable: list[Path], readable: list[Path], home: Path,
                      network: tuple[str, ...] = (), protected: list[Path] | None = None,
-                     local_ports: tuple[int, ...] = ()) -> str:
+                     local_ports: tuple[int, ...] = (), strict: bool = False) -> str:
     """Seatbelt (SBPL) profile. Later rules win, so the allows after a deny re-open paths.
 
     `network`: localhost ports the sandbox may reach, such as "localhost:1235" for a
@@ -102,11 +175,16 @@ def seatbelt_profile(writable: list[Path], readable: list[Path], home: Path,
     get around the rule, which goes by path.
     `local_ports`: ports on this Mac where programs in the sandbox may both listen and
     connect, for work on a server. "localhost" keeps them off the network: listening on
-    every address stays refused."""
+    every address stays refused.
+    `strict`: closed except for STRICT, instead of open except for the rules below."""
     real = lambda p: Path(os.path.realpath(p))  # noqa: E731  /tmp -> /private/tmp etc.
     subpaths = lambda paths: " ".join(f"(subpath {_sb_str(p)})" for p in paths)  # noqa: E731
     writable, protected = [real(p) for p in writable], [real(p) for p in protected or []]
     writes, reads = subpaths(writable), subpaths([real(p) for p in readable] + writable)
+    temp, opening = USER_TEMP, "(allow default)"
+    if strict:
+        temp = subpaths([real(p) for p in user_temp()]) or USER_TEMP
+        opening = _strict_opening(f"{writes} {temp}", f"{reads} {temp}")
     allow_net = "".join(f'(allow network-outbound (remote ip {_sb_str(_loopback(host))}))' for host in network)
     for port in local_ports:
         here = _sb_str(_loopback(f"localhost:{port}"))
@@ -117,17 +195,20 @@ def seatbelt_profile(writable: list[Path], readable: list[Path], home: Path,
         fixed = " ".join(f"(literal {_sb_str(d)})" for d in _above(protected, writable))
         deny_keep = f"\n(deny file-write* {subpaths(protected)})\n(deny file-write-unlink {fixed})"
     return f"""(version 1)
-(allow default)
+{opening}
 (deny network*){allow_net}
 (deny file-write*)
 (allow file-write* {writes}
-  {USER_TEMP}
+  {temp}
   (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (regex #"^/dev/fd/")){deny_keep}
 (deny file-read-data (subpath {_sb_str(real(home))}))
 (allow file-read-data {reads})
 ; A hard link or a clone is a new name or a copy inside the project of a file outside it
-{_if_known("file-link", "(deny file-link)", f'(allow file-link {writes} {USER_TEMP})')}
+{_if_known("file-link", "(deny file-link)", f'(allow file-link {writes} {temp})')}
 {_if_known("file-clone", f"(deny file-clone (subpath {_sb_str(real(home))}))", f"(allow file-clone {reads})")}
+; Two ways to change a file that is only open for reading, which file-write* doesn't cover. Codex closes
+; them too: they are F_MAKECOMPRESSED and F_TRANSFEREXTENTS
+{_if_known("system-fcntl", "(deny system-fcntl (fcntl-command 80 110))")}
 ; Your other programs: `pkill node` would end them too
 (deny signal)
 (allow signal (target same-sandbox))
@@ -178,6 +259,7 @@ class Sandbox:
     tmp: Path | None = None
     network: tuple[str, ...] = ()      # seatbelt only: "localhost:1235", loopback ports
     protected: list[Path] = field(default_factory=list)   # read-only inside `writable`
+    strict: bool = False               # seatbelt only: closed except for STRICT
     local_ports: tuple[int, ...] = ()  # to listen on and connect to; bwrap has a private loopback, so all are open
 
     @property
@@ -194,7 +276,7 @@ class Sandbox:
         writable = list(self.writable) + ([self.tmp] if self.tmp else [])
         if kind == "seatbelt":
             return [SEATBELT, "-p", seatbelt_profile(writable, self.readable, home, self.network,
-                                                     self.protected, self.local_ports), *argv]
+                                                     self.protected, self.local_ports, self.strict), *argv]
         if kind == "bwrap":
             if self.network:
                 raise SandboxError("bubblewrap cannot allow just localhost; use --unsafe-no-sandbox")

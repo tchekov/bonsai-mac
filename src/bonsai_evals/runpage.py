@@ -112,7 +112,8 @@ def _setup(info: dict) -> list[str]:
     lines = [f"- run: `{info['id']}`" + (f", from suite `{info['suite']}`" if info.get("suite") else ""),
              f"- model: {names.model_text(info)}" + (f", profile `{info.get('profile')}`" if info.get("local") else "")
              + f" ({how})",
-             f"- mode: {mode}" + (", ends at a full context" if info.get("no_compact") else ""),
+             f"- mode: {mode}" + (", ends at a full context" if info.get("no_compact") else "")
+             + (f", {info['sandbox']} sandbox" if info.get("sandbox") else ""),
              f"- problem: `{info['problem']}` v{info.get('problems', '1.0')}, from {info['repo']} @ `{info['commit']}`"]
     return lines + ([f"- versions: {', '.join(versions)}"] if versions else []) + interrupted.report_lines(info)
 

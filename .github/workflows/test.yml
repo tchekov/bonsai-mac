@@ -1,73 +1,32 @@
 name: tests
 
+# Every push to main, every pull request, and branches named try/… (to try something on GitHub's Macs
+# before it goes to main). By hand: Actions → tests → Run workflow.
+# The docs wait for the Linux tests only: a free macOS runner can take hours to turn up.
+
 on:
   push:
-    branches: [main]
+    branches: [main, "try/**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            python: "3.9"
-          - os: ubuntu-latest
-            python: "3.13"
-          - os: macos-latest      # 3.9 is what macOS ships (Command Line Tools)
-            python: "3.9"
-          - os: macos-latest      # sandbox-exec: the real Seatbelt check sandbox runs here
-            python: "3.13"
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v5
-      # uv provides any Python version on any runner (setup-python has no 3.9 for Ubuntu 26.04).
-      - name: uv and Python ${{ matrix.python }}
-        shell: bash
-        run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          "$HOME/.local/bin/uv" python install ${{ matrix.python }}
-      - name: bubblewrap for the check-sandbox tests
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -q && sudo apt-get install -y -q bubblewrap
-          # Ubuntu restricts unprivileged user namespaces, which bwrap needs.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-          bwrap --ro-bind / / --unshare-net --dev /dev true
-      - name: git identity for the tests that commit
-        run: |
-          git config --global user.name ci
-          git config --global user.email ci@localhost
-      - name: lint
-        run: uvx ruff check --select F,E9,PLE --target-version py39 src tests tools
-      - name: unit tests
-        shell: bash
-        run: |
-          set -o pipefail
-          uv run --python ${{ matrix.python }} --no-project python -m unittest discover -s tests -v 2>&1 | tee test.log
-      - name: a plain install has bonsai without the evals
-        shell: bash
-        run: |
-          uv tool install --python ${{ matrix.python }} .
-          cd "$RUNNER_TEMP"      # not the clone, so that only what was installed counts
-          bonsai --help
-          (bonsai eval || true) 2>&1 | grep "without the evals"
-          "$(uv tool dir)/bonsai-mac/bin/python" -c "from bonsai import config; assert config.package_data('worker.md').is_file()"
-      # Annotations are visible on the run page without signing in; logs are not.
-      - name: failures as an annotation
-        if: failure()
-        shell: bash
-        run: |
-          uv run --python ${{ matrix.python }} --no-project python - <<'EOF'
-          from pathlib import Path
-          log = Path("test.log").read_text(errors="replace") if Path("test.log").exists() else "(no test.log)"
-          start = log.find("=" * 70)
-          body = (log[start:] if start >= 0 else log[-6000:])[:30000]
-          body = body.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          print(f"::error title=unit test failures::{body}")
-          EOF
+  linux:
+    uses: ./.github/workflows/test-system.yml
+    with:
+      runner: ubuntu-latest
+  macos:      # sandbox-exec: the real Seatbelt sandboxes run here
+    uses: ./.github/workflows/test-system.yml
+    with:
+      runner: macos-latest
+  docs:
+    needs: linux
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

@@ -1,10 +1,11 @@
 <!-- title: How the tests work | nav: Guides | order: 15 -->
 <h1>How the tests work</h1>
-<p class="lede">The tests run the whole task loop, with files, git and sandboxes, but without a model, Pi or the network.
+<p class="lede">The tests run the whole task loop, with files, git and sandboxes, but without a model or the network, and all but one without Pi.
 The trick is an agent that follows a script.</p>
 <pre><code>python3 -m unittest discover -s tests</code></pre>
 <p>Add <code>-k steer</code> for only the tests with "steer" in their name, or <code>-p test_plan.py</code> for one
-file.</p>
+file. The tests of the eval problems take longest, so this command leaves out those of a problem that is as on GitHub.
+GitHub runs all of them.</p>
 
 <h2 id="fake-pi">An agent that follows a script</h2>
 <p>bonsai starts a program called <code>pi</code> and reads what it prints. The tests put another <code>pi</code> first on
@@ -39,6 +40,9 @@ model by accident.</p>
     The tests put a secret into the home folder and try to read it. Elsewhere, they are skipped.</li>
   <li><strong>The agent's output.</strong> <code>tests/fixtures/</code> has recordings of real sessions, and the tests check
     that bonsai counts and prints them correctly.</li>
+  <li><strong>Pi, in one test.</strong> If Pi is installed, <code>tests/test_real_pi.py</code> runs <code>bonsai task</code>
+    with it, on a Mac inside the sandbox. Only the model is made up: <code>tests/fake_llama_swap.py</code> answers with
+    tool calls from a script.</li>
   <li><strong>These pages.</strong> <code>tests/test_docs.py</code> builds them and fails if one mentions a function that
     doesn't exist any more.</li>
 </ul>

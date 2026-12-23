@@ -127,18 +127,24 @@ def ensure_target(settings: Settings, target: Target) -> None:
 VIDEO_WARN_GB = 0.5   # the wallpaper's video decoding holds this much or more: say so
 
 
+def check_wallpaper() -> bool:
+    """A moving wallpaper's video buffers alone took two runs past 14 GB on a 16 GB Mac
+    (machine.VIDEO_PROGRAMS). Says so if they are there now; False then."""
+    video = machine.video_memory()
+    if video < VIDEO_WARN_GB:
+        return True
+    ui.warn(f"macOS's moving wallpaper or screen saver holds {video:.1f} GB for decoding video")
+    ui.hint("choose a still wallpaper (System Settings → Wallpaper) and no Aerial screen saver, or keep "
+            "a fullscreen app in front; the model needs that memory")
+    return False
+
+
 def memory_notes(profile: Profile | None) -> None:
     """Before a local run: what could push wired memory over the cliff. A profile that wires
-    13 GB or more needs an otherwise idle Mac, and a moving wallpaper's video buffers alone
-    took two runs past 14 GB on a 16 GB Mac (machine.VIDEO_PROGRAMS). `lite` is
-    the profile to use while working."""
+    13 GB or more needs an otherwise idle Mac. `lite` is the profile to use while working."""
     if profile is None:
         return
-    video = machine.video_memory()
-    if video >= VIDEO_WARN_GB:
-        ui.warn(f"macOS's moving wallpaper or screen saver holds {video:.1f} GB for decoding video")
-        ui.hint("choose a still wallpaper (System Settings → Wallpaper) and no Aerial screen saver, or keep "
-                "a fullscreen app in front; the model needs that memory")
+    check_wallpaper()
     if profile.wired_gb >= 13:
         ui.hint(f"{profile.tag} wires ~{profile.wired_gb:.1f} GB: close browsers and other big apps"
                 + (", or use `-p lite` while you work on this Mac"

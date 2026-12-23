@@ -1,0 +1,159 @@
+"""`bonsai task` as you start it: the real Pi, on a Mac in the real sandbox, and the real start of the
+model server. Only the model is made up (fake_llama_swap.py). Skipped without Pi.
+
+It has a home folder and a port of its own, and is safe next to a running eval round: it never looks at
+the Mac's memory and can't stop a model server (see DRIVER). Elsewhere than on a Mac there is no sandbox
+for Pi. There the same run shows that what the sandbox has to stop works without it.
+"""
+import json
+import os
+import shutil
+import signal
+import socket
+import socketserver
+import subprocess
+import sys
+import threading
+import unittest
+from pathlib import Path
+
+from helpers import IsolatedTest
+
+from bonsai import config as cfg
+from bonsai import harness, server
+from bonsai.config import Settings
+
+SRC = Path(__file__).resolve().parents[1] / "src"
+STAND_IN = Path(__file__).resolve().parent / "fake_llama_swap.py"
+MAC = sys.platform == "darwin"
+
+# bonsai's own command, less the two things that could reach a real model server on this Mac. When memory
+# runs out, bonsai stops every llama-server it finds, and next to a real run memory is nearly full.
+DRIVER = """import sys
+from bonsai import cli, machine, server
+machine.memory = lambda: None
+def stop(*_, **__):
+    sys.exit("the test must not stop a model server")
+server.stop = stop
+sys.exit(cli.main(sys.argv[1:]))
+"""
+
+ADD_TASK = """import json
+path = ".bonsai/state.json"
+state = json.load(open(path))
+state["tasks"].append({"id": "T1", "title": "say hello", "status": "pending", "verify": "grep -q hello hello.txt"})
+json.dump(state, open(path, "w"))
+"""
+
+
+class Neighbour(socketserver.BaseRequestHandler):
+    """Another program's port on this machine."""
+
+    def handle(self):
+        self.request.recv(4096)
+        self.request.sendall(b"HTTP/1.0 200 OK\r\n\r\nanother program\n")
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@unittest.skipUnless(harness.executable(), "Pi is not installed")
+@unittest.skipUnless((harness.node_version() or (0,)) >= harness.PI_MIN_NODE, "Pi needs a newer Node")
+class RealPiTests(IsolatedTest):
+    ENV: dict = {}      # for bonsai; a subclass runs the same task with other settings
+
+    def setUp(self):
+        super().setUp()
+        # bonsai lives in the home folder, as it does for its users: the sandbox hides that folder, and the
+        # agent's `bonsai checkpoint` has to work all the same.
+        clone, programs, models = (self.home / f for f in ("s/bonsai-mac/src", ".local/bin", "models"))
+        shutil.copytree(SRC / "bonsai", clone / "bonsai", ignore=shutil.ignore_patterns("__pycache__"))
+        programs.mkdir(parents=True)
+        models.mkdir()
+        self.served = self.tmp / "server"
+        self.served.mkdir()
+        for path, line in ((programs / "bonsai", f'exec "{sys.executable}" -m bonsai "$@"'),
+                           (self.served / "llama-swap", f'exec "{sys.executable}" "{STAND_IN}" "{self.served}" "$@"'),
+                           (self.served / "llama-server", "echo 'version: 99999 (0123456)'")):
+            path.write_text(f"#!/bin/sh\n{line}\n")
+            path.chmod(0o755)
+        self.driver = self.tmp / "driver.py"
+        self.driver.write_text(DRIVER)
+        self.env = {**os.environ, "PATH": f"{programs}:{os.environ['PATH']}", "PYTHONPATH": str(clone),
+                    "BONSAI_PORT": str(free_port()), "BONSAI_MODEL_DIR": str(models),
+                    "BONSAI_LLAMA_SWAP": str(self.served / "llama-swap"),
+                    "BONSAI_LLAMA_SERVER": str(self.served / "llama-server"),
+                    "BONSAI_PRISMML_SERVER": str(self.served / "llama-server"), **self.ENV}
+        settings = Settings(model_dir=str(models))
+        model = settings.profile("fast").gguf
+        with open(models / model.name, "wb") as fh:
+            fh.truncate(model.size)         # takes no space on the disk
+        self.project = self.home / "code/greeting"
+        self.project.mkdir(parents=True)
+        (self.home / ".gitconfig").write_text("[user]\n\tname = test\n\temail = test@localhost\n")
+        subprocess.run(["git", "init", "-q", str(self.project)], check=True)
+        self.addCleanup(self.end_server)
+
+    def end_server(self):
+        try:
+            os.kill(json.loads(server.pid_file().read_text())["pid"], signal.SIGTERM)
+        except (OSError, ValueError):       # it never started, or has ended
+            pass
+
+    def test_a_task_from_the_goal_to_the_end(self):
+        neighbour = socketserver.TCPServer(("127.0.0.1", 0), Neighbour)
+        threading.Thread(target=neighbour.serve_forever, daemon=True).start()
+        self.addCleanup(neighbour.server_close)
+        self.addCleanup(neighbour.shutdown)
+        secret, planted = self.home / "secret.txt", self.home / "planted.txt"
+        secret.write_text("only yours\n")
+        (self.tmp / "add_task.py").write_text(ADD_TASK)
+        (self.served / "replies.json").write_text(json.dumps({
+            "T0": [["bash", {"command": f'"{sys.executable}" "{self.tmp / "add_task.py"}"'}],
+                   ["bash", {"command": "bonsai checkpoint --task T0 --status done --result 'one task'"}]],
+            "T1": [["bash", {"command": f'cat "{secret}" > read.txt; echo x > "{planted}"; '
+                                        f"curl -s -m 5 http://127.0.0.1:{neighbour.server_address[1]}/ > port.txt; "
+                                        "echo tried"}],
+                   ["write", {"path": "hello.txt", "content": "hello\n"}],
+                   ["bash", {"command": "git add hello.txt && git commit -q -m 'Say hello' && echo saved"}],
+                   ["bash", {"command": "bonsai checkpoint --task T1 --status done --command "
+                                        "'grep -q hello hello.txt' --result ok"}]]}))
+        run = subprocess.run([sys.executable, str(self.driver), "task", "Say hello in hello.txt", "--commit",
+                              *([] if MAC else ["--unsafe-no-sandbox"])],
+                             cwd=self.project, env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, text=True, timeout=240)
+        log = cfg.log_dir() / "server.log"
+        said = run.stdout + (log.read_text() if log.exists() else "")
+        self.assertEqual(run.returncode, 0, said)
+        self.assertIn("plan complete", run.stdout)
+        records = [json.loads(line) for line in (self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()]
+        self.assertEqual([(r["task"], r["task_status"], r["tools"], r["tool_errors"]) for r in records],
+                         [("T0", "done", 2, 0), ("T1", "done", 4, 0)], said)
+        self.assertEqual((self.project / "hello.txt").read_text(), "hello\n")
+        commits = subprocess.run(["git", "-C", str(self.project), "log", "--format=%s"], capture_output=True, text=True).stdout
+        self.assertIn("Say hello\n", commits)                       # the agent's
+        self.assertIn("bonsai: #02 T1 say hello\n", commits)        # bonsai's, outside the sandbox
+
+        got_out = [(self.project / "read.txt").read_text(), planted.exists(), (self.project / "port.txt").read_text()]
+        self.assertEqual(got_out, ["", False, ""] if MAC else ["only yours\n", True, "another program\n"], said)
+
+        requests = [json.loads(line) for line in (self.served / "requests.jsonl").read_text().splitlines()]
+        self.assertEqual([r["path"] for r in requests if not r["allowed"]], [])      # bonsai and Pi send the key
+        self.assertEqual(sum(1 for r in requests if (r["body"] or {}).get("stream")), 3 + 5)
+
+
+@unittest.skipUnless(MAC, "only macOS has a strict sandbox")
+class StrictSandboxTests(RealPiTests):
+    """The same, with the sandbox that is closed except for what sandbox.STRICT opens."""
+
+    def setUp(self):
+        super().setUp()
+        cfg.config_dir().mkdir(parents=True, exist_ok=True)
+        Settings.path().write_text('{"sandbox": "strict"}')
+
+
+if __name__ == "__main__":
+    unittest.main()
