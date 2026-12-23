@@ -1,9 +1,11 @@
 """The live view of `bonsai task`: what it shows, and that a run is the same with and without it."""
+import io
 import json
 import os
 import re
 import time
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -152,6 +154,17 @@ class RunTests(TaskLoopTests):
             rc, out = self.run_task("Build it", view=True)
         self.assertEqual(rc, 130)
         self.assertRegex(flat(self.after(out)), r"^Tasks . T0 .* interrupted after")
+
+    def test_a_second_ctrl_c_while_the_view_closes(self):
+        view = taskview.TaskView(Plan(self.project), started=time.monotonic(), minutes=1, ends_at=1)
+
+        def twice():
+            with view, mock.patch.object(view._thread, "join", side_effect=KeyboardInterrupt):
+                view.close()
+        out = io.StringIO()
+        with redirect_stdout(out), self.assertRaises(KeyboardInterrupt):
+            twice()
+        self.after(out.getvalue())
 
     def test_a_mistake_in_the_view_does_not_cost_the_run(self):
         self.script(*self.SCRIPT)

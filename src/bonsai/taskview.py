@@ -105,9 +105,11 @@ class TaskView(ui.Screen):
                 return
             self.shown, ui.Screen.active = False, None
         self._end.set()
-        if threading.current_thread() is not self._thread:
-            self._thread.join(timeout=1)
-        self.leave()
+        try:
+            if threading.current_thread() is not self._thread:
+                self._thread.join(timeout=1)
+        finally:        # also when a second Ctrl-C comes just now
+            self.leave()
         self._look()
         self._records, self._current = summary.read_records(self.plan.logs), ""
         ui.heading("Tasks")

@@ -5,7 +5,7 @@ I had already tried to run a coding agent on a local model this summer, without 
 
 After some setup, it worked. The model read code, ran the tests and fixed some of its own mistakes, at about 5 tokens per second. A special moment, because it was the first time a model on my own laptop did something useful.
 
-Then the project grew. I switched from DeepSeek to Claude Opus 5.5, which wrote most of the code, about 15,300 lines of Python and 8,600 lines of tests. I steered and tested, and spent a lot of time polishing the command line and the readme, as if this were a proper software project with users. It's a vibecoded personal project and probably not very novel, but it was a lot of fun. Along the way I collected about 310 hours of test runs, and this post is about what they show. Claude helped me write it.
+Then the project grew. I switched from DeepSeek to Claude Opus 5.5, which wrote most of the code, about 15,900 lines of Python and 8,900 lines of tests. I steered and tested, and spent a lot of time polishing the command line and the readme, as if this were a proper software project with users. It's a vibecoded personal project and probably not very novel, but it was a lot of fun. Along the way I collected about 310 hours of test runs, and this post is about what they show. Claude helped me write it.
 
 ## How it works
 
