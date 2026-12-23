@@ -1,0 +1,42 @@
+# Is Qwen 35B faster on Splash than on llama.cpp? The same two files on another
+# server, which keeps the experts used most on the GPU, reads the others from
+# the SSD and drafts with a second model. On llama.cpp, `fast` decodes 20 to 23
+# tokens a second and wires 12.2 GB. On a 16 GB M4, Splash's makers measured 15
+# to 18 with a slightly larger file, so it may be no faster here. The first two
+# lines answer that in half an hour. A trial: M1 and M2 only, macOS 26.4 or later.
+#
+# First:              bonsai setup --download qwen-35b-splash
+# Start or continue:  bonsai eval run 16g-splash -y
+# Progress:           bonsai eval list 16g-splash
+#
+# Reboot first and keep other apps closed. About 2 to 3.5 hours, the most useful
+# lines first; all times for Splash are guesses.
+
+profile splash48 {"file": "qwen-35b-splash", "kv": "int8", "wired_gb": 12.6}
+profile splash48-files {"file": "qwen-35b-splash", "kv": "int8", "wired_gb": 12.6, "server_args": "--expert-file-cache on"}
+profile splash48-nvfp4 {"file": "qwen-35b-splash", "kv": "nvfp4", "wired_gb": 12.6}
+profile splash48-9g {"file": "qwen-35b-splash", "kv": "int8", "wired_gb": 10.8, "server_args": "--max-memory 9G"}
+profile splash128 {"file": "qwen-35b-splash", "kv": "nvfp4", "wired_gb": 12.6, "context": 131072}
+
+# 1. The same prompts on both (0.3 h with Splash's slow first start, then 0.1 h).
+#    Look at decode at 46K, wired memory (a 16 GB Mac stalled at 13.8 GB) and swap.
+#    The benchmark's text repeats itself, which is easy to draft: only 4 and 5
+#    show the speed on code.
+bench -p splash48 --sizes 4000,24000,46000
+bench -m qwen-35b -p fast --sizes 4000,24000,46000
+
+# 2. What could make it faster (0.2 h each): macOS's file cache for the experts
+#    that don't fit on the GPU, and a 4-bit cache, which leaves more room for them.
+bench -p splash48-files --sizes 4000,46000
+bench -p splash48-nvfp4 --sizes 4000,46000
+
+# 3. Less memory, for a `lite` (0.2 h), and a large window, for a `long` (0.4 h)
+bench -p splash48-9g --sizes 4000,46000
+bench -p splash128 --sizes 4000,64000,120000
+
+# 4. Does the agent work on it: tool calls, the reasoning budget? (0.2 to 0.5 h;
+#    8 to 13 minutes on llama.cpp)
+parson-array-find --mode single -p splash48 --no-compact --max-minutes 90
+
+# 5. A real problem, to compare with the same line of 16g-probes (0.5 to 1.5 h)
+kennel --mode single -p splash48 --no-compact --max-minutes 240

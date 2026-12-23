@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### New
+
+- **A trial of Qwen 35B on Splash**, a server that isn't based on llama.cpp, on M1 and M2 Macs with macOS
+  26.4 or later. `bonsai setup --download qwen-35b-splash` installs its
+  [community port](https://github.com/paperniuk/splash) for these chips (0.14 GB) and a draft model
+  (0.79 GB), and the suite `16g-splash` compares it with llama.cpp. Not measured yet. No profile uses it
+  unless you write one.
+
 ### Fixed
 
 - **`bonsai task` ended after planning.** The agent had written numbers where each task's status belongs, so no

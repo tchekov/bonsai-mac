@@ -21,6 +21,7 @@ from bonsai import __version__, cloud, machine, runners, server, ui
 from bonsai import config as cfg
 from bonsai import harness
 from bonsai.config import Settings
+from bonsai.models import SPLASH_RELEASE
 from bonsai.preflight import ensure_target, memory_notes, require_cloud, resolve_target
 from bonsai.proc import allow_sleep, keep_awake
 from bonsai.session import report as report_session, run_session, status_interval, tool_limit
@@ -288,7 +289,8 @@ def clone_problem(spec: dict, pdir: Path, dest: Path) -> str:
 # (per request: how much of the prompt it reused, prefill and decode timings; cache and
 # checkpoint warnings) and llama-swap's warnings. Not its per-request access lines, and
 # not the decode progress lines, which make up most of the log.
-SERVER_LINE = re.compile(r"^\d+\.\d\d\.\d{3}\.\d{3} [IWE] ")
+# Splash's have a clock time: the one that ends each request, and errors.
+SERVER_LINE = re.compile(r"^\d+\.\d\d\.\d{3}\.\d{3} [IWE] |^\d\d:\d\d:\d\d (Ready|Done|Cancelled|Retry|Error|Warning) · ")
 SERVER_NOISE = re.compile(r"graphs reused|graph reallocs|n_gen =|accepted +\d+/ *\d+ draft tokens")
 SWAP_LINE = re.compile(r"^\[(WARN|ERROR)\]|Health check|exited|^=== bonsai")
 
@@ -336,11 +338,13 @@ def _machine() -> str:
 
 def llama_version(settings: Settings, profile=None) -> str:
     """'12720 (33aeb17)': the build number and commit of the llama-server that runs
-    `profile` (the default one without), 'prismml 12368 (cefef7c9d)' for PrismML's."""
+    `profile` (the default one without), 'prismml 12368 (cefef7c9d)' for PrismML's, 'splash 1.9.1-m1'."""
     runtime = profile.gguf.runtime if profile else "upstream"
     path = cfg.find_llama_server(settings, runtime)
     if path is None:
         return ""
+    if runtime == "splash":
+        return f"splash {SPLASH_RELEASE}"
     build, commit = server.llama_build(path)
     text = f"{build or '?'} ({commit})" if commit else (str(build) if build else "")
     return f"{runtime} {text}".strip() if runtime != "upstream" else text

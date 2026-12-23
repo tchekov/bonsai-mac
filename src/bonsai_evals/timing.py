@@ -23,6 +23,10 @@ from bonsai import server
 
 _PROMPT = re.compile(r"task (\d+) \|\s+prompt eval time =\s+([\d.]+) ms /\s+(\d+) tokens")
 _EVAL = re.compile(r"task (\d+) \|\s+eval time =\s+([\d.]+) ms /\s+(\d+) tokens")
+# Splash has one line a request: "10:31:07 Done · request 4 · input 9,120 · cached 8,120 · output 401 ·
+# tools 7·a1b2 · TTFT 2.5s · 20.0 tok/s · 3.1 tok/cycle". The first token's time is in TTFT, not in tok/s.
+_SPLASH = re.compile(r"^\d\d:\d\d:\d\d (?:Done|Cancelled) · .*?input ([\d,]+) · cached ([\d,]+) · .*?output ([\d,]+) · "
+                     r".*?TTFT ([\d.]+)s · ([\d.]+) tok/s")
 _RELEASE = re.compile(r"task (\d+) \| stop processing: n_tokens = (\d+)")
 
 # Context bands for decode speed and per-step signals (tokens; the last band is open).
@@ -39,7 +43,7 @@ class Request:
 
 
 def server_requests(path: Path) -> list[Request]:
-    """The finished requests in a llama-server log, in order (empty if there is no log)."""
+    """The finished requests in a llama-server's or Splash's log, in order (empty if there is no log)."""
     found: list[Request] = []
     current: dict[str, Request] = {}
 
@@ -54,6 +58,11 @@ def server_requests(path: Path) -> list[Request]:
     except OSError:
         return []
     for line in lines:
+        m = _SPLASH.search(line)
+        if m and float(m[5]):
+            given, cached, out = (int(m[n].replace(",", "")) for n in (1, 2, 3))
+            found.append(Request(given - cached, float(m[4]), out, (out - 1) / float(m[5]), given + out))
+            continue
         m = _PROMPT.search(line)
         if m:
             r = request(m[1])

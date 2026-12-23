@@ -223,5 +223,5 @@ class FindTests(IsolatedTest):
         self.assertEqual(cfg.find_llama_server(s, "prismml"), cfg.prismml_dir() / "llama-server")
         s.prismml_server = str(exe)
         self.assertEqual(cfg.find_llama_server(s, "prismml"), exe)
-        self.assertEqual({f.runtime for k, f in FILES.items() if f.model != "bonsai"}, {"upstream"})
+        self.assertEqual({f.runtime for k, f in FILES.items() if f.model != "bonsai"}, {"upstream", "splash"})
         self.assertEqual([k for k in FILES if FILES[k].model == "bonsai" and FILES[k].runtime == "upstream"], ["bonsai"])

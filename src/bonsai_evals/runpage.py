@@ -107,8 +107,7 @@ def _setup(info: dict) -> list[str]:
     agent = info.get("harness") or "?"
     versions = [f"bonsai {info['bonsai']}"] if info.get("bonsai") else []
     versions += [f"{agent} {info[agent]}"] if info.get(agent) else []
-    versions += [f"llama-server {info['llama_server']}"] if info.get("llama_server") else []
-    versions += [x for x in (info.get("machine"), f"macOS {info['macos']}" if info.get("macos") else "") if x]
+    versions += [x for x in (names.server_text(info), info.get("machine"), f"macOS {info['macos']}" if info.get("macos") else "") if x]
     lines = [f"- run: `{info['id']}`" + (f", from suite `{info['suite']}`" if info.get("suite") else ""),
              f"- model: {names.model_text(info)}" + (f", profile `{info.get('profile')}`" if info.get("local") else "")
              + f" ({how})",

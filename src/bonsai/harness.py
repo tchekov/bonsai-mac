@@ -51,8 +51,8 @@ PI_WINDOW_MARGIN = 4096
 SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 # What git reads from ~/.config/git (and nothing else there: `credentials` holds tokens)
 GIT_SETTINGS = ("config", "ignore", "attributes")
-# How a model server says a request no longer fits (llama-server and the usual providers)
-OVERFLOW = re.compile(r"exceeds? the available context size|context[_ ]length[_ ]exceeded"
+# How a model server says a request no longer fits (llama-server, Splash and the usual providers)
+OVERFLOW = re.compile(r"exceeds? the (?:available context size|context window)|context[_ ]length[_ ]exceeded"
                       r"|maximum context length|prompt is too long", re.I)
 
 TUI_ENV = ("COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERMINFO", "EDITOR", "VISUAL",

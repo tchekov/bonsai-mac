@@ -208,7 +208,7 @@ def pr_text(paths: list[Path]) -> tuple[str, str]:
                                  f"{benches} benchmark{'s' if benches != 1 else ''}" if benches else "") if x)
     title = f"Results from {', '.join(tags)}: {what}"
     versions = sorted({f"macOS {i['macos']}" for i in infos if i.get("macos")}
-                      | {f"llama-server {i['llama_server']}" for i in infos if i.get("llama_server")}
+                      | ({names.server_text(i) for i in infos} - {""})
                       | {f"bonsai {i['bonsai']}" for i in infos if i.get("bonsai")})
     lines = [f"Machine: {', '.join(machines) or 'unknown'}", ""]
     if versions:

@@ -109,11 +109,16 @@ def sha256_file(path: Path, label: str) -> str:
     return h.hexdigest()
 
 
+def missing_parts(gguf: models.File, dest: Path) -> list[tuple[Path, str, str, int]]:
+    """(path, name, SHA-256, size) of what isn't there at its full size: the file, `dest`, and its parts."""
+    return [(dest.parent / name, name, sha, size) for name, sha, size in ((gguf.name, gguf.sha256, gguf.size), *gguf.parts)
+            if _size(dest.parent / name) != size]
+
+
 def download_model(gguf: models.File, dest: Path, assume_yes: bool = False) -> bool:
     """The file to `dest`, and the further parts of a split GGUF beside it. A part already
     there at its full size is kept (setup verifies it)."""
-    missing = [(dest.parent / name, name, sha, size) for name, sha, size in ((gguf.name, gguf.sha256, gguf.size), *gguf.parts)
-               if _size(dest.parent / name) != size]
+    missing = missing_parts(gguf, dest)
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
         free = shutil.disk_usage(dest.parent).free
@@ -250,24 +255,8 @@ def install_prismml(assume_yes: bool) -> Path | None:
                       f"{ui.size(models.PRISMML_SIZE)}, from github.com/PrismML-Eng/llama.cpp)?", default=True, assume_yes=assume_yes):
         ui.hint(f"or unpack {models.PRISMML_URL} yourself into {ui.home_path(dest)}")
         return None
-    archive = dest.parent / models.PRISMML_ASSET
-    if not download(models.PRISMML_URL, archive, models.PRISMML_SHA256, models.PRISMML_SIZE, remember=False):
+    if not _unpack(models.PRISMML_URL, models.PRISMML_SHA256, models.PRISMML_SIZE, dest, "llama-server"):
         return None
-    staging = dest.with_name(dest.name + ".new")
-    shutil.rmtree(staging, ignore_errors=True)
-    staging.mkdir(parents=True)
-    try:
-        # checked against the pinned SHA-256 above; one top folder, llama-<release>/
-        res = subprocess.run(["tar", "-xzf", str(archive), "-C", str(staging), "--strip-components", "1"],
-                             capture_output=True, text=True)
-        if res.returncode != 0 or not (staging / "llama-server").is_file():
-            ui.fail(f"unpacking {archive.name} failed: {(res.stderr or 'no llama-server inside').strip()}")
-            return None
-        shutil.rmtree(dest, ignore_errors=True)
-        staging.rename(dest)
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
-        archive.unlink(missing_ok=True)
     server = dest / "llama-server"
     if not _runs(server):
         # Gatekeeper or a missing signature: the release's binaries are built in CI, unsigned
@@ -281,6 +270,46 @@ def install_prismml(assume_yes: bool) -> Path | None:
                 "System Settings > Privacy & Security")
         return None
     return server
+
+
+def _unpack(url: str, sha256: str, size: int, dest: Path, needs: str) -> bool:
+    """Download a pinned release and unpack its one top folder as `dest`, which must then hold `needs`."""
+    archive = dest.parent / url.split("/")[-1]
+    if not download(url, archive, sha256, size, remember=False):
+        return False
+    staging = dest.with_name(dest.name + ".new")
+    shutil.rmtree(staging, ignore_errors=True)
+    staging.mkdir(parents=True)
+    try:
+        res = subprocess.run(["tar", "-xzf", str(archive), "-C", str(staging), "--strip-components", "1"],
+                             capture_output=True, text=True)
+        if res.returncode != 0 or not (staging / needs).is_file():
+            ui.fail(f"unpacking {archive.name} failed: {(res.stderr or f'no {needs} inside').strip()}")
+            return False
+        shutil.rmtree(dest, ignore_errors=True)
+        staging.rename(dest)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+        archive.unlink(missing_ok=True)
+    return True
+
+
+def install_splash(assume_yes: bool) -> Path | None:
+    """Download, check and unpack Splash's port to M1 and M2; the Python in it, or None."""
+    chip, macos = machine.machine_summary()[0], machine.macos_version()
+    if not re.search(r"Apple M[12]\b", chip) or [int(n) for n in re.findall(r"\d+", macos)[:2]] < [26, 4]:
+        ui.fail(f"bonsai has Splash for M1 and M2 Macs with macOS 26.4 or later only; this is {chip}, macOS {macos or '?'}")
+        return None
+    if not ui.confirm(f"Download Splash {models.SPLASH_RELEASE} ({ui.size(models.SPLASH_SIZE)}), a community port to "
+                      "M1 and M2, from github.com/paperniuk/splash?", default=True, assume_yes=assume_yes):
+        return None
+    if not _unpack(models.SPLASH_URL, models.SPLASH_SHA256, models.SPLASH_SIZE, cfg.splash_dir(), "install/launcher.py"):
+        return None
+    python = cfg.splash_dir() / "python" / "bin" / "python3"
+    if not _runs(python):
+        ui.fail(f"{ui.home_path(python)} does not start on this Mac")
+        return None
+    return python
 
 
 def _runs(path: Path) -> bool:
@@ -391,6 +420,12 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
         else:
             problems += 1
 
+    if "splash" in runtimes:
+        if cfg.find_llama_server(settings, "splash") or install_splash(assume_yes):
+            ui.ok(f"Splash {models.SPLASH_RELEASE}")
+        else:
+            problems += 1
+
     swap_bin = cfg.find_llama_swap(settings)
     if not swap_bin and brew_install("llama-swap", assume_yes):
         swap_bin = cfg.find_llama_swap(settings)
@@ -435,9 +470,11 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
             if not hinted:
                 hinted = True
                 model_dir_hint(dest.parent)
-            ui.info(f"{m.name} ({ui.size(m.size)}) from huggingface.co/{m.repo}"
-                    + (f", and {len(m.parts)} more file{'s' if len(m.parts) > 1 else ''} beside it "
-                       f"({ui.size(m.total_size - m.size)})" if m.parts else ""))
+            # some may be here already: Splash shares Qwen4's files with llama.cpp
+            (_, name, _, size), *more = missing_parts(m, dest)
+            ui.info(f"{name} ({ui.size(size)}) from {'/'.join(m.url(name).split('/')[2:5])}"
+                    + (f", and {len(more)} more file{'s' if len(more) > 1 else ''} beside it "
+                       f"({ui.size(sum(s for _, _, _, s in more))})" if more else ""))
             if not (ui.confirm(f"Download it to {ui.home_path(dest.parent)}?", default=True, assume_yes=assume_yes)
                     and download_model(m, dest, assume_yes)):
                 problems += 1

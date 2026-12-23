@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .models import (CATEGORIES, DEFAULT_MODEL, FILES, MODELS, PRISMML_RELEASE, PROFILES, RENAMED_MODELS, SAMPLING_KEYS,
-                     Profile, make_profile, one_of, typed)
+                     SPLASH_RELEASE, Profile, make_profile, one_of, typed)
 
 APP = "bonsai"
 REPO_URL = "https://github.com/tchekov/bonsai-mac"
@@ -306,10 +306,14 @@ DROPPED = ("harness", "weights")
 # Discovery
 
 def find_llama_server(settings: Settings, runtime: str = "upstream") -> Path | None:
-    """The llama-server for files of this runtime (models.File): Homebrew's, or PrismML's."""
+    """The llama-server for files of this runtime (models.File): Homebrew's, or PrismML's. For
+    Splash, the Python in its release, which runs it (server.splash_command)."""
     if runtime == "prismml":
         own = settings.prismml_server or str(prismml_dir() / "llama-server")
         return Path(own) if os.access(own, os.X_OK) else None
+    if runtime == "splash":
+        own = splash_dir() / "python" / "bin" / "python3"
+        return own if os.access(own, os.X_OK) else None
     return _program(settings.llama_server, "llama-server")
 
 
@@ -325,6 +329,10 @@ def _program(chosen: str, name: str) -> Path | None:
 def prismml_dir() -> Path:
     """Where `bonsai setup` unpacks PrismML's release: one folder per release."""
     return data_dir() / "runtimes" / PRISMML_RELEASE
+
+
+def splash_dir() -> Path:
+    return data_dir() / "runtimes" / f"splash-{SPLASH_RELEASE}"
 
 
 def models_dir(settings: Settings) -> Path:

@@ -81,6 +81,7 @@ continue. With `--repos` it deletes the working copies of finished runs.
 | `16g-probes` | **Start here.** What goes wrong that a large job wouldn't show? Two benchmarks, then a bug, a wrong assumption, a vague request and messy data. | not measured, a few hours |
 | `16g-jobs` | What is the hardest job a local model can do? Four large jobs. | not measured, at most 64 h |
 | `16g-profile-benchmarks` | How fast is each profile, and how much memory does it take? No agent. Useful after an update of macOS or llama.cpp. | 5 to 6 h |
+| `16g-splash` | Is Qwen 35B faster on [Splash](https://github.com/paperniuk/splash) than on llama.cpp? A trial, on M1 and M2 only. | 2 to 3.5 h, a guess |
 | `cloud-qwen3.8-27b` | What does the compression cost? The model that Bonsai 2.5 was made from, on the same problems. | |
 | `cloud-ternary-bonsai-2-27b` | What got better from Bonsai 2 to 2.5? | |
 | `cloud-deepseek-v4.1-flash-1017` | How far does a much larger, inexpensive model get? | |

@@ -32,6 +32,12 @@ def setup(info: dict, quant: bool = True) -> str:
     return f" {DOT} ".join(filter(None, [model_quant(info) if quant else info.get("model") or "?", info.get("profile")]))
 
 
+def server_text(info: dict) -> str:
+    """The model server and its version: "llama-server 12977 (1579b0254)", "splash 1.9.1-m1"; "" for a cloud run."""
+    version = info.get("llama_server") or ""
+    return version if version.startswith("splash") else version and f"llama-server {version}"
+
+
 def problems_note(info: dict) -> str:
     """For tables, so runs on different prompts stay apart: "problems v1.1", "" for v1.0 and for a
     collection without versions (collection.problems_version)."""

@@ -25,6 +25,15 @@ PRISMML_SHA256 = "374fed1bdc94e078476e3c4eb9d83a2747cec2c132e591d41292141a8da80a
 PRISMML_SIZE = 13_241_355
 PRISMML_URL = f"https://github.com/PrismML-Eng/llama.cpp/releases/download/{PRISMML_RELEASE}/{PRISMML_ASSET}"
 
+# Splash, on trial: a server of its own, not llama.cpp. It keeps the experts used most on the GPU, reads
+# the others from the SSD and drafts with a second model. The official one needs an M3; this is the
+# community port to M1 and M2. For a newer one: https://github.com/paperniuk/splash/releases.
+SPLASH_RELEASE = "1.9.1-m1"
+SPLASH_ASSET = f"splash-{SPLASH_RELEASE}-arm64-macos26.tar.gz"
+SPLASH_SHA256 = "9d12028bcb455cd5c3fda364be2c904c10576499db23e9bd368026b5da3b1289"
+SPLASH_SIZE = 137_211_306
+SPLASH_URL = f"https://github.com/paperniuk/splash/releases/download/{SPLASH_RELEASE}/{SPLASH_ASSET}"
+
 
 @dataclass(frozen=True)
 class File:
@@ -36,16 +45,21 @@ class File:
     sha256: str
     size: int
     quant: str              # the quantization or packing: "PTQ1_0", "UD-IQ2_XXS"
-    runtime: str = "upstream"    # "prismml": only PrismML's llama.cpp loads it
+    runtime: str = "upstream"    # "prismml": only PrismML's llama.cpp loads it; "splash": runs on Splash
     parts: tuple = ()       # the further files of a split GGUF, (name, sha256, size) each: kept
                             # beside the first, which is the one llama-server is given
     folder: str = ""        # in the repository
+    draft: str = ""         # "<repo>@<commit>" of the draft model Splash loads with it. Its files are
+                            # `parts` too, in a folder of their own: "<folder>/model.safetensors"
     repo: str = ""          # these three are the model's (filled in by add)
     revision: str = ""
     model: str = ""
 
     def url(self, name: str = "") -> str:
         """Where the file (or its part `name`) is downloaded from."""
+        if "/" in name:
+            repo, _, revision = self.draft.partition("@")
+            return f"https://huggingface.co/{repo}/resolve/{revision}/{name.split('/')[-1]}"
         folder = f"{self.folder}/" if self.folder else ""
         return f"https://huggingface.co/{self.repo}/resolve/{self.revision}/{folder}{name or self.name}"
 
@@ -152,13 +166,14 @@ class Profile:
     @property
     def extra(self) -> tuple[list[str], list[str]]:
         """server_args as (environment, flags)."""
-        return split_args(self.server_args)
+        return split_args(self.server_args, self.gguf.runtime)
 
 
 PROVIDER = "bonsai"     # what the agent calls the model server: bonsai/bonsai-qwen-35b-fast
 CATEGORIES = ("lite", "fast", "long", "max")
 SAMPLING_KEYS = ("temp", "top_p", "top_k", "min_p", "presence_penalty", "repeat_penalty")
 KV_TYPES = ("f16", "bf16", "q8_0", "q5_1", "q5_0", "q4_1", "q4_0", "iq4_nl")   # llama.cpp's -ctk/-ctv
+SPLASH_KV = ("int8", "nvfp4", "bf16")       # Splash's --kv-format for Qwen4; nvfp4 has 4 bits
 PROFILE_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 
@@ -203,9 +218,10 @@ TUNING = re.compile(r"--?(spec-|draft|ct[kv]d?$|cache-type-|cache-ram|cache-reus
                     r"|dry-|xtc-|mirostat|typical|dynatemp-|repeat-|frequency-|chat-template-kwargs)")
 NEVER = re.compile(r"(^|-)(model|hf|repo|url|file|path|dir|host|port|key)(-|$)")
 SWITCH = re.compile(r"(LLAMA|GGML)_(?!ARG_|API_)[A-Z0-9_]+=\d+")
+SPLASH_TUNING = re.compile(r"--(max-memory|expert-memory|expert-file-cache|ple-memory|ple-file-cache|verify-rows|strict-thinking)")
 
 
-def split_args(text: str) -> tuple[list[str], list[str]]:
+def split_args(text: str, runtime: str = "upstream") -> tuple[list[str], list[str]]:
     """"LLAMA_ATTN_ROT_DISABLE=1 --spec-type draft-mtp" as (environment, flags). Raises
     ValueError for what TUNING and SWITCH leave out."""
     if "$" in text or not text.isprintable():       # llama-swap expands ${…}, and reads its config by lines
@@ -220,9 +236,9 @@ def split_args(text: str) -> tuple[list[str], list[str]]:
         if not SWITCH.fullmatch(env[-1]):
             raise ValueError(f"server_args: `{env[-1]}` isn't one of llama.cpp's switches, like LLAMA_ATTN_ROT_DISABLE=1")
     for flag in (w.replace("_", "-") for w in words if re.match(r"--?[A-Za-z]", w)):
-        if not TUNING.match(flag) or NEVER.search(flag):
+        if not (SPLASH_TUNING.fullmatch(flag) if runtime == "splash" else TUNING.match(flag) and not NEVER.search(flag)):
             raise ValueError(f"server_args: `{flag}` isn't allowed; only flags for speed, memory and sampling are "
-                             "(models.TUNING)")
+                             f"(models.{'SPLASH_' if runtime == 'splash' else ''}TUNING)")
     path = next((w for w in words if w.startswith(("/", "~", "./", "../"))), "")
     if path:
         raise ValueError(f"server_args: `{path}` is a path; no flag here takes one")
@@ -263,14 +279,18 @@ def make_profile(name: str, values, base: Profile | None = None, model: str = ""
     m = MODELS[of]
     base = base or Profile(name, model=of, file=m.files[0].key, **{**m.sampling, **defaults})
     p = replace(base, **{key: typed(key, value, getattr(base, key)) for key, value in values.items()})
-    if p.kv not in KV_TYPES:
-        raise ValueError(one_of("KV cache type", p.kv, KV_TYPES))
+    splash = p.gguf.runtime == "splash"
+    kv_types = SPLASH_KV if splash else KV_TYPES
+    if p.kv not in kv_types:
+        raise ValueError(one_of("KV cache type", p.kv, kv_types))
+    if splash and (p.ubatch or p.cpu_moe):
+        raise ValueError("ubatch and cpu_moe are for llama-server, not for Splash")
     if not 0 <= p.reasoning_budget < p.output < p.context:
         raise ValueError(f"needs reasoning_budget < output < context, not {p.reasoning_budget}, {p.output}, {p.context}")
     if not 0 <= p.cpu_moe <= m.moe_layers:
         raise ValueError(f"cpu_moe must be 0 to {m.moe_layers} for {of}" if m.moe_layers
                          else "cpu_moe needs a mixture-of-experts model")
-    split_args(p.server_args)
+    split_args(p.server_args, p.gguf.runtime)
     return p
 
 
@@ -330,15 +350,25 @@ add(Model(
 # table that is looked up, not multiplied. The table is the split GGUF's second file; llama.cpp keeps it
 # on the CPU and reads it from the SSD as needed, so only the first file is on the GPU. Sampling: the
 # model card's thinking set (Bonsai's), with the min_p Unsloth advises for its 2-bit files.
+_QWEN = File("qwen-35b", "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+             "514843cfeff9b3d621db01b91ede4607b8796b2a3ad84a22120914bbc1cfa295", 11_876_524_128, "UD-IQ2_XXS",
+             parts=(("Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf",
+                     "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4", 11_520_258_240),),
+             folder="UD-IQ2_XXS")
 add(Model(
     "qwen-35b", "Qwen4 35B-A3B", "unsloth/Qwen4-35B-A3B-GGUF", "85a51187d937d87d799be9a10fa30732ee31432c",
     about="about twice as fast, but experimental on 16 GB; needs llama.cpp b12969+",
     files=(
-        File("qwen-35b", "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
-             "514843cfeff9b3d621db01b91ede4607b8796b2a3ad84a22120914bbc1cfa295", 11_876_524_128, "UD-IQ2_XXS",
-             parts=(("Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf",
-                     "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4", 11_520_258_240),),
-             folder="UD-IQ2_XXS"),
+        _QWEN,
+        # The same files on Splash, for suites whose `profile` lines name it (16g-splash), with the draft
+        # model that Splash's makers trained for Qwen4.
+        replace(_QWEN, key="qwen-35b-splash", runtime="splash",
+                draft="incoai/Qwen4-35B-A3B-DFlash2@c5a9152602aa9af9165e518f1df3aa09688217fe",
+                parts=_QWEN.parts + (
+                    ("Qwen4-35B-A3B-DFlash2/config.json",
+                     "62812584d0cb5a1824a8141d7996cd546a97df952fe785a8e6e0c07e96a0801f", 2072),
+                    ("Qwen4-35B-A3B-DFlash2/model.safetensors",
+                     "9b707b7f542bedc150929ccaa303f1d9a86214d9ea8dabdb24f09189373881a1", 790_326_328))),
     ),
     server_args="-ot per_layer_token_embd=CPU --load-mode mmap --lazy-mode on",
     min_build=12969, moe_layers=40, sampling={"min_p": 0.01},

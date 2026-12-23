@@ -18,9 +18,13 @@ class TableTests(unittest.TestCase):
             self.assertRegex(f.revision, r"^[0-9a-f]{40}$", f.key)
             for name, sha256, size in ((f.name, f.sha256, f.size), *f.parts):
                 self.assertRegex(sha256, r"^[0-9a-f]{64}$", name)
-                self.assertGreater(size, 10**9)
-                self.assertRegex(f.url(name), rf"^https://huggingface\.co/.+/resolve/{f.revision}/.*{re.escape(name)}$")
-        self.assertEqual(len({f.sha256 for f in FILES.values()}), len(FILES))
+                draft = "/" in name                         # Splash's draft model, from a repository of its own
+                self.assertGreater(size, 0 if draft else 10**9)
+                revision, name = (f.draft.split("@")[1], name.split("/")[1]) if draft else (f.revision, name)
+                self.assertRegex(revision, r"^[0-9a-f]{40}$", f.key)
+                self.assertRegex(f.url(name) if not draft else f.url(f"x/{name}"),
+                                 rf"^https://huggingface\.co/.+/resolve/{revision}/.*{re.escape(name)}$")
+        self.assertEqual(len({(f.sha256, f.runtime) for f in FILES.values()}), len(FILES))
         self.assertIn("/UD-IQ2_XXS/", FILES["qwen-35b"].url())      # in a folder of the repository
 
     def test_every_model_with_profiles_has_all_four(self):
