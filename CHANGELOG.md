@@ -19,6 +19,23 @@
     `tools/rename_models.py`, the suites `16g-qwen4` and `16g-muse` too
     (`16g-qwen-35b`, `16g-glimmer`, both retired). Run it again for runs recorded
     under the old ids elsewhere; raw logs keep the old ids.
+- **Fixes for long unattended runs.**
+  - An eval run whose checks were interrupted counted as done and never got a score.
+    The suite's next start runs them, and so does `bonsai eval report`.
+  - One broken line, or a suite that can't start, no longer ends the whole queue.
+  - Servers that a check started end with it. On macOS they lived on and held their
+    ports for the next check.
+  - Output or a changed file that isn't UTF-8 no longer ends a suite.
+  - A model server restarted during a run no longer replaces earlier requests in the
+    run's speed and times.
+  - `bonsai task` stops with the server's error when the model server is gone. It used
+    to set tasks aside as stuck.
+  - Each session is shown all of the agent's notes in `PLAN.md`. Notes under a heading
+    that starts with "Goal", and those above the first heading, were left out.
+  - A plan with an odd value in `state.json` no longer ends the run.
+- **Security: a cloud run no longer runs Python files from the project.** A file such as
+  `threading.py` in the project folder was run outside the sandbox with every cloud
+  run. If you used cloud models in repositories you don't trust, look for such files.
 - **Kilo is gone; the agent is Pi.** Breaking, so the next release is 0.8.0.
   Pi leaves ~39K of a 48K window for the work against Kilo's ~24K, and passed 3
   of 3 runs of `harness-16g` against 1 of 2. Removed: `--harness`, the `harness`
@@ -95,8 +112,8 @@
     session in 45 runs, and would take about 25K with 45 tasks.
   - A task that gets stuck is set aside instead of ending the run. The loop goes on
     with the others, tries it once more after them, and names what stayed blocked. Three
-    stuck tasks in a row still stop the run. Tasks the agent marks blocked are handled
-    the same way.
+    stuck tasks in a row still stop the run. Tasks the agent marks blocked are set
+    aside too, but don't count towards the three.
   - The plan's last task compares the result with the goal, sentence by sentence, and
     adds a fix task for each mismatch. It used to run the tests again: 16 of 45 finished
     runs still failed a hidden check.
