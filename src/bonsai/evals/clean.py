@@ -82,6 +82,8 @@ def clean(root: Path, refs: list[str], force: bool = False, assume_yes: bool = F
         for folder in sorted(runs_dir.iterdir(), key=lambda f: f.name, reverse=True):   # newest first
             if not folder.is_dir() or folder.is_symlink() or folder.name == LEGACY_DIR:
                 continue
+            if any(folder.glob("*/run.json")):
+                continue                                 # a folder of runs (runs/dev/), not a run
             if not (folder / "run.json").exists():
                 found.append((folder, "no run.json"))    # e.g. the clone failed
                 continue

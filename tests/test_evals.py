@@ -185,6 +185,7 @@ class EvalTests(_EvalBase):
         leftover = runs / "2026-01-03-hello-single-long"      # the clone failed: no run.json
         leftover.mkdir()
         done = fake_run("2026-01-04-hello-single-long", "complete")
+        older = fake_run("dev/2025-12-01-hello-single-long", "complete")     # dev/ holds runs, it isn't one
         live = fake_run("2026-01-05-hello-multi-long", "running")
         dev = fake_run("legacy/2025-12-01-hello-multi-long", "failed")   # older results stay
 
@@ -196,7 +197,7 @@ class EvalTests(_EvalBase):
 
         rc, out = self.capture(evals.clean.clean, self.root, [], assume_yes=True)
         self.assertEqual(rc, 0, out)
-        self.assertEqual([p.name for p in sorted(runs.iterdir())], [done.name, live.name, "legacy"])
+        self.assertEqual([p.name for p in sorted(runs.iterdir())], [done.name, live.name, "dev", "legacy"])
         self.assertTrue(dev.exists())
         self.assertEqual(outside.read_text(), "keep me")
         self.assertFalse(interrupted.exists() or leftover.exists())
@@ -210,6 +211,7 @@ class EvalTests(_EvalBase):
         self.assertFalse(live.exists())
         rc, out = self.capture(evals.clean.clean, self.root, ["2026-01-04"], assume_yes=True)  # named: any status
         self.assertFalse(done.exists())
+        self.assertTrue(older.exists())
 
     def test_a_collected_run_deletes_its_sessions(self):
         rdir = self.root / "runs" / "2026-01-01-hello-multi-long"

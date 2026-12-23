@@ -56,6 +56,24 @@ def renamed_record(value, key: str = ""):
     return value
 
 
+def merge(old: Path, new: Path) -> None:
+    """Rename `old`; where git has renamed the folder already, move what git doesn't track (a
+    run's working copy) after it."""
+    if not new.exists():
+        old.rename(new)
+        return
+    if not (old.is_dir() and new.is_dir()):
+        sys.exit(f"{new} exists already; stopped there")
+    for path in old.iterdir():
+        if path.name == ".DS_Store":
+            path.unlink()
+        elif (new / path.name).exists():
+            sys.exit(f"{new / path.name} exists already; stopped there")
+        else:
+            path.rename(new / path.name)
+    old.rmdir()
+
+
 def is_run_dir(path: Path, evals: Path) -> bool:
     rel = path.relative_to(evals).parts
     return rel[0] == "runs" and (len(rel) == 2 and rel[1] not in ("dev", "legacy") or len(rel) == 3
@@ -127,9 +145,7 @@ class Plan:
     def apply(self) -> None:
         targets = {path: self._after_moves(path) for path in self.writes}
         for old, new in sorted(self.moves, key=lambda m: -len(m[0].parts)):   # the deepest first
-            if new.exists():
-                sys.exit(f"{new} exists already; stopped there")
-            old.rename(new)
+            merge(old, new)
         for path, text in self.writes.items():
             targets[path].write_text(text)
 

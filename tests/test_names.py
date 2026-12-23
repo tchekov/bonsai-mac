@@ -184,6 +184,9 @@ class RenameModelsTests(helpers.IsolatedTest):
             "id": rid, "model": "muse", "model_name": "Muse Glimmer 1.5 30B", "profile": "fast", "local": True,
             "suite": "16g-muse", "suite_run": pid, "suite_entry": "hello --mode multi -p muse:fast --harness pi",
             "checks": [{"name": "hidden", "summary": "muse wrote 3 files"}]}))
+        left = ev / "runs" / "2026-12-21-0100-m1pro-16g-hello-multi-pi-qwen4-fast"     # git renamed the rest
+        (left / "repo" / ".git").mkdir(parents=True)
+        (left.parent / left.name.replace("qwen4", "qwen-35b")).mkdir()
         (rdir / "report.md").write_text(f"# {rid}\n\n- model: Muse Glimmer 1.5 30B (`muse`)\n")
         (ev / "passes" / "16g-muse").mkdir(parents=True)
         (ev / "passes" / "16g-muse" / f"{pid}.json").write_text(json.dumps({"id": pid, "model": "muse"}))
@@ -198,6 +201,8 @@ class RenameModelsTests(helpers.IsolatedTest):
         with redirect_stdout(StringIO()):
             tool.main(["--evals", str(ev), "--apply"])
         new = ev / "runs" / "2026-12-22-0100-m1pro-16g-hello-multi-pi-glimmer-fast"
+        self.assertFalse(left.exists())
+        self.assertTrue((ev / "runs" / left.name.replace("qwen4", "qwen-35b") / "repo" / ".git").is_dir())
         info = json.loads((new / "run.json").read_text())
         self.assertEqual((info["id"], info["model"], info["suite"], info["suite_run"], info["suite_entry"]),
                          (new.name, "glimmer", "16g-glimmer", "2026-12-22-0100-m1pro-16g-glimmer",
