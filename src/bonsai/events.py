@@ -358,10 +358,10 @@ def _lines(text) -> list[str]:
     return [l for l in (ui.safe(l).rstrip() for l in text.splitlines()) if l.strip()]
 
 
-def _barred(bar: str, line: str, style=lambda t: t, exact: bool = False) -> list[str]:
+def _barred(bar: str, line: str, style=lambda t: t, exact: bool = False, pad: str = PAD) -> list[str]:
     """One line of text behind `bar`, wrapped (`ui.wrap`) with the bar on every line."""
-    room = max(20, ui.width() - len(PAD) - 2)
-    return [f"{PAD}{bar} {style(w)}" for w in ui.wrap(line, room, exact=exact)]
+    room = max(20, ui.width() - len(pad) - 2)
+    return [f"{pad}{bar} {style(w)}" for w in ui.wrap(line, room, exact=exact)]
 
 
 def _message(text) -> list[str]:
@@ -405,7 +405,6 @@ def _tool_lines(part: dict, root: str, verbose: bool) -> list[str]:
         return [ui.clip(head + detail + tail)]
     # Verbose: every line of a multi-line command, pattern or title, whole; long
     # lines wrap instead of being shortened, with the status on the last line.
-    detail = ui.strip_ansi(str(detail))
     raw = detail.splitlines() or [""]
     indent = ui.visible_len(head)
     out = []
@@ -418,7 +417,9 @@ def _tool_lines(part: dict, root: str, verbose: bool) -> list[str]:
 
 
 def _tool_output(part: dict) -> list[str]:
-    """A tool's full output and diff, exactly as logged (verbose view)."""
+    """A tool's full output and diff, exactly as logged (verbose view), further in than what
+    the agent says: its bar alone would differ from that only in colour."""
+    pad = PAD + "  "
     state = part.get("state") or {}
     meta = state.get("metadata") or {}
     out = state.get("output")
@@ -443,14 +444,14 @@ def _tool_output(part: dict) -> list[str]:
             raw.pop()
         while raw and not raw[0].strip():
             raw.pop(0)
-        lines += [w for l in raw for w in _barred(bar, l, ui.muted, exact=True)]
+        lines += [w for l in raw for w in _barred(bar, l, ui.muted, True, pad)]
     if diff:
         if lines:
-            lines.append(f"{PAD}{bar}")
+            lines.append(f"{pad}{bar}")
         raw = [ui.safe(l).rstrip() for l in diff.splitlines()]
         while raw and not raw[-1].strip():
             raw.pop()
-        lines += [w for l in raw for w in _barred(bar, l, lambda w, l=l: _diff_line(w, l), exact=True)]
+        lines += [w for l in raw for w in _barred(bar, l, lambda w, l=l: _diff_line(w, l), True, pad)]
     return lines
 
 
@@ -468,7 +469,7 @@ def _diff_line(piece: str, line: str) -> str:
 
 
 def _session_end(ev: dict) -> list[str]:
-    """The summary `bonsai task` prints under a session, replayed in `watch --verbose`."""
+    """The summary `bonsai task` prints under a session."""
     out = []
     outcome = ui.safe(ev.get("outcome") or "").strip()
     if outcome:
@@ -501,8 +502,8 @@ COMPACTION_NOTE = ("context compacted — the summary may be lossy; "
 
 def render(ev: dict, root: str = "", verbose: bool = False) -> list[str]:
     """Lines to print for one event (often none). Both views show an element the same way;
-    `verbose` only adds: every thought line, whole commands, tool output and diffs, the
-    heartbeat lines and raw harness diagnostics."""
+    `verbose` only adds: every thought line, whole commands, tool output and diffs, and raw
+    harness diagnostics."""
     kind = ev.get("type")
     part = ev.get("part") or {}
     if kind == "tool_use":
@@ -511,8 +512,6 @@ def render(ev: dict, root: str = "", verbose: bool = False) -> list[str]:
             out += _tool_output(part)
         return out
     if kind == "status":
-        if not verbose:
-            return []
         text = ui.safe(ev.get("text") or "").strip()
         if not text:
             return []
@@ -607,32 +606,33 @@ def read_log(path: str | os.PathLike) -> tuple[list[dict], Stats]:
     return events, stats
 
 
-def render_log(path: str | os.PathLike, root: str = "",
-               verbose: bool = False) -> tuple[list[str], Stats]:
-    """Render a whole session log in order. With `verbose`, non-JSON diagnostics from
-    the harness are kept too instead of being skipped like noise."""
-    lines, stats, _ = render_log_view(path, View(root, verbose))
-    return lines, stats
-
-
-def render_log_view(path: str | os.PathLike, view: View,
-                    growing: bool = False) -> tuple[list[str], Stats, int]:
-    """render_log with a View that `bonsai watch` goes on with as the log grows: the lines,
-    the statistics and the bytes read (`growing`: complete lines only, the rest is still
-    being written)."""
-    lines, stats, pos = [], Stats(), 0
+def render_log(path: str | os.PathLike, view: View, last: int | None = None,
+               growing: bool = False) -> tuple[list[str], Stats, int]:
+    """A session log as `view` shows it, the statistics, and the bytes read. `last`: only the
+    end, from the event on with which the normal view has this many lines; so `bonsai watch`
+    starts at the same place with and without --verbose. `growing`: complete lines only, the
+    rest is still being written."""
+    stats = Stats()
     try:
         with open(path, "rb") as fh:
             data = fh.read()
     except OSError:
-        return lines, stats, 0
-    cut = data.rfind(b"\n") + 1 if growing else len(data)
-    for raw in data[:cut].decode("utf-8", errors="replace").splitlines():
+        return [], stats, 0
+    pos = data.rfind(b"\n") + 1 if growing else len(data)
+    normal = View(view.root)
+    shown: list[list[str]] = []     # by event
+    counts: list[int] = []          # the lines each has in the normal view
+    for raw in data[:pos].decode("utf-8", errors="replace").splitlines():
         ev = parse(raw)
         if ev:
             stats.add(ev)
-            lines += view.lines(ev)
-        else:
-            lines += view.raw(raw)
-    pos = cut
-    return lines, stats, pos
+        shown.append(view.lines(ev) if ev else view.raw(raw))
+        counts.append(len(normal.lines(ev) if ev else normal.raw(raw)))
+    start = len(shown)
+    if last is None:
+        start = 0
+    while start and sum(counts[start:]) < last:
+        start -= 1
+    earlier = sum(counts[:start])
+    lines = [f"{PAD}{ui.muted(f'… {earlier} earlier line' + ('s' if earlier != 1 else ''))}"] if earlier else []
+    return lines + [line for ev in shown[start:] for line in ev], stats, pos

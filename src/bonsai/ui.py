@@ -169,8 +169,8 @@ def wrap(text: str, limit: int | None = None, indent: int | str | None = None,
     `indent` columns or the prefix `indent` (e.g. a coloured bar), by default after its
     leading spaces and markers ("  ! ", "    │ - "). A word longer than the room is never
     split: a path or command stays whole on a line of its own, so that it can be copied.
-    With `exact`, lines break at exactly the room without changing a character (commands,
-    tool output, diffs). Colours carry over the breaks."""
+    With `exact`, no character changes (commands, tool output, diffs): a line breaks after a
+    space close to the edge, which stays, or else at the edge. Colours carry over the breaks."""
     limit = width() if limit is None else limit
     out = []
     for line in str(text).split("\n"):
@@ -190,7 +190,13 @@ def wrap(text: str, limit: int | None = None, indent: int | str | None = None,
 def _wrap_exact(line: str, limit: int, lead: str) -> list[str]:
     out, active, first = [], [], True
     while line:
-        piece, line = _cut(line, limit if first else limit - visible_len(lead))
+        room = limit if first else limit - visible_len(lead)
+        piece, rest = _cut(line, room)
+        if rest:
+            space = strip_ansi(piece).rfind(" ") + 1
+            if space > room * 2 // 3:
+                piece, rest = _cut(line, space)
+        line = rest
         start = "" if first else lead + "".join(active)
         active = _open_codes(piece, active)
         out.append(start + piece + ("\x1b[0m" if active and line else ""))

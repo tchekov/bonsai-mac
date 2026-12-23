@@ -1263,7 +1263,7 @@ class WatchTests(IsolatedTest):
         rc, out = self.capture(watch.watch, project, Settings.load(), replay=200)
         self.assertNotIn("thought 5", out)
         self.assertIn("more lines", out)
-        self.assertNotIn("10m00s", out)
+        self.assertIn("10m00s", out)                  # as in `bonsai task`
         self.assertNotIn("Tests passed: 427", out)
         self.assertIn("T0 done", out)                 # the session summary is in both views
         self.assertIn("16 steps", out)

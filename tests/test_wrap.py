@@ -95,8 +95,9 @@ class WrapTests(unittest.TestCase):
     def test_exact_keeps_every_character(self):
         line = "    $ bash " + "gcc  -Wall " * 20
         lines = ui.wrap(line, 60, indent=11, exact=True)
-        self.assertTrue(all(len(l) == 60 for l in lines[:-1]), lines)
+        self.assertTrue(all(len(l) <= 60 and l.endswith(" ") for l in lines[:-1]), lines)    # after a space
         self.assertEqual(lines[0] + "".join(l[11:] for l in lines[1:]), line)
+        self.assertEqual([len(l) for l in ui.wrap("x" * 130, 60, exact=True)], [60, 60, 10])  # or at the edge
 
     def test_colours_carry_over_and_are_never_cut(self):
         ui.COLOR = True

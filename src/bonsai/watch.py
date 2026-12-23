@@ -115,18 +115,7 @@ def watch(directory: Path, settings: Settings, replay: int = 30, follow: bool = 
 
     ui.say(ui.rule(ui.style("watching", "leaf", "bold") + " " + ui.muted(ui.short_path(project, ui.width() - 40)),
                    ui.muted("Ctrl-C to stop")))
-    stats = events.Stats()
-
     view = events.View(root, verbose)
-
-    def replay_lines(path: Path) -> int:
-        nonlocal stats
-        shown, stats, pos = events.render_log_view(path, view, growing=True)
-        if len(shown) > replay:
-            ui.say(f"    {ui.faint(f'… {len(shown) - replay} earlier lines')}")
-        for line in shown[-replay:]:
-            ui.say(line)
-        return pos
 
     def pump(path: Path, pos: int, st: events.Stats) -> int:
         """Render complete new lines from `path` into the terminal, updating `st`."""
@@ -152,7 +141,9 @@ def watch(directory: Path, settings: Settings, replay: int = 30, follow: bool = 
         return pos + cut
 
     _header(current, project, True)
-    pos = replay_lines(current)
+    shown, stats, pos = events.render_log(current, view, replay, growing=True)
+    for line in shown:
+        ui.say(line)
     sp = ui.Spinner(stats.label or current.stem).begin()
     if stats.started_ms:
         sp.set_elapsed(max(0.0, time.time() - stats.started_ms / 1000))
@@ -207,14 +198,9 @@ def show_last(project: Path, log: Path, root: str, replay: int, verbose: bool = 
     ui.say(ui.rule(ui.style("last session", "leaf", "bold") + " " + ui.muted(ui.short_path(project, ui.width() - 30))))
     ui.hint("no bonsai task is running here or anywhere else on this Mac; this is where the last one stopped")
     _header(log, project, False)
-    shown, stats = events.render_log(log, root, verbose)
-    if not shown:
-        ui.say(f"    {ui.faint('(nothing was logged in this session)')}")
-    else:
-        if len(shown) > replay:
-            ui.say(f"    {ui.faint(f'… {len(shown) - replay} earlier lines')}")
-        for line in shown[-replay:]:
-            ui.say(line)
+    shown, stats, _ = events.render_log(log, events.View(root, verbose), replay)
+    for line in shown or [f"    {ui.muted('(nothing was logged in this session)')}"]:
+        ui.say(line)
     try:
         ended = datetime.fromtimestamp(log.stat().st_mtime)
         ago = ui.duration((datetime.now() - ended).total_seconds())

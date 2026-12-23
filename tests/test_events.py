@@ -1,4 +1,8 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from helpers import FIXTURES
 
@@ -166,26 +170,42 @@ class EventTests(unittest.TestCase):
         self.assertIn("+int y;", verbose)
 
     def test_verbose_log_keeps_raw_diagnostics(self):
-        import json
-        import tempfile
-        from pathlib import Path
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "iter-01.jsonl"
             path.write_text(json.dumps({"type": "text", "part": {"text": "hello"}}) + "\n"
                             + "warning: a raw harness line\n")
-            normal, _ = events.render_log(path)
-            verbose, _ = events.render_log(path, verbose=True)
+            normal = events.render_log(path, events.View())[0]
+            verbose = events.render_log(path, events.View(verbose=True))[0]
         self.assertNotIn("raw harness line", "\n".join(normal))
         self.assertIn("raw harness line", "\n".join(verbose))
+
+    def test_both_views_start_a_long_log_at_the_same_event(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "iter-01.jsonl"
+            path.write_text("".join(json.dumps({"type": "tool_use", "part": {"tool": "bash", "state": {
+                "status": "completed", "input": {"command": f"make step{i}"},
+                "output": f"output of {i}\n" * 5}}}) + "\n" for i in range(9)))
+            for last, first in ((4, "make step5"), (100, "make step0")):
+                for verbose in (False, True):
+                    lines, stats, _ = events.render_log(path, events.View(verbose=verbose), last)
+                    self.assertEqual("… 5 earlier lines" in lines[0], last == 4, lines)
+                    self.assertIn(first, lines[last == 4])
+                    self.assertEqual(stats.tools, 9)
+            self.assertEqual(len(events.render_log(path, events.View(verbose=True), 0)[0]), 1)     # only the count
 
     def test_both_views_show_an_element_the_same_way(self):
         long = "the request exceeds the available context size, try increasing it " * 3
         for ev in ({"type": "error", "error": {"data": {"message": long}}},
                    {"type": "text", "part": {"type": "compaction"}},
+                   {"type": "status", "text": "⏱ 10m00s  step 3"},
+                   {"type": "tool_use", "part": {"tool": "read", "state": {
+                       "status": "completed", "input": {"filePath": "/p/a.c", "offset": 5, "limit": 9}}}},
                    {"type": "tool_use", "part": {"tool": "edit", "state": {
                        "status": "error", "input": {"filePath": "/p/a.c"}, "error": "no match",
                        "output": "no match", "time": {"start": 0, "end": 2500}}}}):
-            normal, verbose = events.render(ev), events.render(ev, verbose=True)
+            with mock.patch.object(ui, "COLOR", True):
+                normal, verbose = events.render(ev), events.render(ev, verbose=True)
+            self.assertTrue(normal, ev)
             self.assertEqual(normal, verbose[:len(normal)], ev["type"])     # verbose only adds
         bash = {"type": "tool_use", "part": {"tool": "bash", "state": {
             "status": "completed", "input": {"command": "make"}, "output": "x\nlast words",
@@ -218,13 +238,13 @@ class EventTests(unittest.TestCase):
         self.assertEqual(sum(rule in l for l in lines), 1)
         self.assertIn(rule, lines[3])
 
-    def test_verbose_replays_logged_status_and_session_summary(self):
+    def test_both_views_replay_logged_status_and_session_summary(self):
         status = {"type": "status", "text": "    ⏱ 10m00s  step 3 · ctx 25.2K/96K (26%)"}
         end = {"type": "session_end",
                "outcome": "✓ T11 done  12m55s · no tasks left · 12/12 done",
                "rows": [["work", "8 steps · 10 tool calls"], ["speed", "5.7 t/s average"]],
                "lines": ["committed"]}
-        self.assertEqual(events.render(status), [])
+        self.assertEqual(events.render(status), events.render(status, verbose=True))
         self.assertEqual(events.render(end), events.render(end, verbose=True))   # in both views
         status_out = "\n".join(events.render(status, verbose=True))
         end_out = "\n".join(events.render(end, verbose=True))
