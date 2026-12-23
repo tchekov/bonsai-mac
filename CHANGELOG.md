@@ -12,6 +12,11 @@
   time. One that starts to plan again is told so at the start.
 - **Eval reports count steps that the output limit cut off.** They always said 0 for sessions with Pi.
 
+### Evals
+
+- **Your own git ignore file no longer counts in a run's working copy.** A file it names was missing from the
+  run's changed files and patch. Scores don't change, because the checks look at the files themselves.
+
 ## 0.8.0 (2026-12-23)
 
 bonsai works on larger jobs, talks to cloud models, and runs on one agent instead of two. Some names

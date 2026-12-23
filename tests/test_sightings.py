@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import helpers  # noqa: F401  (the path to src/)
+from helpers import only_if_changed
 
 CHECK = Path(__file__).resolve().parents[1] / "evals" / "problems" / "sightings" / "check"
 
@@ -29,6 +29,9 @@ def load() -> list:
 
 
 checks, ways, make_data = load()
+
+
+load_tests = only_if_changed("sightings")
 
 
 class SightingsTests(unittest.TestCase):

@@ -546,6 +546,16 @@ class AuthoringTests(_EvalBase):
         with self.assertRaises(evals.collection.EvalError):
             evals.run.clone_problem(spec, pdir, self.tmp / "third")
 
+    def test_the_users_ignore_file_hides_nothing_the_agent_wrote(self):
+        ignore = self.home / ".config/git/ignore"
+        ignore.parent.mkdir(parents=True)
+        ignore.write_text("*.txt\n")
+        repo = self.tmp / "clone"
+        pdir, spec = evals.collection.load_problem(self.root, "hello")
+        evals.run.clone_problem(spec, pdir, repo)
+        (repo / "result.txt").write_text("x\n")
+        self.assertIn("result.txt", evals.collection.git(repo, "status", "--porcelain"))
+
     def test_allowed_files_take_glob_patterns(self):
         allowed = ["parson.c", "shop/*.py", "tests/test_*.py"]
         for path in ("parson.c", "/x/repo/parson.c", "shop/orders.py", "/x/repo/shop/orders.py",

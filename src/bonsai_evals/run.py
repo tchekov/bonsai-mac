@@ -273,6 +273,8 @@ def clone_problem(spec: dict, pdir: Path, dest: Path) -> str:
         git(dest, "remote", "remove", "origin", check=False)
         git(dest, "config", "user.name", "bonsai-eval")
         git(dest, "config", "user.email", "bonsai-eval@localhost")
+        # Not your own ignore file: the same run has the same changed files on every Mac
+        git(dest, "config", "core.excludesFile", "/dev/null")
         exclude = dest / ".git" / "info" / "exclude"
         exclude.parent.mkdir(parents=True, exist_ok=True)
         with open(exclude, "a") as fh:

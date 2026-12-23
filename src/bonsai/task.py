@@ -440,9 +440,6 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
     if opts.resumed:
         for r in summary.read_records(plan.logs):
             progress.add(r)
-        for t in Plan.tasks(plan.load()):           # a second try whose first session a crash cut off
-            if t.retried and t.id not in progress.retried:
-                progress.retry(t.id)
     elif plan.reopen_stuck():
         ui.info("tasks that were set aside get a fresh start")
     max_sessions = opts.max_iter + progress.cut_off

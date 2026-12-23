@@ -1,0 +1,84 @@
+name: tests on one system
+
+# The jobs of test.yml, which starts this once for Linux and once for macOS.
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.13"]      # 3.9 is what macOS ships (Command Line Tools)
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      # uv provides any Python version on any runner (setup-python has no 3.9 for Ubuntu 26.04).
+      - name: uv and Python ${{ matrix.python }}
+        shell: bash
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/uv" python install ${{ matrix.python }}
+      # Some eval problems' tests need Node 22, and Pi does.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: bubblewrap for the check-sandbox tests
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q bubblewrap
+          # Ubuntu restricts unprivileged user namespaces, which bwrap needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          bwrap --ro-bind / / --unshare-net --dev /dev true
+      - name: git identity for the tests that commit
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@localhost
+      # One version, so that a new ruff can't fail a push. To move it, change the number here.
+      - name: lint
+        run: uvx ruff@0.17.8 check --select F,E9,PLE --target-version py39 src tests tools
+      - name: unit tests      # without Pi, like on a new machine
+        shell: bash
+        run: |
+          set -o pipefail
+          uv run --python ${{ matrix.python }} --no-project python -m unittest discover -s tests -v 2>&1 | tee test.log
+      # On macOS in the real sandbox. The version of Pi is the one `bonsai setup` installs.
+      - name: bonsai task with the real Pi and a made-up model
+        shell: bash
+        run: |
+          set -o pipefail
+          python="uv run --python ${{ matrix.python }} --no-project python"
+          $(PYTHONPATH=src $python -c "from bonsai import harness; print(*harness.INSTALL_COMMAND)")
+          $python -m unittest discover -s tests -p test_real_pi.py -v 2>&1 | tee pi.log
+          cat pi.log >> test.log
+          ! grep -q skipped pi.log
+      - name: a plain install has bonsai without the evals
+        shell: bash
+        run: |
+          uv tool install --python ${{ matrix.python }} .
+          cd "$RUNNER_TEMP"      # not the clone, so that only what was installed counts
+          bonsai --help
+          (bonsai eval || true) 2>&1 | grep "without the evals"
+          "$(uv tool dir)/bonsai-mac/bin/python" -c "from bonsai import config; assert config.package_data('worker.md').is_file()"
+      # Annotations are visible on the run page without signing in; logs are not.
+      - name: failures as an annotation
+        if: failure()
+        shell: bash
+        run: |
+          uv run --python ${{ matrix.python }} --no-project python - <<'EOF'
+          from pathlib import Path
+          log = Path("test.log").read_text(errors="replace") if Path("test.log").exists() else "(no test.log)"
+          start = log.find("=" * 70)
+          body = (log[start:] if start >= 0 else log[-6000:])[:30000]
+          body = body.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::error title=unit test failures::{body}")
+          EOF

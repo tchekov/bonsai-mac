@@ -67,8 +67,9 @@ def add_tasks(ids):
         state = json.load(fh)
     state["tasks"] += [{"id": tid, "title": "task " + tid, "status": "pending",
                         "estimate_pct": 8, "verify": "true"} for tid in ids]
-    with open(".bonsai/state.json", "w") as fh:
+    with open(".bonsai/state.json.new", "w") as fh:
         json.dump(state, fh, indent=2)
+    os.replace(".bonsai/state.json.new", ".bonsai/state.json")      # a test may end the fake at any moment
 
 
 for cmd in step.get("shell", []):

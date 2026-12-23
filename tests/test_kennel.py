@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import helpers  # noqa: F401  (the path to src/)
+from helpers import only_if_changed
 
 CHECK = Path(__file__).resolve().parents[1] / "evals" / "problems" / "kennel" / "check"
 
@@ -39,6 +39,9 @@ def node_22() -> bool:
         return False
     version = subprocess.run(["node", "--version"], capture_output=True, text=True).stdout
     return int(version.strip().lstrip("v").split(".")[0]) >= 22
+
+
+load_tests = only_if_changed("kennel")
 
 
 class KennelTests(unittest.TestCase):

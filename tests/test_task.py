@@ -272,6 +272,25 @@ class TaskLoopTests(IsolatedTest):
         rc, out = self.run_task()
         self.assertEqual(rc, 0, out)
 
+    def test_a_crash_in_the_first_session_of_a_second_try_does_not_shorten_it(self):
+        self.script(step("add T1 T2", "bonsai checkpoint --task T0 --status done"), *self.stuck("T1"),
+                    step("bonsai checkpoint --task T2 --status done"))
+        real = session.run_session
+
+        def crash(launch, *args, **kw):
+            if "second and last try" in launch.prompt:
+                raise SystemExit("the Mac restarted")
+            return real(launch, *args, **kw)
+        with mock.patch.object(session, "run_session", crash), self.assertRaises(SystemExit):
+            self.run_task("Build it")
+        self.assertEqual([r["task"] for r in self.records()], ["T0"] + ["T1"] * 6 + ["T2"])     # no record of it
+        self.script(*self.stuck("T1", 3))
+        opts = task.TaskOptions(directory=self.project, resumed=True, unsafe_no_sandbox=True)
+        rc, out = self.capture(task.run_task, opts, self.settings)
+        self.assertEqual((rc, [r["task"] for r in self.records()][8:]), (2, ["T1", "T1"]), out)
+        self.assertEqual(opts.stop_reason,
+                         "only blocked tasks are left: T1 (is still not done after 2 more sessions)")
+
     def test_three_stuck_tasks_in_a_row_stop_the_run(self):
         self.script(step("add T1 T2 T3 T4 T5", "bonsai checkpoint --task T0 --status done"),
                     *self.stuck("T1", 3), step("bonsai checkpoint --task T2 --status done"),

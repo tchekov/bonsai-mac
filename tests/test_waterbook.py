@@ -5,7 +5,7 @@ import sys
 import unittest
 from pathlib import Path
 
-import helpers  # noqa: F401  (the path to src/)
+from helpers import only_if_changed
 
 CHECK = Path(__file__).resolve().parents[1] / "evals" / "problems" / "waterbook" / "check"
 sys.path.insert(0, str(CHECK))
@@ -17,6 +17,9 @@ try:
 finally:
     sys.dont_write_bytecode = _before
     sys.path.remove(str(CHECK))
+
+
+load_tests = only_if_changed("waterbook")
 
 
 class WaterbookTests(unittest.TestCase):
