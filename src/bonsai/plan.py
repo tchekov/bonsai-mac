@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import stat
@@ -211,6 +212,13 @@ Next: T0 - Break the goal into small tasks
 """
 
 
+def texts(value) -> list[str]:
+    """A list the agent wrote, as strings: it may have written one name, or anything else."""
+    if isinstance(value, str):
+        return [value]
+    return [x for x in value if isinstance(x, str)] if isinstance(value, list) else []
+
+
 @dataclass
 class Task:
     id: str
@@ -310,8 +318,8 @@ class Plan:
                 title=" ".join(_printable(raw.get("title") or "").split()),
                 status=str(raw.get("status") or "pending"),
                 effort=str(raw.get("effort") or ""),
-                estimate_pct=int(est) if isinstance(est, (int, float)) else None,
-                read_files=list(raw.get("read_files") or []),
+                estimate_pct=int(est) if isinstance(est, (int, float)) and math.isfinite(est) else None,
+                read_files=texts(raw.get("read_files")),
                 raw=raw,
             ))
         return out
@@ -337,7 +345,9 @@ class Plan:
     @staticmethod
     def _handoff(task: Task, tasks: list[Task]) -> Task | None:
         """The unfinished task that `task`'s next action starts with, if any."""
-        nxt = str(task.raw.get("next_action") or (task.raw.get("progress") or {}).get("next_action") or "")
+        progress = task.raw.get("progress")
+        progress = progress if isinstance(progress, dict) else {}
+        nxt = str(task.raw.get("next_action") or progress.get("next_action") or "")
         m = re.match(r"\s*([A-Za-z]+\d+[a-z]*)\b", nxt)
         if not m or m.group(1) == task.id:
             return None

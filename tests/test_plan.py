@@ -5,7 +5,9 @@ import unittest
 
 from helpers import IsolatedTest
 
+from bonsai.brief import brief
 from bonsai.plan import Plan, PlanError
+from bonsai.task import planned_reads
 
 
 def add_tasks(plan, *tasks, t0_status="done"):
@@ -109,6 +111,19 @@ class PlanTests(IsolatedTest):
             self.plan.checkpoint()
         self.plan.checkpoint(next_action="run tests")
         self.assertEqual(self.plan.load()["tasks"][1]["next_action"], "run tests")
+
+    def test_odd_values_in_a_task_do_not_stop_the_loop(self):
+        for odd in ({"progress": "half done"}, {"read_files": 3}, {"read_files": [{"path": "a.c"}]},
+                    {"read_files": ["a.c"], "read_ranges": 3}, {"estimate_pct": float("nan")}):
+            with self.subTest(odd):
+                state = self.plan.load()
+                state["tasks"] = [{"id": "T1", "title": "x", "status": "in_progress", **odd}]
+                self.plan.state_path.write_text(json.dumps(state))
+                state = self.plan.normalize()
+                current = Plan.next_task(state)
+                self.assertEqual(current.id, "T1")
+                self.assertEqual(planned_reads(current, self.plan.project), [])
+                self.assertIn("T1", brief(self.plan, state, current))
 
     def test_checkpoint_blocked_stops_the_plan(self):
         add_tasks(self.plan, ("T1", "pending"))

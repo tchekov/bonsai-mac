@@ -26,7 +26,7 @@ from . import config as cfg
 from . import events, gitsafe, harness as harnesses, preflight, proc, runners, sandbox, server, session, steer, summary, ui
 from .brief import brief
 from .config import Settings
-from .plan import MAX_PCT, Plan, PlanError, Task, ensure_dir, open_for_write
+from .plan import MAX_PCT, Plan, PlanError, Task, ensure_dir, open_for_write, texts
 
 CONTEXT_FULL_REPLAN = 2   # the same task filling the context this often in a row gets a re-plan session
 TASK_SESSIONS_REPLAN = 3  # ... and so does a task still not done after this many sessions, however they ended
@@ -364,7 +364,7 @@ _RANGE = re.compile(r"^(.+?):(\d+)(?:-(\d+))?$")
 def planned_reads(task: Task, project: Path) -> list[tuple[str, int]]:
     """Each file in read_files that has no line range in read_ranges, with its size in
     tokens (≈ bytes / 3). A file with ranges is read in parts, so it is fine however big."""
-    ranged = {m.group(1) for r in task.raw.get("read_ranges") or [] if (m := _RANGE.match(str(r).strip()))}
+    ranged = {m.group(1) for r in texts(task.raw.get("read_ranges")) if (m := _RANGE.match(r.strip()))}
     out = []
     for name in task.read_files:
         if name in ranged:
