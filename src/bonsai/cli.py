@@ -595,6 +595,10 @@ def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
                             + ("; run its problems with their options as a separate command" if len(names) > 1 else ""))
         if kinds[name] == "problem" and (a.new or a.pass_ref):
             raise EvalError(f"--new and --pass are for suites; `{name}` is a problem")
+        if kinds[name] == "problem" and a.lines is not None:
+            raise EvalError(f"--lines is for suites; `{name}` is a problem")
+    if a.lines is not None and a.lines < 1:
+        raise EvalError("--lines needs a number of at least 1")
     if a.pass_ref and len(names) > 1:
         raise EvalError("--pass names one suite's pass: give that suite alone")
 
@@ -602,7 +606,7 @@ def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
         if kinds[name] == "suite":
             return suites.run(root, name, s, list_only=a.dry_run, assume_yes=assume_yes, unsafe=unsafe,
                               fresh=a.new, run_ref=a.pass_ref or "", verbose=a.verbose,
-                              model_flag=getattr(a, "local_model", ""))
+                              model_flag=getattr(a, "local_model", ""), lines=a.lines or 0)
         return run.run(root, name, s, mode=a.mode or "multi", profile_name=a.profile or "",
                        variant=a.variant or "high", dry_run=a.dry_run, model=a.model or "",
                        max_minutes=a.max_minutes or 0, unsafe=unsafe, verbose=a.verbose,
@@ -891,6 +895,9 @@ def build_parser() -> argparse.ArgumentParser:
                         "(status stopped), so a generous --max-minutes only stops a run that is stuck")
     e.add_argument("--new", action="store_true", help="suite: start a new pass, even if the last one is unfinished")
     e.add_argument("--pass", dest="pass_ref", metavar="PASS", help="suite: continue this pass (an id or unique part)")
+    e.add_argument("--lines", type=int, metavar="N",
+                   help="suite: only the pass's first N lines, then stop; to take several models through a "
+                        "suite line by line")
     e.add_argument("--dry-run", action="store_true", help="show what would run; start nothing")
     e.add_argument("-y", "--yes", action="store_true", help="suite: start without asking")
     e.add_argument("-v", "--verbose", action="store_true",

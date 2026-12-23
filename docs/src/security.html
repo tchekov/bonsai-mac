@@ -110,7 +110,8 @@ must treat its content as possibly hostile.</p>
   <li><strong>macOS sandboxes</strong> (checks and Pi): they may write to the shared per-user temp and cache folders
     in <code>/private/var/folders</code>, which compilers need.</li>
   <li><strong>An eval problem's <code>local_ports</code></strong>: during its run, the agent can also reach a program
-    of yours that listens on one of these ports.</li>
+    of yours that listens on one of these ports. When a session ends, bonsai stops what listens there, but only
+    processes whose current folder is the project or the session's temp folder.</li>
   <li><strong>Eval problems from other people</strong>: a problem's checks are shell commands, and
     <code>--unsafe-no-sandbox</code> runs them unsandboxed.</li>
   <li>The secret scanner knows common formats only.</li>

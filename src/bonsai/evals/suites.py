@@ -399,11 +399,12 @@ class Suite:
     run: Pass | None = None                       # the pass these entries are matched in
     line_harness: str = "pi"                      # for lines without --harness (pass_harness)
     retired: bool = False                         # in suites/legacy/: no new passes
+    lines: int = 0                                # work on the first so many entries only; 0: all
 
     @property
     def todo(self) -> list:
         """Entries this pass still has to run (failed ones are terminal for the pass)."""
-        return [e for e in self.entries if not e.runs and not e.failed and not e.error]
+        return [e for e in self.entries[:self.lines or None] if not e.runs and not e.failed and not e.error]
 
     @property
     def done(self) -> int:
@@ -1146,10 +1147,12 @@ def run_bench(root: Path, suite: Suite, e: Entry) -> int:
 
 def run(root: Path, name: str, settings: Settings, list_only: bool = False, assume_yes: bool = False,
         unsafe: bool = False, fresh: bool = False,
-        run_ref: str = "", verbose: bool = False, model_flag: str = "") -> int:
+        run_ref: str = "", verbose: bool = False, model_flag: str = "", lines: int = 0) -> int:
     """`bonsai eval run <suite>`: work through the latest unfinished pass, else a new one
     (`fresh`: a new one anyway; `run_ref`: that pass). `list_only`: show it, start nothing.
-    `model_flag`: the -m it was given (already in settings.model), to say when it changes nothing."""
+    `model_flag`: the -m it was given (already in settings.model), to say when it changes nothing.
+    `lines`: stop once the pass's first so many lines are done, and start no pass after a complete
+    one: a loop over models with a growing number compares them line by line."""
     if list_only:   # show the latest pass (or --pass), never start one
         # --pass takes any unique part of a pass id; entries match the full one
         full = resolve_pass(root, name, ref=run_ref)[0].id if run_ref else ""
@@ -1167,6 +1170,10 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
             ui.hint(f"start or continue:  bonsai eval run {name}{again}")
         return 0
     probe = parse(root, name, settings)
+    complete = complete_pass(root, name, settings) if lines and not fresh and not run_ref else ""
+    if complete:
+        ui.ok(f"pass {complete} of {name} is complete")
+        return 0
     model = settings.model if follows_model(probe) else ""
     if model_flag and not model:
         ui.warn(f"-m {model_flag}: every line of {name} names its model, so it runs as written")
@@ -1176,7 +1183,11 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
         raise EvalError(f"suite {name} is retired, so no new pass starts"
                         + (f" ({note[0].rstrip('.')})" if note else "") + "; the current suites: bonsai eval list")
     suite = parse(root, name, settings, suite_run=target.id)
+    suite.lines = lines
     entries = suite.entries
+    if lines and not suite.todo and parse(root, name, settings, suite_run=target.id).todo:
+        ui.ok(f"nothing left to run in the first {lines} line{'s' if lines != 1 else ''} of {name}, pass {target.id}")
+        return 0
     try:        # what every cloud run needs: the key, a model the service has, its price
         for model_id in sorted({e.model for e in suite.todo if is_cloud(suite, e)}):
             cloud.require_key(settings)

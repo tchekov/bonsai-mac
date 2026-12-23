@@ -1,5 +1,9 @@
 """Pi: its settings, sandbox rules and event adapter (no model needed)."""
 import json
+import os
+import shutil
+import socket
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -193,6 +197,60 @@ class PiAdapterTests(IsolatedTest):
 def launch(script):
     """A Python script in place of Pi, in JSON mode."""
     return harness.Launch([sys.executable, "-B", str(script)], adapter=harness.PiAdapter())
+
+
+@unittest.skipUnless(shutil.which("lsof") or os.access("/usr/sbin/lsof", os.X_OK), "needs lsof")
+class LeftoverServerTests(IsolatedTest):
+    """A server in a process group of its own, as Pi's bash starts it, outlives the session."""
+    SERVER = ("import socket, sys, time\n"
+              "s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\n"
+              "s.bind(('127.0.0.1', int(sys.argv[1]))); s.listen(); print('up', flush=True); time.sleep(60)\n")
+
+    def setUp(self):
+        super().setUp()
+        self.project, self.other = self.tmp / "project", self.tmp / "other"
+        for folder in (self.project, self.other):
+            folder.mkdir()
+        (self.tmp / "serve.py").write_text(self.SERVER)
+        with socket.socket() as a, socket.socket() as b:
+            a.bind(("127.0.0.1", 0))
+            b.bind(("127.0.0.1", 0))
+            self.ports = (a.getsockname()[1], b.getsockname()[1])
+
+    def serve(self, folder, port):
+        proc = subprocess.Popen([sys.executable, str(self.tmp / "serve.py"), str(port)], cwd=folder,
+                                stdout=subprocess.PIPE, start_new_session=True)
+        self.addCleanup(proc.stdout.close)
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        self.assertEqual(proc.stdout.readline(), b"up\n")
+        return proc
+
+    def session(self, script, ports):
+        (self.tmp / "agent.py").write_text(script)
+        start = harness.Launch([sys.executable, "-B", str(self.tmp / "agent.py")], cwd=self.project,
+                               adapter=harness.PiAdapter(), local_ports=ports)
+        return self.capture(session.run_session, start, self.tmp / "log.jsonl", status_every=0)
+
+    def test_a_server_the_agent_left_is_stopped_with_the_session(self):
+        script = ("import subprocess, sys\n"
+                  f"p = subprocess.Popen([sys.executable, {str(self.tmp / 'serve.py')!r}, '{self.ports[0]}'],\n"
+                  "                     stdout=subprocess.PIPE, start_new_session=True)\n"
+                  "p.stdout.readline()\n")
+        result, out = self.session(script, self.ports)
+        self.assertEqual(result.rc, 0)
+        self.assertIn("stopped a server the agent left running", out)
+        with self.assertRaises(OSError):
+            socket.create_connection(("127.0.0.1", self.ports[0]), 2)
+
+    def test_one_from_a_session_cut_off_is_stopped_first_and_other_programs_stay(self):
+        mine, yours = self.serve(self.project, self.ports[0]), self.serve(self.other, self.ports[1])
+        self.session("", self.ports)
+        self.assertIsNotNone(mine.wait(timeout=5))
+        self.assertIsNone(yours.poll())
+        still = self.serve(self.project, self.ports[0])
+        self.session("", ())                      # a project without ports of its own: nothing is looked for
+        self.assertIsNone(still.poll())
 
 
 class PiSessionTests(IsolatedTest):

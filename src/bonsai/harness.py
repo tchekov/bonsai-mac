@@ -69,7 +69,8 @@ class Launch:
     `prompt`: for a harness in RPC mode (Pi), the first message goes in on stdin instead of
     argv, and stdin stays open for steering messages from `steer_inbox` (steer.py) until the
     agent has settled. `adapter`: translates the harness's events into the shape events.py
-    reads (feed(event) → events); None: they have it already."""
+    reads (feed(event) → events); None: they have it already. `local_ports`: ports the agent's
+    own servers may use; one still running when the session ends is stopped."""
     argv: list[str]
     env: dict | None = None
     cwd: Path | None = None
@@ -77,6 +78,7 @@ class Launch:
     session_id: str = ""
     steer_inbox: Path | None = None
     adapter: PiAdapter | None = None
+    local_ports: tuple[int, ...] = ()
 
 
 class Harness:
@@ -189,7 +191,7 @@ class Pi(Harness):
         argv, env, cwd, _ = build_argv(project, settings, target, variant, title, sid, message,
                                        unsafe=unsafe, rpc=True, local_ports=local_ports)
         return Launch(argv, env, cwd, prompt=message, session_id=sid, steer_inbox=steer.inbox(project),
-                      adapter=PiAdapter(session_id=sid))
+                      adapter=PiAdapter(session_id=sid), local_ports=tuple(local_ports))
 
     def single_session(self, project, settings, target, *, variant, title, prompt, unsafe=False,
                        compact=True, local_ports=()) -> Launch:
@@ -200,7 +202,7 @@ class Pi(Harness):
                                        worker_prompt=False, unsafe=unsafe, rpc=True, compact=compact,
                                        local_ports=local_ports)
         return Launch(argv, env, cwd, prompt=prompt, session_id=sid, steer_inbox=steer.inbox(project),
-                      adapter=PiAdapter(session_id=sid))
+                      adapter=PiAdapter(session_id=sid), local_ports=tuple(local_ports))
 
     def code(self, project, settings, target, *, variant="", unsafe=False, extra=None) -> Launch:
         argv, env, cwd = code_argv(project, settings, target, variant or "high", unsafe=unsafe, extra=extra)

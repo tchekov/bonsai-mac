@@ -7,17 +7,18 @@
 #
 # Start or continue:  bonsai eval run 16g-jobs   (Qwen4's pass: add -m qwen4)
 # Progress:           bonsai eval list 16g-jobs
+# Several models, one job after the other: see `--lines` in evals/README.md
 #
 # Reboot first and keep other apps closed, as for 16g-probes. Stop anytime with
 # Ctrl-C: the same command goes on with the job it was in. One run is one sample:
 # a second pass is the repeat.
 
-# 1. Build: a radio station's programme planner from nothing, a web server in
+# 1. Port: eight reports from SQL to JavaScript, identical to the byte
+waterbook -p fast --max-minutes 960
+
+# 2. Build: a radio station's programme planner from nothing, a web server in
 #    JavaScript
 airtime -p fast --max-minutes 960
-
-# 2. Port: eight reports from SQL to JavaScript, identical to the byte
-waterbook -p fast --max-minutes 960
 
 # 3. Improve: a codec in C whose files should get as small as possible
 uplink -p fast --max-minutes 960

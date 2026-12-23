@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
+import signal
 import subprocess
+import time
 from functools import lru_cache
 from pathlib import Path
 
@@ -34,6 +37,56 @@ def pid_alive(pid: int, noted: float = 0) -> bool:
     except PermissionError:
         return True
     return True
+
+
+def _lsof(*args: str) -> list[tuple[int, str]]:
+    """(pid, name) of each open file lsof lists; [] without lsof, or when it finds nothing."""
+    exe = shutil.which("lsof") or "/usr/sbin/lsof"      # a short PATH may leave out /usr/sbin
+    try:
+        out = subprocess.run([exe, "-nP", "-a", *args, "-Fpn"], capture_output=True, text=True,
+                             errors="replace", timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    found, pid = [], 0
+    for line in out.splitlines():
+        if line[:1] == "p" and line[1:].isdigit():
+            pid = int(line[1:])
+        elif line[:1] == "n" and pid:
+            found.append((pid, line[1:]))
+    return found
+
+
+def listeners(ports: tuple[int, ...], folders: list[Path]) -> list[int]:
+    """The pids of processes that listen on one of these ports and work in one of the folders
+    (their current directory). Another program on such a port isn't listed."""
+    if not ports:
+        return []
+    pids = {pid for pid, _ in _lsof(f"-iTCP:{','.join(map(str, ports))}", "-sTCP:LISTEN")}
+    if not pids:
+        return []
+    inside = [Path(os.path.realpath(f)) for f in folders]
+    found = {pid for pid, cwd in _lsof("-p", ",".join(map(str, sorted(pids))), "-d", "cwd")
+             if any(f == Path(cwd) or f in Path(cwd).parents for f in inside)}
+    return sorted(found - {os.getpid()})
+
+
+def stop_listeners(ports: tuple[int, ...], folders: list[Path], wait: float = 3) -> int:
+    """Stop what `listeners` finds, with SIGKILL where SIGTERM doesn't do in `wait` seconds.
+    Returns how many there were."""
+    first = left = listeners(ports, folders)
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        for pid in left:
+            try:
+                os.kill(pid, sig)
+            except OSError:
+                pass
+        end = time.monotonic() + wait
+        while left and time.monotonic() < end:
+            time.sleep(0.1)
+            left = listeners(ports, folders)
+        if not left:
+            break
+    return len(first)
 
 
 def keep_awake() -> subprocess.Popen | None:

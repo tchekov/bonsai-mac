@@ -51,6 +51,8 @@
     `-p qwen4-fast` is no longer read as the same line. The five records that
     used it (Qwen4's from 16g-qwen4, 16g-profile-design and
     16g-showdown-candidates) were rewritten, and their passes count as before.
+- **`bonsai eval run <suite> --lines N`** stops after the first N lines of the pass, so a
+  loop can take several models through a suite of long jobs one job at a time.
 - **Problems v2.0** (`evals/problems/CHANGELOG.md`): four large jobs with eight
   milestones or levels each, and four small problems with a trap. A job runs until the
   agent says it is finished, at most 16 hours; `report.md` also says how far it was after
@@ -62,6 +64,8 @@
 - **Eval problems can use local ports.** `"local_ports": [4171, 4172]` in
   `problem.json` lets the agent and the checks run a server and connect to it, on
   127.0.0.1 and these ports only. Everything else stays closed in both sandboxes.
+  A server the agent leaves running is stopped when its session ends; on macOS it would
+  otherwise answer the next session with old code.
   `airtime` needs it on macOS; not tried on a Mac yet.
 - **`bonsai eval analyze` is gone**, with its bundles (`analysis-prompt.md`) and the
   sending of one to a cloud model. The analyses it wrote stay in `evals/runs/legacy/`.

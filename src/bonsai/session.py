@@ -22,6 +22,7 @@ from pathlib import Path
 from . import events, server, steer, ui
 from .config import Settings
 from .plan import PlanError, ensure_dir, open_for_write
+from .proc import stop_listeners
 
 MEMORY_SAMPLE_SECS = 15   # how often run_session reads memory and power (macOS: vm_stat, sysctl, ioreg, a few ms)
 MEMORY_LOG_EVERY = 4      # every 4th reading (a minute) also goes to the session's memory log
@@ -91,6 +92,20 @@ def _terminate(proc: subprocess.Popen) -> None:
             pass
 
 
+def _stop_servers(launch) -> None:
+    """Stop the agent's servers that still listen on the problem's local ports. Pi's bash starts
+    each command in a process group of its own, so on macOS a `node server.js &` outlives the
+    session. The next one then got "address already in use" and tested the old server without
+    noticing. (bwrap ends every process of a session with it.)"""
+    ports = getattr(launch, "local_ports", ())
+    if not ports or launch.cwd is None:
+        return
+    folders = [launch.cwd] + [Path(d) for d in [(launch.env or {}).get("TMPDIR")] if d]
+    n = stop_listeners(ports, folders)
+    if n:
+        ui.say(f"    {ui.muted('stopped ' + (f'{n} servers' if n != 1 else 'a server') + ' the agent left running')}")
+
+
 def log_event(log_path: Path, ev: dict, root: Path | None = None) -> None:
     """Append a synthetic event (status line, session summary) to a session log so
     `bonsai watch --verbose` can show what the live terminal showed. `root` defaults
@@ -144,6 +159,7 @@ def run_session(launch, log_path: Path, *, root: str = "",
         log_root.mkdir(parents=True, exist_ok=True)
     ensure_dir(log_root, log_path.parent)
     err_path = log_path.with_suffix(".stderr.log")
+    _stop_servers(launch)       # of a session that a crash cut off
     stats = events.Stats()
     lines: "queue.Queue[str | None]" = queue.Queue()
     start = time.monotonic()
@@ -372,6 +388,7 @@ def run_session(launch, log_path: Path, *, root: str = "",
                     os.killpg(proc.pid, signal.SIGKILL)
                 except (ProcessLookupError, PermissionError):
                     pass
+            _stop_servers(launch)
         close_stdin()
         rc = proc.wait()
         t.join(timeout=2)

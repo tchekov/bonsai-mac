@@ -1350,6 +1350,37 @@ class SuiteTests(_EvalBase):
                 self.assertEqual(rc, 1, words)
                 self.assertIn(why, flat(out), words)
 
+    def test_lines_takes_a_pass_through_its_first_lines_only(self):
+        from bonsai import cli
+        from bonsai.config import Settings
+        ev = ["eval", "--evals", str(self.root), "run", "q", "-y", "--lines"]
+        (self.root / "suites" / "q.txt").write_text("hello --mode single -p long\nhello --mode single -p fast\n")
+        order = []
+
+        def fake(root, problem, settings, **kw):
+            order.append(kw["profile_name"])
+            rdir = self._reference_run(f"2026-01-01-090{len(order)}-hello-single-x", "bonsai")
+            info = json.loads((rdir / "run.json").read_text())
+            info.update(suite="q", suite_entry=kw["suite_entry"], suite_run=kw["suite_run"], harness="pi")
+            (rdir / "run.json").write_text(json.dumps(info))
+            return 0
+        with mock.patch.object(evals.run, "run", side_effect=fake), \
+                mock.patch.multiple(self.suites.harnesses.Pi, require=mock.Mock(),
+                                    check_sandbox=mock.Mock(return_value=True)):
+            for lines, ran, said in (("1", ["long"], ""), ("1", ["long"], "nothing left to run in the first 1 line"),
+                                     ("2", ["long", "fast"], ""), ("2", ["long", "fast"], "is complete")):
+                rc, out = self.capture(cli.main, [*ev, lines])
+                self.assertEqual((rc, order), (0, ran), out)
+                self.assertIn(said, flat(out))
+            self.assertEqual(len(self.suites.read_passes(self.root, "q")), 1)
+            rc, out = self.capture(cli.main, [*ev, "0"])
+            self.assertEqual(rc, 1)
+            self.assertIn("at least 1", flat(out))
+            rc, out = self.capture(cli.main, ["eval", "--evals", str(self.root), "run", "hello", "--lines", "1"])
+            self.assertEqual(rc, 1)
+            self.assertIn("--lines is for suites", flat(out))
+        self.assertEqual(self.suites.parse(self.root, "q", Settings.load()).done, 2)
+
     def test_a_queue_skips_a_suite_whose_pass_is_complete(self):
         from bonsai import cli
         from bonsai.config import Settings

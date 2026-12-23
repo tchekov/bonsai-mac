@@ -108,6 +108,20 @@ bonsai eval run 16g-probes             # start, or continue the unfinished pass 
 bonsai eval run 16g-probes -m qwen4    # the same suite's pass on Qwen4
 bonsai eval run 16g-probes --dry-run   # what it would run
 bonsai eval run 16g-probes 16g-jobs -y   # one after the other; Ctrl-C stops the rest
+bonsai eval run 16g-jobs --lines 1 -m qwen4   # only the first line of Qwen4's pass
+```
+
+**Several models, line by line.** A pass belongs to one model, so a suite of long jobs would
+keep the last model waiting for days. `--lines N` stops once the pass's first N lines are
+done, and starts no pass after a complete one. A loop then compares all models on the first
+job before the second begins, and continues after an interruption:
+
+```sh
+for n in 1 2 3 4; do
+  for m in qwen4 bonsai; do
+    bonsai eval run 16g-jobs --lines $n -m $m -y; [ $? = 130 ] && break 2
+  done
+done
 ```
 
 **After an interruption** (Ctrl-C, a crash, a restart, an empty battery) the same
