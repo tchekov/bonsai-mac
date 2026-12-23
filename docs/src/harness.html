@@ -1,130 +1,73 @@
-<!-- title: The harness: Pi | nav: Learn | order: 55 -->
-<h1>The harness: Pi</h1>
-<p class="lede">bonsai-mac runs the model; a harness runs the agent loop around it: the prompt, the tools, the
-conversation. bonsai runs on <a href="https://pi.dev">Pi</a>. This page shows what bonsai-mac needs from a harness,
-how Pi is wired in, and how a cloud model takes the local one's place. Code: [[harness]] and [[cloud]].</p>
-
-<h2 id="interface">What bonsai needs from a harness</h2>
-<p>[[harness.py]] is the only module that knows Pi. The task loop, eval runs, suites and <code>setup</code> call it
-for:</p>
-<ul>
-  <li><strong>Is it there and set up?</strong> [[harness.executable]], [[harness.version]] and
-    [[harness.require]], which stops with what to do.</li>
-  <li><strong>Its fence.</strong> [[harness.check_sandbox]]: bonsai approves every action, so a run refuses to
-    start without one unless you pass <code>--unsafe-no-sandbox</code>.</li>
-  <li><strong>Where a task session ends.</strong> [[harness.context_limit]], used by [[rules.ContextGuard]];
-    [[harness.room]] is that limit less Pi's own prompt.</li>
-  <li><strong>The command for a session.</strong> [[harness.task_session]],
-    [[harness.single_session]] (an eval run in single mode) and
-    [[harness.code_session]] (<code>bonsai code</code>). Each returns a [[harness.Launch]]: argv, environment, folder. [[session.run_session]] starts it.</li>
-  <li><strong>Events in one shape.</strong> [[harness.PiAdapter]] translates Pi's events into the shape [[events]]
-    reads, so logs, statistics, guards, reports and <code>bonsai watch</code> know nothing of Pi. The shape is that
-    of Kilo's event stream, the harness bonsai started on, so its old logs read the same.</li>
-</ul>
+<!-- title: The agent: Pi | nav: Learn | order: 55 -->
+<h1>The agent: Pi</h1>
+<p class="lede"><a href="https://pi.dev">Pi</a> gives the model its tools and runs the conversation. This page explains why
+bonsai uses it, how a session is started and what a cloud model changes. The code is in [[harness.py]] and
+[[cloud.py]].</p>
 
 <h2 id="why-pi">Why Pi</h2>
-<p>Its prompt and seven tool definitions take ~4K tokens ([[harness.PI_PROMPT_TOKENS]]), which leaves ~39K of a 48K
-window for the work, and every session starts by reading that prompt at ~60 tokens a second. Up to 0.7 bonsai also ran
-on Kilo, whose prompt took ~15K. In <code>harness-16g</code>, the same task on <code>long</code> passed every hidden
-test in both Pi runs and in one of the two Kilo runs, in overlapping times. The runs of both are in
-<code>evals/runs/</code>; a run's <code>run.json</code> says which it used.</p>
+<p>Because it is small. An agent sends its instructions and tool descriptions with every request, and with a window of 48K
+that matters. Pi's take about 4,000 tokens, together with bonsai's own rules for tasks. A session on the
+<code>fast</code> profile then has 39,000 tokens for the work.</p>
+<p>bonsai started with Kilo, whose instructions take about 15,000. A medium-sized job passed every
+hidden test in 3 of 3 runs with Pi and in 1 of 2 with Kilo. That is too little to rank them, but Pi left more room and
+wasn't slower. Since 0.8, bonsai only runs on Pi.</p>
+<p>Other agents were measured too, in December 2026, with bonsai's rules for tasks included:</p>
+<table><thead><tr><th>agent</th><th>instructions</th><th>tool descriptions</th><th>together (characters)</th></tr></thead><tbody>
+<tr><td>Pi 1.8.0</td><td>9.0K</td><td>5.3K</td><td>14.3K</td></tr>
+<tr><td>OpenCode 2.4.5</td><td>7.1K</td><td>7.2K</td><td>14.3K</td></tr>
+<tr><td>OpenCode 1.19.6</td><td>7.0K</td><td>12.5K</td><td>19.5K</td></tr>
+<tr><td>Kilo 7.8.40</td><td>8.7K</td><td>14.1K</td><td>22.8K</td></tr>
+</tbody></table>
+<p>OpenCode 2 is the only one as small as Pi. It was still changing a lot, and by default it runs tools in a background
+server that a sandbox around the agent wouldn't cover. Codex CLI has a large prompt and had trouble with llama.cpp.
+mini-swe-agent is tiny but has no interface for <code>bonsai code</code>.</p>
 
-<h2 id="context">Where a session ends</h2>
-<p>bonsai never lets a task session compact: a summary written by a 2-bit model is lossy and slow, and the checkpoint
-in <code>.bonsai/</code> is exact. So [[rules.ContextGuard]] ends the session first, and the next one resumes from the
-checkpoint.</p>
-<p>Pi's compaction is off in tasks, so only the next step has to fit: the reasoning the server allows
-(<code>reasoning_budget</code>) plus [[harness.PI_ANSWER_RESERVE]] for the answer or tool call, plus
-[[harness.CONTEXT_MARGIN]]. On <code>fast</code> that ends a session at 42K of 48K. Nothing caps a cloud model's
-reasoning, so there a whole answer has to fit. A step that overflows anyway gets a "request exceeds the available
-context" error from llama-server; [[harness.is_overflow]] recognises it and the guard ends the session the same
-way, as a full context rather than a failure.</p>
-<p>Outside tasks Pi compacts: <code>bonsai code</code> and single-session eval runs set its
-<code>compaction.reserveTokens</code> to the output reserve plus the margin (Pi's default, 16K, would start at 32K of a
-48K window) and keep a quarter of the window, at most 20K, uncompacted.</p>
-
-<h2 id="pi">How Pi is wired in</h2>
+<h2 id="pi">How a session starts</h2>
+<p>[[harness.task_session]] builds the command. Three decisions are behind it:</p>
 <ul>
-  <li><strong>An agent directory per project, outside it.</strong> Pi reads models, settings, extensions, skills,
-    MCP servers and a <code>SYSTEM.md</code> from its agent directory. bonsai points <code>--agent-dir</code> at
-    <code>~/.local/state/bonsai/pi/&lt;name&gt;-&lt;hash&gt;/task</code> (or <code>…/code</code>) and rebuilds it before
-    every start ([[harness.reset_agent_dir]], [[harness.ensure_pi_config]]): one provider with one model, the profile
-    and its sampling or the cloud model; quiet start-up; the seven tools; project trust off for tasks; the worker prompt as
-    <code>APPEND_SYSTEM.md</code> for tasks, and for <code>bonsai code</code> and single eval sessions a few lines
-    instead ([[harness.session_rules]]: check a file's size before reading it, the scratch folder, <code>sed -i ''</code>). Inside the project, a cloned repository could have shipped an extension there, and a
-    session could plant one for the next.</li>
-  <li><strong>A lean session.</strong> [[harness._session]] runs Pi in RPC mode (see <a href="#steering">steering</a>)
-    and adds <code>--offline --no-approve --no-extensions
-    --no-mcp --no-skills --no-prompt-templates --no-context-files</code>, a session id bonsai chooses (so
-    the run can delete the file when it ends) and the task title as the session name. Task sessions are
-    stored in the project's <code>.bonsai/harness/pi/sessions</code>.</li>
-  <li><strong>The fence.</strong> Pi has no sandbox of its own. [[harness.sandbox_for]] wraps the whole process in
-    Seatbelt ([[sandbox.seatbelt_profile]]): writes only to the project and its agent directory, reads of the home
-    folder only for what Pi and <code>bonsai checkpoint</code> need ([[harness._pi_paths]]), network only to
-    <code>localhost:&lt;port&gt;</code> of the model server (or a cloud model's gateway), and <code>.git/config</code> and <code>.git/hooks</code>
-    read-only. The environment is filtered ([[sandbox.check_env]]); the API key comes in its own variable.
-    [[harness.check_sandbox]] tries the fence before a run. Linux has no loopback-only fence here, so Pi there
-    needs <code>--unsafe-no-sandbox</code>.</li>
-  <li><strong>One process.</strong> Ending it ends the session. There is no second view to attach to a running one:
-    <code>bonsai watch --verbose</code> shows everything.</li>
+  <li><strong>Pi gets a settings folder from bonsai,</strong> outside your project, and it is emptied and written again
+    before every start ([[harness.ensure_pi_config]]). Pi loads extensions from its settings, and an extension can do
+    anything. If the folder were in the project, a repository could bring one along, or a session could leave one for the
+    next. A Pi that you use yourself has its own folder and isn't touched.</li>
+  <li><strong>Everything optional is off</strong> in tasks: extensions, MCP servers, skills, templates and the project's own
+    instruction files. They cost tokens, and they are ways in.</li>
+  <li><strong>The whole process runs in a sandbox</strong> ([[harness.sandbox_for]]), because Pi has none. The
+    <a href="security.html">security model</a> says what it allows.</li>
 </ul>
+
+<h2 id="context">When a session has to end</h2>
+<p>There must be room for one more step. That is at most 2,048 tokens of reasoning, 2,048 for the answer, and a margin of
+the same size. On <code>fast</code>, that puts the limit at 43,000 of 49,152 tokens
+([[harness.context_limit]]). A cloud model has no limit on its reasoning, so there a whole answer has to fit.</p>
+<p>If a step gets too long anyway, the server refuses the request. bonsai recognizes that error and treats it like any other
+full context.</p>
+<p>In <code>bonsai code</code> nobody ends the session for you. There, Pi compacts the conversation when it gets full.</p>
+
+<h2 id="steering">Talking to a running session</h2>
+<p>For tasks, Pi runs in a mode where it takes messages on its standard input. bonsai sends the first message there and
+keeps the line open. <code>bonsai steer</code> puts your message into an inbox, and [[session.run_session]] looks there five
+times per second and passes it on. Pi delivers it after the current tool call. If the session is just ending, the next one
+gets the message.</p>
+<p>The inbox is outside the project, so that the agent can't write to itself or to another run
+([[steer.inbox]]).</p>
 
 <h2 id="cloud">Cloud models</h2>
-<p><code>-m qwen/qwen3.8-27b</code> runs a session on a model of an OpenAI-compatible service, OpenRouter unless
-<code>"cloud_url"</code> says otherwise. The agent's sandbox opens one localhost port and nothing else, and that stays
-so. Each cloud run gets a [[cloud.Gateway]]: a second llama-swap on a free port, which knows one model and forwards
-its requests to the service.</p>
+<p>A cloud model needs a key that costs money, and the sandbox has no network. Both problems have the same solution. bonsai
+starts a second llama-swap for the run, a <strong>gateway</strong>, which knows exactly one model and the real key
+([[cloud.Gateway]]). The agent talks to the gateway on your Mac as if it were a local model.</p>
 <ul>
-  <li><strong>The service's key never reaches the agent.</strong> It goes into the gateway's config
-    ([[cloud.gateway_config]]), in the state folder the agent can't read; the file is deleted as soon as llama-swap has
-    answered. The agent gets a random key that is good for this gateway only.</li>
-  <li><strong>The local server isn't touched.</strong> A cloud run can go on beside a local one, and a local session
-    can't reach a model that costs money.</li>
-  <li><strong>Nothing stays behind.</strong> The gateway ends when a pipe to bonsai closes ([[cloud.GATEWAY_RUNNER]]):
-    at the end of the run, after a crash or <code>kill -9</code>. For <code>bonsai code</code>, Pi takes bonsai's place
-    and the pipe with it ([[cloud.Gateway.hand_over]]).</li>
-  <li><strong>What the model can do comes from the service.</strong> [[cloud.look_up]] asks for its window, answer limit
-    and price; <code>"cloud_models"</code> in <code>config.json</code> fills in what the service doesn't say. One answer
-    takes at most [[cloud.OUTPUT_MAX]] tokens.</li>
-  <li><strong>One provider, if you name it.</strong> OpenRouter sends a model's requests to any of its providers, which
-    differ in price, window, quantization and prompt caching. <code>-m qwen/qwen3.8-27b@crusoe/bf16</code> allows that one only;
-    <code>bonsai cloud qwen/qwen3.8-27b</code> lists them ([[cloud.providers]]). A suite whose runs are to be compared can name
-    one.</li>
+  <li>The agent never sees the real key. It gets one that only works for this gateway.</li>
+  <li>The gateway ends with the run, even if bonsai crashes. It holds one end of a pipe, and when the other end closes, it
+    stops ([[cloud.GATEWAY_RUNNER]]).</li>
+  <li>The local model server isn't involved, so a cloud run can go on next to a local one, and a local session can't reach a
+    model that costs money.</li>
 </ul>
+<p>[[cloud.look_up]] asks the service how large the model's window is and what it costs. <code>cloud_models</code> in
+<code>config.json</code> adds what the service doesn't say.</p>
 
-<h2 id="steering">Steering a running session</h2>
-<p>Pi runs task and eval sessions in its RPC mode ([[harness._session]]): bonsai sends the
-first message as a <code>prompt</code> record on stdin ([[harness.Launch]]) and keeps stdin open. <code>bonsai
-steer</code> appends a message to an inbox in bonsai's state folder ([[steer.inbox]]), outside the project, so the agent
-can't steer itself. [[session.run_session]] looks there five times a second and passes each message on as a
-<code>steer</code> record; Pi delivers it after the current step's tool calls, before the next request. When Pi reports
-<code>agent_settled</code>, bonsai closes stdin and Pi exits. A message that comes too late for a session is put back
-for the next one. Pi doesn't name the session in this mode (the id is bonsai's,
-so the adapter supplies it), and a user message after the first is the steering message, shown as <code>↪ you:</code>.</p>
-
-<h2 id="others">Other harnesses</h2>
-<p>Another harness would need these functions and an adapter like [[harness.PiAdapter]]. What makes one a good fit for a 2-bit 27B model in a 48K window: a small prompt, a JSON event
-stream for unattended runs, a way to fence it in, and enough users that people already have it.</p>
-<p>What each one sends at the start of a session, with bonsai's worker prompt, measured in December 2026 against a
-local server that logged the request (characters of system prompt plus tool definitions; Linux, clean home):</p>
-<table><thead><tr><th>harness</th><th>system prompt</th><th>tool definitions</th><th>together</th></tr></thead><tbody>
-<tr><td>Pi 1.8.0</td><td>9.0K</td><td>5.3K (7 tools)</td><td>14.3K</td></tr>
-<tr><td>OpenCode 2.4.5</td><td>7.1K</td><td>7.2K (7 tools)</td><td>14.3K</td></tr>
-<tr><td>OpenCode 1.19.6</td><td>7.0K</td><td>12.5K (6 tools)</td><td>19.5K</td></tr>
-<tr><td>Kilo 7.8.40</td><td>8.7K</td><td>14.1K (6 tools)</td><td>22.8K</td></tr>
-</tbody></table>
-<p>On the M1 Pro, bonsai's logs show the first request of a session at 4.0K tokens for Pi and 15.8K for Kilo, a larger
-gap than these characters suggest.</p>
-<ul>
-  <li><strong>OpenCode</strong> comes in two versions that both install as <code>opencode</code>. Version 1 (npm
-    <code>opencode-ai</code>, what most people have) is what Kilo forked, and has close to its prompt size and no sandbox. Version 2 (<code>@opencode/cli</code>, a rewrite) is as lean as Pi and its <code>run --format
-    json</code> output is nearly the shape bonsai reads (no <code>total</code> in the token counts, <code>shell</code> instead of
-    <code>bash</code>). But it has no sandbox, so bonsai would fence it in like Pi; by default it hands tool execution
-    to a shared background server outside any fence (<code>--standalone</code> avoids that); it calls
-    models.opencode.ai at start-up unless told not to; and it is young, with its CLI being rewritten. Worth another look
-    once it settles.</li>
-  <li><strong>mini-swe-agent</strong>: bash as its only tool and a short prompt; the harness of SWE-bench's bash-only
-    leaderboard. No TUI and no sandbox of its own, so a fit for eval runs rather than <code>bonsai code</code>.</li>
-  <li><strong>Codex CLI</strong>: widely used, a Seatbelt sandbox of its own and <code>codex exec --json</code>, but a
-    large prompt and trouble with llama.cpp through its Responses API.</li>
-</ul>
+<h2 id="interface">Events and the seam to another agent</h2>
+<p>Pi reports what happens as JSON, one object per line. [[harness.PiAdapter]] translates it into a slightly different shape
+before anything else sees it. That shape comes from Kilo. It stayed, so that the logs of all older runs can still be read
+with the same code.</p>
+<p>The rest of bonsai only knows [[harness.py]]: is it installed, does its sandbox hold, how do I start a session,
+where does one end. Another agent would need these answers and an adapter for its events.</p>
