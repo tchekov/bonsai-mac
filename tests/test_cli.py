@@ -333,7 +333,7 @@ class CliTests(IsolatedTest):
         out = io.StringIO()
         with mock.patch.object(server, "is_up", side_effect=[False, True]), \
                 mock.patch.object(server, "running_models", return_value=[]), \
-                mock.patch.object(ui.time, "sleep", side_effect=[None, KeyboardInterrupt]), \
+                mock.patch.object(ui, "time", mock.Mock(sleep=mock.Mock(side_effect=[None, KeyboardInterrupt]))), \
                 mock.patch.object(ui, "TTY", True), redirect_stdout(out):
             self.assertEqual(cli.main(["status", "--live"]), 0)
         before, first, second = out.getvalue().split("\033[H")
