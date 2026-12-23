@@ -7,21 +7,23 @@ programs named there: hooks, `core.fsmonitor`, filter and diff drivers,
 `gpg.program` and more. Without care, one prompt-injected session could plant
 a command that bonsai then runs with full access to your files and network.
 
-Two layers:
+Three layers:
 
+* `protected_paths()` are read-only inside the agent's sandbox.
 * `run()` passes `-c` overrides that switch off what git would run on its
   own (hooks, fsmonitor, pager, remote helpers). Command-line
   settings beat the repository's own and are inherited by git's child
   processes (submodules).
 * `snapshot()` lists settings from the repository's own config that make
   git run a program or look elsewhere, plus where the repository's `.git`
-  really is. Drivers can have any name, so they cannot all be overridden; the
+  (and the folder it takes config and hooks from) really is. Drivers can have any name, so they cannot all be overridden; the
   runner compares the snapshot before and after each session and stops if the
   agent added or changed something. (A `.git` replaced by a `gitdir:` file
   would make bonsai's `git add` and `git commit` write into another repository.)
 """
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -42,7 +44,8 @@ RISKY_KEYS = re.compile(
     r"|diff\..+\.(?:command|textconv)|diff\.external"
     r"|merge\..+\.driver"
     r"|core\.(?:fsmonitor|hookspath|sshcommand|pager|editor|askpass|gitproxy|worktree|alternaterefscommand)"
-    r"|gpg(?:\..+)?\.program"
+    r"|gpg(?:\..+)?\.program|gpg\.ssh\.defaultkeycommand"
+    r"|hook\..+\.command"        # hooks from the config, since git 2.54: core.hooksPath doesn't stop them
     r"|credential(?:\..+)?\.helper"
     r"|sequence\.editor"
     r"|(?:diff|merge)tool\..+\.cmd"
@@ -50,6 +53,17 @@ RISKY_KEYS = re.compile(
     r"|uploadpack\.packobjectshook"
     r")$"
 )
+
+
+def protected_paths(project: Path) -> list[Path]:
+    """What of a project's repository the agent may not change: git run by bonsai or by you, outside
+    the sandbox, would execute what it names. The agent can still commit. Without a `.git` folder
+    (no repository, or a worktree's `gitdir:` file) that is `.git` itself, so none can be planted."""
+    git = project / ".git"
+    if git.is_symlink() or not git.is_dir():
+        return [git]
+    # commondir: a file that sends git to another folder for its config and hooks
+    return [git / name for name in ("config", "config.worktree", "hooks", "commondir")]
 
 
 def run(repo: Path, *args: str, timeout: float | None = None) -> subprocess.CompletedProcess:
@@ -81,24 +95,41 @@ def risky_config(repo: Path) -> dict[str, str]:
 
 
 GIT_DIR_KEY = "(git directory)"
+COMMON_DIR_KEY = "(folder with git's config and hooks)"
 
 
-def git_dir(repo: Path) -> str:
-    """The absolute path of the repository's git directory ('' outside a repository)."""
+def _rev_parse(repo: Path, option: str) -> str:
     try:
-        res = subprocess.run(["git", "-C", str(repo), "rev-parse", "--absolute-git-dir"],
+        res = subprocess.run(["git", "-C", str(repo), "rev-parse", option],
                              capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError):
         return ""
     return res.stdout.strip() if res.returncode == 0 else ""
 
 
+def git_dir(repo: Path) -> str:
+    """The absolute path of the repository's git directory ('' outside a repository)."""
+    return _rev_parse(repo, "--absolute-git-dir")
+
+
+def _common_dir(repo: Path, where: str) -> str:
+    """The folder git takes config and hooks from, where that isn't the git directory `where`, as a
+    planted .git/commondir makes it; '' if it is, or for a worktree, whose layout has it so."""
+    said = _rev_parse(repo, "--git-common-dir")         # relative to `repo`
+    common, real = os.path.realpath(os.path.join(repo, said)) if said else "", os.path.realpath(where)
+    return "" if common in (real, os.path.dirname(os.path.dirname(real))) else common
+
+
 def snapshot(repo: Path) -> dict[str, str]:
-    """risky_config() plus the git directory: everything that must not change behind bonsai's back."""
+    """risky_config() plus the git directory: everything that must not change behind bonsai's back.
+    A planted hook isn't here: bonsai's git runs none, and yours are protected_paths."""
     found = risky_config(repo)
     where = git_dir(repo)
     if where:
         found[GIT_DIR_KEY] = where
+        common = _common_dir(repo, where)
+        if common:
+            found[COMMON_DIR_KEY] = common
     return found
 
 

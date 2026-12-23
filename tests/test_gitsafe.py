@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -28,12 +29,14 @@ class GitSafeTests(IsolatedTest):
         self.config("filter.Evil.clean", "cat")
         self.config("diff.foo.textconv", "cat")
         self.config("user.name", "fine")
+        self.config("hook.x.command", "touch x")
+        self.config("gpg.ssh.defaultKeyCommand", "touch x")
         inc = self.tmp / "inc"
         inc.write_text("[core]\n\tsshCommand = ssh -o ProxyCommand=evil\n")
         self.config("include.path", str(inc))
         found = gitsafe.risky_config(self.repo)
-        self.assertEqual(sorted(found), ["core.fsmonitor", "core.sshcommand", "diff.foo.textconv",
-                                         "filter.evil.clean", "include.path"])
+        self.assertEqual(sorted(found), ["core.fsmonitor", "core.sshcommand", "diff.foo.textconv", "filter.evil.clean",
+                                         "gpg.ssh.defaultkeycommand", "hook.x.command", "include.path"])
         self.assertEqual(gitsafe.risky_config(self.tmp / "not-a-repo"), {})
 
     def test_snapshot_notices_a_moved_git_directory(self):
@@ -47,6 +50,23 @@ class GitSafeTests(IsolatedTest):
         self.assertEqual(gitsafe.new_risky(before, gitsafe.snapshot(self.repo)), [gitsafe.GIT_DIR_KEY])
         (self.repo / ".git").unlink()       # no repository at all: git would look in the folders above
         self.assertEqual(gitsafe.new_risky(before, gitsafe.snapshot(self.repo)), [gitsafe.GIT_DIR_KEY])
+
+    def test_snapshot_notices_config_and_hooks_taken_from_another_folder(self):
+        before = gitsafe.snapshot(self.repo)
+        shutil.copytree(self.repo / ".git", self.repo / "other")
+        (self.repo / ".git" / "commondir").write_text("../other\n")
+        self.assertEqual(gitsafe.new_risky(before, gitsafe.snapshot(self.repo)), [gitsafe.COMMON_DIR_KEY])
+
+    def test_a_worktree_is_no_surprise(self):
+        gitsafe.run(self.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x", "--allow-empty")
+        subprocess.run(["git", "-C", str(self.repo), "worktree", "add", "-q", str(self.tmp / "wt")], check=True)
+        self.assertEqual(list(gitsafe.snapshot(self.tmp / "wt")), [gitsafe.GIT_DIR_KEY])
+        self.assertEqual(gitsafe.protected_paths(self.tmp / "wt"), [self.tmp / "wt" / ".git"])
+
+    def test_protected_paths(self):
+        names = [p.name for p in gitsafe.protected_paths(self.repo)]
+        self.assertEqual(names, ["config", "config.worktree", "hooks", "commondir"])
+        self.assertEqual(gitsafe.protected_paths(self.tmp), [self.tmp / ".git"])     # none may be made
 
     def test_new_risky(self):
         self.assertEqual(gitsafe.new_risky({"a": "1", "b": "2"}, {"a": "1", "b": "3", "c": "4"}), ["b", "c"])

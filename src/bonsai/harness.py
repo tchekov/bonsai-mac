@@ -28,7 +28,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import config as cfg
-from . import cloud, sandbox, server, ui
+from . import cloud, gitsafe, sandbox, server, ui
 
 CONTEXT_MARGIN = 2048         # tokens: end a session this far before its limit
 
@@ -45,9 +45,6 @@ PI_PROMPT_TOKENS = 4_000
 # step of the harness-16g Pi runs (output plus the tool result after it) added 6.5K.
 PI_ANSWER_RESERVE = 2048
 SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
-# What a project's .git holds that git, run by bonsai or by you outside the sandbox,
-# would execute. The agent may commit; it may not change these.
-GIT_PROTECTED = (".git/config", ".git/hooks")
 # What git reads from ~/.config/git (and nothing else there: `credentials` holds tokens)
 GIT_SETTINGS = ("config", "ignore", "attributes")
 # How a model server says a request no longer fits (llama-server and the usual providers)
@@ -491,7 +488,7 @@ def sandbox_for(project: Path, port: int, kind: str = "task",
                          tmp=tmp_dir(project, kind),
                          # Loopback only: "*:<port>" would be that port on every host.
                          network=(f"localhost:{port}",),
-                         protected=[project / p for p in GIT_PROTECTED], local_ports=local_ports)
+                         protected=gitsafe.protected_paths(project), local_ports=local_ports)
     return sb if sb.kind == "seatbelt" else None
 
 

@@ -468,6 +468,7 @@ class PiSecurityTests(IsolatedTest):
             sandbox.seatbelt_profile([self.project], [], self.home, ("*:1235",))
 
     def test_the_pi_sandbox_uses_these_rules(self):
+        (self.project / ".git").mkdir()
         with mock.patch.object(harness.sandbox.Sandbox, "kind", new_callable=mock.PropertyMock,
                                return_value="seatbelt"):
             sb = harness.sandbox_for(self.project, self.settings.port)
