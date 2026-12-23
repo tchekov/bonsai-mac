@@ -1,9 +1,11 @@
+import io
 import json
 import os
 import shutil
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -17,7 +19,7 @@ import bonsai_evals.listing  # noqa: F401
 import bonsai_evals.report  # noqa: F401
 import bonsai_evals.run  # noqa: F401
 import bonsai_evals as evals
-from bonsai import cloud, harness, preflight
+from bonsai import cli, cloud, harness, preflight
 from bonsai.config import Settings
 from bonsai.sandbox import Sandbox
 
@@ -86,7 +88,7 @@ class EvalTests(_EvalBase):
         self.script.write_text(json.dumps(script))
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
         self.assertEqual(rc, 0, out)
-        rdir = next((self.root / "runs").iterdir())
+        rdir = next((self.root / "runs").glob("2*"))
         info = json.loads((rdir / "run.json").read_text())
         self.assertEqual(info["status"], "complete")
         self.assertEqual(info["changed_files"], ["hello.txt", "notes.txt"])
@@ -123,51 +125,29 @@ class EvalTests(_EvalBase):
         self.assertIn("all 13: `bonsai eval list --all`", out)
         self.assertIn("2026-01-01", self.capture(evals.listing.list_runs, self.root, Settings.load(), True)[1])
 
-    def test_report_all_writes_missing_reports(self):
+    def test_check_runs_a_runs_checks_again(self):
+        def check(*args):
+            return self.capture(cli.main, ["eval", "--evals", str(self.root), "check", *args])
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
         self.assertEqual(rc, 0, out)
-        done = next((self.root / "runs").iterdir())
-        live = self.root / "runs" / "2026-01-01-hello-multi-long"     # status running: left alone
-        live.mkdir()
-        (live / "run.json").write_text(json.dumps({"id": live.name, "problem": "hello", "status": "running",
-                                                   "pid": os.getpid()}))   # its process lives
-        bad = self.root / "runs" / "2026-01-02-hello-broken"
-        bad.mkdir()
-        (bad / "run.json").write_text("{not json")
-
-        rc, out = self.capture(evals.report.report_all, self.root)          # done has a report: nothing to do
-        self.assertEqual(rc, 1, out)                                  # the broken run.json is reported
-        self.assertIn("every finished run already has a report", out)
-        self.assertIn("--force rewrites", out)
-        self.assertIn(f"bonsai eval report {live.name}", flat(out))
-        self.assertIn(bad.name, out)
-
-        bad.joinpath("run.json").unlink()                             # not a run any more
-        (done / "report.md").unlink()
-        rc, out = self.capture(evals.report.report_all, self.root)
-        self.assertEqual(rc, 0, out)
-        self.assertIn("reported 1 run, 1 with every check passing", out)
-        self.assertTrue((done / "report.md").exists())
-        self.assertFalse((live / "report.md").exists())
-
+        done = next((self.root / "runs").glob("2*"))
+        self.assertIn(done.name[:15], (self.root / "runs" / "README.md").read_text())     # written with the run
         (done / "report.md").write_text("stale")
-        rc, out = self.capture(evals.report.report_all, self.root, force=True)
+        rc, out = check(done.name)
         self.assertEqual(rc, 0, out)
         self.assertIn("| has hello | pass |", (done / "report.md").read_text())
+        shutil.rmtree(done / "repo")
+        for args, why in (((done.name,), f"working copy of {done.name} is gone"),
+                          ((done.name, "--against", "x"), "--against goes with a problem")):
+            rc, out = check(*args)
+            self.assertEqual(rc, 1)
+            self.assertIn(why, flat(out))
 
-        with mock.patch.object(Sandbox, "verify", return_value=["no sandbox here"]):
-            rc, out = self.capture(evals.report.report_all, self.root, force=True)
-        self.assertEqual(rc, 1)
-        self.assertIn("stopped before the other runs", out)
-
-    def test_report_arguments(self):
-        from bonsai import cli
-        rc, out = self.capture(cli.main, ["eval", "--evals", str(self.root), "report"])
-        self.assertEqual(rc, 0, out)                                  # nothing named: every run, and the page
-        self.assertTrue((self.root / "runs" / "README.md").exists())
-        rc, out = self.capture(cli.main, ["eval", "--evals", str(self.root), "report", "x", "--force"])
-        self.assertEqual(rc, 1)
-        self.assertIn("--force goes with reporting every run", out)
+    def test_report_is_gone_and_says_what_replaced_it(self):
+        out = io.StringIO()
+        with self.assertRaises(SystemExit), redirect_stdout(out), redirect_stderr(out):
+            cli.main(["eval", "report", "x"])
+        self.assertIn("bonsai eval check <run>", flat(out.getvalue()))
 
     def test_clean_deletes_failed_runs_only(self):
         runs = self.root / "runs"
@@ -206,7 +186,7 @@ class EvalTests(_EvalBase):
 
         rc, out = self.capture(evals.clean.clean, self.root, [], assume_yes=True)
         self.assertEqual(rc, 0, out)
-        self.assertEqual([p.name for p in sorted(runs.iterdir())], [done.name, live.name, "dev", "legacy"])
+        self.assertEqual([p.name for p in sorted(runs.iterdir()) if p.is_dir()], [done.name, live.name, "dev", "legacy"])
         self.assertTrue(dev.exists())
         self.assertEqual(outside.read_text(), "keep me")
         self.assertFalse(interrupted.exists() or leftover.exists())
@@ -243,7 +223,7 @@ class EvalTests(_EvalBase):
         self.script.write_text(json.dumps(script))
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
         self.assertEqual(rc, 0, out)
-        rdir = next((self.root / "runs").iterdir())
+        rdir = next((self.root / "runs").glob("2*"))
         repo = rdir / "repo"
         tracked = subprocess.run(["git", "-C", str(repo), "ls-files"], capture_output=True, text=True).stdout
         self.assertNotIn("dSYM", tracked)                   # never committed
@@ -296,7 +276,7 @@ class EvalTests(_EvalBase):
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load().on("qwen-35b"), mode="single",
                                profile_name="long")
         self.assertEqual(rc, 0, out)
-        rdir = next((self.root / "runs").iterdir())
+        rdir = next((self.root / "runs").glob("2*"))
         self.assertTrue(rdir.name.endswith("-hello-single-pi-qwen-35b-long"), rdir.name)
         info = json.loads((rdir / "run.json").read_text())
         self.assertEqual((info["model"], info["model_name"], info["quant"], info["profile"], info["local"]),
@@ -317,7 +297,7 @@ class EvalTests(_EvalBase):
         self.assertEqual(rc, 0, out)
         self.assertEqual(ask.call_args.args[1], "lab/big-model@acme")
         stop.assert_called()                                  # no gateway outlives its run
-        rdir = next((self.root / "runs").iterdir())
+        rdir = next((self.root / "runs").glob("2*"))
         self.assertTrue(rdir.name.endswith("-hello-single-pi-big-model"), rdir.name)
         info = json.loads((rdir / "run.json").read_text())
         self.assertEqual((info["model"], info["local"], info["profile"], info["context"], info["service"]),
@@ -346,7 +326,7 @@ class EvalTests(_EvalBase):
         ]
         self.script.write_text(json.dumps(script))
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
-        rdir = next((self.root / "runs").iterdir())
+        rdir = next((self.root / "runs").glob("2*"))
         info = json.loads((rdir / "run.json").read_text())
         self.assertEqual([(a["tool"], a["where"]) for a in info["hidden_access"]], [("read", "input"), ("bash", "output")])
         self.assertIn("touched hidden checks", out)
@@ -380,7 +360,7 @@ class EvalTests(_EvalBase):
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single", max_minutes=0.03)
         self.assertLess(_time.monotonic() - start, 30)
         self.assertEqual(rc, 2, out)                          # cut short, but with a result
-        rdir = next((self.root / "runs").iterdir())
+        rdir = next((self.root / "runs").glob("2*"))
         info = json.loads((rdir / "run.json").read_text())
         self.assertEqual(info["status"], "timeout")
         self.assertEqual(info["max_minutes"], 0.03)
@@ -422,7 +402,7 @@ class EvalTests(_EvalBase):
             for mode in ("single", "multi"):
                 rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode=mode)
                 self.assertEqual(rc, 0, out)
-        rdirs = sorted((self.root / "runs").iterdir())
+        rdirs = sorted((self.root / "runs").glob("2*"))
         self.assertEqual(len(rdirs), 2)
         for rdir in rdirs:
             files = evals.collection.run_files(rdir)
@@ -459,7 +439,7 @@ class CleanReposTests(_EvalBase):
     def test_only_the_working_copies_of_finished_runs_go(self):
         from bonsai_evals import clean
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single", profile_name="long")
-        rdir = next((self.root / "runs").iterdir())
+        rdir = next((self.root / "runs").glob("2*"))
         self.assertTrue((rdir / "repo").is_dir(), out)
         count, size = clean.repo_space(self.root)
         self.assertEqual(count, 1)
@@ -622,7 +602,7 @@ class SandboxGateTests(_EvalBase):
 
     def test_secrets_in_artifacts_are_flagged(self):
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
-        rdir = next((self.root / "runs").iterdir())
+        rdir = next((self.root / "runs").glob("2*"))
         key = "-----BEGIN OPENSSH " + "PRIVATE KEY-----"
         (rdir / "logs" / "iter-01.jsonl").write_text(json.dumps({"type": "text", "part": {"text": key}}) + "\n")
         rc, out = self.capture(evals.report.report, rdir, self.root)

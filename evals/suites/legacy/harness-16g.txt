@@ -1,7 +1,6 @@
 # Retired in 0.6.0: answered (passes/legacy/harness-16g/); 16g-harness repeats the comparison.
 # Kept so the runs and passes that name it keep their definition: `bonsai eval
-# list harness-16g` and `bonsai eval report harness-16g` work, and an unfinished pass
-# can be finished; a new pass can't start.
+# list harness-16g` works, and an unfinished pass can be finished; a new pass can't start.
 #
 # Kilo or Pi, and what else fits in 16 GB. Follows debug-16g (see
 # passes/legacy/debug-16g/2026-12-03-1300-m1pro-16g/analysis.md): there, wall time was ~75% decoding

@@ -2,7 +2,7 @@
 # runs), 16g-single-session (one session each) and 16g-vague-prompt. Its pass
 # from development is in passes/legacy/16g-breadth/.
 # Kept so the runs and passes that name it keep their definition: `bonsai eval
-# list 16g-breadth` and `bonsai eval report 16g-breadth` work; a new pass can't start.
+# list 16g-breadth` works; a new pass can't start.
 #
 # Beyond parson and C: does the task loop work on other kinds of work? Five
 # problems, easy to medium, each checked offline with partial scores:

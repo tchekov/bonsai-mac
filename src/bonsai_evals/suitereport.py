@@ -1,10 +1,10 @@
-"""`bonsai eval report <suite>`: one page for a pass through a suite.
+"""One page for a pass through a suite, and which pages to rewrite when a run has ended.
 
-Writes evals/passes/<suite>/<pass>/report.md from the pass's runs and
+evals/passes/<suite>/<pass>/report.md is made from the pass's runs and
 benchmarks: outcomes, where the time went, generation speed per context band,
 thinking (reasoning budget and output-limit stops) and memory. It is mechanical
 and can be rewritten at any time; what the pass *means* goes in analysis.md next
-to it, written by a person or a model, which this command never touches.
+to it, written by a person or a model, which bonsai never touches.
 """
 from __future__ import annotations
 
@@ -14,14 +14,12 @@ import statistics
 from pathlib import Path
 
 from bonsai import models, ui
-from bonsai.config import Settings
+from bonsai.config import ConfigError, Settings
 from . import report as run_report
-from . import names, scoring, suites
-from .collection import EvalError, run_path
+from . import names, scoring, suites, summary
+from .collection import EvalError, run_path, write_page
 from .suites import Entry, Suite
 from .timing import BANDS, band_label, hours
-
-DOC = "passes/<suite>/<pass>/"
 
 
 def _memory(rdir: Path) -> dict:
@@ -138,8 +136,7 @@ def build(root: Path, suite: Suite) -> str:
         lines.append(f"- machine: {', '.join(sorted(machines))}")
     if versions:
         lines.append(f"- versions: {'; '.join(sorted(versions))}")
-    lines += ["- written by `bonsai eval report " + suite.name + "`; interpretation goes in "
-              "`analysis.md` next to this file", ""]
+    lines += ["- written by bonsai after every run; interpretation goes in `analysis.md` next to this file", ""]
     if rows:
         head = ["#", "problem", "mode", "model", "profile", "checks", "wall", "sessions", "ctx-full", "out",
                 "generating", "t/s", "prompts", "budget hits", "wired p50 / max", "avail min", "run"]
@@ -174,20 +171,19 @@ def build(root: Path, suite: Suite) -> str:
     return "\n".join(lines)
 
 
-def write(root: Path, name: str, settings: Settings, pass_ref: str = "") -> int:
+def write(root: Path, name: str, pass_id: str, settings: Settings) -> Path:
+    """Write the pass's report.md: when one of its runs has ended, and when the pass has."""
+    out = suites.results_dir(root, "passes", name) / pass_id / "report.md"
+    write_page(out, build(root, suites.parse(root, name, settings, suites.find_pass(root, name, pass_id))))
+    return out
+
+
+def update(root: Path, settings: Settings, info: dict) -> None:
+    """Rewrite the pages that count this run or benchmark: evals/runs/README.md, and its pass's
+    report. They can be written again at any time, so a problem with them costs no result."""
     try:
-        suite = suites.parse(root, name, settings, suites.find_pass(root, name, pass_ref) if pass_ref else None)
-    except EvalError as exc:
-        ui.fail(str(exc))
-        return 1
-    if not suite.pass_.id:
-        ui.fail(f"suite {name} has no pass yet")
-        return 1
-    out = suites.results_dir(root, "passes", name) / suite.pass_.id / "report.md"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(build(root, suite))
-    ui.ok(f"wrote {ui.home_path(out)}")
-    analysis = out.parent / "analysis.md"
-    if not analysis.exists():
-        ui.hint(f"what the pass found and which defaults it supports goes in {ui.home_path(analysis)}")
-    return 0
+        summary.write(root)
+        if info.get("suite") and info.get("suite_run"):
+            write(root, info["suite"], info["suite_run"], settings)
+    except (OSError, ValueError, EvalError, ConfigError) as exc:
+        ui.warn(f"the overview pages are not up to date: {exc}")

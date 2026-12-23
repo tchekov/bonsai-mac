@@ -27,7 +27,7 @@ from bonsai.session import report as report_session, run_session, status_interva
 from bonsai.summary import session_summary
 from bonsai.rules import ContextGuard, MemoryGuard
 from bonsai.task import TaskOptions, run_task
-from . import interrupted, names
+from . import interrupted, names, suitereport
 from .collection import (BUILD_NOISE, BUILD_NOISE_FILES, EvalError, _write_info, git, load_problem,
                          problems_version)
 from .report import finalize
@@ -211,7 +211,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
                 seconds=round(time.monotonic() - start))
     if not (rdir / "run.json").exists():
         ui.fail(f"the run folder {ui.home_path(rdir)} is gone (moved or deleted during the run)")
-        ui.hint("if you moved the evals folder, run `bonsai eval report <run>` from its new location")
+        ui.hint("if you moved the evals folder, run `bonsai eval check <run>` from its new location")
         return 1
     _write_info(rdir, info)
     if log_mark is not None:
@@ -220,8 +220,9 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         finalize(rdir, root, unsafe)
     except (OSError, EvalError) as exc:
         ui.fail(f"collecting the results failed: {exc}")
-        ui.hint(f"try again: `bonsai eval report {rdir.name}`")
+        ui.hint(f"try again: `bonsai eval check {rdir.name}`")
         return 1
+    suitereport.update(root, settings, info)
     if status in ("complete", "timeout", "stopped") and not suite:
         ui.hint(f"add it to the shared results, as a pull request: `bonsai eval share {rdir.name}`")
     return {"complete": 0, "interrupted": 130, "failed": 1}.get(status, 2)      # 2: cut short, with a result

@@ -12,7 +12,7 @@ from test_evals import _EvalBase
 
 from bonsai import bench, cli, cloud, harness, runners
 from bonsai.config import Settings
-from bonsai_evals import (collection, costs, info, listing, report, run, suiterun, suites, summary)
+from bonsai_evals import (collection, costs, info, listing, report, run, suitereport, suiterun, suites, summary)
 from bonsai_evals.collection import EvalError
 from bonsai_evals.suites import Pass
 
@@ -84,7 +84,7 @@ class PassTests(_SuiteBase):
                               "hello --bogus\n")
         rc, out = self.start("nightly")
         self.assertEqual(rc, 0, out)
-        runs = sorted((self.root / "runs").iterdir())
+        runs = sorted((self.root / "runs").glob("2*"))
         self.assertEqual(len(runs), 2)                          # the invalid line is shown as written, and skipped
         self.assertIn("hello --bogus", out)
         self.assertIn("2/3 done", out)
@@ -187,12 +187,10 @@ class PassTests(_SuiteBase):
                           suites.names(self.root)), ([], [], []))
         after = self.parse("old")
         self.assertEqual((after.retired, after.done, after.pass_.id), (True, 1, before.pass_.id))
-        for argv, said in ((["list", "old"], "retired"), (["list", "hello"], "1 runs in runs/ and runs/legacy/"),
-                           (["report", "old"], "wrote")):
+        for argv, said in ((["list", "old"], "retired"), (["list", "hello"], "1 runs in runs/ and runs/legacy/")):
             rc, out = self.eval(*argv)
             self.assertEqual(rc, 0, out)
             self.assertIn(said, flat(out))
-        self.assertTrue((self.root / "passes" / "legacy" / "old" / before.pass_.id / "report.md").is_file())
         with self.assertRaisesRegex(EvalError, "no new pass starts .Retired: now nightly.;"):
             self.start("old")
 
@@ -211,8 +209,8 @@ class PassTests(_SuiteBase):
         self.add_run("r1", suite="small", suite_entry="hello --mode single -p long", suite_run="2026-01-01-0800-x",
                      seconds=3600, checks=[{"name": "hidden", "passed": False,
                                             "summary": "/Users/someone/evals/problems/hello/check/run.sh: 2 failed"}])
-        rc, out = self.eval("report", "small", "--pass", "01-01")          # any part of its id that is unique
-        self.assertEqual(rc, 0, out)
+        suitereport.update(self.root, Settings.load(), {"suite": "small", "suite_run": "2026-01-01-0800-x"})
+        self.assertIn("r1", (self.root / "runs" / "README.md").read_text())
         text = (self.root / "passes" / "small" / "2026-01-01-0800-x" / "report.md").read_text()
         self.assertIn("| 1 | hello | single | bonsai PTQ1_0 | long | FAIL: hidden (~/evals/problems/", text)
         self.assertNotIn("/Users/someone", text)
@@ -366,8 +364,7 @@ class CommandTests(_SuiteBase):
                     ("run nightly later --pass x", "--pass names one suite's pass"),
                     ("list hello -m qwen-35b", "-m goes with"),
                     ("list hello --pass x", "--pass goes with a suite"),
-                    ("report hello -m qwen-35b", "-m goes with"),
-                    ("report x --force", "--force goes with reporting every run"),
+                    ("check nope", "no run matches 'nope'"),
                     ("list nope", "no problem or suite `nope`")):
                 rc, out = self.eval(*argv.split())
                 self.assertEqual(rc, 1, argv)

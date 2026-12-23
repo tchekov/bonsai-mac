@@ -110,10 +110,10 @@ class CliTests(IsolatedTest):
 
     def test_command_help(self):
         with self.assertRaises(SystemExit):
-            self.capture(cli.main, ["eval", "report", "--help"])
-        out = "\n".join(clihelp.help_lines(self._parser(["eval", "report"])))
-        self.assertIn("Rerun a run's checks and rewrite its report.md, or report a suite's pass.", out)
-        self.assertIn("bonsai eval report [options] [run|suite]", out)
+            self.capture(cli.main, ["eval", "check", "--help"])
+        out = "\n".join(clihelp.help_lines(self._parser(["eval", "check"])))
+        self.assertIn("With a run: run its checks again on what the agent left", out)
+        self.assertIn("bonsai eval check [options] problem|run", out)
         self.assertIn("Examples", out)
         out = "\n".join(clihelp.help_lines(self._parser(["eval"])))
         self.assertIn("Commands", out)
@@ -146,8 +146,8 @@ class CliTests(IsolatedTest):
     def test_colours_follow_one_set_of_rules(self):
         from bonsai import ui
         with mock.patch.object(ui, "COLOR", True):
-            for text, cmd, rest in (("retry with `bonsai eval report x` later", "bonsai eval report x", " later"),
-                                    ("retry with `bonsai eval report x`", "bonsai eval report x", "")):
+            for text, cmd, rest in (("retry with `bonsai eval check x` later", "bonsai eval check x", " later"),
+                                    ("retry with `bonsai eval check x`", "bonsai eval check x", "")):
                 rc, out = self.capture(ui.hint, text)
                 self.assertIn(ui.accent(cmd), out, text)
                 if rest:

@@ -67,8 +67,9 @@ minutes. If the end doesn't run at all, the newest copy that does is scored
     are replaced, because these folders are meant to be published ([[evals.report.finalize]]).</li>
   <li><strong>Check.</strong> The hidden tests run code that the agent wrote, so they get a sandbox that is stricter than the
     agent's. Before the first test, it tries to break out of itself ([[evals.checks.run_checks]]).</li>
-  <li><strong>Report.</strong> <code>report.md</code> has the score and what it cost. It can be written again at any time
-    from the logs ([[evals.report.report]]).</li>
+  <li><strong>Report.</strong> <code>report.md</code> has the score and what it cost ([[evals.report.report]]). bonsai also
+    updates the pages that count the run: the report of its suite's pass and <code>evals/runs/README.md</code>
+    ([[evals.suitereport.update]]).</li>
 </ol>
 <p>Only one run at a time may use the local model. Two would take turns with the memory, and both times would be
 wrong.</p>

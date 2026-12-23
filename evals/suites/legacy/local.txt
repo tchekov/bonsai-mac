@@ -1,7 +1,6 @@
 # Retired in 0.5.0 (became local-16g, now 16g-defaults).
 # Kept so the runs and passes that name it keep their definition: `bonsai eval
-# list local` and `bonsai eval report local` work, and an unfinished pass
-# can be finished; a new pass can't start.
+# list local` works, and an unfinished pass can be finished; a new pass can't start.
 #
 # Bonsai on this Mac: task setup vs one session, and window vs speed. About 2-4 days.
 #

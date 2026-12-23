@@ -44,18 +44,17 @@ class CompletionTests(IsolatedTest):
         self.assertEqual(self.names("ev"), ["eval"])
         self.assertIn(["stop", "stop the server and free the memory"], self.complete("st"))
         self.assertNotIn("autostart", self.names(""))
-        self.assertNotIn("summary", self.names("eval", ""))         # now part of `eval report`
         self.assertIn("run", self.names("eval", ""))
-        self.assertIn("report", self.names("help", "eval", ""))      # `bonsai help eval …` too
+        self.assertIn("check", self.names("help", "eval", ""))      # `bonsai help eval …` too
         self.assertNotIn("suite", self.names("eval", ""))
 
     def test_names_bonsai_knows(self):
         ev = ["eval", "--evals", str(self.root)]
         self.assertEqual(self.complete(*ev, "run", ""), [["nightly", "Every night"], ["demo-one", "the first"]])
         self.assertEqual(self.names(*ev, "list", ""), ["nightly", "demo-one"])   # suites and problems
-        self.assertIn(["nightly", "Every night"], self.complete(*ev, "report", "n"))
-        self.assertNotIn("weekly", self.names(*ev, "report", ""))     # retired: works typed, not offered
-        self.assertEqual(self.names(*ev, "report", "2026"), ["2026-01-02-0304-demo-one-single-long"])
+        self.assertIn(["nightly", "Every night"], self.complete(*ev, "list", "n"))
+        self.assertNotIn("weekly", self.names(*ev, "list", ""))     # retired: works typed, not offered
+        self.assertEqual(self.names(*ev, "check", "2026"), ["2026-01-02-0304-demo-one-single-long"])
         self.assertIn("long", self.names("start", ""))
         self.assertIn("max", self.names("task", "-p", ""))
         self.assertEqual(self.complete("code", "-m", "qwen-35b", "-p", "lo"), [["long", "96K, q4_0 KV"]])   # its model's

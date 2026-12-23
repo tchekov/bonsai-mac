@@ -529,8 +529,10 @@ class _Parser(argparse.ArgumentParser):
         choices = list(map(str, action.choices or ()))
         if choices and str(value) not in choices:
             option = f"{action.option_strings[-1]} " if action.option_strings else f"{self.prog} "
-            ui.fail(f"`{option}{value}`: no such choice" + _closest(value, choices))
-            ui.hint("one of: " + ", ".join(f"`{c}`" for c in choices))
+            ui.fail((f"no command `{option}{value}`" if isinstance(action, argparse._SubParsersAction)
+                     else f"`{option}{value}`: no such choice") + _closest(value, choices))
+            gone = getattr(action, "gone", {}).get(value)       # what replaced a command of an earlier version
+            ui.hint(gone or "one of: " + ", ".join(f"`{c}`" for c in choices))
             raise SystemExit(2)
 
     def print_help(self, file=None):
@@ -824,7 +826,7 @@ def main(argv: list[str] | None = None) -> int:
     if argv[:1] == ["__complete"]:          # what the shell's tab completion asks
         from .completion import complete
         return complete(argv[1:])
-    if argv[:1] == ["help"] and argv[1:]:      # `bonsai help eval report` = `bonsai eval report --help`
+    if argv[:1] == ["help"] and argv[1:]:      # `bonsai help eval check` = `bonsai eval check --help`
         argv = [*argv[1:], "--help"]
     if not argv or argv[0] in ("-h", "--help", "help"):
         print_help()

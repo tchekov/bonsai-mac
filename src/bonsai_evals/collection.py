@@ -358,5 +358,15 @@ def _tracked(root: Path, folders: list[Path]) -> int:
     return sum(1 for f in folders if Path(os.path.relpath(f.resolve(), root.resolve())) in parents)
 
 
+def write_page(path: Path, text: str) -> None:
+    """A generated page, replaced in one step: two runs can end at once."""
+    if path.exists() and path.read_text() == text:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
 def _write_info(rdir: Path, info: dict) -> None:
     (rdir / "run.json").write_text(json.dumps(info, indent=2, ensure_ascii=False) + "\n")

@@ -15,7 +15,7 @@ from bonsai.config import Settings
 SECTION = ("Evaluate", [        # for `bonsai --help`
     ("eval list", "the problems and suites, and what their runs scored"),
     ("eval run <suite>", "run real problems unattended, scored by hidden tests"),
-    ("eval report|share", "write a pass's report, share finished runs"),
+    ("eval share", "offer your finished runs as a pull request"),
 ])
 EXAMPLE = ("bonsai eval run 16g-probes", "measure the agent on small problems with a trap each")
 
@@ -45,11 +45,9 @@ def cmd_eval(a, s: Settings) -> int:
         if a.eval_cmd == "new":
             return authoring.new_problem(root, a.name, a.repo, a.commit, a.description)
         if a.eval_cmd == "check":
-            return authoring.check_problem(root, a.problem, a.against or "", unsafe=unsafe)
+            return _eval_check(a, s, root, unsafe)
         if a.eval_cmd == "run":
             return _eval_run(a, s, root, unsafe)
-        if a.eval_cmd == "report":
-            return _eval_report(a, s, root, unsafe)
         if a.eval_cmd == "clean":
             if a.repos:
                 if a.force:
@@ -78,24 +76,15 @@ def _eval_list(a, s: Settings, root: Path) -> int:
     return info.problem_info(root, a.name, s) if kind else listing.list_runs(root, s, every=a.all)
 
 
-def _eval_report(a, s: Settings, root: Path, unsafe: bool) -> int:
-    """`bonsai eval report [run|suite]`: one run, a suite's pass, or every finished run without
-    a report; each also rewrites the page of every run (runs/README.md)."""
-    from . import report, suitereport, suites, summary
-    from .collection import EvalError
-    if a.run and suites.exists(root, a.run):
-        rc = suitereport.write(root, a.run, s, pass_ref=a.pass_ref or "")
-    elif a.pass_ref or getattr(a, "local_model", ""):
-        flag = "--pass" if a.pass_ref else "-m"
-        raise EvalError(f"{flag} goes with a suite; `{a.run or ''}` is not one (see `bonsai eval list`)")
-    elif a.force and a.run:
-        raise EvalError("--force goes with reporting every run (a named run is always reported again)")
-    elif a.run:
-        rc = report.report_cmd(root, a.run, unsafe=unsafe)
-    else:
-        rc = report.report_all(root, force=a.force, unsafe=unsafe)
-    summary.write(root)
-    return rc
+def _eval_check(a, s: Settings, root: Path, unsafe: bool) -> int:
+    """`bonsai eval check NAME`: a problem's checks, or those of a run."""
+    from . import authoring, recheck
+    from .collection import EvalError, is_problem, resolve_run
+    if is_problem(root, a.name):
+        return authoring.check_problem(root, a.name, a.against or "", unsafe=unsafe)
+    if a.against:
+        raise EvalError(f"--against goes with a problem; `{a.name}` is not one")
+    return recheck.recheck(root, resolve_run(root, a.name), s, unsafe)
 
 
 PROBLEM_OPTIONS = (("mode", "--mode"), ("profile", "-p"), ("model", "-m"), ("variant", "--effort"),
@@ -105,7 +94,7 @@ PROBLEM_OPTIONS = (("mode", "--mode"), ("profile", "-p"), ("model", "-m"), ("var
 def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
     """`bonsai eval run NAME…`: a problem once, or a suite's next pass (or the one it stopped in).
     Several names run one after another, all checked before the first starts."""
-    from . import listing, run, suiterun, suites
+    from . import listing, recheck, run, suiterun, suites
     from .collection import EvalError
     kinds = {name: suites.kind(root, name) for name in a.name}      # a name given twice runs once
     given = [flag for dest, flag in PROBLEM_OPTIONS if getattr(a, dest) is not None]
@@ -137,6 +126,7 @@ def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
 
     if a.dry_run:
         return max([start(name) for name in kinds])
+    recheck.check_ended(root, s, unsafe)
     if len(kinds) == 1:
         return start(a.name[0], a.yes)
     return suiterun.queue(root, kinds, s, start, assume_yes=a.yes, fresh=a.new)
@@ -226,6 +216,7 @@ def add_commands(add) -> None:
     sp = add("eval", cmd_eval, "Run problems (a repository, a prompt, hidden checks) on a model, and compare the results.")
     sp.add_argument("--evals", metavar="DIR", help="evals directory (default: ./evals or the nearest parent)")
     esub = sp.add_subparsers(dest="eval_cmd", parser_class=type(sp))
+    esub.gone = {"report": "reports are written automatically now; to check a run again: `bonsai eval check <run>`"}
     e = esub.add_parser("list", help="problems, suites and runs; one problem or suite: what it is, its runs",
                         epilog=[
                             ("bonsai eval list", "the problems, the suites and the newest runs"),
@@ -247,10 +238,20 @@ def add_commands(add) -> None:
     e.add_argument("--repo", required=True, help="git URL (or path) of the project")
     e.add_argument("--commit", default="", help="commit to pin (default: the repo's current HEAD)")
     e.add_argument("--description", default="", help="one line for `bonsai eval list`")
-    e = esub.add_parser("check", help="run a problem's checks on its baseline or on a solution")
-    e.add_argument("problem", help="problem name (see `bonsai eval list`)").complete = _problems
+    e = esub.add_parser("check", help="test a problem's checks, or run those of a finished run again",
+                        description="With a problem: run its checks on the untouched project, where they should "
+                                    "fail, and on its reference solution, where they should pass. With a run: run "
+                                    "its checks again on what the agent left, and rewrite its report. An "
+                                    "interrupted run ends there, and its suite can't continue it any more.",
+                        epilog=[
+                            ("bonsai eval check waterbook", "a problem you wrote or changed"),
+                            ("bonsai eval check waterbook --against ~/solution", "your own solution of it"),
+                            ("bonsai eval check 1411-m1pro", "a run, after a fix to its problem's checks")])
+    e.add_argument("name", metavar="problem|run",
+                   help="a problem, or a run (any unique part of its id)"
+                   ).complete = lambda words: _problems(words) + _runs(words)
     e.choices_help = _problem_choices
-    e.add_argument("--against", metavar="DIR", help="a working copy to check instead of the baseline")
+    e.add_argument("--against", metavar="DIR", help="with a problem: check this folder instead")
     e.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE)
     e = esub.add_parser("run", help="run problems once, or work through suites (resumable)",
                         description="Run a problem once, or work through a suite: its lines in order, one "
@@ -292,24 +293,6 @@ def add_commands(add) -> None:
     e.add_argument("-y", "--yes", action="store_true", help="suite: start without asking")
     e.add_argument("-v", "--verbose", action="store_true",
                    help="show every thought, the whole tool command, its output and raw lines")
-    e.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE)
-    e = esub.add_parser("report", help="report a run or a suite's pass; alone: every run without a report",
-                        description="Rerun a run's checks and rewrite its report.md, or report a suite's pass. "
-                                    "Without a name: every finished run that has no report.md yet (runs still "
-                                    "marked running are skipped). Each also rewrites evals/runs/README.md, the "
-                                    "page of every run and benchmark by machine.",
-                        epilog=[
-                            ("bonsai eval report", "every finished run without report.md"),
-                            ("bonsai eval report --force", "every finished run"),
-                            ("bonsai eval report 1411-parson", "one run, always rewritten"),
-                            ("bonsai eval report 16g-probes", "a suite's latest pass")])
-    e.set_defaults(local_model_ok=True)
-    e.add_argument("run", nargs="?", metavar="run|suite",
-                   help="run id (or a unique part of it), or a suite: its latest pass (or --pass)"
-                   ).complete = lambda words: _suites(words) + _runs(words)
-    e.add_argument("--pass", dest="pass_ref", metavar="PASS", help="with a suite: this pass (an id or unique part)")
-    e.add_argument("-m", "--model", choices=list(models.MODELS), help=pass_model)
-    e.add_argument("--force", action="store_true", help="without a name: also rewrite reports that exist")
     e.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE)
     e = esub.add_parser("clean", help="delete failed and interrupted runs, or finished runs' working copies (asks first)",
                         description="Delete failed runs, interrupted runs that no suite can continue, and "

@@ -190,7 +190,7 @@ class Plan:
             if self.move(item, new) != item and collection.effective_info(item).get("status") == "interrupted" \
                     and info.get("continue"):
                 self.stop.append(f"{item.name} was interrupted and its suite can still continue it. Let the suite finish "
-                                 f"it, or end it with: bonsai eval report {item.name}")
+                                 f"it, or end it with: bonsai eval check {item.name}")
             found.append((item / "run.json", new / "run.json", info))
         for item, old in results(self.root, "benches"):
             info = renamed_ids(read(item))

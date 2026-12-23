@@ -144,7 +144,7 @@ def check(paths: list[Path]) -> tuple[list[str], list[str], list[str]]:
             if info.get("status") not in DONE:
                 problems.append(f"{name}: status {info.get('status', 'unknown')}; only finished runs are shared")
             if not (path / "report.md").exists():
-                problems.append(f"{name}: no report.md yet (`bonsai eval report {name}`)")
+                problems.append(f"{name}: no report.md yet (`bonsai eval check {name}`)")
         elif info.get("kind") != "bench":
             problems.append(f"{name}: not a benchmark result")
         size = 0
@@ -282,7 +282,7 @@ def share(root: Path, refs: list[str], dry_run: bool = False, assume_yes: bool =
         if len(problems) > 30:
             ui.warn(f"… and {len(problems) - 30} more")
         if not force:
-            ui.fail("not shared: fix the lines above (edit the files, or `bonsai eval report <run>`)")
+            ui.fail("not shared: fix the lines above in these files first")
             ui.hint("or share anyway with --force, if those are not what they look like")
             return 1
     title, body = pr_text(paths)

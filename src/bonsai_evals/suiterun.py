@@ -21,10 +21,9 @@ from bonsai.config import Settings
 from bonsai.models import MODELS
 from bonsai.preflight import ensure_server
 from bonsai.proc import keep_awake
-from . import costs, interrupted, listing, suites
+from . import costs, interrupted, listing, suitereport, suites
 from . import run as eval_run
-from .collection import EvalError, run_path, unchecked
-from .report import finalize
+from .collection import EvalError
 from .suites import Entry, Pass, Suite
 
 QUICK_FAIL_SECONDS = 120   # a run failing this fast points at the setup, not the problem
@@ -57,8 +56,6 @@ def run(root: Path, name: str, settings: Settings, assume_yes: bool = False, uns
                         + (f" ({suite.about[0].rstrip('.')})" if suite.about else "")
                         + "; the current suites: `bonsai eval list`")
     busy = suites.live_pass(root, name)
-    if not busy and _check_ended(suite, unsafe):
-        suite = suites.parse(root, name, settings, p)
     unfinished = suite.todo
     suite.lines = lines
     if unfinished and not suite.todo:
@@ -105,20 +102,6 @@ def run(root: Path, name: str, settings: Settings, assume_yes: bool = False, uns
     if not _confirm(question, paid, assume_yes, f"suite {name} has"):
         return 0 if sys.stdin.isatty() else 1
     return _work(suite, unsafe, verbose)
-
-
-def _check_ended(suite: Suite, unsafe: bool) -> bool:
-    """Check the pass's runs that ended without their checks: bonsai was stopped, or the Mac
-    restarted, while they ran. True if there were any."""
-    ended = [run_path(suite.root, rid) for e in suite.entries if e.kind == "run"
-             for rid, info in e.runs + e.failed if unchecked(run_path(suite.root, rid), info)]
-    for rdir in ended:
-        ui.info(f"{rdir.name} ended without its checks: they run now")
-        try:
-            finalize(rdir, suite.root, unsafe)
-        except (OSError, EvalError) as exc:
-            ui.warn(f"{rdir.name}: {exc}")
-    return bool(ended)
 
 
 def _confirm(question: str, paid: bool, assume_yes: bool, who: str) -> bool:
@@ -176,6 +159,7 @@ def _close(suite: Suite, stopped: bool = False) -> Pass:
     p.status, p.finished = "stopped" if left else "complete", datetime.now().isoformat(timespec="seconds")
     p.entries = len(suite.entries)
     suites.write_pass(suite.root, p)
+    suitereport.update(suite.root, suite.settings, {"suite": suite.name, "suite_run": p.id})
     return p
 
 
@@ -213,7 +197,8 @@ def _work(suite: Suite, unsafe: bool, verbose: bool) -> int:
     ui.say("")
     listing.show(suites.parse(root, name, suite.settings, p))
     if p.status == "complete":
-        ui.hint(f"its report: `bonsai eval report {name}` · again, as a new pass: `bonsai eval run {name}`")
+        ui.hint(f"its report: {ui.home_path(suites.results_dir(root, 'passes', name) / p.id / 'report.md')}")
+        ui.hint(f"again, as a new pass: `bonsai eval run {name}`")
     ui.hint("add them to the shared results, as a pull request: `bonsai eval share`")
     return 1 if failed else 0
 
@@ -285,6 +270,7 @@ def run_bench(suite: Suite, e: Entry) -> int:
     if rows:
         ui.table(["prompt", "prefill t/s", "decode t/s", *(["drafts kept"] if drafts else []),
                   "wired", "server", "swap", ""], rows, align="rrr" + ("r" if drafts else "") + "rrrl", indent=4)
+    suitereport.update(suite.root, suite.settings, info)
     ui.hint(f"saved {ui.home_path(path)}")
     return 0 if ok else 1
 

@@ -13,9 +13,9 @@ from unittest import mock
 
 from helpers import IsolatedTest, flat
 
-from bonsai import harness, preflight, proc, task
+from bonsai import cli, harness, preflight, proc, task
 from bonsai.config import Settings
-from bonsai_evals import clean, collection, interrupted, listing, report, suiterun, suites
+from bonsai_evals import clean, collection, interrupted, listing, recheck, report, suites
 from bonsai.plan import Plan
 from bonsai.sandbox import Sandbox
 
@@ -102,8 +102,8 @@ class _Base(IsolatedTest):
                 f"s['tasks']=json.loads('{json.dumps(tasks)}'); json.dump(s, open(p,'w'))")
         return f"{sys.executable} -c \"{code.replace(chr(34), chr(92) + chr(34))}\""
 
-    def start(self, suite, **kw):
-        return self.capture(suiterun.run, self.root, suite, Settings.load(), assume_yes=True, **kw)
+    def start(self, suite, *options):
+        return self.capture(cli.main, ["eval", "--evals", str(self.root), "run", suite, "-y", *options])
 
     def runs(self):
         return sorted((self.root / "runs").glob("2*"))
@@ -249,37 +249,34 @@ class LoopTests(_Base):
         (rdir / "report.md").write_text("from before it was continued")
         self.capture(clean.clean_repos, self.root, [], assume_yes=True)
         self.assertTrue((rdir / "repo").is_dir())               # the checks still need it
-        for start in (lambda: self.start("one"), lambda: self.capture(report.report_all, self.root)):
-            (rdir / "run.json").write_text(json.dumps(info))
-            rc, out = start()
-            self.assertEqual(rc, 0, out)
-            self.assertEqual(self.runs(), [rdir])
-            done = self.info()
-            self.assertEqual([c["passed"] for c in done["checks"]], [True])
-            self.assertEqual(done["changed_files"], ["hello.txt"])      # not what the checks left there
-            self.assertNotIn("pid", done)
+        rc, out = self.start("one")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.runs(), [rdir])
+        done = self.info()
+        self.assertEqual([c["passed"] for c in done["checks"]], [True])
+        self.assertEqual(done["changed_files"], ["hello.txt"])      # not what the checks left there
+        self.assertNotIn("pid", done)
 
     def test_checks_run_although_the_first_lines_are_done(self):
         """A round with --lines comes back to a pass whose next lines are for later."""
         (self.root / "suites" / "two.txt").write_text("hello --mode single -p fast\nhello --mode single -p fast\n")
         self.script({"shell": ["echo hello > hello.txt"]})
         with mock.patch.object(Sandbox, "run", side_effect=KeyboardInterrupt):
-            self.assertEqual(self.start("two", lines=1)[0], 130)
+            self.assertEqual(self.start("two", "--lines", "1")[0], 130)
         info = {**self.info(), "pid": 2 ** 22 + 1}
         (self.runs()[0] / "run.json").write_text(json.dumps(info))
-        self.assertIn("nothing left to run in the first 1 line", self.start("two", lines=1)[1])
+        self.assertIn("nothing left to run in the first 1 line", self.start("two", "--lines", "1")[1])
         self.assertEqual([c["passed"] for c in self.info()["checks"]], [True])
 
-    def test_clean_keeps_it_and_report_ends_it(self):
+    def test_clean_keeps_it_and_a_check_by_name_ends_it(self):
         rdir = self.interrupt_loop()
         rc, out = self.capture(clean.clean, self.root, [], assume_yes=True)
         self.assertIn("its suite continues it", flat(out))
         self.capture(clean.clean_repos, self.root, [], assume_yes=True)
         self.assertTrue((rdir / "repo" / ".git").is_dir())
-        rc, out = self.capture(report.report_all, self.root, force=True)
-        self.assertIn(f"skipped {rdir.name}", flat(out))
+        self.capture(recheck.check_ended, self.root, Settings.load())
         self.assertTrue(interrupted.waiting(collection.effective_info(rdir)))
-        self.capture(report.report_cmd, self.root, rdir.name)       # by name: checked as it is
+        self.capture(recheck.recheck, self.root, rdir, Settings.load())
         self.assertEqual([c["passed"] for c in self.info()["checks"]], [False])
         self.assertIsNone(interrupted.latest(self.root, [(rdir.name, {})]))
         rc, out = self.capture(clean.clean, self.root, [], assume_yes=True)

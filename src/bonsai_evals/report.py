@@ -1,5 +1,5 @@
 """After a run: collect it (finalize: commit what's left, export the patch, logs and plan
-without machine-specific paths) and report it (`bonsai eval report`: metrics, report.md)."""
+without machine-specific paths), run its checks and write its report.md."""
 from __future__ import annotations
 
 import json
@@ -12,9 +12,8 @@ from bonsai.secretscan import scan_tree
 from bonsai.summary import power_text, power_totals, session_result, session_table
 from . import interrupted, names, scoring
 from .checks import hidden_access, progress_stretch, score
-from .collection import (NOISE_PATHSPEC, EvalError, NoSandbox, _write_info, effective_info, git, is_allowed,
-                         load_problem, read_info, run_dirs, require_clean_git, resolve_run, scrub, scrub_personal,
-                         unchecked)
+from .collection import (NOISE_PATHSPEC, _write_info, effective_info, git, is_allowed,
+                         load_problem, require_clean_git, scrub, scrub_personal)
 from .timing import run_stats, time_lines
 
 EARLY_SECS = 3 * 3600      # report.md of a longer run says how far it was by then: speed, next to the end result
@@ -310,78 +309,6 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
                 "do not publish it before checking report.md")
     ui.say("")
     return 0 if scoring.full(checks) else 1
-
-
-def report_cmd(root: Path, ref: str, unsafe: bool = False) -> int:
-    return _report_one(root, resolve_run(root, ref), unsafe)
-
-
-def _report_one(root: Path, rdir: Path, unsafe: bool = False) -> int:
-    interrupted.close(rdir)
-    info = effective_info(rdir)
-    if (rdir / "repo").is_dir() and info.get("status") != "running":
-        finalize(rdir, root, unsafe)
-        return 0
-    return report(rdir, root, unsafe)
-
-
-def report_all(root: Path, force: bool = False, unsafe: bool = False) -> int:
-    """`bonsai eval report` without a run: write report.md for every finished run that has none,
-    or with `force` for every finished run. Runs still marked running are left alone.
-
-    Returns 1 if a run could not be reported; failing checks are results, not errors."""
-    runs = run_dirs(root)
-    todo, have, running, waits, broken = [], [], [], [], []
-    for rdir in runs:
-        try:
-            info = effective_info(rdir)
-        except (OSError, ValueError) as exc:
-            broken.append((rdir.name, f"run.json: {exc}"))
-            continue
-        if info.get("status") == "running":
-            running.append(rdir.name)
-        elif interrupted.waiting(info):     # its suite goes on with it; named, it is checked as it is
-            waits.append(rdir.name)
-        elif (rdir / "report.md").exists() and not (unchecked(rdir, info) or force):
-            have.append(rdir.name)
-        else:
-            todo.append(rdir)
-    if not runs:
-        ui.hint("no runs yet: `bonsai eval run <problem>`")
-        return 0
-    done = passed = 0
-    for i, rdir in enumerate(todo, 1):
-        ui.title(f"{rdir.name}  {ui.muted(f'{i}/{len(todo)}')}")
-        try:
-            _report_one(root, rdir, unsafe)
-            checks = read_info(rdir).get("checks") or []
-        except NoSandbox as exc:
-            ui.fail(str(exc))
-            ui.hint("no run can be checked on this machine; stopped before the other runs")
-            return 1
-        except (OSError, ValueError, EvalError) as exc:
-            ui.fail(f"{rdir.name}: {exc}")
-            broken.append((rdir.name, str(exc)))
-            continue
-        done += 1
-        passed += scoring.full(checks)
-    ui.say("")
-    if todo:
-        ui.ok(f"reported {done} run{'' if done == 1 else 's'}"
-              + (f", {passed} with every check passing" if done else ""))
-    else:
-        ui.ok("every finished run already has a report")
-    if have:
-        ui.hint(f"{len(have)} run{' has' if len(have) == 1 else 's have'} a report already; "
-                "--force rewrites those too")
-    for name in running:
-        ui.hint(f"skipped {name}: still marked running; once it has ended: `bonsai eval report {name}`")
-    for name in waits:
-        ui.hint(f"skipped {name}: interrupted, its suite continues it; to check it as it is: `bonsai eval report {name}`")
-    for name, why in broken:
-        ui.warn(f"{name}: not reported ({why})")
-    ui.say("")
-    return 1 if broken else 0
 
 
 FINAL_REF = "refs/bonsai/final"      # in the working copy: the run's last state, as it was before the checks

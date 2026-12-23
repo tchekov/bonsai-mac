@@ -64,9 +64,12 @@ whatever is there:
 | `failed` | something broke, such as the model server |
 | `interrupted` | you or a crash stopped it; the tests wait until it has ended |
 
-`bonsai eval report <run>` runs the tests again. Any unique part of the run's name is enough. If the
-report lists "Possible access to hidden checks", the agent may have seen the tests, so read those
-lines before you trust the score.
+bonsai writes that report by itself, and adds the run to [`runs/README.md`](runs/README.md), the
+overview of all runs. If a report lists "Possible access to hidden checks", the agent may have seen
+the tests, so read those lines before you trust the score.
+
+`bonsai eval check <run>` runs the tests again, for example after you fixed them. Any unique part of
+the run's name is enough. Tests that were interrupted run at the next `bonsai eval run`.
 
 `bonsai eval clean` deletes failed and interrupted runs after asking, except those that a suite can still
 continue. With `--repos` it deletes the working copies of finished runs.
@@ -91,9 +94,8 @@ bonsai eval run 16g-probes
 
 - **An interrupted run goes on where it stopped,** and the pause doesn't count as time. It starts
   over only if the prompt, the profile or bonsai's instructions changed in between. To end it early
-  and score what is there, use `bonsai eval report <run>`.
-- **Every model has its own passes.** Add `-m qwen-35b` for Qwen 35B's, also with `eval list` and
-  `eval report`.
+  and score what is there, use `bonsai eval check <run>`.
+- **Every model has its own passes.** Add `-m qwen-35b` for Qwen 35B's, also with `eval list`.
 - **A failed run isn't repeated in the same pass.** Two that fail within two minutes each stop the
   suite, because then something is wrong with the setup.
 - **Unattended:** `-y` skips the question at the start, and several suites in one command run one
@@ -145,8 +147,8 @@ that says what replaced it.
 
 ## Read the results
 
-`bonsai eval report <suite>` writes `passes/<suite>/<pass>/report.md`, a page of tables. What you make
-of them goes into `analysis.md` beside it, which bonsai never touches.
+`passes/<suite>/<pass>/report.md` is a page of tables about one pass, and bonsai updates it after
+every run. What you make of them goes into `analysis.md` beside it, which bonsai never touches.
 
 One run is one sample. Identical runs have differed by two hours, so don't rank two settings by one
 run each. Look into the logs before you believe an explanation, especially one that a model wrote.
@@ -166,7 +168,9 @@ offers to replace names, and stops if it finds a possible key. Your branch and f
 It needs [gh](https://cli.github.com); without it, bonsai prepares a branch and prints the last two
 steps.
 
-It doesn't send `passes/`, so please add your pass's `report.md` to the pull request.
+It doesn't send `passes/`, so please add your pass's `report.md` to the pull request. It leaves out
+`runs/README.md` too, which bonsai writes anew after every run. If that file is in the way of a
+`git pull`, `git checkout evals/runs/README.md` puts it back.
 
 <details>
 <summary>Cloning without the logs</summary>

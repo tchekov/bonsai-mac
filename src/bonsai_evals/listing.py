@@ -56,7 +56,6 @@ def list_runs(root: Path, settings: Settings, every: bool = False) -> int:
     first = (suites.names(root) or problems or ["<name>"])[0]
     commands = [(f"bonsai eval list {first}", "a suite or problem: what it asks, and its results"),
                 (f"bonsai eval run {first}", "run it, or go on with it; --dry-run shows what it would do"),
-                ("bonsai eval report <run>", "check a run again and rewrite its report.md"),
                 ("bonsai eval --help", "everything else")]
     for line in name_rows([(ui.accent(cmd), what) for cmd, what in commands],
                           col=min(40, 3 + max(len(cmd) for cmd, _ in commands))):
@@ -162,8 +161,7 @@ def list_suite(root: Path, name: str, settings: Settings, pass_ref: str = "") ->
         ui.heading("Passes" + (f"  {ui.muted('newest first')}" if len(rows) > 1 else ""))
         ui.table(["pass", "model", "started", "status", "progress", "agent time"], rows, align="llllrl", indent=4,
                  shrink=[1])
-        ui.hint(f"another pass: `bonsai eval list {name} --pass <pass>` {ui.DOT} "
-                f"its report: `bonsai eval report {name} --pass <pass>`")
+        ui.hint(f"another pass: `bonsai eval list {name} --pass <pass>`")
     ui.say("")
     return 0
 

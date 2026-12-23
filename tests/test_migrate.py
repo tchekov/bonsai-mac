@@ -152,7 +152,7 @@ class MigrateTests(helpers.IsolatedTest):
         run = json.loads((self.root / f"runs/dev/{rid}/run.json").read_text())
         waits = {**run, "status": "interrupted", "continue": {"prompt": "x"}}
         for name, data, why in ((f"runs/legacy/{rid}/run.json", run, "would replace"),
-                                (f"runs/dev/{rid}/run.json", waits, f"bonsai eval report {rid}")):
+                                (f"runs/dev/{rid}/run.json", waits, f"bonsai eval check {rid}")):
             path = self.root / name
             old = path.read_text() if path.exists() else None
             self.write(name, data)

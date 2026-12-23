@@ -164,7 +164,7 @@ def message(repo: Path, prompt: str, log: Path) -> str:
 
 
 def close(rdir: Path) -> None:
-    """The run won't go on (`bonsai eval report <run>` scores it as it is)."""
+    """The run won't go on (`bonsai eval check <run>` scores it as it is)."""
     info = effective_info(rdir)
     if waiting(info):
         ui.info("this run was interrupted; it is checked as it is now, and its suite can't continue it any more")

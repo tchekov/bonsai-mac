@@ -1,7 +1,6 @@
 # Retired in 0.6.0: renamed to 16g-defaults, with the same lines.
 # Kept so the runs and passes that name it keep their definition: `bonsai eval
-# list local-16g` and `bonsai eval report local-16g` work, and an unfinished pass
-# can be finished; a new pass can't start.
+# list local-16g` works, and an unfinished pass can be finished; a new pass can't start.
 #
 # bonsai's defaults on a 16 GB Mac, in one night: the suite to run and share.
 # About 6-7 hours, at most 13 (each run has a time limit). Needs Pi, which

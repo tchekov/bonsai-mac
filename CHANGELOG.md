@@ -118,6 +118,9 @@ rm ~/Library/LaunchAgents/dev.bonsai.server.plist
   them by name.
 - **Shorter lists.** `bonsai eval` shows the problems, the suites and the newest runs, and
   `bonsai eval list --all` shows every run.
+- **Reports write themselves.** After every run, bonsai updates the report of its suite's pass and
+  `evals/runs/README.md`, the overview of all runs. `bonsai eval report` is gone. To run a finished run's
+  checks again, for example after fixing them, use `bonsai eval check <run>`.
 - **An interrupted run goes on where it stopped,** also after a crash or a restart. The pause doesn't
   count as time, and the report mentions it.
 - **`--lines N`** stops a suite after its first N lines, so a loop can take several models through long jobs
