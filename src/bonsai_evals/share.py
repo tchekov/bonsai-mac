@@ -144,7 +144,7 @@ def check(paths: list[Path]) -> tuple[list[str], list[str], list[str]]:
             if info.get("status") not in DONE:
                 problems.append(f"{name}: status {info.get('status', 'unknown')}; only finished runs are shared")
             if not (path / "report.md").exists():
-                problems.append(f"{name}: no report.md yet (bonsai eval report {name})")
+                problems.append(f"{name}: no report.md yet (`bonsai eval report {name}`)")
         elif info.get("kind") != "bench":
             problems.append(f"{name}: not a benchmark result")
         size = 0
@@ -256,7 +256,7 @@ def share(root: Path, refs: list[str], dry_run: bool = False, assume_yes: bool =
                        key=lambda p: p.name, reverse=True)      # newest first, like every list of runs
     if not paths:
         ui.ok("nothing to share: every finished run and benchmark is in git already")
-        ui.hint("name runs to share them anyway: bonsai eval share <run> …")
+        ui.hint("name runs to share them anyway: `bonsai eval share <run> …`")
         return 0
     ui.title("eval share")
     rows = [[ui.accent(p.name)] + _row(p)[:4] for p in paths]
@@ -332,9 +332,9 @@ def share(root: Path, refs: list[str], dry_run: bool = False, assume_yes: bool =
         _git(top, "branch", "--force", branch, commit)
         ui.ok(f"committed to the local branch {branch} (your working copy is unchanged)")
         ui.hint("gh (GitHub's command line tool) is not installed or not signed in; to finish by hand:")
-        ui.say(f"      git push <your fork> {branch}")
+        ui.say(f"      {ui.accent(f'git push <your fork> {branch}')}")
         ui.say(f"      then open https://github.com/{UPSTREAM}/compare and pick that branch")
-        ui.hint("or install gh (brew install gh), run `gh auth login` and share again")
+        ui.hint("or install gh (`brew install gh`), run `gh auth login` and share again")
         return 0
 
     if repo.get("viewerPermission") in PUSH_ROLES and not parent.get("name"):

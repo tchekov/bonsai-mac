@@ -53,7 +53,7 @@ class SettingsTests(ConfigTest):
         self.assertEqual(s.profile("fast", "qwen-35b").cpu_moe, 12)
         q64 = s.profile("q64", "qwen-35b")         # a new profile of Qwen4 loads Qwen4's file
         self.assertEqual((q64.file, q64.context, q64.min_p, q64.model_id), ("qwen-35b", 65536, 0.01, "bonsai-qwen-35b-q64"))
-        with self.assertRaisesRegex(cfg.ConfigError, "has no profile 'q64'"):
+        with self.assertRaisesRegex(cfg.ConfigError, "has no profile `q64`"):
             s.profile("q64")                    # not Bonsai's
 
     def test_sampling_is_for_every_profile_and_a_profiles_own_wins(self):
@@ -171,13 +171,13 @@ class ModelTests(ConfigTest):
         self.assertEqual((s.profile("fast").tag, s.profile().tag), ("qwen-35b · fast", "qwen-35b · lite"))
         with self.assertRaisesRegex(cfg.ConfigError, "unknown model `llama`"):
             s.profile("fast", "llama")
-        with self.assertRaisesRegex(cfg.ConfigError, r"Qwen4 35B-A3B has no profile 'huge' \(its profiles: lite, fast"):
+        with self.assertRaisesRegex(cfg.ConfigError, r"Qwen4 35B-A3B has no profile `huge` \(its profiles: lite, fast"):
             s.profile("huge")
 
     def test_the_model_is_never_part_of_a_profiles_name(self):
         s = cfg.Settings.load()
         for name in ("qwen-35b-fast", "qwen-35b:fast", "glimmer-long"):
-            with self.assertRaisesRegex(cfg.ConfigError, "the model goes in -m: -m (qwen-35b -p fast|glimmer -p long)"):
+            with self.assertRaisesRegex(cfg.ConfigError, "the model goes in -m: `-m (qwen-35b -p fast|glimmer -p long)`"):
                 s.profile(name)
         with self.assertRaisesRegex(cfg.ConfigError, "-m bonsai -p fast"):
             s.on("qwen-35b").profile("bonsai:fast")

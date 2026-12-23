@@ -139,8 +139,8 @@ def watch(directory: Path, settings: Settings, replay: int | None = None, follow
     logs = session_logs(project)
     if not logs:
         ui.fail(f"no bonsai sessions in {ui.home_path(project)}")
-        ui.hint("start a task here with: bonsai task \"…\"")
-        ui.hint("or watch another folder: bonsai watch --dir <project>")
+        ui.hint("start a task here: `bonsai task \"…\"`")
+        ui.hint("or watch another folder: `bonsai watch --dir <project>`")
         return 1
     root = str(project if not (project / "run.json").exists() else project / "repo")
     running = runner_of(project) is not None
@@ -236,6 +236,6 @@ def show_last(project: Path, logs: list[Path], root: str, replay: int | None, ve
     except OSError:
         pass
     if Plan(project).exists():
-        ui.hint("the plan and its progress:  bonsai status        resume it:  bonsai task")
+        ui.hint("the plan and its progress: `bonsai status` · go on with it: `bonsai task`")
     ui.say("")
     return 0

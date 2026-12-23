@@ -347,7 +347,7 @@ def report_all(root: Path, force: bool = False, unsafe: bool = False) -> int:
         else:
             todo.append(rdir)
     if not runs:
-        ui.hint("no runs yet: bonsai eval run <problem>")
+        ui.hint("no runs yet: `bonsai eval run <problem>`")
         return 0
     done = passed = 0
     for i, rdir in enumerate(todo, 1):
@@ -375,9 +375,9 @@ def report_all(root: Path, force: bool = False, unsafe: bool = False) -> int:
         ui.hint(f"{len(have)} run{' has' if len(have) == 1 else 's have'} a report already; "
                 "--force rewrites those too")
     for name in running:
-        ui.hint(f"skipped {name}: still marked running; once it has ended: bonsai eval report {name}")
+        ui.hint(f"skipped {name}: still marked running; once it has ended: `bonsai eval report {name}`")
     for name in waits:
-        ui.hint(f"skipped {name}: interrupted, its suite continues it; to check it as it is: bonsai eval report {name}")
+        ui.hint(f"skipped {name}: interrupted, its suite continues it; to check it as it is: `bonsai eval report {name}`")
     for name, why in broken:
         ui.warn(f"{name}: not reported ({why})")
     ui.say("")

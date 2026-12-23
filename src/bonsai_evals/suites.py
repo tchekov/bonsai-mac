@@ -72,7 +72,7 @@ def kind(root: Path, name: str) -> str:
     if len(found) > 1:
         raise EvalError(f"`{name}` is both a problem and a suite; rename one of them")
     if not found:
-        raise EvalError(f"no problem or suite `{name}`; see: bonsai eval list")
+        raise EvalError(f"no problem or suite `{name}`; see `bonsai eval list`")
     return found[0]
 
 
@@ -425,7 +425,7 @@ def require_migrated(root: Path, name: str) -> None:
     if any(info.get("suite") == name and _OLD_LINE.search(info.get("suite_entry", ""))
            for _, info in read_runs(root, False) + read_benches(root, False)):
         raise EvalError(f"{name} has results of an older bonsai, which it would run again; first bring them up to "
-                        "date: python3 tools/migrate_evals.py --apply")
+                        "date: `python3 tools/migrate_evals.py --apply`")
 
 
 def _match(suite: Suite) -> None:

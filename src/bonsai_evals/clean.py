@@ -54,7 +54,7 @@ def _repo_hint(root: Path) -> None:
     count, size = repo_space(root)
     if count:
         ui.hint(f"{count} finished run{'s' if count != 1 else ''} still keep their working copy "
-                f"({ui.size(size)}): bonsai eval clean --repos")
+                f"({ui.size(size)}): `bonsai eval clean --repos`")
 
 
 def clean(root: Path, refs: list[str], force: bool = False, assume_yes: bool = False) -> int:
@@ -99,10 +99,10 @@ def clean(root: Path, refs: list[str], force: bool = False, assume_yes: bool = F
     found = list(dict.fromkeys(found))
     for folder in kept:
         ui.hint(f"kept {folder.name}: interrupted, its suite continues it; to start it over: "
-                f"bonsai eval clean {folder.name}")
+                f"`bonsai eval clean {folder.name}`")
     if not found:
         ui.ok("no failed or interrupted runs to delete")
-        ui.hint("a finished run is deleted only by name: bonsai eval clean <run>")
+        ui.hint("a finished run is deleted only by name: `bonsai eval clean <run>`")
         _repo_hint(root)
         return 0
     for folder, _ in found:
@@ -134,7 +134,7 @@ def clean(root: Path, refs: list[str], force: bool = False, assume_yes: bool = F
     harness.prune_config_roots()      # the Pi settings folders of the clones just deleted
     if tracked:
         ui.hint(f"{tracked} of them were committed to git; commit the deletion too: "
-                f"git add -A {ui.home_path(runs_dir)}")
+                f"`git add -A {ui.home_path(runs_dir)}`")
     return 1 if failed else 0
 
 
@@ -181,7 +181,7 @@ def clean_repos(root: Path, refs: list[str], assume_yes: bool = False) -> int:
     rows = [[ui.accent(r.name), status, ui.size(sizes[r])] for r, status in found]
     ui.table(["run", "status", "repo/"], rows, align="llr", indent=4, shrink=[0], keep_start=15)
     ui.hint("each run keeps run.json, report.md, changes.patch, logs/, plan/ and checks/: what git holds")
-    ui.hint("rerunning a run's checks (bonsai eval report <run>) needs its working copy")
+    ui.hint("rerunning a run's checks (`bonsai eval report <run>`) needs its working copy")
     if not ui.confirm(f"Delete {'them' if len(found) != 1 else 'it'}?", assume_yes=assume_yes):
         ui.info("nothing deleted" + ("" if sys.stdin.isatty() else " (-y deletes without asking)"))
         return 0

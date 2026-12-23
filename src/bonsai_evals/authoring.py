@@ -83,17 +83,16 @@ def new_problem(root: Path, name: str, repo: str, commit: str = "", description:
         "#!/bin/sh\n# Hidden acceptance tests; runs in the working copy, $PROBLEM_DIR = problem directory.\n"
         "echo 'FAIL: hidden tests not written yet'\nexit 1\n")
     ui.ok(f"created {ui.home_path(pdir)}")
-    ui.say("")
     ui.heading("Next")
     for line in (
         "1. PROMPT.md: the exact problem. Everything a check tests must be stated there; how to work is not.",
         "2. problem.json: description, allowed_files, the project's own test command.",
         "3. check/run.sh: hidden acceptance tests (see check/README.md).",
         "4. check/reference.patch: a known-good solution.",
-        f"   bonsai eval check {name}: feature checks fail on the baseline, all pass with the reference.",
-        f"5. bonsai eval run {name} --dry-run, then for real.",
+        f"   `bonsai eval check {name}`: feature checks fail on the baseline, all pass with the reference.",
+        f"5. `bonsai eval run {name} --dry-run`, then for real.",
     ):
-        ui.say(f"    {line}")
+        ui.say(f"    {ui.marked(line)}")
     ui.say("")
     ui.hint("An AI coding agent is good at steps 1-3: give it the repo, the goal and check/README.md.")
     ui.say("")
@@ -102,7 +101,7 @@ def new_problem(root: Path, name: str, repo: str, commit: str = "", description:
 
 def _run_check_set(root: Path, name: str, repo: Path, out: Path, label: str, unsafe: bool) -> list[dict]:
     """The results of the problem's checks in `repo`, its `working` command first."""
-    ui.heading(f"checks of {name} on {label}")
+    ui.heading(f"Checks of {name} on {label}")
     tried = None
     with Checker(root, name, repo, unsafe) as c:
         if c.spec.get("working"):

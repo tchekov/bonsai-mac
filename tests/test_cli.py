@@ -147,9 +147,7 @@ class CliTests(IsolatedTest):
         from bonsai import ui
         with mock.patch.object(ui, "COLOR", True):
             for text, cmd, rest in (("retry with `bonsai eval report x` later", "bonsai eval report x", " later"),
-                                    ("retry with: bonsai eval report x", "bonsai eval report x", ""),
-                                    ("run:  bonsai eval run <p>   multi-session", "bonsai eval run <p>", "multi-session"),
-                                    ("measure: bonsai bench · change defaults", "bonsai bench", "change defaults")):
+                                    ("retry with `bonsai eval report x`", "bonsai eval report x", "")):
                 rc, out = self.capture(ui.hint, text)
                 self.assertIn(ui.accent(cmd), out, text)
                 if rest:

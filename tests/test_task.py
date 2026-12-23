@@ -926,7 +926,7 @@ class RunnerRegisterTests(IsolatedTest):
             self.assertIn("kill 4242", out)
             rc, out = self.capture(runners.local_model_free, max_, False)
             self.assertFalse(rc)                                   # the same model: it asks, and nobody is there
-            self.assertIn("not started (-y", out)
+            self.assertIn("not started (`-y`", out)
             self.assertTrue(self.capture(runners.local_model_free, max_, False, assume_yes=True)[0])
             rc, out = self.capture(runners.local_model_free, max_, True)
             self.assertFalse(rc)                                   # an eval run wants it alone

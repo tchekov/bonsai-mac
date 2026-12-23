@@ -266,7 +266,7 @@ STATUS_WITH_TREE = 100      # columns from which the tree fits beside the rows
 def _agent_text() -> str:
     from . import harness
     if harness.executable() is None:
-        return f"{ui.warn_text('! Pi is not installed')}  {ui.accent('bonsai setup')} {ui.muted('gets it')}"
+        return f"{ui.warn_text('! Pi is not installed')}  {ui.marked('`bonsai setup` gets it', ui.muted)}"
     return f"Pi {harness.version() or ''}".rstrip()
 
 
@@ -274,7 +274,7 @@ def status_lines(s: Settings, agent: str) -> list[str]:
     from .runners import active_project
     tree = ui.width() >= STATUS_WITH_TREE
     room = ui.logo_room() if tree else ui.width()
-    missing = f"{ui.accent('bonsai setup')} {ui.muted('gets it')}"
+    missing = ui.marked("`bonsai setup` gets it", ui.muted)
     here = all(cfg.find_model(s, k) for k in s.model_files())
     rows = [("model", s.model_name + ("" if here else f"  {ui.warn_text('! not downloaded')}  {missing}")),
             ("agent", agent), *_server_rows(s)]
@@ -430,7 +430,7 @@ def cmd_task(a, s: Settings) -> int:
         opts.goal = Path(opts.goal[1:]).expanduser().read_text().strip()
     elif opts.goal.lower() in TASK_LOOKALIKES:
         # `bonsai task list` would otherwise start a plan whose whole goal is "list".
-        ui.fail(f"'{opts.goal}' looks like a command, not a goal")
+        ui.fail(f"`{opts.goal}` looks like a command, not a goal")
         ui.hint("resume the plan here: `bonsai task` · its progress: `bonsai status` · follow it: `bonsai watch`")
         ui.hint('start one: `bonsai task "what to build and how to check it"`')
         return 2

@@ -75,7 +75,7 @@ def resolve_target(settings: Settings, profile: str = "", model: str = "", defau
                    announce: bool = True) -> Target:
     """--model wins (a local one, or a cloud model the service knows), else a local profile."""
     if model and profile:
-        ui.fail("use either --profile (local model) or --model with a cloud model, not both")
+        ui.fail("use either `--profile` (a local model) or `--model` with a cloud model, not both")
         raise SystemExit(2)
     if not model:
         return Target.local(settings.profile(profile or default_profile or settings.default_task_profile()))
@@ -208,7 +208,7 @@ def explain_server_failure() -> None:
     procs = server.model_processes()
     if procs:
         ui.hint("model processes running: " + ", ".join(f"{name} (pid {pid}, {gb:.1f} GB)" for pid, gb, name in procs))
-        ui.hint("one left over from an earlier server holds memory (and maybe its port): bonsai stop ends it")
+        ui.hint("one left over from an earlier server holds memory (and maybe its port): `bonsai stop` ends it")
     tail = server.log_tail(10)
     if tail:
         ui.hint(f"the server log ends with ({ui.home_path(server.log_file())}):")
@@ -219,7 +219,7 @@ def explain_server_failure() -> None:
     users = machine.memory_hogs(4)
     if users:
         ui.hint("most memory now: " + ", ".join(f"{name} {gb:.1f} GB" for name, gb in users))
-    ui.hint("free memory (close browsers), or try a smaller profile: --profile lite")
+    ui.hint("free memory (close browsers), or use a smaller profile: `-p lite`")
 
 
 def _pinned(settings: Settings, model_id: str) -> str:
@@ -234,11 +234,11 @@ def restart_server(settings: Settings, problem: str, result: str) -> None:
     mode = server.current_mode()
     other = next((Path(r["project"]) for r in runners.local_runs()), None)
     why = ("it was not started by `bonsai start`" if mode is None else
-           f"it is pinned to {_pinned(settings, mode)} (bonsai start --pin)" if mode != "all" else
+           f"it is pinned to {_pinned(settings, mode)} (`bonsai start --pin`)" if mode != "all" else
            f"another run uses it ({ui.home_path(other)})" if other else "")
     if why:
         ui.fail(f"the model server needs a restart: {problem}; but {why}")
-        ui.hint("restart it when that's done: bonsai start --restart")
+        ui.hint("restart it when that's done: `bonsai start --restart`")
         raise SystemExit(1)
     with ui.Spinner(f"restarting the model server: {problem}") as sp:
         try:

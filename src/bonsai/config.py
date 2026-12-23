@@ -194,7 +194,7 @@ class Settings:
             if key in ("llama_server", "llama_swap", "prismml_server") and value:
                 found = shutil.which(os.path.expanduser(value))
                 if not found:
-                    raise ValueError(f"`{key}`: no program at {value}; without this setting bonsai finds its own")
+                    raise ValueError(f"`{key}`: no program at {value}; leave the setting out and bonsai finds its own")
                 value = found
         except ValueError as exc:
             raise ConfigError(f"{where}: {exc}") from None
@@ -262,12 +262,12 @@ class Settings:
             return table[name]
         for other, theirs in self.profiles.items():         # as run ids spell it: qwen-35b-fast
             if name.startswith((f"{other}-", f"{other}:")) and name[len(other) + 1:] in theirs:
-                raise ConfigError(f"{who} has no profile '{name}'; the model goes in -m: "
-                                  f"-m {other} -p {name[len(other) + 1:]}")
+                raise ConfigError(f"{who} has no profile `{name}`; the model goes in -m: "
+                                  f"`-m {other} -p {name[len(other) + 1:]}`")
         if not table:
             raise ConfigError(f"{who} has no profiles yet: it is on trial, for suites that define their own")
-        raise ConfigError(f"{who} has no profile '{name}' (its profiles: {', '.join(table)}; "
-                          f"another model's: -m {' or -m '.join(k for k in MODELS if k != model)})")
+        raise ConfigError(f"{who} has no profile `{name}` (its profiles: {', '.join(table)}; "
+                          f"another model's: {' or '.join(f'`-m {k}`' for k in MODELS if k != model)})")
 
     def model_files(self, model: str = "") -> list[str]:
         """The files (keys of FILES) `model` runs on: those its four profiles load; for the chosen

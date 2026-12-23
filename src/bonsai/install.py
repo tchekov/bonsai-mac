@@ -381,7 +381,7 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
         problems += 1
     else:
         ui.info("llama.cpp from Homebrew: not needed for " + settings.model_name
-                + ui.muted(" (other models: brew install llama.cpp)"))
+                + ui.muted(" (other models: `brew install llama.cpp`)"))
 
     if "prismml" in runtimes:
         prism = cfg.find_llama_server(settings, "prismml") or install_prismml(assume_yes)
@@ -413,7 +413,7 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
 
     # -- model -------------------------------------------------------------
     ui.heading("Model")
-    ui.info(f"{settings.model_name} " + ui.muted(f"(bonsai model: {', '.join(MODELS)})"))
+    ui.info(f"{settings.model_name} " + ui.muted("(others: `bonsai model`)"))
     hinted = False
     for key in wanted:
         m = FILES[key]
@@ -587,13 +587,11 @@ def uninstall(settings: Settings, assume_yes: bool = False, keep_model: bool = F
 
 
 def _final_hints() -> None:
-    ui.say("")
     ui.heading("Left in place")
     ui.hint("other tools may use them")
-    ui.hint("Homebrew packages:  `brew uninstall llama-swap llama.cpp`")
-    ui.hint("Pi:                 `npm uninstall -g @earendil-works/pi-coding-agent`")
-    ui.hint("task plans in your projects:  the .bonsai/ folders")
+    ui.hint("Homebrew packages: `brew uninstall llama-swap llama.cpp`")
+    ui.hint("Pi: `npm uninstall -g @earendil-works/pi-coding-agent`")
+    ui.hint("task plans in your projects: the .bonsai/ folders")
     ui.say("")
-    ui.say(f"  Last step, remove the command itself:  {ui.accent('uv tool uninstall bonsai-mac')}"
-           f"  {ui.muted('(or: pipx uninstall bonsai-mac)')}")
+    ui.info("last step, remove the command itself: `uv tool uninstall bonsai-mac` (or `pipx uninstall bonsai-mac`)")
     ui.say("")

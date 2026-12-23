@@ -278,8 +278,8 @@ def _done(s: Settings, p: Profile, verb: str) -> int:
     ui.ok(f"{verb} {p.model}'s profile {ui.accent(p.name)} in {ui.home_path(Settings.path())}")
     from . import server
     if server.is_up(s) and p.model_id in server.served_models(s):
-        ui.hint("the running model server has the old values until: bonsai start --restart")
-    ui.hint(f"measure it: bonsai bench {_m(s)}{p.name}      use it: bonsai code {_m(s)}-p {p.name}")
+        ui.hint("the running model server has the old values until `bonsai start --restart`")
+    ui.hint(f"measure it: `bonsai bench {_m(s)}{p.name}` · use it: `bonsai code {_m(s)}-p {p.name}`")
     return 0
 
 
@@ -289,7 +289,7 @@ def add(s: Settings, name: str, base_name: str = "", ask: Callable[[str], str] |
         kind = "built-in" if name in PROFILES[s.model] else "your"
         raise ConfigError(f"`{name}` is already {'a built-in' if kind == 'built-in' else 'one of your'} "
                           f"profile{'' if kind == 'built-in' else 's'} of {s.model}; change it with: "
-                          f"bonsai profile edit {_m(s)}{name}")
+                          f"`bonsai profile edit {_m(s)}{name}`")
     base = s.profile(base_name or cfg.DEFAULT_PROFILE)
     ui.title(f"New profile {name} of {s.model_name}  {ui.muted('starting from ' + base.name)}")
     ui.hint("Enter keeps the value in brackets")
@@ -331,7 +331,7 @@ def remove(s: Settings, name: str) -> int:
     table = tables.get(s.model, {})
     if name in PROFILES[s.model]:
         raise ConfigError(f"`{name}` is built in and can't be removed"
-                          + (f"; to undo your changes to it: bonsai profile reset {_m(s)}{name}"
+                          + (f"; to undo your changes to it: `bonsai profile reset {_m(s)}{name}`"
                              if name in table else ""))
     if name not in table:
         raise ConfigError(f"{s.model} has no profile `{name}` in {ui.home_path(Settings.path())}"
@@ -350,7 +350,7 @@ def reset(s: Settings, name: str) -> int:
     name = _name(name)
     if name not in PROFILES[s.model]:
         raise ConfigError(f"`{name}` is not a built-in profile of {s.model}; yours are removed with: "
-                          f"bonsai profile remove {_m(s)}{name}")
+                          f"`bonsai profile remove {_m(s)}{name}`")
     raw = read_config()
     tables = config_profiles(raw)
     if name not in tables.get(s.model, {}):

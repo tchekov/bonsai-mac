@@ -55,7 +55,7 @@ def run(root: Path, name: str, settings: Settings, assume_yes: bool = False, uns
     if is_new and suite.retired:
         raise EvalError(f"suite {name} is retired, so no new pass starts"
                         + (f" ({suite.about[0].rstrip('.')})" if suite.about else "")
-                        + "; the current suites: bonsai eval list")
+                        + "; the current suites: `bonsai eval list`")
     busy = suites.live_pass(root, name)
     if not busy and _check_ended(suite, unsafe):
         suite = suites.parse(root, name, settings, p)
@@ -93,12 +93,12 @@ def run(root: Path, name: str, settings: Settings, assume_yes: bool = False, uns
         ui.fail(f"another run uses the local model: {ui.home_path(other['project'])} "
                 f"({other.get('profile') or 'local'}, pid {other['pid']}), perhaps an earlier start of this suite")
         ui.hint("two at once load their models in turn and cut each other's sessions off")
-        ui.hint(f"wait for it to end, or stop it (Ctrl-C in its terminal, or: kill {other['pid']})")
+        ui.hint(f"wait for it to end, or stop it (Ctrl-C in its terminal, or `kill {other['pid']}`)")
         return 1
     if follows:
         others = " or ".join(k for k in MODELS if k != suite.settings.model)
         ui.info(f"lines without -m run on {MODELS[suite.settings.model].name} in this pass "
-                + ui.muted(f"(another model has passes of its own: bonsai eval run {name} -m {others})"))
+                + ui.muted(f"(another model has passes of its own: `bonsai eval run {name} -m {others}`)"))
     paid = any(e.cloud for e in suite.todo)
     question = f"Start suite {name}" + (" in a new pass" if is_new else "") + \
                ("? Its cloud runs cost money." if paid else "?")
@@ -213,8 +213,8 @@ def _work(suite: Suite, unsafe: bool, verbose: bool) -> int:
     ui.say("")
     listing.show(suites.parse(root, name, suite.settings, p))
     if p.status == "complete":
-        ui.hint(f"its report:  bonsai eval report {name}      again (a new pass):  bonsai eval run {name}")
-    ui.hint("to add the results to the shared ones (a pull request): bonsai eval share")
+        ui.hint(f"its report: `bonsai eval report {name}` · again, as a new pass: `bonsai eval run {name}`")
+    ui.hint("add them to the shared results, as a pull request: `bonsai eval share`")
     return 1 if failed else 0
 
 

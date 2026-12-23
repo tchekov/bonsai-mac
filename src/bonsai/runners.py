@@ -114,7 +114,7 @@ def local_model_free(target, exclusive: bool, assume_yes: bool = False) -> bool:
         ui.warn(f"another run uses the same model: {ui.home_path(other['project'])}. Together, each is slower")
         if ui.confirm("Start this one anyway?", default=False, assume_yes=assume_yes):
             return True
-        ui.info("not started" + ("" if sys.stdin.isatty() else " (-y starts it without asking)"))
+        ui.info("not started" + ("" if sys.stdin.isatty() else " (`-y` starts it without asking)"))
         return False
     ui.fail(f"another run uses the local model: {ui.home_path(other['project'])} "
             f"({theirs or 'a local profile'}, pid {other['pid']})")
@@ -123,5 +123,5 @@ def local_model_free(target, exclusive: bool, assume_yes: bool = False) -> bool:
                 "would cut off the other run's session")
     else:
         ui.hint("an eval run measures the model alone; sharing it would skew time and speed")
-    ui.hint(f"wait for it to end, or stop it (Ctrl-C in its terminal, or: kill {other['pid']})")
+    ui.hint(f"wait for it to end, or stop it (Ctrl-C in its terminal, or `kill {other['pid']}`)")
     return False

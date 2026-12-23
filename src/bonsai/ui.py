@@ -53,7 +53,6 @@ PALETTE = {
     "muted": "0;2",         # the reset lets a note stand in a bold title
     "faint": "90",
     "bold": "1",
-    "trunk": "1",
     # the tree is a picture: it has the same colours in every theme
     "tree-leaf": "38;5;114", "tree-shade": "38;5;71", "tree-trunk": "38;5;137", "tree-pot": "38;5;173",
 }
@@ -72,7 +71,6 @@ def muted(t: str) -> str: return style(t, "muted")
 def faint(t: str) -> str: return style(t, "faint")
 def warn_text(t: str) -> str: return style(t, "warn")
 def error_text(t: str) -> str: return style(t, "error")
-def num(t) -> str: return str(t)
 def bold(t: str) -> str: return style(t, "bold")
 
 
@@ -302,18 +300,8 @@ def fail(text: str) -> None:
     _emit(f"  {error_text(FAIL)} {marked(text)}", sys.stderr)
 
 
-# A hint that ends in a command: "start or continue:  bonsai eval run local"
-_HINT_COMMAND = re.compile(r"^(.*?:\s+|\s*)((?:bonsai|uv|git|brew|npm)\s.*)$")
-
-
 def hint(text: str) -> None:
-    """A grey note; a command in it, in `backticks` or at its end after a colon, is shown like a command."""
-    m = _HINT_COMMAND.match(text) if "\033" not in text and "`" not in text else None
-    if m:
-        # the command ends at two spaces or a " · ": what follows explains it
-        cmd, gap, tail = (re.split(r"(\s{2,}|\s·\s)", m.group(2), maxsplit=1) + ["", ""])[:3]
-        _emit(f"    {muted(m.group(1)) if m.group(1).strip() else m.group(1)}{accent(cmd)}{gap}{muted(tail)}".rstrip())
-        return
+    """A muted note under a message, or on its own."""
     _emit(f"    {marked(text, muted)}")
 
 
@@ -679,7 +667,7 @@ class Spinner:
 
     def _line(self, frame: str) -> str:
         extra = f" {muted(DOT)} {muted(self.detail)}" if self.detail else ""
-        line = f"  {leaf(frame)} {self.text}{extra} {faint(duration(self.elapsed))}"
+        line = f"  {leaf(frame)} {self.text}{extra} {muted(duration(self.elapsed))}"
         cols = shutil.get_terminal_size((100, 24)).columns
         if visible_len(line) >= cols:
             # Keep it on one line; drop colour rather than cut an escape code.
@@ -705,12 +693,12 @@ class Spinner:
 
     def done(self, text: str | None = None, show_time: bool = True) -> None:
         self.stop()
-        t = f" {faint(duration(self.elapsed))}" if show_time and self.elapsed >= 1 else ""
+        t = f" {muted(duration(self.elapsed))}" if show_time and self.elapsed >= 1 else ""
         _emit(f"  {leaf(OK)} {text or self.text}{t}")
 
     def failed(self, text: str | None = None) -> None:
         self.stop()
-        _emit(f"  {error_text(FAIL)} {text or self.text}", sys.stderr)
+        _emit(f"  {error_text(FAIL)} {marked(text or self.text)}", sys.stderr)
 
 
 def progress_bar(fraction: float, size: int = 16) -> str:

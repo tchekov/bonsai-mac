@@ -258,7 +258,7 @@ class LineTests(_SuiteBase):
                 ("missing-problem", "unknown problem 'missing-problem'"),
                 ("hello -p lite --no-compact", "--no-compact is for --mode single"),
                 ("hello -m cloud/x -p fast", "-m cloud/x is a cloud model"),
-                ("hello -p qwen-35b-fast", "the model goes in -m: -m qwen-35b -p fast"),
+                ("hello -p qwen-35b-fast", "the model goes in -m: `-m qwen-35b -p fast`"),
                 ('profile q32 {"file": "qwen-35b", "context": 32768}\nhello -m bonsai -p q32',
                  "-m bonsai: `q32` is a profile of qwen-35b, defined in this suite"),
                 ('profile long {"context": 32768}\nhello', "`long` is a built-in profile"),

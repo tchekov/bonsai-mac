@@ -100,7 +100,7 @@ def require() -> Path:
     """Pi's executable, or stop (exit 1) with what to do."""
     exe = executable()
     if exe is None:
-        ui.fail(f"Pi is not installed: {' '.join(INSTALL_COMMAND)}")
+        ui.fail(f"Pi is not installed: `{' '.join(INSTALL_COMMAND)}`")
         raise SystemExit(1)
     return exe
 

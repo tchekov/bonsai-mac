@@ -402,13 +402,13 @@ class Gateway:
         from . import server
         swap = cfg.find_llama_swap(self.settings)
         if not swap:
-            raise CloudError("llama-swap not found", "bonsai setup installs it")
+            raise CloudError("llama-swap not found", "`bonsai setup` installs it")
         from .install import llama_swap_release
         release = llama_swap_release(swap)
         what, needs = (("a service whose address doesn't end in /v1", MIN_LLAMA_SWAP_VERSIONLESS) if self.path == "/v"
                        else ("a cloud model", MIN_LLAMA_SWAP_PEERS))
         if release and release < needs:
-            raise CloudError(f"{what} needs llama-swap {needs} or later; this is {release}", "brew upgrade llama-swap")
+            raise CloudError(f"{what} needs llama-swap {needs} or later; this is {release}", "`brew upgrade llama-swap`")
         service_key = require_key(self.settings)
         self.key = "sk-bonsai-" + os.urandom(24).hex()
         with socket.socket() as s:

@@ -183,7 +183,7 @@ def bench_profile(settings: Settings, profile: Profile, sizes: list[int], max_to
                 sp.failed(f"{profile.tag}: {s.error}")
             else:
                 sp.update(text=f"{profile.tag}: {ui.tokens(s.prompt_tokens)} prompt · "
-                               f"{s.prefill_tps:.0f} prefill · {s.decode_tps:.1f} decode tok/s"
+                               f"{s.prefill_tps:.0f} prefill · {s.decode_tps:.1f} decode t/s"
                                + (f" · {accepted(s)} of drafts kept" if s.draft_tokens else ""))
         wired, free, swap, pressure = mem.summary(base.swap_used if base else 0)
         s.peak_wired_gb, s.min_free_gb, s.swap_growth_gb, s.pressure = (
