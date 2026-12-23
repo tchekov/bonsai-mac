@@ -14,6 +14,7 @@ from pathlib import Path
 
 from . import config as cfg
 from . import harness, machine, models, runners, server, ui
+from .clihelp import name_rows
 from .config import Settings
 from .models import FILES, MODELS
 
@@ -345,7 +346,7 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
         f"{settings.model_name} on this Mac,",
         "driven by the Pi coding agent.",
         "",
-        ui.muted("Safe to rerun; only missing pieces are installed."),
+        ui.muted("Safe to rerun: installs only what is missing."),
     ])
 
     # -- system ------------------------------------------------------------
@@ -474,11 +475,12 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
         return 1
     ui.say(ui.rule(ui.style("ready", "leaf", "bold")))
     ui.say("")
-    for cmd, desc in (("bonsai code", "open the agent on the local model in this directory"),
-                      ('bonsai task "…"', "let it work through a bigger job, one small task at a time"),
-                      ("bonsai status", "see what is loaded and how much memory is left"),
-                      ("bonsai eval", "measure it: real problems scored by hidden tests (in a clone)")):
-        ui.say(f"    {ui.accent(cmd.ljust(21))}{desc}")
+    for line in name_rows([
+            (ui.accent("bonsai code"), "open the agent on the local model in this directory"),
+            (ui.accent('bonsai task "…"'), "let it work through a bigger job, one small task at a time"),
+            (ui.accent("bonsai status"), "see what is loaded and how much memory is left"),
+            (ui.accent("bonsai eval"), "measure it: real problems scored by hidden tests (in a clone)")]):
+        ui.say(line)
     ui.say("")
     return 0
 

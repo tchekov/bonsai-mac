@@ -776,8 +776,10 @@ def beside_tree(lines: Sequence[str]) -> list[str]:
     return [f"  {row}    {line}".rstrip() for row, line in zip(art, text)]
 
 
-def logo(lines: Sequence[str] = ()) -> None:
-    for line in ["", *beside_tree(lines), ""]:
+def logo(lines: Sequence[str]) -> None:
+    """The tree with `lines` beside it, or `lines` alone in a terminal too narrow for both."""
+    fits = max(map(visible_len, lines)) <= logo_room()
+    for line in ["", *(beside_tree(lines) if fits else [f"  {line}".rstrip() for line in lines]), ""]:
         _emit(line)
 
 

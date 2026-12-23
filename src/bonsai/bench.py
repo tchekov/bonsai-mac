@@ -234,21 +234,23 @@ def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int 
     ui.say("")
     rows = []
     drafts = any(s.draft_tokens for s in results)
+    pressed = any(s.pressure in ("warn", "critical") for s in results)
     for s in results:
         if s.error:
-            rows.append([s.profile, ui.ctx(s.context), s.kv, "", ui.error_text("failed: " + ui.shorten(s.error, 40))])
+            rows.append([s.profile, "", ui.error_text("failed: " + ui.shorten(s.error, 40))])
             continue
         rows.append([
-            s.profile, ui.ctx(s.context), s.kv, f"{s.load_s:.0f}s", ui.tokens(s.prompt_tokens),
+            s.profile, ui.tokens(s.prompt_tokens),
             f"{s.prefill_tps:.0f}", f"{s.decode_tps:.1f}", *([accepted(s)] if drafts else []),
             f"{s.peak_wired_gb:.1f} GB" if s.peak_wired_gb else "–",
             f"{s.min_free_gb:.1f} GB" if s.peak_wired_gb else "–",
             f"{s.swap_growth_gb:.1f} GB" if s.peak_wired_gb else "–",
-            {"warn": ui.warn_text("warn"), "critical": ui.error_text("critical")}.get(s.pressure, s.pressure or "–"),
+            *([ui.warn_text(s.pressure) if s.pressure in ("warn", "critical") else ""] if pressed else []),
         ])
-    ui.table(["profile", "ctx", "KV", "load", "prompt", "prefill t/s", "decode t/s",
-              *(["drafts kept"] if drafts else []), "peak wired", "min free", "+swap", "pressure"],
-             rows, align="lllrrrr" + ("r" if drafts else "") + "rrrl")
+    ui.table(["profile", "prompt", "prefill t/s", "decode t/s",
+              *(["drafts kept"] if drafts else []), "peak wired", "min free", "+swap",
+              *(["pressure"] if pressed else [])],
+             rows, align="lrrr" + ("r" if drafts else "") + "rrrl")
     for s in results:
         if s.paged_in_gb >= PAGED_IN_NOTE_GB:
             ui.warn(f"{s.profile} at {ui.tokens(s.prompt_tokens)}: {s.paged_in_gb:.1f} GB read back from disk "
