@@ -27,21 +27,6 @@ def read_records(logs: Path) -> list[dict]:
     return records
 
 
-def memory_bits(stats: events.Stats) -> list[str]:
-    """'wired peak 12.9 GB', 'available ≥ 1.1 GB', 'swap +0.4 GB', 'model server 1.2 GB',
-    'pressure warn' (macOS only)."""
-    if not stats.peak_wired:
-        return []
-    bits = [f"wired peak {ui.gib(stats.peak_wired)}", f"available ≥ {ui.gib(stats.min_available)}"]
-    if stats.swap_growth > 64 * 2**20:
-        bits.append(ui.warn_text(f"swap +{ui.gib(stats.swap_growth)}"))
-    if stats.peak_server:
-        bits.append(f"model server {ui.gib(stats.peak_server)}")
-    if stats.pressure and stats.pressure != "normal":
-        bits.append(ui.warn_text(f"pressure {stats.pressure}"))
-    return bits
-
-
 def power_text(peak_w: float | None, avg_w: float | None, wh: float | None) -> str:
     """'peak 38 W · average 31 W · 0.52 Wh', or '' with nothing measured."""
     if not peak_w:
@@ -71,37 +56,7 @@ def cost_text(dollars: float) -> str:
 
 def session_details(stats: events.Stats, window: int) -> list[tuple[str, str]]:
     """The lines under a finished session's outcome: work, tokens, speed, memory."""
-    work = [f"{stats.steps} step" + ("" if stats.steps == 1 else "s"),
-            f"{stats.tools} tool call" + ("" if stats.tools == 1 else "s")
-            + (f", {stats.tool_errors} failed" if stats.tool_errors else "")]
-    if stats.first_step_s:
-        work.append(f"start-up {ui.duration(stats.first_step_s)}")
-    rows = [("work", " · ".join(work))]
-    tok = []
-    if stats.peak_context:
-        tok.append(f"context peak {ui.tokens(stats.peak_context)}"
-                   + (f" of {ui.ctx(window)} ({stats.peak_context * 100 // window}%)" if window else ""))
-    if stats.input_tokens or stats.cache_read_tokens or stats.output_tokens:
-        total_in = stats.input_tokens + stats.cache_read_tokens
-        tok.append(f"{ui.tokens(total_in)} in" + (f" ({ui.tokens(stats.cache_read_tokens)} from cache)"
-                                                  if stats.cache_read_tokens else ""))
-        tok.append(f"{ui.tokens(stats.output_tokens)} out")
-    if stats.compactions:
-        tok.append(ui.warn_text(f"compacted ×{stats.compactions}"))
-    if tok:
-        rows.append(("tokens", " · ".join(tok)))
-    if stats.cost:
-        rows.append(("cost", cost_text(stats.cost)))
-    if stats.avg_tok_per_s:
-        rows.append(("speed", f"{stats.avg_tok_per_s:.1f} t/s average · {stats.tok_per_s:.1f} at the end"))
-    mem = memory_bits(stats)
-    if mem:
-        rows.append(("memory", " · ".join(mem)))
-    d = stats.as_dict()
-    power = power_text(d["peak_power_w"], d["avg_power_w"], d["energy_wh"])
-    if power:
-        rows.append(("power", power))
-    return [(k, ui.muted(v) if "\x1b" not in v else v) for k, v in rows]
+    return _numbers([stats.as_dict()], window)
 
 
 def session_summary(seconds: float, compactions: int = 0, context_full: bool = False,
@@ -136,8 +91,13 @@ def run_summary(records: list[dict], window: int, seconds: float | None = None) 
         results[res] = results.get(res, 0) + 1
     order = ["done", "context full", "midnight", "time limit", "blocked", "interrupted", "failed"]
     res = ", ".join(f"{results[k]} {k}" for k in sorted(results, key=lambda k: order.index(k) if k in order else 99))
-    rows = [("this run", f"{n} session{'s' if n != 1 else ''} in {ui.duration(took)} · {res}")]
+    rows = [("this run", ui.muted(f"{n} session{'s' if n != 1 else ''} in {ui.duration(took)} · {res}"))]
 
+    return rows + _numbers(records, window)
+
+
+def _numbers(records: list[dict], window: int) -> list[tuple[str, str]]:
+    """Work, tokens, cost, speed, memory and power over one session's record or several."""
     steps = sum(r.get("steps") or 0 for r in records)
     tools = sum(r.get("tools") or 0 for r in records)
     errors = sum(r.get("tool_errors") or 0 for r in records)
@@ -146,7 +106,7 @@ def run_summary(records: list[dict], window: int, seconds: float | None = None) 
     starts = [r["first_step_s"] for r in records if r.get("first_step_s")]
     if starts:
         work.append(f"start-up {_span(starts, ui.duration)}")
-    rows.append(("work", " · ".join(work)))
+    rows = [("work", " · ".join(work))]
 
     tok = []
     peak = max((r.get("peak_context") or 0 for r in records), default=0)
@@ -174,6 +134,8 @@ def run_summary(records: list[dict], window: int, seconds: float | None = None) 
         speed = f"{sum(speeds) / len(speeds):.1f} t/s average"
         if len(speeds) > 1:
             speed += f" · {_span(speeds, lambda v: f'{v:.1f}')} per session"
+        elif records[-1].get("tok_per_s"):
+            speed += f" · {records[-1]['tok_per_s']:.1f} at the end"
         rows.append(("speed", speed))
 
     wired = [r["peak_wired_gb"] for r in records if r.get("peak_wired_gb")]

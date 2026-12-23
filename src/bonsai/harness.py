@@ -36,7 +36,7 @@ PI_MIN_NODE = (22, 19)
 PI_TOOLS = "bash,read,grep,find,ls,edit,write"
 PI_THINKING = ("off", "minimal", "low", "medium", "high", "xhigh", "max")
 PI_SESSION_PREFIX = "bonsai-"
-PI_STATE = Path(".bonsai") / "harness" / "pi"     # task sessions, in the project (clean.tidy)
+PI_STATE = Path(".bonsai") / "harness" / "pi"     # task sessions, in the project
 # Pi's own prompt (~1K), its seven tool definitions and the worker prompt, measured as the
 # cached part of the first request of a session (harness-16g: 3.5K plus the session's prompt).
 PI_PROMPT_TOKENS = 4_000

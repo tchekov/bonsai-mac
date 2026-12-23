@@ -314,11 +314,11 @@ class MemoryStatsTests(unittest.TestCase):
         self.assertEqual(d["peak_swap_gb"], 6.0)
         self.assertEqual(d["peak_compressed_gb"], 11.0)
         self.assertEqual(d["peak_server_footprint_gb"], 7.0)
-        self.assertTrue(any("model server 7.0 GB" in b for b in summary.memory_bits(s)))
+        self.assertIn("model server 7.0 GB", dict(summary.session_details(s, 0))["memory"])
         quiet = events.Stats()
         quiet.add_memory(12 * gb, gb, 0, "normal", 0)
         self.assertIsNone(quiet.as_dict()["peak_server_footprint_gb"])
-        self.assertFalse(any("model server" in b for b in summary.memory_bits(quiet)))
+        self.assertNotIn("model server", dict(summary.session_details(quiet, 0))["memory"])
 
 
 class PowerStatsTests(unittest.TestCase):

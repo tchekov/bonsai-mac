@@ -13,7 +13,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -24,7 +23,7 @@ from . import gitsafe, harness, preflight, proc, rules, runners
 from . import sandbox, server, session, steer, summary, ui
 from .brief import brief
 from .config import Settings
-from .plan import MAX_PCT, Plan, PlanError, Task, ensure_dir, open_for_write
+from .plan import MAX_PCT, Plan, PlanError, Task, ensure_dir, open_for_write, write_text_safe
 from .rules import Progress
 
 @dataclass
@@ -366,17 +365,8 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
     preflight.require_cloud(settings, target)
     profile = target.profile
 
-    # Runs on cloud models don't touch the local server, so they can run alongside.
-    other = runners.active_project(local_only=True) if profile is not None else None
-    if other and other != plan.project:
-        ui.warn(f"another task is already running in {ui.home_path(other)}")
-        ui.hint("Both would share the one model server: with the same profile each run gets slower;")
-        ui.hint("with different profiles the server swaps models on every request. Plans in other")
-        ui.hint("folders stay paused and resume with `bonsai task` there once this one is done.")
-        if not ui.confirm("Start this one anyway?", default=False, assume_yes=opts.assume_yes):
-            ui.info("not started" + ("" if sys.stdin.isatty() else " (-y starts it without asking)"))
-            return 1
-
+    if not runners.local_model_free(target, exclusive=False, assume_yes=opts.assume_yes):
+        return 1
     check_dir = plan.project if plan.project.exists() else Path.cwd()
     if not harness.check_sandbox(check_dir, settings, opts.unsafe_no_sandbox, quiet=opts.quiet_preflight):
         return 1
@@ -389,8 +379,6 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
         preflight.memory_notes(profile)
 
     # 2. Server and model.
-    if not runners.local_model_free(target, exclusive=False):
-        return 1
     try:
         preflight.ensure_target(settings, target)
         return _run_plan(opts, settings, plan, project, target)
@@ -427,8 +415,7 @@ def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, t
         return 1
     finally:
         try:
-            from .clean import tidy
-            tidy(plan)              # the harness's copies of the sessions but the newest; the logs keep them
+            delete_old_sessions(plan)
         except (OSError, ValueError, KeyboardInterrupt):
             pass
         plan.release_lock()
@@ -638,6 +625,22 @@ def _moved(plan: Plan) -> int:
     ui.fail(f"{ui.home_path(plan.project)} was moved, replaced or deleted while the task ran")
     ui.hint("run `bonsai task` again from the folder's new location to resume")
     return 1
+
+
+def delete_old_sessions(plan: Plan) -> None:
+    """Delete Pi's copies of this project's task sessions but the newest: bonsai's own logs have
+    everything. One that can't be deleted stays for the next run's turn. Pi's settings folders of
+    projects that no longer exist go too."""
+    harness.prune_config_roots()
+    records = summary.read_records(plan.logs)
+    kept = [r for r in records if r.get("session_id") and not r.get("session_deleted")]
+    deleted = {r["session_id"] for r in kept[:-1] if harness.delete_session(plan.project, r["session_id"])}
+    if deleted:
+        for r in records:
+            if r.get("session_id") in deleted:
+                r["session_deleted"] = True
+        write_text_safe(plan.logs / "iterations.jsonl", plan.project,
+                        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
 
 
 def _final(plan: Plan, started: float, iterations: int, code: int, reason: str, window: int = 0) -> None:

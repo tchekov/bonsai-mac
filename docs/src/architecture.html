@@ -75,7 +75,7 @@ bonsai leaves it out, and in a clone installed with <code>--editable</code>, [[c
   <text x="20" y="104" class="small">commands</text>
   <rect class="box" x="120" y="78" width="100" height="44" rx="8"/><text x="170" y="105" text-anchor="middle">task.py</text>
   <rect class="box" x="228" y="78" width="100" height="44" rx="8"/><text x="278" y="105" text-anchor="middle">watch.py</text>
-  <rect class="box" x="336" y="78" width="100" height="44" rx="8"/><text x="386" y="105" text-anchor="middle">clean.py</text>
+  <rect class="box" x="336" y="78" width="100" height="44" rx="8"/><text x="386" y="105" text-anchor="middle">rules.py</text>
   <rect class="box" x="444" y="78" width="208" height="44" rx="8"/><text x="548" y="105" text-anchor="middle">bonsai_evals/  (its own package)</text>
   <rect class="box" x="660" y="78" width="110" height="44" rx="8"/><text x="715" y="105" text-anchor="middle">install.py</text>
   <rect class="box" x="778" y="78" width="102" height="44" rx="8"/><text x="829" y="105" text-anchor="middle">bench.py</text>
@@ -110,7 +110,7 @@ bonsai leaves it out, and in a clone installed with <code>--editable</code>, [[c
 <tr><td>[[steer.py]]</td><td><code>bonsai steer</code>: the inbox a running Pi session reads</td><td>[[steer.inbox]]</td></tr>
 <tr><td>[[summary.py]]</td><td>the numbers after a session and at the end of a run</td><td>[[summary.session_details]], [[summary.print_run_report]]</td></tr>
 <tr><td>[[runners.py]]</td><td>which runs are going on now, so nothing cuts them off</td><td>[[runners.running_tasks]], [[runners.local_model_free]]</td></tr>
-<tr><td>[[watch.py]], [[clean.py]]</td><td><code>bonsai watch</code>; deleting a task run's harness sessions</td><td>[[watch.watch]], [[clean.tidy]]</td></tr>
+<tr><td>[[watch.py]]</td><td><code>bonsai watch</code></td><td>[[watch.watch]]</td></tr>
 <tr><td>[[brief.py]]</td><td>what a session needs from the plan, for its first message</td><td>[[brief.brief]]</td></tr>
 <tr><td>[[plan.py]]</td><td>the plan files in <code>.bonsai/</code>: create, read, normalise, checkpoint, lock; link-proof writes</td><td>[[plan.Plan]], [[plan.open_dir]]</td></tr>
 <tr><td>[[events.py]]</td><td>parse the agent's JSON events, keep statistics, render the live view</td><td>[[events.Stats.add]], [[events.render]]</td></tr>

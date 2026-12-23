@@ -10,7 +10,7 @@ from unittest import mock
 
 from helpers import FAKE_PI, IsolatedTest, flat, terminal, too_wide
 
-from bonsai import clean, cloud, events, harness, preflight, proc, runners, session, summary, task
+from bonsai import cloud, events, harness, preflight, proc, runners, session, summary, task
 from bonsai import config as cfg
 from bonsai.config import Settings
 from bonsai.plan import Plan
@@ -969,7 +969,6 @@ class TaskLoopTests(IsolatedTest):
 
     def test_no_memory_lines_off_macos(self):
         st = events.Stats()
-        self.assertEqual(summary.memory_bits(st), [])
         self.assertNotIn("memory", [k for k, _ in summary.session_details(st, 98304)])
 
 
@@ -1043,26 +1042,6 @@ class ActiveRunTests(IsolatedTest):
         finally:
             os.chdir(old)
 
-    def test_second_concurrent_run_asks_first(self):
-        other = Plan(self.tmp / "other")
-        other.create("g")
-        other.acquire_lock()                 # held by this (live) process
-        runners.register(other.project, local=True)
-        try:
-            with mock.patch.object(harness, "require", return_value=Path("/bin/false")):
-                rc, out = self.capture(task.run_task, task.TaskOptions(directory=self.tmp / "p", goal="g"),
-                                       Settings.load())
-            # a run on another model doesn't use the local server: it doesn't count
-            runners.register(other.project, local=False)
-            self.assertIsNone(runners.active_project(local_only=True))
-            self.assertIsNotNone(runners.active_project())
-        finally:
-            other.release_lock()
-            runners.unregister()
-        self.assertEqual(rc, 1)              # not a TTY: the answer defaults to no
-        self.assertIn("another task is already running", out)
-        self.assertFalse(Plan(self.tmp / "p").exists())
-
     def test_registry_is_cleared_after_a_run(self):
         with mock.patch.object(harness, "require", return_value=Path("/bin/false")), \
                 mock.patch.object(harness, "check_sandbox", return_value=True), \
@@ -1083,8 +1062,8 @@ class CleanTests(IsolatedTest):
         recs = [{"n": i, "task": f"T{i}", "title": "t", "session_id": f"ses_{i}"} for i in range(3)]
         (p.logs / "iterations.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
         with mock.patch.object(harness, "delete_session", return_value=True) as delete:
-            self.assertEqual(clean.tidy(p), 2)
-            self.assertEqual(clean.tidy(p), 0)                        # recorded: not asked again
+            task.delete_old_sessions(p)
+            task.delete_old_sessions(p)                               # recorded: not asked again
         self.assertEqual([c.args[1] for c in delete.call_args_list], ["ses_0", "ses_1"])
         kept = [json.loads(x) for x in (p.logs / "iterations.jsonl").read_text().splitlines()]
         self.assertEqual([r.get("session_deleted", False) for r in kept], [True, True, False])
@@ -1121,13 +1100,17 @@ class RunnerRegisterTests(IsolatedTest):
         settings = Settings.load()
         long_, max_ = preflight.Target.local(settings.profile("long")), preflight.Target.local(settings.profile("max"))
         other = [{"project": str(self.tmp / "a"), "pid": 4242, "local": True, "profile": "bonsai · max"}]
+        with mock.patch.object(runners, "running_tasks", return_value=[{**other[0], "local": False}]):
+            self.assertTrue(runners.local_model_free(long_, True))      # a run on a cloud model isn't in the way
         with mock.patch.object(runners, "running_tasks", return_value=other):
             rc, out = self.capture(runners.local_model_free, long_, False)
             self.assertFalse(rc)                                   # max there, long here: they'd swap
             self.assertIn("load the two models in turn", out)
             self.assertIn("kill 4242", out)
             rc, out = self.capture(runners.local_model_free, max_, False)
-            self.assertTrue(rc)                                    # the same model: shared, slower
+            self.assertFalse(rc)                                   # the same model: it asks, and nobody is there
+            self.assertIn("not started (-y", out)
+            self.assertTrue(self.capture(runners.local_model_free, max_, False, assume_yes=True)[0])
             rc, out = self.capture(runners.local_model_free, max_, True)
             self.assertFalse(rc)                                   # an eval run wants it alone
             self.assertTrue(runners.local_model_free(preflight.Target.of_cloud(cloud.CloudModel("a/b", context=1), settings), True))

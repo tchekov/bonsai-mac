@@ -359,7 +359,7 @@ class PiSessionTests(IsolatedTest):
 
 
 class PiCodeTests(IsolatedTest):
-    def test_code_argv_uses_its_own_config_and_extra_args(self):
+    def test_bonsai_code_uses_its_own_config_and_extra_args(self):
         from bonsai.config import Settings
         settings = Settings.load()
         profile = settings.profile("lite")

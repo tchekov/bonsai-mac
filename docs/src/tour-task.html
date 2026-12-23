@@ -25,7 +25,7 @@ command-like single words (<code>bonsai task list</code> is a mistake, not a goa
     [[preflight.Target]]: a local profile, or a cloud model, whose window and price
     [[cloud.look_up]] asks the service for. Without a key, [[preflight.require_cloud]] stops here.</li>
   <li><strong>One local run at a time.</strong> Runs on the local server share it, so a second one asks first
-    ([[runners.active_project]] reads the registry in the state folder).</li>
+    ([[runners.local_model_free]] reads the registry in the state folder), and with another profile it doesn't start.</li>
   <li><strong>Sandbox.</strong> [[harness.check_sandbox]] tries bonsai's Seatbelt fence and refuses to go on
     without it.</li>
   <li><strong>git settings.</strong> [[task.check_git_config]] lists repository settings that make git run
