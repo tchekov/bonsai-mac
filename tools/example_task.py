@@ -17,7 +17,7 @@ N = 3                      # the session: T2, whose first test run fails
 
 def header(n: int) -> str:
     record = RECORDS[n - 1]
-    return task_header(Task(record["task"], record["title"], "in_progress", "small", 8, {}), n)
+    return task_header(Task(record["task"], record["title"], "in_progress", {}), n)
 
 
 def main() -> None:

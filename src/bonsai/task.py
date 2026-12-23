@@ -147,10 +147,6 @@ def preflight_notes(task: Task, plan: Plan, target: preflight.Target) -> list[st
     notes = []
     if task.id == "T0":
         return notes
-    # estimate_pct is a size cap for the agent, not a forecast: a session starts at ~16K
-    # tokens it does not count, and tasks used 2-3.5x their estimate. So no number is shown.
-    if task.effort in ("medium", "large") or (task.estimate_pct or 0) > MAX_PCT:
-        notes.append(f"{task.id} is planned bigger than one session should take; the agent will split it first")
     big = []
     room = harness.room(target.window)
     for name, tok in planned_reads(task, plan.project):
@@ -191,10 +187,6 @@ def plan_quality_notes(state: dict) -> list[str]:
                      "big tasks tend to overflow the context. "
                      "If the goal is more than a small change, consider `bonsai task --new` "
                      "with a more detailed goal.")
-    big = [t.id for t in tasks if t.effort in ("medium", "large")
-           or (t.estimate_pct or 0) > MAX_PCT]
-    if big:
-        notes.append(f"tasks marked big: {', '.join(big[:8])}; the agent will split them when it gets there")
     return notes
 
 
@@ -212,12 +204,10 @@ def outcome_line(task_id: str, status: str, took: str, next_id: str | None, done
 
 
 def task_header(task: Task, n: int) -> str:
-    """`── #03  T2  title ──── small ──`, as wide as the terminal; the title gives way."""
-    right = ui.muted(task.effort) if task.effort else ""
+    """`── #03  T2  title ────`, as wide as the terminal; the title gives way."""
     head = f"{ui.muted(f'#{n:02d}')}  {ui.style(task.id, 'leaf', 'bold')}  "
-    # ui.rule: "  ── " + left + " " + at least "──" + (" " + right + " ──" | "──")
-    room = ui.width() - 2 - 4 - ui.visible_len(head) - 2 - (ui.visible_len(right) + 4 if right else 2)
-    return ui.rule(head + ui.shorten(task.title, max(20, room)), right)
+    room = ui.width() - ui.visible_len(head) - len("  ── " + " ────")
+    return ui.rule(head + ui.shorten(task.title, max(20, room)))
 
 
 def print_banner(plan: Plan, state: dict, target: preflight.Target, opts: TaskOptions) -> None:

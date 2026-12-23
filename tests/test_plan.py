@@ -14,7 +14,7 @@ def add_tasks(plan, *tasks, t0_status="done"):
     state = plan.load()
     state["tasks"][0]["status"] = t0_status
     for tid, status in tasks:
-        state["tasks"].append({"id": tid, "title": f"task {tid}", "status": status, "effort": "small",
+        state["tasks"].append({"id": tid, "title": f"task {tid}", "status": status,
                                "estimate_pct": 8, "verify": "true"})
     plan.state_path.write_text(json.dumps(state))
     return state
@@ -115,8 +115,7 @@ class PlanTests(IsolatedTest):
     def test_odd_values_in_a_task_do_not_stop_the_loop(self):
         # orderdesk-refactor 2026-12-19-1100 had a sentence as a task's progress
         for odd in ({"progress": "half done"}, {"read_files": 3}, {"read_files": [{"path": "a.c"}]},
-                    {"read_files": ["a.c"], "read_ranges": 3}, {"next_action": "add \ud83d"},
-                    {"estimate_pct": float("nan")}):
+                    {"read_files": ["a.c"], "read_ranges": 3}, {"next_action": "add \ud83d"}):
             with self.subTest(odd):
                 state = self.plan.load()
                 state["tasks"] = [{"id": "T1", "title": "x", "status": "in_progress", **odd}]

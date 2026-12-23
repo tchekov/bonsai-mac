@@ -65,7 +65,7 @@ def checkpoint(options):
 def add_tasks(ids):
     with open(".bonsai/state.json") as fh:
         state = json.load(fh)
-    state["tasks"] += [{"id": tid, "title": "task " + tid, "status": "pending", "effort": "small",
+    state["tasks"] += [{"id": tid, "title": "task " + tid, "status": "pending",
                         "estimate_pct": 8, "verify": "true"} for tid in ids]
     with open(".bonsai/state.json", "w") as fh:
         json.dump(state, fh, indent=2)

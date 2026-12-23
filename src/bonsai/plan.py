@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import os
 import re
 import stat
@@ -22,7 +21,7 @@ from . import gitsafe
 from .proc import pid_alive
 
 TARGET_PCT = 10   # target share of the conversation budget per task
-MAX_PCT = 20      # hard ceiling: the runner warns above this
+MAX_PCT = 20      # hard ceiling; the runner warns when one file a task reads whole takes this much
 CHECKPOINT_TOOL_CALLS = 25
 
 STATUSES = ("pending", "in_progress", "done", "blocked")
@@ -196,7 +195,6 @@ T0 = {
     "id": "T0",
     "title": "Break the goal into small tasks",
     "status": "pending",
-    "effort": "small",
     "estimate_pct": 5,
     "estimate": "planning only; no source edits",
     "files": [],
@@ -253,8 +251,6 @@ class Task:
     id: str
     title: str
     status: str
-    effort: str
-    estimate_pct: int | None
     raw: dict
 
     @property
@@ -369,13 +365,10 @@ class Plan:
         for raw in state.get("tasks") or []:
             if not isinstance(raw, dict):
                 continue
-            est = raw.get("estimate_pct")
             out.append(Task(
                 id=_printable(raw.get("id", "?")).strip() or "?",
                 title=" ".join(_printable(raw.get("title") or "").split()),
                 status=str(raw.get("status") or "pending"),
-                effort=_printable(raw.get("effort") or ""),
-                estimate_pct=int(est) if isinstance(est, (int, float)) and math.isfinite(est) else None,
                 raw=raw,
             ))
         return out

@@ -790,28 +790,14 @@ class TaskLoopTests(IsolatedTest):
 
 
 class TaskHeaderTests(IsolatedTest):
-    """estimate_pct caps the agent's task size; it is no forecast, so it is not shown."""
-
-    def make(self, title="Parse the pointer", effort="small", est=8):
-        from bonsai.plan import Task
-        return Task(id="T3", title=title, status="pending", effort=effort, estimate_pct=est, raw={})
-
-    def test_header_is_terminal_wide_without_the_estimate(self):
+    def test_header_is_as_wide_as_the_terminal(self):
         from bonsai import ui
-        for title in ("Parse the pointer", "word " * 40):
-            line = ui.strip_ansi(task.task_header(self.make(title), 4))
-            self.assertEqual(len(line), 120, line)
-            self.assertNotIn("%", line)
-            self.assertIn("small", line)
-        self.assertEqual(len(ui.strip_ansi(task.task_header(self.make(effort=""), 4))), 120)
-
-    def test_an_oversized_task_is_noted_without_a_number(self):
-        plan = Plan(self.tmp)
-        notes = task.preflight_notes(self.make(est=30), plan,
-                                     mock.Mock(window=cloud.CloudModel("a/b", context=128_000)))
-        self.assertEqual(len(notes), 1)
-        self.assertIn("split it first", notes[0])
-        self.assertNotIn("%", notes[0])
+        from bonsai.plan import Task
+        for columns in (60, 80, 120):
+            for title in ("Parse the pointer", "word " * 40):
+                with self.subTest(columns=columns, title=title), terminal(columns):
+                    header = task.task_header(Task(id="T3", title=title, status="pending", raw={}), 4)
+                    self.assertEqual(ui.visible_len(header), columns)
 
 
 class ReadNoteTests(IsolatedTest):
@@ -820,7 +806,7 @@ class ReadNoteTests(IsolatedTest):
     def note(self, ranges):
         from bonsai.plan import Task
         (self.tmp / "parson.c").write_text("x" * 90_000)        # ≈30K tokens
-        tk = Task(id="T2", title="t", status="pending", effort="small", estimate_pct=8,
+        tk = Task(id="T2", title="t", status="pending",
                   raw={"read_files": ["parson.c"], "read_ranges": ranges})
         target = mock.Mock(window=cloud.CloudModel("a/b", context=128_000))      # room for 90K
         return task.preflight_notes(tk, Plan(self.tmp), target)

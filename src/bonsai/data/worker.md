@@ -24,7 +24,7 @@ Size the plan to the goal. Each task gets a session that first reads the code ag
 - one function (with its declaration and helpers), or one group of related tests, or one fix;
 - one source file to edit (plus its header and the test file) and at most ~250 lines to read;
 - a `verify` command that runs what the task changed. A task that implements code also adds a first test of it to the project's test suite (a smoke test is enough), so the check is kept for later tasks instead of thrown away; later test tasks complete the tests. A new test function or file is registered with the test runner in the task that writes it;
-- `estimate_pct` at most {{TARGET_PCT}}: the share of your context window the task needs for reading, editing and command output.
+- `estimate_pct` at most {{TARGET_PCT}}: the share of your context window the task needs for reading, editing and command output. Split a task that needs more.
 
 Split a task that edits a second source file, reads more than ~250 lines or implements more than one function. Merge a task that only adds a declaration, one or two test cases or only runs the build into its neighbour.
 
@@ -50,12 +50,10 @@ Each task in `state.json` looks like:
 
 ```json
 {"id": "T4", "title": "implement set: replace value, free old, ownership rules; a first test", "status": "pending",
- "effort": "small", "estimate_pct": 8, "estimate": "read 120 lines, one new function, one test",
+ "estimate_pct": 8, "estimate": "read 120 lines, one new function, one test",
  "files": ["parson.c", "tests.c"], "read_files": ["parson.c"], "read_ranges": ["parson.c:1715-1790"],
  "verify": "make test", "progress": null}
 ```
-
-`effort` is `small` for every task. If something can't be made small, split it.
 
 To add or change a task later, find its entry in `state.json` with `grep -n '"id": "T4"'` and edit only there.
 

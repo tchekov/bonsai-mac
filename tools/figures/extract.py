@@ -83,7 +83,7 @@ FIELDS = {      # each table's columns
         "peak_wired_gb", "min_free_gb", "swap_growth_gb", "peak_swap_gb", "peak_server_footprint_gb",
         "paged_in_gb", "pressure", "draft_tokens", "draft_accepted", "error", "idle_wired_gb"],
     "checks": ["run", "check_file", "result", "group", "check", "label"],
-    "tasks": ["run", "task", "title", "status", "effort", "estimate_pct", "files"],
+    "tasks": ["run", "task", "title", "status", "estimate_pct", "files"],
 }
 
 
@@ -566,7 +566,7 @@ def task_rows(run_id: str, rdir: Path):
     for t in state.get("tasks") or []:
         if isinstance(t, dict):
             yield {"run": run_id, "task": t.get("id"), "title": t.get("title"), "status": t.get("status"),
-                   "effort": t.get("effort"), "estimate_pct": t.get("estimate_pct"),
+                   "estimate_pct": t.get("estimate_pct"),
                    "files": len(t.get("files") or [])}
 
 
