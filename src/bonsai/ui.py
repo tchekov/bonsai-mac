@@ -413,7 +413,7 @@ def table(headers: Sequence[str], rows: Iterable[Sequence[str]], align: str = ""
 
     _emit(fmt(headers, head=True))
     for r in rows:
-        _emit(clip(" " * indent + r) if isinstance(r, str) else fmt(r))
+        _emit((" " * indent + r).rstrip() if isinstance(r, str) else fmt(r))
 
 
 def _wrap_last(rows: list, headers: Sequence[str], room: int, below: int) -> tuple[list, Sequence[str]]:

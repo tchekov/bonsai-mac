@@ -27,9 +27,9 @@ def model_quant(info: dict) -> str:
     return " ".join(filter(None, [info.get("model") or "?", info.get("quant")]))
 
 
-def setup(info: dict) -> str:
-    """For tables: "qwen-35b UD-IQ2_XXS · fast", or a cloud model's id."""
-    return f" {DOT} ".join(filter(None, [model_quant(info), info.get("profile")]))
+def setup(info: dict, quant: bool = True) -> str:
+    """For tables: "qwen-35b UD-IQ2_XXS · fast" ("qwen-35b · fast" without `quant`), or a cloud model's id."""
+    return f" {DOT} ".join(filter(None, [model_quant(info) if quant else info.get("model") or "?", info.get("profile")]))
 
 
 def problems_note(info: dict) -> str:

@@ -285,7 +285,6 @@ class LineTests(_SuiteBase):
         self.write("s", "# The suite.\n# More.\n\nprofile x {}\n# 1. First group. Details.\na\nb\n\n# 2) Second\n# group\nc\n")
         self.assertEqual(listing._sections(self.root / "suites" / "s.txt"),
                          {6: "First group.", 7: "First group.", 11: "Second group"})
-        self.assertEqual(listing.first_sentence(["word " * 40], 30), "word word word word word word …")
 
 
 class CloudTests(_SuiteBase):

@@ -116,6 +116,12 @@ class EvalTests(_EvalBase):
         rc, out = self.capture(evals.listing.list_runs, self.root, Settings.load())
         self.assertIn("2/2 pass", out)
         self.assertEqual(evals.collection.resolve_run(self.root, "single"), rdir)
+        for day in range(1, evals.listing.NEWEST + 1):
+            shutil.copytree(rdir, rdir.parent / f"2026-01-{day:02d}-hello-single-lite", ignore=lambda *_: ["repo"])
+        rc, out = self.capture(evals.listing.list_runs, self.root, Settings.load())
+        self.assertNotIn("2026-01-01", out)
+        self.assertIn("all 13: `bonsai eval list --all`", out)
+        self.assertIn("2026-01-01", self.capture(evals.listing.list_runs, self.root, Settings.load(), True)[1])
 
     def test_report_all_writes_missing_reports(self):
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
@@ -320,7 +326,7 @@ class EvalTests(_EvalBase):
         preflight.ensure_server.assert_not_called()
         self.assertIn("`lab/big-model@acme`", (rdir / "report.md").read_text())
         rc, out = self.capture(evals.listing.list_runs, self.root, Settings.load())
-        self.assertIn("-single-pi-big-model", out)     # the run id names the model
+        self.assertIn("lab/big-model@acme · single", out)
 
     def test_a_cloud_run_without_a_key_stops_before_anything_is_written(self):
         model = cloud.CloudModel("lab/big-model", context=200_000)

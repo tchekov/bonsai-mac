@@ -39,7 +39,7 @@ def cmd_eval(a, s: Settings) -> int:
                 listing.no_collection()
                 return 1 if a.eval_cmd else 0
         if not a.eval_cmd:
-            return listing.overview(root, s)
+            return listing.list_runs(root, s)
         if a.eval_cmd == "list":
             return _eval_list(a, s, root)
         if a.eval_cmd == "new":
@@ -70,12 +70,12 @@ def _eval_list(a, s: Settings, root: Path) -> int:
     from .collection import EvalError
     kind = suites.kind(root, a.name) if a.name else ""
     if a.pass_ref and kind != "suite":
-        raise EvalError("--pass goes with a suite: bonsai eval list <suite> --pass <pass>")
+        raise EvalError("--pass goes with a suite: `bonsai eval list <suite> --pass <pass>`")
     if getattr(a, "local_model", "") and kind == "problem":
-        raise EvalError("-m goes with suites: bonsai eval list [<suite>] -m <model>")
+        raise EvalError("-m goes with suites: `bonsai eval list [<suite>] -m <model>`")
     if kind == "suite":
         return listing.list_suite(root, a.name, s, pass_ref=a.pass_ref or "")
-    return info.problem_info(root, a.name, s) if kind else listing.list_runs(root, s)
+    return info.problem_info(root, a.name, s) if kind else listing.list_runs(root, s, every=a.all)
 
 
 def _eval_report(a, s: Settings, root: Path, unsafe: bool) -> int:
@@ -208,14 +208,14 @@ def _problem_choices(parser) -> list[str]:
             rows.append((ui.accent(name), ui.error_text(str(exc))))
     first = "parson-array-find" if "parson-array-find" in names else names[0]
     example = f"{parser.prog} {first}" + (" --dry-run" if parser.prog.endswith(" run") else "")
-    return ["", f"  {ui.style('Problems', 'trunk')}", *name_rows(rows, col=max(len(n) for n in names) + 2),
+    return ["", f"  {ui.bold('Problems')}", *name_rows(rows, col=max(len(n) for n in names) + 2),
             "", f"    {ui.muted('for example:')} {ui.accent(example)}"]
 
 
 # --------------------------------------------------------------------------
 # Options
 
-UNSAFE = "run without the harness's sandbox and the check sandbox (only in a VM or a throwaway account)"
+UNSAFE = "run without the agent's sandbox and the check sandbox (only in a VM or a throwaway account)"
 
 
 def add_commands(add) -> None:
@@ -223,12 +223,12 @@ def add_commands(add) -> None:
     from bonsai import cli
     pass_model = ("with suites: the latest pass on this model, " + " or ".join(models.MODELS)
                   + " (default: `bonsai model`)")
-    sp = add("eval", cmd_eval, "Repeatable agent runs collected in evals/runs/ for later analysis.")
+    sp = add("eval", cmd_eval, "Run problems (a repository, a prompt, hidden checks) on a model, and compare the results.")
     sp.add_argument("--evals", metavar="DIR", help="evals directory (default: ./evals or the nearest parent)")
     esub = sp.add_subparsers(dest="eval_cmd", parser_class=type(sp))
     e = esub.add_parser("list", help="problems, suites and runs; one problem or suite: what it is, its runs",
                         epilog=[
-                            ("bonsai eval list", "every problem, suite and run"),
+                            ("bonsai eval list", "the problems, the suites and the newest runs"),
                             ("bonsai eval list 16g-probes", "a suite: what it compares, its latest pass, all passes"),
                             ("bonsai eval list 16g-probes --pass 1300", "an earlier pass"),
                             ("bonsai eval list 16g-probes -m qwen-35b", "Qwen 35B's latest pass"),
@@ -238,6 +238,7 @@ def add_commands(add) -> None:
                    help="a problem or suite (see `bonsai eval list`)").complete = _suites_or_problems
     e.add_argument("--pass", dest="pass_ref", metavar="PASS", help="with a suite: this pass (an id or unique part)")
     e.add_argument("-m", "--model", choices=list(models.MODELS), help=pass_model)
+    e.add_argument("--all", action="store_true", help="without a name: every run, not only the newest")
     e = esub.add_parser("new", help="scaffold a new problem in evals/problems/",
                         epilog=[
                             ("bonsai eval new my-feature --repo https://github.com/owner/project.git",

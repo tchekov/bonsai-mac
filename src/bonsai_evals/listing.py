@@ -9,9 +9,10 @@ from pathlib import Path
 
 from bonsai import bench, ui
 from bonsai import config as cfg
+from bonsai.clihelp import name_rows
 from bonsai.config import Settings
 from bonsai.models import MODELS
-from . import costs, interrupted, scoring, suites
+from . import costs, interrupted, names, scoring, suites
 from .collection import (LEGACY_DIR, EvalError, effective_info, load_problem, problem_names, run_dirs, seconds,
                          short_ref)
 from .suites import FIRST, Entry, Pass, Suite
@@ -27,130 +28,73 @@ def no_collection() -> None:
     ui.fail("no evals/ folder here or in a folder above")
     ui.hint("evals live next to your projects, not in the installed tool. The example problems and suites")
     ui.hint("are in the bonsai-mac repository:")
-    ui.say(f"      git clone {cfg.REPO_URL} && cd bonsai-mac && bonsai eval")
-    ui.hint("or start your own collection in this folder:  bonsai eval new <name> --repo <git url>")
-    ui.hint("or point at one:  bonsai eval --evals DIR …")
+    ui.say(f"      {ui.accent(f'git clone {cfg.REPO_URL} && cd bonsai-mac && bonsai eval')}")
+    ui.hint("or start your own collection in this folder: `bonsai eval new <name> --repo <git url>`")
+    ui.hint("or point at one: `bonsai eval --evals DIR …`")
 
 
-def overview(root: Path, settings: Settings) -> int:
-    """`bonsai eval` without a subcommand: what is here and how to start."""
-    problems = problem_names(root)
-    runs = run_dirs(root)
-    ui.title(f"Evals  {ui.muted(ui.home_path(root))}")
-    for line in ui.wrap("    An eval runs one problem (a repository at a pinned commit, a prompt and hidden checks) "
-                        "on one model, then checks the result in a sandbox and writes a report, so setups can "
-                        "be compared.", min(100, ui.width() - 2)):
-        ui.say(line)
-    suite_bits = []
-    for name in suites.names(root):
-        try:
-            suite = suites.parse(root, name, settings)
-            suite_bits.append(f"{name} {ui.muted(f'{suite.done}/{len(suite.entries)}')}")
-        except EvalError:
-            suite_bits.append(name)
-    newest = ""
-    if runs:
-        try:
-            status = effective_info(runs[0]).get("status", "?")
-        except (OSError, ValueError):
-            status = ""
-        newest = (runs[0].name, f" {ui.muted(f'({status})')}" if status else "")
-    rows = [["problems", str(len(problems)), problems, "bonsai eval list"],
-            ["suites", str(len(suite_bits)), suite_bits, "bonsai eval list"],
-            ["runs", str(len(runs)), newest, "bonsai eval list"]]
-    ui.say("")
-    w0 = max(len(r[0]) for r in rows)
-    w1 = max(len(r[1]) for r in rows)
-    wcmd = max(len(r[3]) for r in rows)
-    # what's there gets the room the terminal has left; lists end in "+N more"
-    room = max(24, min(ui.width(), 104) - 4 - w0 - 2 - w1 - 2 - 2 - wcmd)
-    fitted = []
-    for label, count, items, cmd in rows:
-        if not items:
-            what = ui.muted("none yet" if label != "suites" else "none")
-        elif label == "runs":
-            name, status = items
-            what = "newest " + ui.middle(name, max(15, room - 7 - ui.visible_len(status)), 15) + status
-        else:
-            what = ui.fit_list(items, room)
-        fitted.append((label, count, what, cmd))
-    wwhat = max(ui.visible_len(f[2]) for f in fitted)
-    for label, count, what, cmd in fitted:
-        pad = " " * (wwhat - ui.visible_len(what))
-        ui.say(f"    {label.ljust(w0)}  {count.rjust(w1)}  {what}{pad}  {ui.accent(cmd)}")
-    ui.heading("Getting started")
-    first = problems[0] if problems else ""
-    if "parson-array-find" in problems:
-        first = "parson-array-find"
-    steps = []
-    if first:
-        steps += [(f"bonsai eval run {first} --dry-run", "what a run would do; nothing is started"),
-                  (f"bonsai eval run {first}", "one run of the task loop, unattended (about an hour)"),
-                  ("bonsai eval list", "runs and their results; report.md in each run folder")]
-    if suite_bits:
-        name = suites.names(root)[0]    # the first choice first
-        steps += [(f"bonsai eval list {name}", "a planned series of runs, and what it compares"),
-                  (f"bonsai eval run {name}", "work through it; Ctrl-C stops, the same command continues")]
-    if not problems:
-        steps += [("bonsai eval new <name> --repo <git url>", "create the first problem")]
-    pad = max(len(c) for c, _ in steps)
-    for cmd, what in steps:
-        ui.say(f"    {ui.accent(cmd.ljust(pad))}  {ui.muted(what)}")
-    guide = root / "README.md"
-    ui.say("")
-    ui.hint(f"guide: {ui.home_path(guide)}" if guide.exists() else "guide: evals/README.md in the bonsai-mac repository")
-    ui.hint("all commands: bonsai eval --help")
-    ui.say("")
-    return 0
+NEWEST = 12     # runs that `bonsai eval list` shows without --all
 
 
-def list_runs(root: Path, settings: Settings) -> int:
-    """`bonsai eval list`: problems, suites (with their latest pass) and runs."""
+def list_runs(root: Path, settings: Settings, every: bool = False) -> int:
+    """`bonsai eval list`, and `bonsai eval` alone: the problems, the suites with their latest
+    pass, and the newest runs (`every`: all of them)."""
     problems = problem_names(root)
     ui.title(f"Evals  {ui.muted(ui.home_path(root))}")
     ui.heading("Problems")
-    pad = max((len(t) for t in problems), default=0)
-    room = max(30, min(ui.width(), 140) - 4 - pad - 2)
-    for t in problems:
-        _, spec = load_problem(root, t)
-        ui.say(f"    {ui.accent(t.ljust(pad))}  {ui.shorten(spec.get('description', ''), room)}")
-    if problems:
-        ui.hint("one problem, its checks, prompt and results:  bonsai eval list <problem>")
-        ui.hint("run:  bonsai eval run <problem>                  multi-session (bonsai task loop)")
-        ui.hint("      bonsai eval run <problem> --mode single    one long agent session")
+    pad = max((len(p) for p in problems), default=0)
+    for p in problems:
+        _, spec = load_problem(root, p)
+        ui.say(f"    {ui.accent(p.ljust(pad))}  {ui.shorten(spec.get('description', ''), max(30, ui.width() - 6 - pad))}")
+    if not problems:
+        ui.hint("none yet: `bonsai eval new <name> --repo <git url>`")
     if suites.names(root):
         ui.heading("Suites")
         suites_table(root, settings)
+    _runs(root, every)
+    ui.heading("Commands")
+    first = (suites.names(root) or problems or ["<name>"])[0]
+    commands = [(f"bonsai eval list {first}", "a suite or problem: what it asks, and its results"),
+                (f"bonsai eval run {first}", "run it, or go on with it; --dry-run shows what it would do"),
+                ("bonsai eval report <run>", "check a run again and rewrite its report.md"),
+                ("bonsai eval --help", "everything else")]
+    for line in name_rows([(ui.accent(cmd), what) for cmd, what in commands],
+                          col=min(40, 3 + max(len(cmd) for cmd, _ in commands))):
+        ui.say(line)
+    ui.say("")
+    return 0
+
+
+def _runs(root: Path, every: bool) -> None:
     runs = run_dirs(root)
-    ui.heading("Runs" + (f"  {ui.muted('newest first')}" if len(runs) > 1 else ""))
-    old = len(run_dirs(root, legacy=True))
-    if old:
-        ui.hint(f"and {old} older ones in {ui.home_path(root / 'runs' / LEGACY_DIR)}: summed up in its README.md, "
-                "found by id like the others")
-    if not runs:
-        ui.hint("none yet: bonsai eval run <problem>")
-        return 0
-    rows = []
-    for r in runs:
+    shown = runs if every else runs[:NEWEST]
+    ui.heading("Runs" + (f"  {ui.muted(f'newest {len(shown)} of {len(runs)}' if len(shown) < len(runs) else 'newest first')}"
+                         if len(runs) > 1 else ""))
+    ids, rows = [r.name for r in runs], []
+    for r in shown:
+        run = ui.accent(short_ref(r.name, ids))
         try:
             info = effective_info(r)
         except (OSError, ValueError):
-            rows.append([ui.accent(r.name), ui.error_text("unreadable run.json")])
+            rows.append([run, ui.error_text("unreadable run.json"), "", "", "", "", ""])
             continue
         m = info.get("metrics") or {}
-        # The run id already names the machine, problem, mode and model: <date>-<time>-<machine>-<problem>-<mode>-<model>
-        rows.append([ui.accent(r.name), info.get("status", "?"),
-                     verdict(info), ui.duration(m["seconds"]) if m.get("seconds") else "–", str(m.get("sessions", "")),
-                     str(m.get("compactions", "")), f"${m['cost']:.2f}" if m.get("cost") else ""])
-    headers = ["run", "status", "checks", "time", "sessions", "compactions", "cost"]
-    if not any(len(row) > 6 and row[-1] for row in rows):   # only local runs: no cost column
-        headers, rows = headers[:-1], [row[:6] for row in rows]
-    ui.table(headers, rows, align="lllrrrr", indent=4, shrink=[0], keep_start=15)
-    example = short_ref(runs[0].name, [r.name for r in runs])
-    ui.hint("a run id is date-time-machine-problem-mode-model; any unique part of it names the run")
-    ui.hint(f"for example:  bonsai eval report {example}")
-    ui.say("")
-    return 0
+        rows.append([run, info.get("problem", "?"),
+                     names.setup(info, quant=False) + (f" {ui.DOT} single" if info.get("mode") == "single" else ""),
+                     info.get("status", "?"), verdict(info), ui.duration(m["seconds"]) if m.get("seconds") else "–",
+                     f"${m['cost']:.2f}" if m.get("cost") else ""])
+    if rows:
+        headers = ["run", "problem", "setup", "status", "checks", "time", "cost"]
+        if not any(row[-1] for row in rows):        # only local runs
+            headers, rows = headers[:-1], [row[:-1] for row in rows]
+        ui.table(headers, rows, align="lllllrr", indent=4, shrink=[2, 1])
+    else:
+        ui.hint("none yet")
+    old = len(run_dirs(root, legacy=True))
+    more = ([f"all {len(runs)}: `bonsai eval list --all`"] if len(shown) < len(runs) else []) + (
+        [f"{old} older ones: {ui.home_path(root / 'runs' / LEGACY_DIR / 'README.md')}"] if old else [])
+    if more:
+        ui.hint(f" {ui.DOT} ".join(more))
 
 
 def verdict(info: dict) -> str:
@@ -187,14 +131,12 @@ def suites_table(root: Path, settings: Settings) -> None:
         rows = [r[:3] + [ui.muted(ui.shorten(r[3], room))] for r in rows]
         ui.table(head + [""], rows, align="llll", indent=4)
         if FIRST in suites.names(root):
-            ui.hint(f"start with {FIRST}: a few hours, the numbers to share")
-        ui.hint("one suite, what it compares, its lines and passes:  bonsai eval list <suite>")
+            ui.hint(f"start with {FIRST} (←): a few hours, the numbers to share")
     else:
         ui.hint(f"none yet: put run lines in {ui.home_path(root / 'suites')}/<name>.txt")
     retired = suites.retired_names(root)
     if retired:
-        ui.hint(f"retired, for their runs and passes ({ui.home_path(root / 'suites' / LEGACY_DIR)}): "
-                + ", ".join(retired))
+        ui.hint(f"{len(retired)} retired: {ui.home_path(root / 'suites' / LEGACY_DIR)}")
 
 
 def _progress(suite: Suite) -> str:
@@ -220,8 +162,8 @@ def list_suite(root: Path, name: str, settings: Settings, pass_ref: str = "") ->
         ui.heading("Passes" + (f"  {ui.muted('newest first')}" if len(rows) > 1 else ""))
         ui.table(["pass", "model", "started", "status", "progress", "agent time"], rows, align="llllrl", indent=4,
                  shrink=[1])
-        ui.hint(f"another pass's lines:  bonsai eval list {name} --pass <pass>      "
-                f"its report:  bonsai eval report {name} --pass <pass>")
+        ui.hint(f"another pass: `bonsai eval list {name} --pass <pass>` {ui.DOT} "
+                f"its report: `bonsai eval report {name} --pass <pass>`")
     ui.say("")
     return 0
 
@@ -240,7 +182,7 @@ def preview(root: Path, name: str, settings: Settings, pass_ref: str = "", model
     if suite.todo and (unfinished or not suite.retired):
         again = f" --pass {suite.pass_.id}" if pass_ref else ""
         again += f" -m {model_flag}" if model_flag and not pass_ref and suite.follows_model else ""
-        ui.hint(f"start or continue:  bonsai eval run {name}{again}")
+        ui.hint(f"start or continue: `bonsai eval run {name}{again}`")
     return 0
 
 
@@ -264,8 +206,8 @@ def show(suite: Suite, about: bool = False, est: dict | None = None) -> None:
         text = [l for i, l in enumerate(text) if l.strip() or (i and text[i - 1].strip())]
         while text and not text[-1].strip():
             text.pop()
-        for line in text:
-            ui.say(ui.clip("    " + ui.muted(line)))
+        for line in _paragraphs(text):
+            ui.say(f"    {ui.muted(line)}" if line else "")
         ui.say("")
     sections, heading, rows = _sections(suite.path), "", []
     ids = [r.name for r in run_dirs(suite.root) + run_dirs(suite.root, legacy=True)]
@@ -275,7 +217,7 @@ def show(suite: Suite, about: bool = False, est: dict | None = None) -> None:
             if rows:
                 rows.append("")
             if heading:
-                rows.append(ui.style(heading, "trunk"))
+                rows.append(ui.bold(heading))
         state, took, detail = _state(suite, e, ids, est or {})
         if e.error and not e.problem:
             rows.append([str(i), e.text, "", "", "", state, took, detail])
@@ -298,6 +240,18 @@ def show(suite: Suite, about: bool = False, est: dict | None = None) -> None:
     for error in suite.errors:
         ui.warn(error)
     ui.say("")
+
+
+def _paragraphs(lines: list[str]) -> list[str]:
+    """A comment's lines without their line breaks: one string per paragraph, list item or
+    indented line, and '' between paragraphs."""
+    out: list[str] = []
+    for line in lines:
+        if out and out[-1] and line.strip() and not re.match(r"\s|[-*•] |\d+[.)] ", line):
+            out[-1] += " " + line.strip()
+        else:
+            out.append(line.rstrip())
+    return out
 
 
 def _state(suite: Suite, e: Entry, ids: list[str], est: dict) -> tuple[str, str, str]:
@@ -381,33 +335,15 @@ def _span(minutes: float) -> str:
     return f"{minutes / 60:.3g} h" if minutes >= 60 else f"{minutes:.0f} min"
 
 
-def first_sentence(lines: list[str], limit: int = 90) -> str:
-    """The first sentence of a comment block (its lines up to the first blank one), cut at a
-    word with '…' past `limit` characters."""
-    block = []
-    for line in lines:
-        if not line.strip():
-            break
-        block.append(line.strip())
-    text = " ".join(block)
-    m = re.search(r"[.?!](\s|$)", text)
-    text = text[:m.start() + 1] if m else text
-    if len(text) <= limit:
-        return text
-    cut = text[:limit - 1]
-    if text[limit - 1] != " ":       # mid-word: drop the partial word
-        cut = cut.rsplit(" ", 1)[0]
-    return cut.rstrip(",;: ") + " …"
-
-
 def _heading(block: list[str]) -> str:
     """A comment block above suite lines as a heading: its first sentence, without its number."""
-    return first_sentence([re.sub(r"^\(?\d+[.)]\s*", "", block[0]), *block[1:]], 100)
+    text = re.sub(r"^\(?\d+[.)]\s*", "", " ".join(block).strip())
+    m = re.search(r"[.?!](\s|$)", text)
+    return text[:m.start() + 1] if m else text
 
 
 def _sections(path: Path) -> dict[int, str]:
-    """The heading of each line: the first line of the comment block above it, without its
-    number ('# 1. Speed and memory …' → 'Speed and memory …'). The block at the top of the file
+    """The heading of each line, from the comment block above it ('# 1. Speed and memory …' → 'Speed and memory …'). The block at the top of the file
     is the suite's description, not a heading."""
     lines = path.read_text().splitlines()
     out, heading, block, top = {}, "", [], True

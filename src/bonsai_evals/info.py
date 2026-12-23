@@ -92,7 +92,7 @@ def _results(runs: list[tuple[Path, dict]]) -> None:
                      ui.duration(statistics.median(secs)) if secs else "–"])
     ui.table(["machine", "mode", "setup", "runs", "all checks", "median time"], rows[:10], align="lllrrr", indent=4)
     if len(rows) > 10:
-        ui.hint(f"and {len(rows) - 10} more setups: bonsai eval list")
+        ui.hint(f"and {len(rows) - 10} more setups: `bonsai eval list --all`")
 
 
 def _used_by(root: Path, name: str, settings: Settings) -> list[str]:
@@ -158,6 +158,6 @@ def problem_info(root: Path, name: str, settings: Settings) -> int:
     if older:
         ui.hint(f"and {len(older)} older ones: runs/{LEGACY_DIR}/README.md")
     ui.say("")
-    ui.hint(f"try it:  bonsai eval run {name} --dry-run      validate its checks:  bonsai eval check {name}")
+    ui.hint(f"try it: `bonsai eval run {name} --dry-run` · validate its checks: `bonsai eval check {name}`")
     ui.say("")
     return 0
