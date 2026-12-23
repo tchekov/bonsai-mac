@@ -14,6 +14,14 @@ from .. import config as cfg
 DOT = cfg.DOT
 
 
+def port_list(ports) -> str:
+    """`4171–4178` for a run of ports, else `4171, 4200`."""
+    ports = sorted(ports)
+    if len(ports) > 1 and ports[-1] - ports[0] == len(ports) - 1:
+        return f"{ports[0]}–{ports[-1]}"
+    return ", ".join(map(str, ports))
+
+
 def is_local(info: dict) -> bool:
     if "local" in info:
         return bool(info["local"])

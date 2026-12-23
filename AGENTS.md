@@ -62,10 +62,10 @@ finished task run with it.
 
 ## Comparing models
 
-The final round is five suites per model: 16g-defaults, 16g-vague-prompt,
-16g-single-session, 16g-variety and 16g-hard (`bonsai eval run <suites> -m <model>
--y`). While a model's round is open, don't change these problems, their prompts or
-the lite/fast profiles; if a change can't wait, say in CHANGELOG.md which runs had it.
+The final round is two suites per model: 16g-probes and 16g-jobs (`bonsai eval run
+<suites> -m <model> -y`). While a model's round is open, don't change these problems,
+their prompts or the lite/fast profiles; if a change can't wait, say in CHANGELOG.md
+which runs had it.
 
 The problems share one version. A change to a prompt, check or source raises its
 minor number in evals/problems/CHANGELOG.md, which names the problems affected and

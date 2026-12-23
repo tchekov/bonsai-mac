@@ -1,3 +1,6 @@
+# Retired with v2.0 of the problems: 16g-probes and 16g-jobs cover other kinds of work.
+# Its passes are in passes/legacy/16g-variety/, its runs in runs/legacy/.
+#
 # Does the task loop work on more than a C function? Four kinds of work, easy to
 # medium, each checked offline with partial scores:
 #   sqlite-reports  twelve SQL reports and a migration (32 checks)

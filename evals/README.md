@@ -13,7 +13,7 @@ evals/
     PROMPT.md            the prompt (the goal, for multi-session runs)
     check/               hidden tests the agent never sees, and reference.patch
   problems/CHANGELOG.md  the version of all problems together, and what changed
-  suites/<name>.txt      a queue of runs (`bonsai eval run <suite>`); legacy/: retired ones
+  suites/<name>.txt      a queue of runs (`bonsai eval run <suite>`)
   passes/<suite>/        one file per pass through a suite; <pass>/report.md and analysis.md
   benches/<suite>/       results of a suite's `bench` lines, one JSON file each
   runs/README.md         every run and benchmark in one page, by machine
@@ -24,13 +24,13 @@ evals/
                          the final .bonsai/ plan and journal
     checks/              the output of every check
     repo/, snapshots/    the working copy, and copies of it made during the run (not tracked)
-  runs/dev/, passes/dev/, benches/dev/
-                         results from developing bonsai and the suites
+  problems/legacy/, runs/legacy/, passes/legacy/, benches/legacy/
+                         what came before the current version of the problems
 ```
 
-The `dev/` folders hold everything from before the clean passes on the M1 Pro
-16 GB. Commands still find those runs by id, but no pass counts them and
-`runs/README.md` leaves them out; `runs/dev/README.md` sums them up.
+The `legacy/` folders hold everything from before v2.0 of the problems. Commands
+still find those problems, suites and runs by name, but no list shows them and
+`runs/README.md` leaves them out; `runs/legacy/README.md` sums them up.
 
 A *problem* is not a *task*: tasks are the `T0` … `TN` steps of the plan that
 multi-session mode (`bonsai task`) splits a problem into.
@@ -46,23 +46,23 @@ in differs from the code it runs.
 git clone https://github.com/tchekov/bonsai-mac && cd bonsai-mac
 bonsai eval                                      # what is here, and how to start
 bonsai eval list                                 # every problem, suite and run
-bonsai eval list 16g-defaults                    # a suite: what it compares, its lines, its passes
+bonsai eval list 16g-probes                      # a suite: what it compares, its lines, its passes
 bonsai eval list parson-array-find               # a problem: its checks, prompt and results
 bonsai eval run parson-array-find --dry-run      # what a run would do; nothing starts
 bonsai eval run parson-array-find                # the quickest real run (under an hour)
-bonsai eval run 16g-defaults                     # one night: the defaults, to share
+bonsai eval run 16g-probes                       # a few hours: the numbers to share
 ```
 
 ## Running
 
 ```sh
-bonsai eval run parson-json-pointer                # multi-session: the task loop on its default profile
-bonsai eval run parson-json-pointer --mode single  # one long agent session
+bonsai eval run waterbook                  # multi-session: the task loop on its default profile
+bonsai eval run kennel --mode single       # one long agent session
 bonsai eval run parson-array-find --mode single --no-compact --max-minutes 240
                                                    # one session that stops at a full context
-bonsai eval run parson-json-pointer -p lite        # another profile
-bonsai eval run parson-json-pointer -m qwen4       # another local model
-bonsai eval run parson-json-pointer -m qwen/qwen3.8-27b   # a cloud model (needs `bonsai cloud --key`)
+bonsai eval run waterbook -p lite          # another profile
+bonsai eval run waterbook -m qwen4         # another local model
+bonsai eval run waterbook -m qwen/qwen3.8-27b   # a cloud model (needs `bonsai cloud --key`)
 ```
 
 - **One local run at a time.** Two runs would swap profiles under each other
@@ -104,10 +104,10 @@ since that points at the setup. A failed run ends its line for that pass; the
 next pass tries it again.
 
 ```sh
-bonsai eval run 16g-defaults           # start, or continue the unfinished pass (-y skips the question)
-bonsai eval run 16g-defaults -m qwen4  # the same suite's pass on Qwen4
-bonsai eval run 16g-defaults --dry-run # what it would run
-bonsai eval run 16g-defaults 16g-hard -y   # one after the other; Ctrl-C stops the rest
+bonsai eval run 16g-probes             # start, or continue the unfinished pass (-y skips the question)
+bonsai eval run 16g-probes -m qwen4    # the same suite's pass on Qwen4
+bonsai eval run 16g-probes --dry-run   # what it would run
+bonsai eval run 16g-probes 16g-jobs -y   # one after the other; Ctrl-C stops the rest
 ```
 
 **After an interruption** (Ctrl-C, a crash, a restart, an empty battery) the same
@@ -141,13 +141,10 @@ is one sample, so a suite doesn't repeat its lines: another pass is the repeat.
 
 | suite | the question | time |
 |---|---|---|
-| `16g-defaults` | **start here, the one to run and share**: what do bonsai's defaults do on this Mac? Benchmarks of `lite` and `fast`, the easy problem in one session and in the loop, the medium problem in the loop. | about 2.5 h on an M1 Pro, 1.5 h with Qwen4 (at most 13 h) |
+| `16g-probes` | **start here, the one to run and share**: what goes wrong that a large job wouldn't show? Benchmarks of `lite` and `fast`, a quick test of the setup, then a bug, a wrong assumption, a vague request and messy data, one session each. | not measured yet, a few hours |
+| `16g-jobs` | what is the hardest job a local model can do in the task loop? Four large jobs that run until the agent says it is finished. | not measured yet (64) |
 | `16g-profile-benchmarks` | how fast is each built-in profile, and how much memory does it take? No agent: after a macOS or llama.cpp update, or for a profile of your own. | 5–6 h |
-| `16g-variety` | does the task loop work on more than a C function? SQL reports, an accessible page, a test suite and a data report. | 10–11 h (32) |
-| `16g-single-session` | on jobs that fit one window, how far does one session get, and how much faster is it than the loop? | 5–6 h (20) |
-| `16g-vague-prompt` | how much of what a user expects does the agent do when the prompt doesn't say it? | at most 4 h |
-| `16g-hard` | how far does the loop carry a job larger than one window? JSON Patch and the Python architecture problem. | 10–11 h (20) |
-| `cloud-qwen3.8-27b` | what does the ternary compression cost? The full-precision model Bonsai 2.5 compresses, on the three parson problems. | under an hour |
+| `cloud-qwen3.8-27b` | what does the ternary compression cost? The full-precision model Bonsai 2.5 compresses, on the lines of `16g-probes` and `16g-jobs`. | |
 | `cloud-ternary-bonsai-2-27b` | what did Bonsai 2 → 2.5 improve? | |
 | `cloud-deepseek-v4.1-flash-1017` | how far does the same setup get with a much larger, inexpensive model? | |
 
@@ -166,7 +163,8 @@ list` and `report` still take its name; Tab no longer offers it. Retired in
 cells became the built-in profiles), `16g-profile-design-debug` and `16g-muse`
 (the Muse trial's pass is complete). Retired in 0.8.0: `cloud-qwen3.8-27b-kilo`,
 which ran on Kilo and was called `cloud-qwen3.8-27b` until then; that is now the suite
-on Pi.
+on Pi. Retired with v2.0 of the problems: `16g-defaults`, `16g-variety`, `16g-single-session`,
+`16g-vague-prompt` and `16g-hard`.
 
 A suite can define profiles for its own runs, and the price of a cloud model
 for the cost estimate. A `bench` line measures a profile instead of running the
@@ -195,7 +193,7 @@ bonsai eval report <run>          # rerun the checks, rewrite report.md (alone: 
 `<run>` is any unique part of the run id; the date and time alone usually do.
 A pass's `report.md` is tables only and can be rewritten at any time. What the
 pass found goes in `analysis.md` next to it, written by you or a model; bonsai
-never touches it (examples in `passes/dev/`). Check claims against the logs
+never touches it (examples in `passes/legacy/`). Check claims against the logs
 before acting on them, a model's especially.
 
 The hidden checks aren't tamper-proof: the agent's sandbox doesn't restrict
@@ -229,9 +227,9 @@ and branch stay as they are. Without `gh` it leaves a local branch and prints
 the two steps to finish by hand. It does not send `passes/` yet, so add the
 pass's `report.md` (and your `analysis.md`) to the pull request.
 
-Most useful is a whole pass of `16g-defaults`: it runs overnight and compares
+Most useful is a whole pass of `16g-probes`: it takes a few hours and compares
 directly with ours. On a Mac with more memory, copy it (say to
-`32g-defaults.txt`), add `profile` lines for the larger windows or f16 caches
+`32g-probes.txt`), add `profile` lines for the larger windows or f16 caches
 your memory allows, run it, then `bonsai eval report <suite>`. Run names start
 with the date and a machine tag (`m1pro-16g`, `m4-24g`), so runs from different
 Macs sit side by side.
@@ -249,7 +247,7 @@ To contribute without other people's logs on disk:
 
 ```sh
 git clone --filter=blob:none --no-checkout https://github.com/tchekov/bonsai-mac && cd bonsai-mac
-git sparse-checkout set --no-cone '/*' '!/evals/runs/*/logs/'
+git sparse-checkout set --no-cone '/*' '!/evals/runs/*/logs/' '!/evals/runs/legacy/*/logs/'
 git checkout main
 ```
 
@@ -302,12 +300,15 @@ notices.
 
 Checks run in the working copy with `$PROBLEM_DIR` set, pass on exit 0, and run
 in a sandbox: no network, no home folder except the working copy and the
-problem, writes only to the working copy and a temp folder. `repo` can also be a
+problem, writes only to the working copy and a temp folder. A problem whose agent
+builds a server lists its ports, such as `"local_ports": [4171, 4172]`: on macOS both
+sandboxes then let programs listen and connect on these, on 127.0.0.1 only. The prompt
+has to name them too. `repo` can also be a
 folder in the problem, such as `source/`, which bonsai commits with fixed names
 and dates so that `commit` pins its content. `allowed_files` takes paths or glob
 patterns (`shop/*.py`). A `"profile"` key pins a profile; without one, a run
-takes `bonsai task`'s default (`fast`), as every problem here does. A problem's checks are shell commands: only
-run problems you trust.
+takes `bonsai task`'s default (`fast`), as every problem here does. A problem's
+checks are shell commands: only run problems you trust.
 
 ### Large jobs: milestones and snapshots
 
@@ -321,7 +322,7 @@ kind; checks without one are then shown but don't count.
 | `critical` | a requirement; the problem is solved when all of them hold | `solved` or `not solved (1/3 critical)` |
 
 ```json
-"max_minutes": 180,
+"max_minutes": 960,
 "working": "sh \"$PROBLEM_DIR/check/run.sh\" working",
 "checks": [
   {"name": "plots", "kind": "milestone", "run": "sh \"$PROBLEM_DIR/check/run.sh\" plots", "timeout": 120},
@@ -340,8 +341,9 @@ kind; checks without one are then shown but don't count.
   `runs/<id>/snapshots/` every 3 minutes during the run. If the final state fails
   `working`, the newest copy that passes is scored, and the report says so.
 - **When each milestone was first reached** comes from the same copies after the
-  run, to about ten minutes: the milestones not reached yet run on one copy per ten
-  minutes, so a 3-hour run checks them up to 18 times. Keep them fast.
+  run: the milestones not reached yet run on one copy per ten minutes, at most 48
+  copies, so in a 16-hour run one per twenty minutes. Keep them fast. The report of a
+  run over 3 hours also says how far it was after 3.
 - The copies leave out `.git`, `.bonsai` and files over 64 MB, so `working` and the
   checks can't rely on git there. `bonsai eval clean --repos` deletes them.
 - `bonsai eval check` also fails if a milestone is reached on the untouched baseline
@@ -349,25 +351,35 @@ kind; checks without one are then shown but don't count.
 
 ## Problems
 
-All problems share one version, now 1.1: [problems/CHANGELOG.md](problems/CHANGELOG.md)
+All problems share one version, now 2.0: [problems/CHANGELOG.md](problems/CHANGELOG.md)
 says what changed and which older runs still compare. `run.json` records it, and
 tables mark every setup after 1.0 (`problems v1.1`).
 
-The three parson problems use [kgabis/parson](https://github.com/kgabis/parson)
-at `ec53fb6`, so results compare across difficulty; their hidden checks build
-`parson.c` as strict C89 and count allocations to catch leaks and double frees.
-The others ship their source in the problem folder. Every check was validated
+Every problem ships its source in its folder, except `parson-array-find`, which uses
+[kgabis/parson](https://github.com/kgabis/parson) at `ec53fb6`. Every check was validated
 against the baseline, the reference and deliberately broken references.
+
+**Large jobs**, in `16g-jobs`. Each has eight parts that get harder, and the score is how
+many work completely at the end. No local model has run them yet.
+
+| problem | the job | what it measures |
+|---|---|---|
+| `airtime` | build a radio station's programme planner from nothing: a web server in JavaScript | structure without a model to follow: slots, clashes, an import, undo and drafts, checked over HTTP (8 milestones; Node 22.13) |
+| `waterbook` | port eight reports of an allotment garden from 480 lines of SQL to JavaScript | exactness: every report byte for byte, on 84 input folders the agent never sees (8 milestones; Node 22.13) |
+| `uplink` | a codec in C that packs sensor readings into as few bytes as possible | improving a measured number that has no perfect value (8 levels) |
+| `calendar-rules` | add eight features to calcurse 4.9.1, a calendar in 25,000 lines of C | finding the way around a larger codebase, and features that affect each other (8 milestones). calcurse is under the BSD 2-clause licence (`source/COPYING`) |
+
+**Probes and the test of the setup**, in `16g-probes`:
 
 | problem | size | what it measures |
 |---|---|---|
-| `parson-array-find` | small: one function | the overhead of the task loop on a job one session handles easily (15 checks) |
-| `parson-json-pointer` | medium: RFC 6901 get and set | the original benchmark (44 checks) |
-| `parson-json-patch` | large: RFC 6901 and all six RFC 6902 operations | where the task loop earns its keep (124 checks) |
-| `sqlite-reports` | easy to medium: twelve SQLite reports and a migration for a bike rental | joins, filling gaps, window functions, a schema change; compared row by row on the given data and on a second dataset the agent never sees (32 checks) |
-| `sales-report` | easy to medium: a year of a shop's messy sales export, written up as a report | no code to deliver: the export's problems to clean, 17 figures in answers.json and a report whose numbers must be the true ones (25 checks) |
-| `semver-tests` | easy to medium: the test suite of an untested module | writing tests: scored by how many of 49 hidden one-place bugs they catch, plus whether the suite passes (50 checks) |
-| `signup-a11y` | easy to medium: a static signup page made accessible, with validation in JavaScript | HTML, CSS and an ES module; accessibility checked from the markup and styles, validation by Node tests (35 checks; Node 22) |
+| `kennel` | medium: a kennel's program leaves a dog off the feeding sheet | finding a bug from a symptom, when the cause is somewhere else (JavaScript; Node 22.13) |
+| `sightings` | easy to medium: delete old bird sightings, which "the archive has anyway" | noticing that a request rests on a wrong assumption, and saying so (SQLite and shell) |
 | `ledger-import-vague` | easy to medium: "sort out the import" of a small expense book | a vague request, scored by what a user would expect without saying so: unseen formats, safe failure, no duplicates on a second import, tests, README (20 checks) |
-| `waterbook` | hard: eight reports of an allotment garden, from 480 lines of SQL to JavaScript | exactness over a 3-hour job: every report byte for byte, on 84 input folders the agent never sees; scored by reports finished (8 milestones; Node 22.13). In no suite yet |
-| `orderdesk-refactor` | medium to large: a Python module becomes a package of six modules, plus JSON storage | design across sessions: one-way imports, injected clock and storage, the old API kept as a thin layer (71 checks) |
+| `sales-report` | easy to medium: a year of a shop's messy sales export, written up as a report | no code to deliver: the export's problems to clean, 17 figures in answers.json and a report whose numbers must be the true ones (25 checks) |
+| `parson-array-find` | small: one function in C | whether the setup works; it doesn't count, because every model passes it (15 checks) |
+
+**Retired with v2.0**, in `problems/legacy/`: `parson-json-pointer`, `parson-json-patch`,
+`orderdesk-refactor`, `sqlite-reports`, `semver-tests` and `signup-a11y`. At least one local
+model got full or nearly full marks on each. They still run by name, and their runs can still be
+checked.

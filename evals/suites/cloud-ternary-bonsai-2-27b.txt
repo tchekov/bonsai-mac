@@ -1,6 +1,6 @@
-# Ternary Bonsai 2 27B through OpenRouter: the three parson problems, one session each.
+# Ternary Bonsai 2 27B through OpenRouter: the lines of `16g-probes` and `16g-jobs`.
 #
-# The previous release: next to `16g-defaults`, it shows what Bonsai 2 → 2.5 improved.
+# The previous release: next to the same lines on the Mac, it shows what Bonsai 2 → 2.5 improved.
 # Costs money.
 #
 # Start or continue:  bonsai eval run cloud-ternary-bonsai-2-27b
@@ -15,11 +15,15 @@
 # US dollars per million tokens (December 2026), for the estimate until bonsai has asked.
 price prism-ml/ternary-bonsai-2-27b {"input": 0.075, "output": 0.50, "cache_read": 0.0375}
 
-# 1. Easy: one function (15 hidden tests)
-parson-array-find --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 120
+# 1. The probes: one session each
+kennel --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
+sightings --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
+ledger-import-vague --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
+sales-report --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
 
-# 2. Medium: the reference job, JSON Pointer (44)
-parson-json-pointer --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 120
-
-# 3. Hard: JSON Pointer and JSON Patch (124): how far one session gets
-parson-json-patch --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
+# 2. The large jobs in the task loop. No earlier runs to estimate the cost from:
+#    set a spending limit on the key
+airtime -m prism-ml/ternary-bonsai-2-27b --max-minutes 960
+waterbook -m prism-ml/ternary-bonsai-2-27b --max-minutes 960
+uplink -m prism-ml/ternary-bonsai-2-27b --max-minutes 960
+calendar-rules -m prism-ml/ternary-bonsai-2-27b --max-minutes 960

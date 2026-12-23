@@ -218,6 +218,16 @@ class LoopTests(_Base):
         self.assertEqual(self.info()["status"], "timeout")
         self.assertEqual(len(self.sessions()), 3)
 
+    def test_changed_local_ports_are_a_changed_setup(self):
+        from types import SimpleNamespace
+        from bonsai.evals import interrupted
+        target = SimpleNamespace(profile=None, name="some/model")
+        plain = interrupted.setup("p", {"commit": "abc"}, target)
+        some, more = (interrupted.setup("p", {"commit": "abc", "local_ports": ports}, target)
+                      for ports in ([4171], [4171, 4172]))
+        self.assertNotIn("local ports", plain)          # runs that wait already keep their setup
+        self.assertNotEqual(some["local ports"], more["local ports"])
+
     def test_a_changed_problem_starts_over(self):
         first = self.interrupt_loop()
         (self.problem / "PROMPT.md").write_text("Write hello.txt, please\n")

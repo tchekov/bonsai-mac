@@ -148,7 +148,7 @@ class Data:
         self.words = load("words")
 
     def _final(self, r: dict) -> bool:
-        return (r["dev"] == "0" and r["suite"] in FINAL_SUITES and r["model"] in MODEL_NAMES
+        return (r["suite"] in FINAL_SUITES and r["model"] in MODEL_NAMES
                 and r["quant"] in NEW_QUANTS)
 
     def final(self) -> list[dict]:
@@ -1206,7 +1206,7 @@ def fig16_project_energy(d: Data) -> dict:
 
 def _cloud(d: Data) -> list[dict]:
     """Qwen3.8 27B's completed cloud runs."""
-    return [r for r in d.runs if r["suite"] == CLOUD_SUITE and r["dev"] == "0" and r["status"] == "complete"]
+    return [r for r in d.runs if r["suite"] == CLOUD_SUITE and r["status"] == "complete"]
 
 
 def fig17_compression(d: Data) -> dict:

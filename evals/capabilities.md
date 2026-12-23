@@ -7,9 +7,8 @@ M1 Pro, in the final round of 16 to 20 December 2026: one pass of
 to 0.7.0 with Pi, on each model's `fast` (48K, f16 cache) unless noted. "Can"
 means an unattended run passed checks the agent never saw. Most cells are one
 run, and identical runs have differed by two hours and a few hidden tests, so
-read the numbers as examples, not rates. The runs are in `runs/`, summed up in
-[`runs/README.md`](runs/README.md); older results from development are in
-`runs/dev/` and `passes/dev/`.
+read the numbers as examples, not rates. The runs are in `runs/legacy/`, summed up in
+[its README](runs/legacy/README.md).
 
 All of it ran on problems v1.0, where five prompts (the three parson problems,
 orderdesk-refactor and sqlite-reports) also said how to work, four of them with

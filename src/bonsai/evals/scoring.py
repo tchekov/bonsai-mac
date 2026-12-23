@@ -61,6 +61,14 @@ def reached(checks: list[dict]) -> tuple[int, int]:
     return sum(1 for c in ours if c.get("passed")), len(ours)
 
 
+def reached_within(checks: list[dict], seconds: float) -> int:
+    """How many milestones, or which level, were reached in the first `seconds` of the run."""
+    ours = counted(checks)
+    if kind(checks) == "levels":
+        return max((n for s, n in ours[0].get("first") or [] if s <= seconds), default=0)
+    return sum(1 for c in ours if c.get("first") and c["first"][0][0] <= seconds)
+
+
 def full(checks: list[dict]) -> bool:
     """Everything that counts was reached; for critical requirements: solved."""
     got, of = reached(checks)

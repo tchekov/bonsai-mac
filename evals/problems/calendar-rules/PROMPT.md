@@ -2,7 +2,7 @@
 
 This directory holds the source of calcurse 4.9.1, a calendar program in C. `make` builds `./calcurse`, `make check` runs the existing tests, and `doc/` has the man page. Add the eight features below. All are used from the command line; the interactive screens are out of scope.
 
-You have 3 hours and may be cut off at any moment. The files in the directory then count, committed or not; if the program no longer builds or can no longer answer `-Q` for `example/`, the last state that did both counts. Each of the eight features counts on its own, and only when it works completely.
+The work ends when you say it is finished, after 16 hours at the latest. The files in the directory then count, committed or not; if the program no longer builds or can no longer answer `-Q` for `example/`, the last state that did both counts. Each of the eight features counts on its own, and only when it works completely.
 
 General rules:
 

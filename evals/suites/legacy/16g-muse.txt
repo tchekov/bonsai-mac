@@ -1,4 +1,4 @@
-# Retired in 0.7.1: answered by its one complete pass (passes/16g-muse/,
+# Retired in 0.7.1: answered by its one complete pass (passes/legacy/16g-muse/,
 # docs/measurements.md). Muse stays a trial (-m muse); the main suites run on it
 # with -m muse if it earns them.
 #

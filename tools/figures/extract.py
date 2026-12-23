@@ -4,7 +4,7 @@
     python3 tools/figures/extract.py              # writes build/figures/data/*.csv
     python3 tools/figures/extract.py --out DIR
 
-Reads evals/runs (dev/ too), evals/benches and the runs' logs; writes one table per
+Reads evals/runs (legacy/ too), evals/benches and the runs' logs; writes one table per
 level, each row keyed by the run id (`run`):
 
   runs.csv           one row per run: setup, status, score on the hidden checks, metrics
@@ -47,7 +47,7 @@ SCORE = re.compile(r"(\d+) passed, (\d+) failed")
 CAUGHT = re.compile(r"(\d+) of (\d+)")
 
 RUN_FIELDS = [
-    "run", "dev", "date", "started", "finished", "suite", "suite_run", "problem", "mode",
+    "run", "legacy", "date", "started", "finished", "suite", "suite_run", "problem", "mode",
     "harness", "model", "model_name", "quant", "profile", "setup", "context", "kv", "variant",
     "spec", "cpu_moe", "bonsai", "llama_server", "status", "stop_reason", "hours",
     "score_passed", "score_total", "score", "check_name", "check_summary", "all_checks_passed",
@@ -77,7 +77,7 @@ MEMORY_FIELDS = [
     "compressed_gb", "server_gb", "pressure", "power_w", "power_from",
 ]
 BENCH_FIELDS = [
-    "bench", "dev", "suite", "suite_run", "started", "model", "quant", "profile", "setup",
+    "bench", "legacy", "suite", "suite_run", "started", "model", "quant", "profile", "setup",
     "llama_server", "spec", "cpu_moe", "context", "kv", "ubatch", "target_tokens",
     "prompt_tokens", "prefill_tps", "decode_tps", "decode_tokens", "wall_s", "load_s",
     "peak_wired_gb", "min_free_gb", "swap_growth_gb", "peak_swap_gb", "peak_server_footprint_gb",
@@ -127,7 +127,7 @@ def score(check: dict | None) -> tuple[int | None, int | None]:
 def run_dirs():
     base = ROOT / "evals" / "runs"
     for d in sorted(base.iterdir()):
-        if d.name == "dev":
+        if d.name == "legacy":
             for dd in sorted(d.iterdir()):
                 if (dd / "run.json").is_file():
                     yield dd, True
@@ -135,12 +135,12 @@ def run_dirs():
             yield d, False
 
 
-def run_row(rdir: Path, dev: bool, info: dict) -> dict:
+def run_row(rdir: Path, legacy: bool, info: dict) -> dict:
     check = hidden_check(info)
     passed, total = score(check)
     checks = info.get("checks") or []
     row = {
-        "run": info.get("id") or rdir.name, "dev": int(dev),
+        "run": info.get("id") or rdir.name, "legacy": int(legacy),
         "date": (info.get("started") or "")[:10],
         "harness": info.get("harness") or "kilo",       # runs from before Pi recorded none
         "model": names.model_of(info), "model_name": names.model_name_of(info),
@@ -463,13 +463,13 @@ def bench_rows():
         if info is None:
             continue
         info.setdefault("kind", "bench")
-        dev = int("dev" in path.relative_to(base).parts[:1])
+        legacy = int("legacy" in path.relative_to(base).parts[:1])
         for r in info.get("results") or []:
             if not isinstance(r, dict):
                 continue
             rec = dict(info, profile=r.get("profile") or info.get("profile"))
             row = {k: r.get(k) for k in BENCH_FIELDS}
-            row.update({"bench": path.stem, "dev": dev, "suite": info.get("suite"),
+            row.update({"bench": path.stem, "legacy": legacy, "suite": info.get("suite"),
                         "suite_run": info.get("suite_run"), "started": info.get("started"),
                         "model": names.model_of(rec), "quant": names.quant_of(rec),
                         "profile": names.profile_of(rec), "setup": names.setup(rec),
@@ -499,11 +499,11 @@ def main(argv: list[str] | None = None) -> int:
 
     runs, decode, sessions, steps, memory, failed, tasks = [], [], [], [], [], [], []
     calls, tests, words = [], [], []
-    for rdir, dev in run_dirs():
+    for rdir, legacy in run_dirs():
         info = read_json(rdir / "run.json")
         if info is None:
             continue
-        row = run_row(rdir, dev, info)
+        row = run_row(rdir, legacy, info)
         rid = row["run"]
         row["diff_chars"] = diff_chars(rdir)
         runs.append(row)

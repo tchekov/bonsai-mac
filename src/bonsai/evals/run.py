@@ -26,7 +26,7 @@ from ..proc import keep_awake
 from ..session import log_event, run_session, status_interval, tool_limit
 from ..summary import session_details, session_summary
 from ..task import ContextGuard, MemoryGuard, TaskOptions, run_task
-from . import interrupted
+from . import interrupted, names
 from .collection import (BUILD_NOISE, BUILD_NOISE_FILES, EvalError, _write_info, git, load_problem,
                          problems_version)
 from .report import finalize
@@ -75,11 +75,13 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
     run_id = rdir.name
     repo = rdir / "repo"
 
+    ports = tuple(spec.get("local_ports") or ())
     limit = float(max_minutes or spec.get("max_minutes") or cfg.EVAL_MAX_MINUTES)
     ui.title(f"eval {problem}")
     ui.kv([("run", run_id), ("mode", mode), ("harness", h.name), *target.banner_rows(),
            ("time limit", ui.time_limit(limit) + " for the whole run (--max-minutes)"),
            ("source", f"{spec['repo']} @ {spec['commit']}"),
+           *([("local ports", f"{names.port_list(ports)}, open for the agent's own server")] if ports else []),
            ("checks", ", ".join(c["name"] for c in spec.get("checks", [])) or "none")])
     used = interrupted.time_used(rdir) if resume else 0.0
     if resume:
@@ -156,7 +158,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
                                profile=target.profile.name if target.profile else "",
                                model="" if target.profile else target.name, commit=True, max_iter=int(spec.get("max_iter", 30)),
                                max_minutes=limit, verbose=verbose,
-                               unsafe_no_sandbox=unsafe, quiet_preflight=True,
+                               unsafe_no_sandbox=unsafe, quiet_preflight=True, local_ports=ports,
                                label=run_id)   # every working copy is called repo/
             with copies:
                 rc = run_task(opts, settings)
@@ -173,7 +175,8 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
             if resume:
                 prompt = interrupted.message(repo, prompt, log)
             launch = h.single_session(repo, settings, target, variant=variant, title=f"eval {run_id}",
-                                      prompt=prompt, unsafe=unsafe, compact=not no_compact)
+                                      prompt=prompt, unsafe=unsafe, compact=not no_compact,
+                                      local_ports=ports)
             cguard = ContextGuard(h.context_limit(target.window), resume=False) if no_compact else None
             caffeinate = keep_awake()
             mguard = MemoryGuard(resume=False) if target.profile is not None else None

@@ -1,10 +1,10 @@
 {
-  "description": "hard: add eight calendar features to calcurse, 25,000 lines of C, from a specification; 8 milestones in 3 hours",
+  "description": "hard: add eight calendar features to calcurse, 25,000 lines of C, from a specification; 8 milestones",
   "repo": "source",
   "commit": "1727647",
   "prompt": "PROMPT.md",
-  "max_iter": 60,
-  "max_minutes": 180,
+  "max_iter": 200,
+  "max_minutes": 960,
   "working": "python3 \"$PROBLEM_DIR/check/run.py\" working",
   "checks": [
     {"name": "tags", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" tags", "timeout": 180},

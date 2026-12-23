@@ -1,3 +1,6 @@
+# Retired with v2.0 of the problems: 16g-probes has other problems that fit one session.
+# Its passes are in passes/legacy/16g-single-session/, its runs in runs/legacy/.
+#
 # One session or the task loop? On jobs that fit one window, how far does a
 # single session get, and how much faster is it? Each line is one session on
 # `fast`, the task default's profile, so the mode is the only difference to the

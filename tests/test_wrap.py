@@ -147,7 +147,7 @@ class NarrowCliTests(IsolatedTest):
         ev = ["eval", "--evals", str(self.EVALS)]
         self.check(ev)
         self.check([*ev, "list"])
-        for name in ("16g-defaults", "parson-json-pointer", "ledger-import-vague"):
+        for name in ("16g-probes", "waterbook", "ledger-import-vague"):
             self.check([*ev, "list", name])
         self.check([*ev, "list", "-m", "muse"])
         self.check([*ev, "list", "16g-defaults", "-m", "qwen4"])

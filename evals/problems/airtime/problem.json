@@ -1,10 +1,10 @@
 {
-  "description": "hard: build a radio station's programme planner from nothing, a web server in JavaScript; 8 milestones in 3 hours",
+  "description": "hard: build a radio station's programme planner from nothing, a web server in JavaScript; 8 milestones",
   "repo": "source",
   "commit": "45c510b",
   "prompt": "PROMPT.md",
-  "max_iter": 60,
-  "max_minutes": 180,
+  "max_iter": 200,
+  "max_minutes": 960,
   "local_ports": [4171, 4172, 4173, 4174, 4175, 4176, 4177, 4178],
   "working": "python3 \"$PROBLEM_DIR/check/run.py\" working",
   "checks": [

@@ -1,3 +1,6 @@
+# Retired with v2.0 of the problems: the suite to run and share is now 16g-probes.
+# Its passes are in passes/legacy/16g-defaults/, its runs in runs/legacy/.
+#
 # bonsai's defaults on a 16 GB Mac, in one night: the suite to run and share.
 # On an M1 Pro about 2.5 hours with Bonsai and 1.5 with Qwen4 (one pass each);
 # at most 13, since each run has a time limit. Needs Pi, which `bonsai setup`

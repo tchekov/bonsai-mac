@@ -11,10 +11,12 @@ from ..cloud import OPENROUTER
 from ..plan import Plan
 from ..secretscan import scan_tree
 from ..summary import power_text, power_totals, session_result, session_table
-from .checks import PROGRESS_SECS, hidden_access, score
+from .checks import hidden_access, progress_stretch, score
 from .collection import (NOISE_PATHSPEC, EvalError, NoSandbox, _write_info, effective_info, git, is_allowed,
                          load_problem, read_info, run_dirs, require_clean_git, resolve_run, scrub, scrub_personal)
 from .timing import run_stats, time_lines
+
+EARLY_SECS = 3 * 3600      # report.md of a longer run says how far it was by then: speed, next to the end result
 
 
 def session_records(rdir: Path) -> list[dict]:
@@ -127,6 +129,10 @@ def _score_markdown(info: dict, checks: list[dict]) -> list[str]:
         return lines
     lines += [f"**{scoring.text(checks)[:1].upper()}{scoring.text(checks)[1:]}**", ""]
     ours = scoring.counted(checks)
+    if any(c.get("first") for c in ours) and (info.get("seconds") or 0) > EARLY_SECS:
+        early = scoring.reached_within(checks, EARLY_SECS)
+        lines += [f"After the first {ui.duration(EARLY_SECS)}: "
+                  + (f"level {early}" if kind == "levels" else f"{early} of {len(ours)}") + ".", ""]
     if kind == "levels":
         steps = [f"level {n} at {ui.duration(s)}" for s, n in ours[0].get("first") or []]
         lines += [f"- {ours[0]['name']}: {ours[0].get('summary') or 'not measured'}"]
@@ -143,7 +149,8 @@ def _score_markdown(info: dict, checks: list[dict]) -> list[str]:
                      + (f" {ui.duration(first[0][0]) if first else '–'}"
                         f"{', lost later' if first and not c['passed'] else ''} |" if timed else ""))
     lines += ["", "*checks passed* is extra information: only a complete milestone counts."
-              + (f" *first reached* is known to about {ui.duration(PROGRESS_SECS)}." if timed else ""), ""] \
+              + (f" *first reached* is known to about {ui.duration(progress_stretch(info.get('seconds') or 0))}."
+                 if timed else ""), ""] \
         if kind == "milestone" else [""]
     return lines
 

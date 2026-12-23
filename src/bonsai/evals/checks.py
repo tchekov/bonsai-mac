@@ -6,6 +6,7 @@ folder) unless the user passed --unsafe-no-sandbox (`unsafe`), e.g. inside a VM.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
@@ -17,12 +18,13 @@ from pathlib import Path
 from .. import events, ui
 from ..sandbox import Sandbox
 from . import scoring, snapshots
-from .collection import NoSandbox, load_problem, scrub
+from .collection import NoSandbox, load_problem, problem_dir, scrub
 
 
 CHECK_OUTPUT_LIMIT = 20_000
 WORKING_TIMEOUT = 60        # the `working` command is one short call
-PROGRESS_SECS = 600         # the result says to about ten minutes when a milestone was reached
+PROGRESS_SECS = 600         # the result says to about ten minutes when a milestone was reached …
+PROGRESS_COPIES = 48        # … in a run of up to 8 hours; a longer one is looked at this often
 
 
 class Checker:
@@ -38,7 +40,8 @@ class Checker:
         self.repo, self.unsafe = repo.resolve(), unsafe
         self.env = {"PROBLEM_DIR": str(pdir.resolve())}
         self.tmp = Path(tempfile.mkdtemp(prefix="bonsai-check-"))
-        self.sandbox = Sandbox(writable=[self.repo], readable=[pdir.resolve()], tmp=self.tmp)
+        self.sandbox = Sandbox(writable=[self.repo], readable=[pdir.resolve()], tmp=self.tmp,
+                               local_ports=tuple(self.spec.get("local_ports") or ()))
         self.tested, self.sandboxed = after is not None, after.sandboxed if after else True
 
     def __enter__(self) -> "Checker":
@@ -166,13 +169,19 @@ def score(rdir: Path, root: Path, info: dict, unsafe: bool = False) -> None:
             progress(root, info, copies, state, end, final)
 
 
+def progress_stretch(seconds: float) -> int:
+    """How far apart the copies are that progress() looks at in a run of this length."""
+    return max(PROGRESS_SECS, math.ceil(seconds / PROGRESS_COPIES))
+
+
 def progress(root: Path, info: dict, copies: list[Path], state: Path, end: int, final: Checker) -> None:
     """When each milestone, or each level, was first reached: check["first"] = [[seconds, level], …]
-    (level 1 for a milestone). It looks at the last copy of every PROGRESS_SECS and skips what
+    (level 1 for a milestone). It looks at the last copy of every progress_stretch and skips what
     was reached before, so a milestone may have been there a little earlier. `end`: when the
     scored state was made; `final`: the Checker that tried it."""
     _, spec = load_problem(root, info["problem"])
-    last = {snapshots.seconds(copy) // PROGRESS_SECS: copy for copy in copies}     # the last one of each stretch
+    stretch = progress_stretch(end)
+    last = {snapshots.seconds(copy) // stretch: copy for copy in copies}     # the last one of each stretch
     results = {c["name"]: c for c in info["checks"]}
     first: dict[str, list] = {c["name"]: [] for c in spec["checks"] if c.get("kind")}
 
@@ -218,7 +227,7 @@ def integrity_markers(root: Path, problem: str) -> list[str]:
     """Strings that only show up in a session if the agent reached outside its working copy
     towards the hidden checks, reference solutions or other runs."""
     runs = (root / "runs").resolve()
-    pdir = (root / "problems" / problem).resolve()
+    pdir = problem_dir(root, problem).resolve()
     markers = {"reference.patch", str(runs), ui.home_path(runs), "evals/runs",
                str(pdir), ui.home_path(pdir), f"problems/{problem}", "evals/problems"}
     return sorted(m for m in markers if m)

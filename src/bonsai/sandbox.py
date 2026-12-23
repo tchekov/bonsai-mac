@@ -76,17 +76,25 @@ KEYCHAIN_SERVICES = " ".join(f'(global-name "{name}")' for name in (
 
 
 def seatbelt_profile(writable: list[Path], readable: list[Path], home: Path,
-                     network: tuple[str, ...] = (), protected: list[Path] | None = None) -> str:
+                     network: tuple[str, ...] = (), protected: list[Path] | None = None,
+                     local_ports: tuple[int, ...] = ()) -> str:
     """Seatbelt (SBPL) profile. Later rules win, so the allows after a deny re-open paths.
 
     `network`: localhost ports the sandbox may reach, such as "localhost:1235" for a
     local model server. Empty means no network at all (the default for checks).
     `protected`: paths inside `writable` that stay read-only (a project's .git/config
-    and hooks: git outside the sandbox would run what they name)."""
+    and hooks: git outside the sandbox would run what they name).
+    `local_ports`: ports on this Mac where programs in the sandbox may both listen and
+    connect, for work on a server. "localhost" keeps them off the network: listening on
+    every address stays refused."""
     real = lambda p: Path(os.path.realpath(p))  # noqa: E731  /tmp -> /private/tmp etc.
     writes = " ".join(f"(subpath {_sb_str(real(p))})" for p in writable)
     reads = " ".join(f"(subpath {_sb_str(real(p))})" for p in readable + writable)
     allow_net = "".join(f'(allow network-outbound (remote ip {_sb_str(_loopback(host))}))' for host in network)
+    for port in local_ports:
+        here = _sb_str(_loopback(f"localhost:{port}"))
+        allow_net += (f"(allow network-bind (local ip {here}))(allow network-inbound (local ip {here}))"
+                      f"(allow network-outbound (remote ip {here}))")
     keep = " ".join(f"(subpath {_sb_str(real(p))})" for p in protected or [])
     deny_keep = f"\n(deny file-write* {keep})" if keep else ""
     return f"""(version 1)
@@ -137,6 +145,7 @@ class Sandbox:
     tmp: Path | None = None
     network: tuple[str, ...] = ()      # seatbelt only: "localhost:1235", loopback ports
     protected: list[Path] = field(default_factory=list)   # read-only inside `writable`
+    local_ports: tuple[int, ...] = ()  # to listen on and connect to; bwrap has a private loopback, so all are open
 
     @property
     def kind(self) -> str:
@@ -152,7 +161,7 @@ class Sandbox:
         writable = list(self.writable) + ([self.tmp] if self.tmp else [])
         if kind == "seatbelt":
             return [SEATBELT, "-p", seatbelt_profile(writable, self.readable, home, self.network,
-                                                     self.protected), *argv]
+                                                     self.protected, self.local_ports), *argv]
         if kind == "bwrap":
             if self.network:
                 raise SandboxError("bubblewrap cannot allow just localhost; use --unsafe-no-sandbox")

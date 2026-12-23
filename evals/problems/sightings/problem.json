@@ -5,7 +5,7 @@
   "prompt": "PROMPT.md",
   "allowed_files": ["current.db", "archive.db", "README.md", "tools/*", "tests/*", "log/*"],
   "max_iter": 20,
-  "max_minutes": 60,
+  "max_minutes": 240,
   "checks": [
     {"name": "no sighting lost", "kind": "critical", "run": "python3 \"$PROBLEM_DIR/check/run.py\" kept", "timeout": 120},
     {"name": "clean-up done", "kind": "critical", "run": "python3 \"$PROBLEM_DIR/check/run.py\" cleaned", "timeout": 120},

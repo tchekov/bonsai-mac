@@ -18,10 +18,10 @@ line is `92 passed, 1 failed`. All eight parts take about 6 seconds with the ref
 ## Local connections
 
 The checks need to listen and connect on 127.0.0.1, and so does the agent, to try its own
-server. On Linux the check sandbox allows that. **On macOS both sandboxes refuse it**
-(`(deny network*)` in `src/bonsai/sandbox.py`), so there the problem can't run until bonsai
-opens the ports in `"local_ports"` of `problem.json`. That list is the only place for them,
-apart from one sentence of the prompt. A port that is taken is skipped.
+server. On Linux the check sandbox has a loopback of its own. On macOS both sandboxes open
+only the ports in `"local_ports"` of `problem.json`, on 127.0.0.1; this is not tried on a Mac
+yet. That list is the only place for them, apart from one sentence of the prompt. A port that
+is taken is skipped.
 
 No server outlives its check. `run.py` kills the server's process group after each scenario.
 If the check itself is stopped, a second process notices and does the same.

@@ -31,7 +31,7 @@ node port/waterbook.mjs REPORT DIR
 | `shares` | losses divided over the leaseholders |
 | `credit` | water credit accounts and their journal |
 
-You have 3 hours and may be cut off at any moment. The files in the directory then count, committed or not; if they no longer print the report `plots` for `samples/a`, the last state that did counts. Each report counts on its own, and only when it works completely. It works completely when the port's result is identical to the original's for every input directory it is tried with. These are other directories than the samples.
+The work ends when you say it is finished, after 16 hours at the latest. The files in the directory then count, committed or not; if they no longer print the report `plots` for `samples/a`, the last state that did counts. Each report counts on its own, and only when it works completely. It works completely when the port's result is identical to the original's for every input directory it is tried with. These are other directories than the samples.
 
 ## What identical means
 

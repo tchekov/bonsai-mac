@@ -1,5 +1,6 @@
 """Real sandbox tests; skipped where no sandbox tool exists (macOS has sandbox-exec, Linux needs bwrap)."""
 import os
+import socket
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,6 +26,16 @@ class ProfileTests(unittest.TestCase):
                      '(deny mach-lookup (global-name "com.apple.pasteboard.1"))',
                      '(global-name "com.apple.SecurityServer")', '(global-name "com.apple.securityd.xpc")'):
             self.assertIn(rule, prof)
+
+    def test_seatbelt_opens_local_ports_only_on_loopback(self):
+        prof = seatbelt_profile([Path("/w/repo")], [], Path("/Users/me"), local_ports=(4171, 4172))
+        for port in (4171, 4172):
+            for rule in ("network-bind (local ip", "network-inbound (local ip", "network-outbound (remote ip"):
+                self.assertIn(f'(allow {rule} "localhost:{port}"))', prof)
+        self.assertLess(prof.index("(deny network*)"), prof.index("(allow network-bind"))   # later rules win
+        self.assertEqual(prof.count("(allow network"), 6)
+        self.assertNotIn('"*:', prof)
+        self.assertNotIn("(allow network", seatbelt_profile([Path("/w/repo")], [], Path("/Users/me")))
 
     def test_bwrap_hides_home_then_binds_back(self):
         args = bwrap_args([Path("/h/me/repo")], [Path("/h/me/task")], Path("/tmp"))
@@ -68,6 +79,26 @@ class RealSandboxTests(IsolatedTest):
         rc, _ = self.sb.run("echo ok > inside.txt", self.repo, 30)
         self.assertEqual((self.repo / "inside.txt").read_text(), "ok\n")
         self.assertEqual(os.environ.get("TMPDIR") != str(self.sb.tmp), True)
+
+    def test_a_server_inside_answers_only_on_its_local_ports(self):
+        python = "/usr/bin/python3"
+        if not os.access(python, os.X_OK):
+            self.skipTest("no system Python")
+        with socket.socket() as s:                      # a port that is free now
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        (self.repo / "serve.py").write_text(
+            "import socket, sys\n"
+            "s = socket.socket(); s.bind((sys.argv[1], int(sys.argv[2]))); s.listen()\n"
+            "c = socket.create_connection(('127.0.0.1', int(sys.argv[2])), 5)\n"
+            "s.accept()[0].sendall(b'served'); print(c.recv(9).decode())\n")
+        self.sb.local_ports = (port,)
+        rc, out = self.sb.run(f"{python} serve.py 127.0.0.1 {port}", self.repo, 30)
+        self.assertEqual((rc, out.strip()), (0, "served"))
+        if self.sb.kind == "seatbelt":                  # bwrap has a loopback of its own
+            self.assertNotEqual(self.sb.run(f"{python} serve.py 0.0.0.0 {port}", self.repo, 30)[0], 0)
+            self.sb.local_ports = ()
+            self.assertNotEqual(self.sb.run(f"{python} serve.py 127.0.0.1 {port}", self.repo, 30)[0], 0)
 
     def test_tokens_in_the_environment_stay_outside(self):
         os.environ["GH_TOKEN"] = "ghp_not_for_checks"

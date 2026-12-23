@@ -14,6 +14,7 @@ from helpers import FAKE_PI, IsolatedTest, flat
 import bonsai.evals.authoring  # noqa: F401
 import bonsai.evals.clean  # noqa: F401
 import bonsai.evals.collection  # noqa: F401
+import bonsai.evals.info  # noqa: F401
 import bonsai.evals.report  # noqa: F401
 import bonsai.evals.run  # noqa: F401
 from bonsai import cloud, evals, harness, preflight
@@ -185,7 +186,7 @@ class EvalTests(_EvalBase):
         leftover.mkdir()
         done = fake_run("2026-01-04-hello-single-long", "complete")
         live = fake_run("2026-01-05-hello-multi-long", "running")
-        dev = fake_run("dev/2025-12-01-hello-multi-long", "failed")   # results from development stay
+        dev = fake_run("legacy/2025-12-01-hello-multi-long", "failed")   # older results stay
 
         rc, out = self.capture(evals.clean.clean, self.root, [])  # no terminal, no -y: only shows them
         self.assertEqual(rc, 0)
@@ -195,7 +196,7 @@ class EvalTests(_EvalBase):
 
         rc, out = self.capture(evals.clean.clean, self.root, [], assume_yes=True)
         self.assertEqual(rc, 0, out)
-        self.assertEqual([p.name for p in sorted(runs.iterdir())], [done.name, live.name, "dev"])
+        self.assertEqual([p.name for p in sorted(runs.iterdir())], [done.name, live.name, "legacy"])
         self.assertTrue(dev.exists())
         self.assertEqual(outside.read_text(), "keep me")
         self.assertFalse(interrupted.exists() or leftover.exists())
@@ -615,8 +616,7 @@ class AuthoringTests(_EvalBase):
 
     def test_parson_make_test_checks_need_zero_failures(self):
         for problem in ("parson-array-find", "parson-json-pointer", "parson-json-patch"):
-            spec = json.loads((Path(evals.__file__).resolve().parents[3] / "evals/problems" / problem /
-                               "problem.json").read_text())
+            _, spec = evals.collection.load_problem(Path(evals.__file__).resolve().parents[3] / "evals", problem)
             check = next(c for c in spec["checks"] if c["name"] == "make test")
             self.assertIn("grep -q '^Tests failed: 0$'", check["run"], problem)
 
@@ -630,6 +630,27 @@ class AuthoringTests(_EvalBase):
 
 
 class SandboxGateTests(_EvalBase):
+    def test_local_ports_reach_both_sandboxes(self):
+        path = self.root / "problems/hello/problem.json"
+        spec = json.loads(path.read_text())
+        path.write_text(json.dumps({**spec, "local_ports": [4171, 4172]}))
+        for mode in ("single", "multi"):
+            harness.sandbox_for.reset_mock()
+            rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode=mode)
+            self.assertIn("4171–4172", out)
+            opened = [c.kwargs.get("local_ports") for c in harness.sandbox_for.call_args_list if c.kwargs]
+            self.assertTrue(opened and all(p == (4171, 4172) for p in opened), (mode, opened))
+        with evals.checks.Checker(self.root, "hello", self.tmp) as c:
+            self.assertEqual(c.sandbox.local_ports, (4171, 4172))
+
+    def test_local_ports_are_a_short_list_of_numbers(self):
+        path = self.root / "problems/hello/problem.json"
+        spec = json.loads(path.read_text())
+        for ports in ("*", ["*"], [80], [70000], [True], list(range(4000, 4020)), 4171):
+            path.write_text(json.dumps({**spec, "local_ports": ports}))
+            with self.assertRaises(evals.collection.EvalError):
+                evals.collection.load_problem(self.root, "hello")
+
     def test_checks_refuse_to_run_without_a_working_sandbox(self):
         with mock.patch.object(Sandbox, "verify", return_value=["sandboxed commands can reach the network"]):
             with self.assertRaises(evals.collection.EvalError):
@@ -817,9 +838,36 @@ class SuiteTests(_EvalBase):
         self.assertEqual(summary._setup({**old, "problems": "1.2"}), summary._setup(old) + " · problems v1.2")
 
     def test_the_first_choice_is_listed_first(self):
-        (self.root / "suites" / "16g-defaults.txt").write_text("hello --mode single -p long\n")
+        (self.root / "suites" / "16g-probes.txt").write_text("hello --mode single -p long\n")
         (self.root / "suites" / "16g-all.txt").write_text("hello --mode single -p long\n")
         self.assertEqual(self.suites.names(self.root)[0], self.suites.FIRST)
+
+    def test_a_retired_suite_finds_its_results_in_legacy(self):
+        """What moving a suite, its problem and its results to legacy/ must not break."""
+        from bonsai.evals import collection, suitereport
+        (self.root / "suites" / "old.txt").write_text("# The old suite.\nhello --mode single -p long\n")
+        rc, out = self.capture(self.suites.run, self.root, "old", Settings.load(), assume_yes=True)
+        self.assertEqual(rc, 0, out)
+        before = self.suites.parse(self.root, "old", Settings.load())
+        self.assertEqual(before.done, 1)
+        rid = before.entries[0].runs[0][0]
+        for kind, name in (("suites", "old.txt"), ("problems", "hello"), ("runs", rid), ("passes", "old")):
+            (self.root / kind / "legacy").mkdir()
+            (self.root / kind / name).rename(self.root / kind / "legacy" / name)
+        self.assertEqual((collection.problem_names(self.root), collection.run_dirs(self.root)), ([], []))
+        self.assertNotIn("old", self.suites.names(self.root))
+        after = self.suites.parse(self.root, "old", Settings.load())
+        self.assertEqual((after.retired, after.done, after.run.id), (True, 1, before.run.id))
+        rc, out = self.capture(suitereport.write, self.root, "old", Settings.load())
+        self.assertEqual(rc, 0, out)
+        self.assertTrue((self.root / "passes" / "legacy" / "old" / before.run.id / "report.md").is_file())
+        rc, out = self.capture(evals.info.problem_info, self.root, "hello", Settings.load())
+        self.assertEqual(rc, 0, out)
+        self.assertIn("1 runs in runs/ and runs/legacy/", flat(out))
+        self.assertTrue(collection.is_problem(self.root, "hello"))
+        rc, out = self.capture(evals.report.report_cmd, self.root, rid)       # runs its checks again
+        self.assertEqual(rc, 0, out)
+        self.assertFalse((self.root / "passes" / "old").exists())
 
     def test_report_of_a_pass(self):
         from bonsai.evals import suitereport
@@ -1411,8 +1459,9 @@ class SuiteTests(_EvalBase):
     def test_shipped_problem_sources_match_their_commit(self):
         """A problem that ships its source folder pins it: editing a file needs a new commit."""
         repo_evals = Path(__file__).resolve().parents[1] / "evals"
-        for name in evals.collection.problem_names(repo_evals):     # not Finder's .DS_Store
-            pdir = repo_evals / "problems" / name
+        collection = evals.collection
+        for name in collection.problem_names(repo_evals) + collection.problem_names(repo_evals, legacy=True):
+            pdir = collection.problem_dir(repo_evals, name)
             spec = json.loads((pdir / "problem.json").read_text())
             source = pdir / spec["repo"]
             if "://" in spec["repo"] or not source.is_dir() or (source / ".git").exists():
@@ -1527,8 +1576,8 @@ class CollectionInRepoTests(IsolatedTest):
         settings = Settings.load()
         rc, out = self.capture(collection.list_runs, self.ROOT, settings)
         self.assertEqual(rc, 0, out)
-        self.assertIn("16g-defaults", out)
-        for name in collection.problem_names(self.ROOT):
+        self.assertIn("16g-probes", out)
+        for name in collection.problem_names(self.ROOT) + collection.problem_names(self.ROOT, legacy=True):
             rc, out = self.capture(info.problem_info, self.ROOT, name, settings)
             self.assertEqual(rc, 0, out)
             self.assertIn("The prompt", out, name)
@@ -1536,9 +1585,9 @@ class CollectionInRepoTests(IsolatedTest):
             rc, out = self.capture(suites.list_suite, self.ROOT, name, settings)
             self.assertEqual(rc, 0, out)
             self.assertIn("About", out, name)
-        rc, out = self.capture(suites.list_suite, self.ROOT, "16g-defaults", settings)
+        rc, out = self.capture(suites.list_suite, self.ROOT, "16g-probes", settings)
         self.assertIn("start here", out)
-        self.assertIn("Speed and memory of the two defaults (~25 min): one cold prompt per size, so decode", out)
+        self.assertIn("Speed and memory of the two defaults: one cold prompt per size, so decode", out)
         self.assertNotIn("Start or continue", out)        # the command is shown at the end instead
         self.assertIn("agent runs", out)                   # the sum of the time limits
         rc, out = self.capture(info.problem_info, self.ROOT, "parson-json-pointer", settings)
@@ -1605,29 +1654,29 @@ class SummaryTests(IsolatedTest):
         all_runs = text[text.index("## All runs"):]
         self.assertLess(all_runs.index("2026-12-04"), all_runs.index("2026-12-01"))     # newest first
 
-    def test_runs_from_development_have_their_own_page_and_are_found_last(self):
+    def test_older_runs_have_their_own_page_and_are_found_last(self):
         from bonsai.evals import summary
         from bonsai.evals.collection import resolve_run, run_dirs
-        self.assertNotIn("runs/dev", summary.render(self.root))
+        self.assertNotIn("runs/legacy", summary.render(self.root))
         rid = "2026-11-20-0900-m1pro-16g-hello-multi-pi-fast"
-        self._run(f"dev/{rid}", "Apple M1 Pro · 16 GB", "m1pro-16g")
-        (self.root / "runs" / "dev" / rid / "run.json").write_text(
-            (self.root / "runs" / "dev" / rid / "run.json").read_text().replace(f"dev/{rid}", rid))
+        self._run(f"legacy/{rid}", "Apple M1 Pro · 16 GB", "m1pro-16g")
+        (self.root / "runs" / "legacy" / rid / "run.json").write_text(
+            (self.root / "runs" / "legacy" / rid / "run.json").read_text().replace(f"legacy/{rid}", rid))
         self.assertEqual(len(run_dirs(self.root)), 4)
-        self.assertEqual([r.name for r in run_dirs(self.root, dev=True)], [rid])
+        self.assertEqual([r.name for r in run_dirs(self.root, legacy=True)], [rid])
         self.assertEqual(resolve_run(self.root, "2026-11-20").name, rid)
-        self.assertEqual(resolve_run(self.root, rid).parent.name, "dev")
-        with self.assertRaises(evals.collection.EvalError):        # four in runs/ match: the dev run doesn't count
+        self.assertEqual(resolve_run(self.root, rid).parent.name, "legacy")
+        with self.assertRaises(evals.collection.EvalError):        # four in runs/ match: the older run doesn't count
             resolve_run(self.root, "hello-multi")
-        main, dev = summary.render(self.root), summary.render(self.root, dev=True)
-        self.assertIn("[runs/dev/README.md](dev/README.md)", main)
+        main, old = summary.render(self.root), summary.render(self.root, legacy=True)
+        self.assertIn("[runs/legacy/README.md](legacy/README.md)", main)
         self.assertNotIn(rid[:15], main)
-        self.assertIn("# Eval runs from development", dev)
-        self.assertIn(f"[{rid[:15]}]({rid}/report.md)", dev)
-        self.assertIn("[evals/README.md](../../README.md)", dev)
-        self.assertIn("1 runs and 0 benchmarks", dev)
+        self.assertIn("# Older eval runs", old)
+        self.assertIn(f"[{rid[:15]}]({rid}/report.md)", old)
+        self.assertIn("[evals/README.md](../../README.md)", old)
+        self.assertIn("1 runs and 0 benchmarks", old)
         self.assertEqual(self.capture(summary.write, self.root)[0], 0)
-        self.assertEqual(summary.path(self.root, dev=True).read_text(), dev)
+        self.assertEqual(summary.path(self.root, legacy=True).read_text(), old)
         self.assertEqual(self.capture(summary.write, self.root, check=True)[0], 0)
 
     def test_written_unchanged_and_checked(self):

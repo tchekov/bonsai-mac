@@ -29,7 +29,7 @@ from ..harness import saved_session
 from ..plan import Plan
 from ..session import log_event
 from ..task import record_iteration
-from .collection import _write_info, effective_info, read_info
+from .collection import _write_info, effective_info, read_info, run_path
 
 KEY = "continue"
 VERSIONS = ("bonsai", "pi", "llama_server", "macos")     # noted when they change in between
@@ -45,8 +45,11 @@ def setup(prompt: str, spec: dict, target) -> dict:
         return hashlib.sha256(text.encode()).hexdigest()[:12]
     rules = "".join(p.read_text() for p in sorted(cfg.package_data("").glob("*.md")))
     model = json.dumps(asdict(target.profile), sort_keys=True, default=str) if target.profile else target.name
-    return {"prompt": short(prompt), "source": spec["commit"], "worker prompt": short(rules),
-            "profile" if target.profile else "model": short(model)}
+    now = {"prompt": short(prompt), "source": spec["commit"], "worker prompt": short(rules),
+           "profile" if target.profile else "model": short(model)}
+    if spec.get("local_ports"):
+        now["local ports"] = short(json.dumps(spec["local_ports"]))
+    return now
 
 
 def changed(rdir: Path, now: dict) -> list[str]:
@@ -64,7 +67,7 @@ def latest(root: Path, attempts: list) -> Path | None:
     """The newest of a suite line's unfinished attempts [(run id, info)] that can go on. Read
     again from disk: an earlier line may have finished it since the suite was read."""
     for rid, _ in sorted(attempts, key=lambda a: a[0], reverse=True):
-        rdir = root / "runs" / rid
+        rdir = run_path(root, rid)
         try:
             if waiting(effective_info(rdir)) and (rdir / "repo" / ".git").is_dir():
                 return rdir

@@ -14,7 +14,7 @@ runs/README.md. Raw logs (logs/, plan/, checks/) keep the old names.
     python3 tools/migrate_names.py 16g-defaults …   # only these suites' runs, benches, passes
     python3 tools/migrate_names.py --apply …        # do it; then `git add -A evals docs`
 
-Skips runs under dev/; --apply refuses while an eval run or `bonsai task` is going on. Running it twice changes
+Skips runs under legacy/; --apply refuses while an eval run or `bonsai task` is going on. Running it twice changes
 nothing the second time.
 """
 from __future__ import annotations
@@ -79,7 +79,7 @@ class Plan:
     def passes(self) -> None:
         settings = cfg.Settings.load()
         root = self.evals / "passes"
-        for sdir in sorted(p for p in root.iterdir() if p.is_dir() and p.name != "dev") if root.is_dir() else []:
+        for sdir in sorted(p for p in root.iterdir() if p.is_dir() and p.name != "legacy") if root.is_dir() else []:
             if not self.wanted(sdir.name):
                 continue
             try:
@@ -106,7 +106,7 @@ class Plan:
     # -- runs --------------------------------------------------------------
     def runs(self) -> None:
         root = self.evals / "runs"
-        for rdir in sorted(p for p in root.iterdir() if p.is_dir() and p.name != "dev") if root.is_dir() else []:
+        for rdir in sorted(p for p in root.iterdir() if p.is_dir() and p.name != "legacy") if root.is_dir() else []:
             info = _read(rdir / "run.json")
             if info is None or not self.wanted(info.get("suite")):
                 continue
@@ -138,7 +138,7 @@ class Plan:
     # -- benches -----------------------------------------------------------
     def benches(self) -> None:
         root = self.evals / "benches"
-        for sdir in sorted(p for p in root.iterdir() if p.is_dir() and p.name != "dev") if root.is_dir() else []:
+        for sdir in sorted(p for p in root.iterdir() if p.is_dir() and p.name != "legacy") if root.is_dir() else []:
             if not self.wanted(sdir.name):
                 continue
             for f in sorted(sdir.glob("*.json")):

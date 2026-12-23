@@ -18,7 +18,7 @@ from .. import config as cfg
 from ..config import Settings
 from . import report as run_report
 from . import names, scoring
-from .collection import EvalError
+from .collection import EvalError, run_path
 from .timing import BANDS, band_label, hours
 
 DOC = "passes/<suite>/<pass>/"
@@ -105,7 +105,7 @@ def build(root: Path, suite) -> str:
             continue
         # a failed run that has session logs ran: it belongs in the tables
         ran = e.runs or [(rid, info) for rid, info in e.failed
-                         if (root / "runs" / rid / "logs" / "iterations.jsonl").exists()]
+                         if (run_path(root, rid) / "logs" / "iterations.jsonl").exists()]
         if not ran:
             state = "failed" if e.failed else ("attempted" if e.attempts else "not run")
             notes.append(f"- line {i} ({e.problem}, {e.how}, {_line(suite, e)}): {state}"
@@ -113,7 +113,7 @@ def build(root: Path, suite) -> str:
                             if (e.failed or e.attempts) else ""))
             continue
         for rid, info in ran:
-            rdir = root / "runs" / rid
+            rdir = run_path(root, rid)
             m = run_report.metrics(rdir) if (rdir / "logs" / "iterations.jsonl").exists() else (
                 info.get("metrics") or {})
             mem = _memory(rdir)

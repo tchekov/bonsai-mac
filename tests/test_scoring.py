@@ -224,6 +224,22 @@ class ScoredRunTests(_EvalBase):
         self.assertIn("**Level 2/3**", report)
         self.assertRegex(report, r"first reached: level 1 at .*, level 2 at ")
 
+    def test_how_far_a_long_run_was_after_three_hours(self):
+        parts = [{"name": n, "kind": "milestone", "passed": True, "first": [[s, 1]]}
+                 for n, s in (("a", 600), ("b", 10800), ("c", 20000))]
+        parts.append({"name": "d", "kind": "milestone", "passed": False})
+        self.assertEqual(scoring.reached_within(parts, 10800), 2)
+        size = [{"name": "size", "kind": "levels", "passed": True, "summary": "level 5 of 8: x",
+                 "first": [[600, 1], [9000, 4], [20000, 5]]}]
+        self.assertEqual(scoring.reached_within(size, 10800), 4)
+        report = evals.report._score_markdown({"seconds": 30000}, parts)
+        self.assertIn("After the first 3h00m: 2 of 4.", report)
+        self.assertNotIn("After the first", " ".join(evals.report._score_markdown({"seconds": 9000}, parts)))
+
+    def test_a_long_run_is_not_looked_at_more_often(self):
+        self.assertEqual(evals.checks.progress_stretch(3 * 3600), 600)
+        self.assertEqual(evals.checks.progress_stretch(16 * 3600), 1200)
+
     def test_without_working_no_copies_and_the_old_result(self):
         rdir, info, _ = self.run_it(["echo hello > hello.txt"])
         self.assertFalse((rdir / "snapshots").exists())

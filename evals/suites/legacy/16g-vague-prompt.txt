@@ -1,3 +1,6 @@
+# Retired with v2.0 of the problems: ledger-import-vague is now a line of 16g-probes, in one session.
+# Its passes are in passes/legacy/16g-vague-prompt/, its runs in runs/legacy/.
+#
 # How much of what a user expects does the agent do when the prompt doesn't say
 # it? ledger-import-vague asks to "sort out the import" of a small expense book,
 # with two failing exports as samples, and scores 20 checks by group: the

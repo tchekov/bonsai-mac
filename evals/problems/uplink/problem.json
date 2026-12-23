@@ -1,10 +1,10 @@
 {
-  "description": "hard: a small C codec whose packed files should get as small as possible, within exact rules; 8 levels in 3 hours",
+  "description": "hard: a small C codec whose packed files should get as small as possible, within exact rules; 8 levels",
   "repo": "source",
-  "commit": "c9786c5",
+  "commit": "0841413",
   "prompt": "PROMPT.md",
-  "max_iter": 60,
-  "max_minutes": 180,
+  "max_iter": 200,
+  "max_minutes": 960,
   "working": "python3 \"$PROBLEM_DIR/check/run.py\" working",
   "checks": [
     {"name": "bytes per reading", "kind": "levels", "run": "python3 \"$PROBLEM_DIR/check/run.py\" level", "timeout": 600}

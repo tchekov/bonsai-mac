@@ -1,0 +1,29 @@
+# Four small problems with a trap each, one session per problem: what goes wrong
+# that a large job wouldn't show? A bug whose cause is somewhere else, a request
+# with a wrong assumption, a vague request and messy data. Before them come the
+# benchmarks of both default profiles and a quick test of the setup. A few hours;
+# the time limits only stop a session that is stuck. The suite to run and share.
+# Needs Pi, Node 22.13 or newer and the sqlite3 command that macOS comes with.
+#
+# Start or continue:  bonsai eval run 16g-probes   (Qwen4's pass: add -m qwen4)
+# Progress:           bonsai eval list 16g-probes
+# Share the results:  bonsai eval share   (see evals/README.md)
+#
+# Reboot first and keep other apps closed: `fast` wires ~12 GB, and swap and
+# compressed memory carry over between runs. Macs with more memory: copy this
+# file (say to 32g-probes.txt) and add lines for the profiles your memory allows.
+
+# 1. Speed and memory of the two defaults: one cold prompt per size, so decode
+#    speed is measured at that context length
+bench -p lite --sizes 4000,32000
+bench -p fast --sizes 4000,32000
+
+# 2. Does the setup work? One small function; every model so far passes it
+parson-array-find --mode single -p lite --no-compact --max-minutes 240
+
+# 3. The probes: one session each on `fast`, ending at a full context instead of
+#    compacting (status `stopped`), so the window decides how far it gets
+kennel --mode single -p fast --no-compact --max-minutes 240
+sightings --mode single -p fast --no-compact --max-minutes 240
+ledger-import-vague --mode single -p fast --no-compact --max-minutes 240
+sales-report --mode single -p fast --no-compact --max-minutes 240

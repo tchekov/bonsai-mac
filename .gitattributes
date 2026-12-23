@@ -1,9 +1,13 @@
 # Eval results are generated: GitHub collapses them in pull request diffs and leaves them
 # out of the language statistics. The agent's logs are most of every shared run.
-evals/runs/*/logs/** linguist-generated
-evals/runs/*/analysis-prompt.md linguist-generated
-evals/runs/README.md linguist-generated
+evals/runs/**/logs/** linguist-generated
+evals/runs/**/analysis-prompt.md linguist-generated
+evals/runs/**/README.md linguist-generated
 evals/benches/** linguist-generated
-evals/problems/waterbook/check/cases/** linguist-generated
+evals/problems/*/check/cases/** linguist-generated
+evals/problems/kennel/source/wednesday/** linguist-generated
+evals/problems/uplink/check/rules/** linguist-generated
+evals/problems/uplink/check/size/** linguist-generated
+evals/problems/uplink/source/samples/** linguist-generated
 # Exports with CRLF and Windows-1252 bytes on purpose: keep them byte for byte.
 evals/problems/ledger-import-vague/source/samples/* binary

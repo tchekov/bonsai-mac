@@ -9,7 +9,7 @@ python3 tools/figures/figures.py --images   # also SVG and PNG files in site/img
 python3 tools/figures/extract.py      # only the tables: build/figures/data/*.csv (about 10 seconds)
 ```
 
-`extract.py` flattens every run (dev runs too) and benchmark into tables keyed by run id:
+`extract.py` flattens every run (those in `legacy/` too) and benchmark into tables keyed by run id:
 `runs.csv` (setup, status, hidden-check score, metrics), `decode.csv` (speed by context
 depth), `sessions.csv`, `steps.csv` (one row per model step), `memory.csv` (the 60 s
 samples), `benches.csv`, `tasks.csv` (the tasks T0 planned), `calls.csv` (one row per tool
@@ -49,7 +49,7 @@ Titles say what is plotted, not the conclusion. Subtitles say how to read the ch
 sentence or two; how the data was picked or averaged belongs here or in the tooltips.
 "Average" in a subtitle means the geometric mean for times and tokens.
 
-Read results with the caveats in AGENTS.md: one run is one sample, and the dev runs span
+Read results with the caveats in AGENTS.md: one run is one sample, and the runs before 14 December 2026 span
 several bonsai versions, llama.cpp builds and weight files, so a change over time is
 seldom one cause. Each row names its bonsai version, `llama_server`, `quant` and `profile`.
 
@@ -59,7 +59,7 @@ figures.py decides which runs each figure shows; new runs land in the figures by
 rules, so a figure changes without anyone touching it. Change a rule on purpose, here
 and in the code, not by accident.
 
-- **The final round** is every run of a suite in `FINAL_SUITES` that isn't a dev run, on
+- **The final round** is every run of a suite in `FINAL_SUITES`, on
   the new weights (`NEW_QUANTS`), by Bonsai or Qwen4. A new suite counts only once it is
   added there. A cell is a problem, mode, profile and model; a profile other than `fast`
   gets its own row, named in brackets: "orderdesk (more context)" for `long`, "array-find

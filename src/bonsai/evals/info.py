@@ -13,7 +13,7 @@ from pathlib import Path
 from .. import ui
 from ..config import Settings, machine_tag_of
 from . import names, scoring, suites
-from .collection import EvalError, load_problem, read_info, run_dirs
+from .collection import LEGACY_DIR, EvalError, load_problem, problem_names, read_info, run_dirs
 
 SCORED_BY = {"milestone": "milestones reached", "levels": "level reached",
              "critical": "critical requirements: solved when all of them hold"}
@@ -48,9 +48,9 @@ def _prompt_lead(path: Path, limit: int = 500) -> tuple[str, int]:
     return (lead if len(lead) <= limit else lead[:limit - 1].rsplit(" ", 1)[0] + " …"), len(text.split())
 
 
-def _problem_runs(root: Path, name: str, dev: bool = False) -> list[tuple[Path, dict]]:
+def _problem_runs(root: Path, name: str, legacy: bool = False) -> list[tuple[Path, dict]]:
     out = []
-    for rdir in run_dirs(root, dev):
+    for rdir in run_dirs(root, legacy):
         try:
             info = read_info(rdir)
         except (OSError, ValueError):
@@ -128,7 +128,10 @@ def problem_info(root: Path, name: str, settings: Settings) -> int:
     ui.title(f"problem {name}" + (f"  {ui.muted(level)}" if level else ""))
     _wrap(what)
     ui.say("")
-    runs = _problem_runs(root, name)
+    runs, older = _problem_runs(root, name), _problem_runs(root, name, legacy=True)
+    where = "runs/"
+    if name not in problem_names(root):     # a retired problem: its older runs are its results
+        runs, older, where = runs + older, [], f"runs/ and runs/{LEGACY_DIR}/"
     repo = spec.get("repo", "")
     if repo and not re.match(r"[a-z]+://|git@", repo):
         folder = pdir / repo
@@ -136,7 +139,7 @@ def problem_info(root: Path, name: str, settings: Settings) -> int:
         source = f"{repo}/ in the problem folder, {len(files)} files, commit {spec.get('commit', '?')}"
     else:
         source = f"{repo} at {spec.get('commit', '?')}"
-    totals = _hidden_total(runs + _problem_runs(root, name, dev=True))   # test counts: any run will do
+    totals = _hidden_total(runs + older)   # test counts: any run will do
     checks = [c.get("name", "?") + (ui.muted(f" ({totals[c.get('name')]})") if c.get("name") in totals else "")
               for c in spec.get("checks") or []]
     limit = spec.get("max_minutes")
@@ -145,6 +148,8 @@ def problem_info(root: Path, name: str, settings: Settings) -> int:
             *([("scored by", SCORED_BY[scoring.kind(spec["checks"])])] if scoring.kind(spec.get("checks") or []) else []),
             ("may change", ", ".join(spec.get("allowed_files") or []) or ui.muted("anything")),
             ("sessions", f"at most {spec['max_iter']} in multi mode" if spec.get("max_iter") else "–"),
+            *([("local ports", f"{names.port_list(spec['local_ports'])}, open in both sandboxes")]
+              if spec.get("local_ports") else []),
             ("time limit", ui.duration(limit * 60) if limit else ui.muted("24 h (the default)"))]
     if (pdir / "check" / "reference.patch").is_file():
         patch = (pdir / "check" / "reference.patch").read_text(errors="replace").splitlines()
@@ -160,8 +165,10 @@ def problem_info(root: Path, name: str, settings: Settings) -> int:
         ui.heading("The prompt  " + ui.muted(f"{words} words, {prompt_file}"))
         for line in ui.wrap(lead, min(ui.width(), 100) - 6):
             ui.say("    " + ui.muted("│ ") + line)
-    ui.heading(f"Results  {ui.muted(f'{len(runs)} runs in runs/')}" if runs else "Results")
+    ui.heading(f"Results  {ui.muted(f'{len(runs)} runs in {where}')}" if runs else "Results")
     _results(runs)
+    if older:
+        ui.hint(f"and {len(older)} older ones: runs/{LEGACY_DIR}/README.md")
     ui.say("")
     ui.hint(f"try it:  bonsai eval run {name} --dry-run      validate its checks:  bonsai eval check {name}")
     ui.say("")

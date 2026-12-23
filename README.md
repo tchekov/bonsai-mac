@@ -187,14 +187,15 @@ Every command has `--help`, and `bonsai --help` also lists the ones not shown he
 ## Contribute
 
 Results from other Macs help the most: so far, every number here comes from one 16 GB M1 Pro.
-The [runs summary](evals/runs/README.md) shows what exists for each machine.
+The [runs summary](evals/runs/README.md) shows what exists for each machine, and
+[an older one](evals/runs/legacy/README.md) the runs on earlier versions of the problems.
 
 1. **Run the first suite.** Clone the repo (`git clone https://github.com/tchekov/bonsai-mac`),
    install from the clone (`uv tool install --editable . --force`) and run
-   `bonsai eval run 16g-defaults`: one night with the defaults, comparable across Macs.
+   `bonsai eval run 16g-probes`: a few hours, comparable across Macs.
 2. **Make suites for your Mac.** With 24 or 32 GB, larger windows and f16 caches fit. Add
    profiles with `bonsai profile add` (or `profile` lines in a suite), benchmark them, and copy a
-   suite for your memory size, for example `16g-defaults.txt` to `32g-defaults.txt`.
+   suite for your memory size, for example `16g-probes.txt` to `32g-probes.txt`.
    [evals/README.md](evals/README.md) explains how, for you or your coding agent.
 3. **Report and share.** `bonsai eval report <suite>` writes a pass's report, and
    `bonsai eval share` checks your runs for personal details and keys, then opens a pull request.

@@ -132,11 +132,12 @@ class Harness:
         return self.context_limit(window) - self.prompt_tokens
 
     def task_session(self, project: Path, settings: cfg.Settings, target, *, variant: str, title: str,
-                     message: str, n: int, unsafe: bool = False) -> Launch:
+                     message: str, n: int, unsafe: bool = False, local_ports: tuple[int, ...] = ()) -> Launch:
         raise NotImplementedError
 
     def single_session(self, project: Path, settings: cfg.Settings, target, *, variant: str,
-                       title: str, prompt: str, unsafe: bool = False, compact: bool = True) -> Launch:
+                       title: str, prompt: str, unsafe: bool = False, compact: bool = True,
+                       local_ports: tuple[int, ...] = ()) -> Launch:
         """One eval session. `compact=False`: the harness doesn't compact, so the caller can
         end the session at a full context instead."""
         raise NotImplementedError
@@ -181,21 +182,23 @@ class Pi(Harness):
             step = min(step, window.reasoning_budget + PI_ANSWER_RESERVE)
         return window.context - step - CONTEXT_MARGIN
 
-    def task_session(self, project, settings, target, *, variant, title, message, n, unsafe=False) -> Launch:
+    def task_session(self, project, settings, target, *, variant, title, message, n, unsafe=False,
+                     local_ports=()) -> Launch:
         from . import steer
         sid = session_id(n)
         argv, env, cwd, _ = build_argv(project, settings, target, variant, title, sid, message,
-                                       unsafe=unsafe, rpc=True)
+                                       unsafe=unsafe, rpc=True, local_ports=local_ports)
         return Launch(argv, env, cwd, prompt=message, session_id=sid, steer_inbox=steer.inbox(project),
                       adapter=PiAdapter(session_id=sid))
 
     def single_session(self, project, settings, target, *, variant, title, prompt, unsafe=False,
-                       compact=True) -> Launch:
+                       compact=True, local_ports=()) -> Launch:
         from . import steer
         sid = session_id(1)
         sid = saved_session(project) or sid     # an interrupted run's: Pi reopens it
         argv, env, cwd, _ = build_argv(project, settings, target, variant, title, sid, prompt,
-                                       worker_prompt=False, unsafe=unsafe, rpc=True, compact=compact)
+                                       worker_prompt=False, unsafe=unsafe, rpc=True, compact=compact,
+                                       local_ports=local_ports)
         return Launch(argv, env, cwd, prompt=prompt, session_id=sid, steer_inbox=steer.inbox(project),
                       adapter=PiAdapter(session_id=sid))
 
@@ -472,11 +475,13 @@ def _access(settings: cfg.Settings, target) -> tuple[int, str]:
     return gateway.port, gateway.key
 
 
-def sandbox_for(project: Path, port: int, kind: str = "task") -> sandbox.Sandbox | None:
+def sandbox_for(project: Path, port: int, kind: str = "task",
+                local_ports: tuple[int, ...] = ()) -> sandbox.Sandbox | None:
     """Best-effort fence for the whole Pi process.
 
     Pi has no sandbox of its own. On macOS we wrap the process in Seatbelt with
-    writes only inside the project and one localhost `port` open, the model's.
+    writes only inside the project and one localhost `port` open, the model's. An eval
+    problem can name `local_ports` for a server the agent builds (problem.json).
     Elsewhere there is no safe loopback-only fence, so callers must opt in with
     --unsafe-no-sandbox.
     """
@@ -484,7 +489,7 @@ def sandbox_for(project: Path, port: int, kind: str = "task") -> sandbox.Sandbox
                          tmp=tmp_dir(project, kind),
                          # Loopback only: "*:<port>" would be that port on every host.
                          network=(f"localhost:{port}",),
-                         protected=[project / p for p in GIT_PROTECTED])
+                         protected=[project / p for p in GIT_PROTECTED], local_ports=local_ports)
     return sb if sb.kind == "seatbelt" else None
 
 
@@ -521,7 +526,8 @@ def require_pi_sandbox(project: Path, settings: cfg.Settings, unsafe: bool = Fal
 
 def build_argv(project: Path, settings: cfg.Settings, target, variant: str, title: str,
                sid: str, message: str, *, worker_prompt: bool = True, unsafe: bool = False,
-               rpc: bool = False, compact: bool = True) -> tuple[list[str], dict, Path, sandbox.Sandbox | None]:
+               rpc: bool = False, compact: bool = True,
+               local_ports: tuple[int, ...] = ()) -> tuple[list[str], dict, Path, sandbox.Sandbox | None]:
     """(argv, env, cwd, sandbox) for one Pi session. `rpc`: RPC mode, where the message goes
     in on stdin (Launch.prompt) and steering messages can follow; else JSON mode with the
     message as the last argument."""
@@ -544,7 +550,7 @@ def build_argv(project: Path, settings: cfg.Settings, target, variant: str, titl
     env.update({"BONSAI_PI_API_KEY": key, "TMPDIR": str(tmp_dir(project)),
                 "XDG_CACHE_HOME": str(cache), "NODE_COMPILE_CACHE": str(cache / "node"),
                 "PYTHONDONTWRITEBYTECODE": "1", "PI_OFFLINE": "1"})
-    sb = None if unsafe else sandbox_for(project, port)
+    sb = None if unsafe else sandbox_for(project, port, local_ports=local_ports)
     if sb is not None:
         argv = sb.wrap(argv)
     elif not unsafe:

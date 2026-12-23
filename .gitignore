@@ -10,6 +10,8 @@ dist/
 # as changes.patch / commits.txt next to them.
 evals/runs/*/repo/
 evals/runs/*/snapshots/
+evals/runs/legacy/*/repo/
+evals/runs/legacy/*/snapshots/
 evals/runs/*/analysis.log.jsonl
 evals/runs/*/analysis.log.stderr.log
 

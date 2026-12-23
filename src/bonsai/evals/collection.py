@@ -4,7 +4,8 @@
     evals/runs/<run-id>/                 one run: run.json, report.md, changes.patch,
                                          logs/, plan/, checks/  (all path-free text)
     evals/runs/<run-id>/repo/            the working copy with its own git history
-    evals/{runs,passes,benches}/dev/     results from developing bonsai and the suites:
+    evals/{problems,suites,runs,passes,benches}/legacy/
+                                         what came before the current version of the problems:
                                          read like the others, but outside every pass
 
 `bonsai eval` with no subcommand (overview) and `bonsai eval list` live here too.
@@ -53,9 +54,17 @@ def find_root(start: Path | None = None) -> Path:
     raise EvalError("no evals/ directory found here or above; pass --evals DIR")
 
 
-def problem_names(root: Path) -> list[str]:
-    d = root / "problems"
+LEGACY_DIR = "legacy"   # in problems/, suites/, runs/, passes/ and benches/: from before the current version
+
+
+def problem_names(root: Path, legacy: bool = False) -> list[str]:
+    """The problems to run, or with `legacy` the retired ones: still found by name, not listed."""
+    d = root / "problems" / LEGACY_DIR if legacy else root / "problems"
     return sorted(p.name for p in d.iterdir() if (p / "problem.json").exists()) if d.is_dir() else []
+
+
+def is_problem(root: Path, name: str) -> bool:
+    return name in problem_names(root) or name in problem_names(root, legacy=True)
 
 
 def problems_version(root: Path) -> str:
@@ -67,6 +76,12 @@ def problems_version(root: Path) -> str:
         return ""
     m = re.search(r"^## (\d+\.\d+)\b", text, re.M)
     return m.group(1) if m else ""
+
+
+def problem_dir(root: Path, name: str) -> Path:
+    """problems/<name>, or problems/legacy/<name> for a retired problem: its runs can still be checked."""
+    pdir, retired = root / "problems" / name, root / "problems" / LEGACY_DIR / name
+    return retired if not (pdir / "problem.json").exists() and retired.is_dir() else pdir
 
 
 PROBLEM_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
@@ -87,7 +102,7 @@ def is_allowed(path: str, patterns: list[str]) -> bool:
 def load_problem(root: Path, name: str) -> tuple[Path, dict]:
     if not PROBLEM_NAME.fullmatch(name or ""):      # it becomes part of a folder name
         raise EvalError(f"'{name}' is not a problem name (lowercase letters, digits and dashes)")
-    pdir = root / "problems" / name
+    pdir = problem_dir(root, name)
     try:
         spec = json.loads((pdir / "problem.json").read_text())
     except FileNotFoundError:
@@ -95,10 +110,25 @@ def load_problem(root: Path, name: str) -> tuple[Path, dict]:
         raise EvalError(f"unknown problem '{name}' (available: {names or 'none'})") from None
     except ValueError as exc:
         raise EvalError(f"{pdir / 'problem.json'}: {exc}") from None
-    wrong = scoring.problems_with(spec.get("checks") or [])
+    wrong = scoring.problems_with(spec.get("checks") or []) or _wrong_ports(spec.get("local_ports"))
     if wrong:
         raise EvalError(f"{pdir / 'problem.json'}: {wrong}")
     return pdir, spec
+
+
+MAX_LOCAL_PORTS = 16
+
+
+def _wrong_ports(ports) -> str:
+    """What is wrong with a problem's `local_ports` ('' if nothing). The sandboxes open them, so
+    it is a short list of numbers, never a range or "all"."""
+    if ports is None:
+        return ""
+    if not isinstance(ports, list) or not all(type(p) is int and 1024 <= p <= 65535 for p in ports):
+        return "local_ports must be a list of port numbers from 1024 to 65535"
+    if len(ports) > MAX_LOCAL_PORTS:
+        return f"local_ports names {len(ports)} ports; {MAX_LOCAL_PORTS} at most"
+    return ""
 
 
 def read_info(rdir: Path) -> dict:
@@ -133,29 +163,34 @@ def effective_info(rdir: Path, info: dict | None = None, live: set[Path] | None 
 
 
 WORK_FOLDERS = ("repo", "snapshots")    # in a run folder: what git doesn't track and nobody shares
-DEV = "dev"   # runs/dev/, passes/dev/, benches/dev/: results from before the clean passes
 
 
-def run_dirs(root: Path, dev: bool = False) -> list[Path]:
-    """Every run folder with a run.json, newest first: those in runs/, or with `dev` those in
-    runs/dev/. Run ids start with the date and time they started (YYYY-MM-DD-HHMM), so their
+def run_dirs(root: Path, legacy: bool = False) -> list[Path]:
+    """Every run folder with a run.json, newest first: those in runs/, or with `legacy` those in
+    runs/legacy/. Run ids start with the date and time they started (YYYY-MM-DD-HHMM), so their
     names sort by age."""
-    d = root / "runs" / DEV if dev else root / "runs"
+    d = root / "runs" / LEGACY_DIR if legacy else root / "runs"
     return sorted((p for p in d.iterdir() if (p / "run.json").exists()), key=lambda p: p.name,
                   reverse=True) if d.is_dir() else []
 
 
+def run_path(root: Path, rid: str) -> Path:
+    """The folder of the run `rid`, in runs/ or runs/legacy/."""
+    rdir, old = root / "runs" / rid, root / "runs" / LEGACY_DIR / rid
+    return old if not rdir.is_dir() and old.is_dir() else rdir
+
+
 def _match(root: Path, ref: str) -> list[Path]:
     """The runs `ref` names: a run folder, a run id, or any part of run ids (newest first).
-    A run in runs/dev/ only when no run in runs/ matches."""
+    A run in runs/legacy/ only when no run in runs/ matches."""
     p = Path(ref)
     if p.is_dir() and (p / "run.json").exists():
         return [p.resolve()]
-    for d in (root / "runs", root / "runs" / DEV):
+    for d in (root / "runs", root / "runs" / LEGACY_DIR):
         if (d / ref / "run.json").exists():
             return [d / ref]
     return ([d for d in run_dirs(root) if ref in d.name]
-            or [d for d in run_dirs(root, dev=True) if ref in d.name])
+            or [d for d in run_dirs(root, legacy=True) if ref in d.name])
 
 
 def resolve_run(root: Path, ref: str) -> Path:
@@ -377,9 +412,9 @@ def list_runs(root: Path, settings: Settings | None = None) -> int:
         suites.suites_table(root, settings or Settings.load())
     runs = run_dirs(root)
     ui.heading("Runs" + (f"  {ui.muted('newest first')}" if len(runs) > 1 else ""))
-    dev = len(run_dirs(root, dev=True))
-    if dev:
-        ui.hint(f"and {dev} from development in {ui.home_path(root / 'runs' / DEV)}: summed up in its README.md, "
+    old = len(run_dirs(root, legacy=True))
+    if old:
+        ui.hint(f"and {old} older ones in {ui.home_path(root / 'runs' / LEGACY_DIR)}: summed up in its README.md, "
                 "found by id like the others")
     if not runs:
         ui.hint("none yet: bonsai eval run <problem>")

@@ -1,3 +1,6 @@
+# Retired with v2.0 of the problems: 16g-jobs has larger jobs.
+# Its passes are in passes/legacy/16g-hard/, its runs in runs/legacy/.
+#
 # How far does the task loop carry a job larger than one window? JSON Pointer
 # and all six JSON Patch operations for parson (124 hidden tests), and a Python
 # package to design (orderdesk-refactor, 71 hidden tests). About 10-11 h, at

@@ -1,7 +1,7 @@
 """Suites: a list of eval runs to work through, unattended and resumable.
 
     evals/suites/<name>.txt          one run per line, written like the arguments of
-                                     `bonsai eval run`, e.g.  parson-json-pointer -p fast
+                                     `bonsai eval run`, e.g.  waterbook -p fast
     evals/suites/legacy/<name>.txt   a retired suite, kept because runs and passes name it
     evals/passes/<name>/<id>.json    one pass through it: when, its status, how many lines
 
@@ -58,7 +58,8 @@ from ..config import Settings
 from ..proc import keep_awake
 from . import interrupted, scoring
 from . import run as eval_run
-from .collection import EvalError, effective_info, is_live, load_problem, read_info, short_ref
+from .collection import (LEGACY_DIR, EvalError, effective_info, is_live, load_problem, read_info, run_dirs,
+                         short_ref)
 from .names import harness_of, model_of
 from .report import token_volume
 
@@ -172,8 +173,7 @@ class Entry:
         return [int(x) for x in self.sizes.split(",") if x.strip()]
 
 
-FIRST = "16g-defaults"     # the one to start with: one night, bonsai's defaults, to share
-RETIRED_DIR = "legacy"
+FIRST = "16g-probes"       # the one to start with: a few hours, to share
 
 
 def suites_dir(root: Path) -> Path:
@@ -189,7 +189,7 @@ def names(root: Path) -> list[str]:
 
 def retired_names(root: Path) -> list[str]:
     """Suites moved to suites/legacy/: their runs and passes keep a definition."""
-    d = suites_dir(root) / RETIRED_DIR
+    d = suites_dir(root) / LEGACY_DIR
     active = set(names(root))
     return sorted(p.stem for p in d.glob("*.txt") if p.stem not in active) if d.is_dir() else []
 
@@ -205,7 +205,7 @@ def exists(root: Path, name: str) -> bool:
 def suite_file(root: Path, name: str) -> Path:
     """suites/<name>.txt, or suites/legacy/<name>.txt for a retired suite."""
     path = suites_dir(root) / f"{name}.txt"
-    retired = suites_dir(root) / RETIRED_DIR / f"{name}.txt"
+    retired = suites_dir(root) / LEGACY_DIR / f"{name}.txt"
     return retired if not path.exists() and retired.exists() else path
 
 
@@ -224,8 +224,20 @@ class Pass:
     new: bool = False              # made by new_pass, not started yet
 
 
+def _results_dir(root: Path, kind: str, name: str) -> Path:
+    """passes/<name> or benches/<name>; for a retired suite whose results were moved, the one in legacy/."""
+    here, old = root / kind / name, root / kind / LEGACY_DIR / name
+    return old if old.is_dir() and not any(here.glob("*.json")) else here
+
+
+def _runs(root: Path, name: str) -> list[Path]:
+    """Where the runs of a suite can be, oldest first: a retired one's in runs/legacy/ too."""
+    found = run_dirs(root) + (run_dirs(root, legacy=True) if is_retired(root, name) else [])
+    return sorted(found, key=lambda p: p.name)
+
+
 def passes_dir(root: Path, name: str) -> Path:
-    return root / "passes" / name
+    return _results_dir(root, "passes", name)
 
 
 def pass_path(root: Path, name: str, run_id: str) -> Path:
@@ -244,8 +256,7 @@ def _pass_ids(root: Path, name: str) -> dict[str, str]:
         started = info.get("started") or ""
         if rid not in found or (started and started < found[rid]):
             found[rid] = started
-    runs_dir = root / "runs"
-    for r in runs_dir.iterdir() if runs_dir.is_dir() else []:
+    for r in _runs(root, name):
         try:
             note(read_info(r))
         except (OSError, ValueError):
@@ -355,8 +366,7 @@ def complete_pass(root: Path, name: str, settings: Settings) -> str:
 def live_pass(root: Path, name: str) -> str:
     """The pass that has an eval run going on right now ("" if none)."""
     live = runners.live_projects()
-    runs_dir = root / "runs"
-    for r in runs_dir.iterdir() if runs_dir.is_dir() else []:
+    for r in run_dirs(root):
         try:
             info = read_info(r)
         except (OSError, ValueError):
@@ -565,7 +575,7 @@ def follows_model(suite: Suite) -> bool:
 
 
 def benches_dir(root: Path, suite: str) -> Path:
-    return root / "benches" / suite
+    return _results_dir(root, "benches", suite)
 
 
 def _about(lines: list[str]) -> list[str]:
@@ -581,18 +591,16 @@ def _about(lines: list[str]) -> list[str]:
 
 
 def _match_runs(root: Path, name: str, run_id: str, entries: list[Entry]) -> None:
-    runs_dir = root / "runs"
     infos = []
     live = runners.live_projects()
-    if runs_dir.is_dir():
-        for r in sorted(runs_dir.iterdir()):
-            try:
-                info = json.loads((r / "run.json").read_text())
-            except (OSError, ValueError):
-                continue
-            if info.get("suite") != name or (info.get("suite_run") or LEGACY) != run_id:
-                continue
-            infos.append((r.name, effective_info(r, info, live), r))
+    for r in _runs(root, name):
+        try:
+            info = json.loads((r / "run.json").read_text())
+        except (OSError, ValueError):
+            continue
+        if info.get("suite") != name or (info.get("suite_run") or LEGACY) != run_id:
+            continue
+        infos.append((r.name, effective_info(r, info, live), r))
     bdir = benches_dir(root, name)
     if bdir.is_dir():
         for r in sorted(bdir.glob("*.json")):
@@ -735,8 +743,7 @@ def show(suite: Suite, about: bool = False, est: dict | None = None) -> None:
     # its problem, mode and model.
     names = {rid for e in entries for rid, _ in e.runs + e.failed + e.attempts}
     if suite.root is not None:
-        from .collection import run_dirs
-        names |= {r.name for r in run_dirs(suite.root)}
+        names |= {r.name for r in _runs(suite.root, suite.name)}
     sections = {}
     if suite.root is not None:
         try:
@@ -861,13 +868,13 @@ def suites_table(root: Path, settings: Settings) -> None:
         rows = [r[:3] + [ui.muted(ui.shorten(r[3], room))] for r in rows]
         ui.table(head + [""], rows, align="llll", indent=4)
         if FIRST in names(root):
-            ui.hint(f"start with {FIRST}: one night of bonsai's defaults, the numbers to share")
+            ui.hint(f"start with {FIRST}: a few hours, the numbers to share")
         ui.hint("one suite, what it compares, its lines and passes:  bonsai eval list <suite>")
     else:
         ui.hint(f"none yet: put run lines in {ui.home_path(suites_dir(root))}/<name>.txt")
     retired = retired_names(root)
     if retired:
-        ui.hint(f"retired, for their runs and passes ({ui.home_path(suites_dir(root) / RETIRED_DIR)}): "
+        ui.hint(f"retired, for their runs and passes ({ui.home_path(suites_dir(root) / LEGACY_DIR)}): "
                 + ", ".join(retired))
 
 
@@ -982,21 +989,19 @@ def estimates(root: Path, suite: Suite) -> dict:
     context. Another model can need far more or fewer steps: an order of magnitude.
     """
     refs = []
-    runs_dir = root / "runs"
     if not any(is_cloud(suite, e) for e in suite.todo):
         return {}
-    if runs_dir.is_dir():
-        for r in sorted(runs_dir.iterdir()):
-            try:
-                info = read_info(r)
-            except (OSError, ValueError):
-                continue
-            if info.get("status") not in DONE:
-                continue
-            vol = token_volume(r)
-            cost = (info.get("metrics") or {}).get("cost") or 0
-            if vol or cost:
-                refs.append((r.name, info, vol, cost))
+    for r in sorted(run_dirs(root) + run_dirs(root, legacy=True), key=lambda p: p.name):
+        try:
+            info = read_info(r)
+        except (OSError, ValueError):
+            continue
+        if info.get("status") not in DONE:
+            continue
+        vol = token_volume(r)
+        cost = (info.get("metrics") or {}).get("cost") or 0
+        if vol or cost:
+            refs.append((r.name, info, vol, cost))
     out = {}
     for e in suite.todo:
         if not is_cloud(suite, e):

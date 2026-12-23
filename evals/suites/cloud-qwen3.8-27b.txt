@@ -1,7 +1,7 @@
-# Qwen3.8 27B through OpenRouter: the three parson problems, one session each.
+# Qwen3.8 27B through OpenRouter: the lines of `16g-probes` and `16g-jobs`.
 #
 # The full-precision model that Ternary Bonsai 2.5 27B compresses: next to the same
-# problems in `16g-defaults`, it shows what the ternary compression costs. The runs of
+# lines on the Mac, it shows what the ternary compression costs. The runs of
 # 2026-12-20 (suites/legacy/cloud-qwen3.8-27b-kilo) used Kilo, whose prompt and tools differ.
 # Costs money.
 #
@@ -19,11 +19,15 @@
 # US dollars per million tokens (December 2026), for the estimate until bonsai has asked.
 price qwen/qwen3.8-27b@crusoe/bf16 {"input": 0.25, "output": 2.00, "cache_read": 0.15}
 
-# 1. Easy: one function (15 hidden tests)
-parson-array-find --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 120
+# 1. The probes: one session each
+kennel --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
+sightings --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
+ledger-import-vague --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
+sales-report --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
 
-# 2. Medium: the reference job, JSON Pointer (44)
-parson-json-pointer --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 120
-
-# 3. Hard: JSON Pointer and JSON Patch (124): how far one session gets
-parson-json-patch --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
+# 2. The large jobs in the task loop. No earlier runs to estimate the cost from:
+#    set a spending limit on the key
+airtime -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 960
+waterbook -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 960
+uplink -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 960
+calendar-rules -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 960

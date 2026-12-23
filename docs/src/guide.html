@@ -71,7 +71,7 @@ calls, peak context, speed and what comes next. At the end a table lists every s
 <code>fast</code>, <code>long</code> and <code>max</code>: <code>-m</code> picks the model and <code>-p</code> one of its
 profiles. <code>bonsai model</code> lists the models and <code>bonsai model qwen4</code> switches; from then on
 <code>-p fast</code> means Qwen4's fast. <code>-m qwen4</code> runs one command on another model (<code>bonsai task -m
-qwen4 -p long</code>, <code>bonsai eval run 16g-defaults -m qwen4</code>), and <code>BONSAI_MODEL=qwen4</code> chooses it
+qwen4 -p long</code>, <code>bonsai eval run 16g-probes -m qwen4</code>), and <code>BONSAI_MODEL=qwen4</code> chooses it
 for one shell. <code>-m</code> also takes a <a href="#cloud">cloud model</a>'s id (<code>-m qwen/qwen3.8-27b</code>). <code>bonsai profile -m qwen4</code> lists Qwen4's profiles; <code>bonsai profile add</code> and
 <code>edit</code> change the chosen model's, or those of the model <code>-m</code> names.</p>
 <table><thead><tr><th>model</th><th>file</th><th>runs on</th><th></th></tr></thead><tbody>

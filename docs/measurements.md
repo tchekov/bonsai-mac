@@ -85,7 +85,7 @@ Each setting, why, and what the other values cost.
 ## Models and profiles (16g-profile-design, December 2026)
 
 `16g-prismml` and `16g-profile-design` benchmarked each packing and each window
-on a 16 GB M1 Pro (`evals/benches/16g-prismml/`, `evals/benches/16g-profile-design/`;
+on a 16 GB M1 Pro (`16g-prismml/` and `16g-profile-design/` in `evals/benches/legacy/`;
 one cold prompt per size, 128 tokens decoded, PrismML's build b12368 for the
 PrismML packings, Homebrew's 12977 for Q2_0 and Qwen4).
 
@@ -558,7 +558,7 @@ gets.
 
 What the first eval passes (`debug-16g`, `harness-16g`, `local-16g`,
 `next-16g`, `hard-16g`, `16g-all`, `16g-breadth`; write-ups in
-`evals/passes/dev/`) found on Q2_0, at 7-9 tok/s. The profiles then were `lite`
+`evals/passes/legacy/`) found on Q2_0, at 7-9 tok/s. The profiles then were `lite`
 and `fast` at 48K, `long` at 96K and `max` at 128K.
 
 ### KV types and rejected configurations (Q2_0)

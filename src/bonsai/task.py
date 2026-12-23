@@ -49,6 +49,7 @@ class TaskOptions:
     commit: bool = False
     verbose: bool = False
     unsafe_no_sandbox: bool = False
+    local_ports: tuple[int, ...] = ()   # open in the agent's sandbox for its own servers (an eval problem's)
     assume_yes: bool = False        # start even if another local run uses the model server
     quiet_preflight: bool = False   # the caller (bonsai eval) already showed these checks
     label: str = ""                 # names the sessions (default: the project folder's name)
@@ -764,7 +765,8 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
                                       hung=hung_tool, limit=session.tool_limit(settings))
         try:
             launch = h.task_session(plan.project, settings, target, variant=opts.variant, title=title,
-                                    message=message, n=n, unsafe=opts.unsafe_no_sandbox)
+                                    message=message, n=n, unsafe=opts.unsafe_no_sandbox,
+                                    local_ports=opts.local_ports)
         except (harnesses.HarnessError, sandbox.SandboxError) as exc:
             ui.fail(str(exc))
             exit_code, reason = 1, f"{h.title} could not start"

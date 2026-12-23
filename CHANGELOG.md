@@ -51,8 +51,20 @@
     `-p qwen4-fast` is no longer read as the same line. The five records that
     used it (Qwen4's from 16g-qwen4, 16g-profile-design and
     16g-showdown-candidates) were rewritten, and their passes count as before.
+- **Problems v2.0** (`evals/problems/CHANGELOG.md`): four large jobs with eight
+  milestones or levels each, and four small problems with a trap. A job runs until the
+  agent says it is finished, at most 16 hours; `report.md` also says how far it was after
+  3. Two suites replace five: `16g-probes`, now the one to run and share, and
+  `16g-jobs`. The cloud suites run the same lines. No local model has run them yet.
+  - Six problems and the five old suites moved to `legacy/`. Results from before v2.0
+    belong in `runs/legacy/`, `passes/legacy/` and `benches/legacy/`, together with what
+    was in `dev/`. No list shows them, but commands still find them by name.
+- **Eval problems can use local ports.** `"local_ports": [4171, 4172]` in
+  `problem.json` lets the agent and the checks run a server and connect to it, on
+  127.0.0.1 and these ports only. Everything else stays closed in both sandboxes.
+  `airtime` needs it on macOS; not tried on a Mac yet.
 - **`bonsai eval analyze` is gone**, with its bundles (`analysis-prompt.md`) and the
-  sending of one to a cloud model. The analyses it wrote stay in `evals/runs/dev/`.
+  sending of one to a cloud model. The analyses it wrote stay in `evals/runs/legacy/`.
   A pass's `analysis.md` is still yours to write; bonsai never touched it.
 - **Muse's profiles from `16g-muse`:** lite 11.9 GB and 6.5 → 5.6 tok/s, fast
   12.7 GB and 6.7 → 6.1, long 12.7 GB and 6.5 → 4.4 at 113K (were estimates).

@@ -1,10 +1,10 @@
 {
-  "description": "hard: port eight reports from SQL (SQLite) to JavaScript with byte-identical output; 8 milestones in 3 hours",
+  "description": "hard: port eight reports from SQL (SQLite) to JavaScript with byte-identical output; 8 milestones",
   "repo": "source",
   "commit": "1668743",
   "prompt": "PROMPT.md",
-  "max_iter": 60,
-  "max_minutes": 180,
+  "max_iter": 200,
+  "max_minutes": 960,
   "working": "python3 \"$PROBLEM_DIR/check/run.py\" working",
   "checks": [
     {"name": "plots", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" plots", "timeout": 120},

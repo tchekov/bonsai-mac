@@ -408,6 +408,7 @@ class PiSecurityTests(IsolatedTest):
         self.assertEqual(sb.network, (f"localhost:{self.settings.port}",))
         self.assertIn(self.project / ".git/hooks", sb.protected)
         self.assertIn(harness.agent_dir(self.project), sb.writable)
+        self.assertEqual(sb.local_ports, ())            # only an eval problem that names some opens any
 
     def test_folders_of_projects_that_are_gone_are_pruned(self):
         gone = self.tmp / "gone"

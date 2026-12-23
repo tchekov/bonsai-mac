@@ -5,6 +5,24 @@ Any change to a prompt, a check or a source raises the minor version. Runs of a
 problem named under a version don't compare with its older runs; the other
 problems' do.
 
+## 2.0 (unreleased)
+
+v1.1 could no longer tell the local models apart: most checks never failed. v2.0 asks for
+the hardest job a model can do on a 16 GB Mac.
+
+- **Four large jobs:** airtime, waterbook, uplink and calendar-rules. Each has eight
+  milestones or levels that get harder. A run ends when the agent says it is finished,
+  after 16 hours at the latest.
+- **Two new probes:** kennel (find and fix a bug) and sightings (a request with a wrong
+  assumption). They are solved only when every critical requirement holds.
+- **Kept unchanged:** ledger-import-vague and sales-report, now in one session each, and
+  parson-array-find as a test of the setup. Their older runs in the same mode still
+  compare.
+- **Retired** to `legacy/`: parson-json-pointer, parson-json-patch, orderdesk-refactor,
+  sqlite-reports, semver-tests and signup-a11y.
+
+No local model has run the six new problems yet.
+
 ## 1.1 (2026-12-22)
 
 Five prompts told the agent how to work, not just what to deliver. Now they only
@@ -29,4 +47,4 @@ The problems of every run whose `run.json` names no version, including the final
 round of Bonsai and Qwen4, `16g-repeats`, the Muse trial and
 `cloud-qwen3.8-27b-kilo`. The hints were the same for every model, so they don't
 favour one, but the scores may be higher than without them. Development runs
-(`runs/dev/`) partly used earlier wordings.
+(before 14 December 2026) partly used earlier wordings.

@@ -44,7 +44,7 @@ EXAMPLES = [     # each note goes above its command, as a shell comment: a long 
     ("bonsai code", "use the agent in this folder for quick changes"),
     ('bonsai task "Add JSON Pointer to parson.c; make test must pass"',
      "hand it a big job: it plans, then works task by task"),
-    ("bonsai eval run 16g-defaults", "measure the agent on real coding problems, overnight"),
+    ("bonsai eval run 16g-probes", "measure the agent on small problems with a trap each"),
 ]
 
 
@@ -516,7 +516,7 @@ def cmd_eval(a, s: Settings) -> int:
                 raise EvalError("-m goes with suites: bonsai eval list [<suite>] -m <model>")
             if not a.name:
                 return collection.list_runs(root, s)
-            is_problem = a.name in collection.problem_names(root)
+            is_problem = collection.is_problem(root, a.name)
             if is_suite and is_problem:
                 raise EvalError(f"`{a.name}` is both a problem and a suite; rename one of them")
             if is_suite:
@@ -579,10 +579,9 @@ def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
     from .evals.collection import EvalError
     from .proc import keep_awake
     names = list(dict.fromkeys(a.name))     # a name given twice runs once
-    problems = set(collection.problem_names(root))
     kinds = {}
     for name in names:
-        is_suite, is_problem = suites.exists(root, name), name in problems
+        is_suite, is_problem = suites.exists(root, name), collection.is_problem(root, name)
         if is_suite and is_problem:
             raise EvalError(f"`{name}` is both a problem and a suite; rename one of them")
         if not is_suite and not is_problem:
@@ -841,11 +840,11 @@ def build_parser() -> argparse.ArgumentParser:
     esub = sp.add_subparsers(dest="eval_cmd", parser_class=_Parser)
     e = esub.add_parser("list", help="problems, suites and runs; one problem or suite: what it is, its runs",
                         epilog="examples:\n  bonsai eval list                     # every problem, suite and run\n"
-                               "  bonsai eval list 16g-defaults        # a suite: what it compares, its lines by\n"
+                               "  bonsai eval list 16g-probes          # a suite: what it compares, its lines by\n"
                                "                                       # section in the latest pass, every pass\n"
-                               "  bonsai eval list 16g-defaults --pass 1300  # an earlier pass\n"
-                               "  bonsai eval list 16g-defaults -m qwen4    # Qwen4's latest pass\n"
-                               "  bonsai eval list parson-json-pointer # a problem: source, checks, prompt, results",
+                               "  bonsai eval list 16g-probes --pass 1300  # an earlier pass\n"
+                               "  bonsai eval list 16g-probes -m qwen4    # Qwen4's latest pass\n"
+                               "  bonsai eval list waterbook           # a problem: source, checks, prompt, results",
                         formatter_class=argparse.RawDescriptionHelpFormatter)
     e.add_argument("name", nargs="?", metavar="problem|suite", help="a problem or suite (see `bonsai eval list`)")
     e.add_argument("--pass", dest="pass_ref", metavar="PASS", help="with a suite: this pass (an id or unique part)")
@@ -854,7 +853,7 @@ def build_parser() -> argparse.ArgumentParser:
                         epilog="examples:\n  bonsai eval new my-feature --repo https://github.com/owner/project.git"
                                "   # pins its current HEAD",
                         formatter_class=argparse.RawDescriptionHelpFormatter)
-    e.add_argument("name", help="problem name, e.g. parson-json-pointer")
+    e.add_argument("name", help="problem name, e.g. waterbook")
     e.add_argument("--repo", required=True, help="git URL (or path) of the project")
     e.add_argument("--commit", default="", help="commit to pin (default: the repo's current HEAD)")
     e.add_argument("--description", default="", help="one line for `bonsai eval list`")
@@ -871,10 +870,10 @@ def build_parser() -> argparse.ArgumentParser:
                                     "continues the queue (--new: run them all again).",
                         epilog="examples:\n  bonsai eval run parson-array-find --dry-run   # what it would do\n"
                                "  bonsai eval run parson-array-find -p long     # one run\n"
-                               "  bonsai eval run 16g-defaults                  # a suite: start or continue\n"
-                               "  bonsai eval run 16g-defaults --new            # a suite: a new pass now\n"
-                               "  bonsai eval run 16g-defaults -m qwen4         # a suite on Qwen4: a pass of its own\n"
-                               "  bonsai eval run 16g-variety 16g-hard -y       # one suite, then the next",
+                               "  bonsai eval run 16g-probes                    # a suite: start or continue\n"
+                               "  bonsai eval run 16g-probes --new              # a suite: a new pass now\n"
+                               "  bonsai eval run 16g-probes -m qwen4           # a suite on Qwen4: a pass of its own\n"
+                               "  bonsai eval run 16g-probes 16g-jobs -y        # one suite, then the next",
                         formatter_class=argparse.RawDescriptionHelpFormatter)
     e.add_argument("name", metavar="problem|suite", nargs="+",
                    help="what to run (see `bonsai eval list`); several run one after another")
@@ -905,7 +904,7 @@ def build_parser() -> argparse.ArgumentParser:
                         epilog="examples:\n  bonsai eval report                 # every finished run without report.md\n"
                                "  bonsai eval report --force         # every finished run\n"
                                "  bonsai eval report 1411-parson     # one run, always rewritten\n"
-                               "  bonsai eval report 16g-defaults    # passes/16g-defaults/<latest pass>/report.md",
+                               "  bonsai eval report 16g-probes      # passes/16g-probes/<latest pass>/report.md",
                         formatter_class=argparse.RawDescriptionHelpFormatter)
     e.add_argument("run", nargs="?", metavar="run|suite",
                    help="run id (or a unique part of it), or a suite: its latest pass (or --pass)")
