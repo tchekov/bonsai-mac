@@ -12,4 +12,4 @@ ui.logo([ui.style("bonsai", "leaf", "bold"), "", "a 27B coding agent on a 16 GB 
 "$py" tools/example_run.py docs/images
 short='/Evaluate/ {skip = 1} /Details/ {skip = 0} !skip'      # the first group of commands is enough
 COLUMNS=100 FORCE_COLOR=1 "$py" -m bonsai | awk "$short" | shot docs/images/help.svg --title bonsai --cols 84 --animate --type bonsai --delay 0.06 -
-echo "updated docs/images: logo.svg, run.svg and help.svg (animated), context.svg, session.svg, task-end.svg"
+echo "updated docs/images: logo.svg, run.svg and help.svg (animated), context.svg, view.svg, session.svg, task-end.svg"

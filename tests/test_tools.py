@@ -48,6 +48,7 @@ class TermshotTests(IsolatedTest):
         for text in ("#06", "T5 done", "… 16 more lines", "plan complete", "prefers-reduced-motion:reduce"):
             self.assertIn(text, run)
         self.assertIn("T2 done", (self.tmp / "session.svg").read_text())
+        self.assertIn("3 of 6 tasks done", (self.tmp / "view.svg").read_text())
 
     def test_command_capture(self):
         out = self.tmp / "o.svg"

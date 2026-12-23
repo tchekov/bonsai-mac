@@ -32,11 +32,21 @@ conversation.</p>
 <code>bonsai task "goal"</code> works around it. The first session splits the goal into small tasks and writes them to
 <code>.bonsai/</code> in your project. Then every task gets a session of its own, which starts empty and is told what it
 needs from the plan. You can leave it alone for hours.</p>
-<img src="images/session.svg" alt="bonsai task output: one session finishes T2 and the next starts T3">
-<p>While a session runs, you see what the model thinks (<code>∴</code>), the tools it calls and what it says
-(<code>│</code>). When the session ends, bonsai sums it up and names the next task. The run itself
-ends with a table of all sessions:</p>
+<img src="images/view.svg" alt="The live view of bonsai task: three tasks done with their times, the fourth at work, two to come, how full the context is, and the agent's last steps">
+<p>From top to bottom: the tasks with their times, how full the context is, the agent's last three steps, and what it
+does right now. If a task runs into trouble, the reason stands under it. The number after "context" counts up to where
+bonsai ends the session, not to the whole window.</p>
+<p>Long silences are normal. "Reading the context" can take minutes at about 50 tokens per second, and most of the
+rest is thinking. As long as the token count grows, the model is working.</p>
+<p>When the run ends, the list stays in the terminal, and a table of all sessions follows:</p>
 <img src="images/task-end.svg" alt="The end of a bonsai task run: a table of its sessions, trends per session, and the plan-complete summary">
+
+<h3 id="steps">Seeing every step</h3>
+<p><code>bonsai task -v</code> prints everything the agent does, one step after the other, instead of the live view:</p>
+<img src="images/session.svg" alt="The output of bonsai task -v: one session finishes T2 and the next starts T3">
+<p><code>∴</code> is what the model thinks, <code>│</code> what it says, and the other lines are its tool calls. When a
+session ends, bonsai sums it up and names the next task. <code>-vv</code> adds whole thoughts, whole commands and
+their output. In a script, <code>bonsai task</code> always prints the steps.</p>
 
 <h3 id="goal">Writing a goal</h3>
 <p>The result depends mostly on the goal. In the evals, both main models did nearly everything they were told precisely,
@@ -49,9 +59,9 @@ and little that they weren't told.</p>
 <p>A long goal is easier to write in a file: <code>bonsai task @goal.md</code>.</p>
 
 <h3 id="steer">Following and steering</h3>
-<p><code>bonsai watch</code> shows the whole run so far and then follows it, from any terminal and any folder. With nothing
-running, it shows the last run. <code>-n 30</code> starts with the last 30 lines, and <code>-v</code> adds every thought and
-every diff. <code>bonsai status</code> gives you the short version, and <code>--live</code> keeps it on the screen.</p>
+<p><code>bonsai watch</code> prints every step of the run so far and then follows it, from any terminal and any folder. With nothing
+running, it shows the last run. <code>-n 30</code> starts with the last 30 lines, and <code>-v</code> adds whole thoughts
+and every diff. <code>bonsai status</code> gives you the short version, and <code>--live</code> keeps it on the screen.</p>
 <p>To tell the agent something while it works, use <code>bonsai steer "the tests are in tests/"</code>. It gets the message
 after its current tool call. Don't do this too often: the model then reads its whole session again, which takes several
 minutes when the session is long.</p>

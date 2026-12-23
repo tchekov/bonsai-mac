@@ -4,7 +4,8 @@ profile adding JSON Pointer to parson.c, in six sessions, on an M1 Pro with 16 G
 
     python3 tools/example_run.py docs/images
 
-run.svg          the whole run as a sped-up recording; the end of one session plays slowly enough to read
+run.svg          the whole run with -v as a sped-up recording; the end of one session plays slowly enough to read
+view.svg         the live view, in the middle of a session
 session.svg      the end of one session and the start of the next
 task-end.svg     the end of the run: sessions, trends and the summary
 context.svg      a chart of how full the context was
@@ -39,7 +40,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from termshot import BAR, BG, CW, DIM, FG, LH, PAD, frame, line_svg, parse_line, static_svg  # noqa: E402
 
-from bonsai import events, harness, machine, preflight, task, ui  # noqa: E402
+from bonsai import events, harness, machine, preflight, task, taskview, ui  # noqa: E402
 from bonsai.models import PROFILES  # noqa: E402
 from bonsai.plan import Plan, Task  # noqa: E402
 from bonsai.session import status_line  # noqa: E402
@@ -137,7 +138,7 @@ class Run:
 def run_svg(run: Run) -> str:
     """The recording: lines scroll through a window, fast except for the first steps and one
     part to watch. The clock in the title bar shows how much time has really passed."""
-    cols, rows, command = 80, 30, "bonsai task @goal.md"
+    cols, rows, command = 80, 30, "bonsai task -v @goal.md"
     lines = [(0, 0.0, f"{ui.accent('$')} {ui.bold(command)}"), (0, 0.0, "")] + run.lines
     while not lines[-1][2]:
         lines.pop()
@@ -256,10 +257,41 @@ def context_svg(run: Run) -> str:
             f'font-family="Inter, -apple-system, \'Segoe UI\', sans-serif">{"".join(out)}</svg>\n')
 
 
+def view_svg(run: Run, n: int = 4, seconds: float = 400) -> str:
+    """The live view `seconds` into session `n`, from the log up to there."""
+    os.environ.update(COLUMNS="80", LINES="40")
+    record, state = RECORDS[n - 1], json.loads((RUN / "plan/state.json").read_text())
+    for i, t in enumerate(state["tasks"], 1):
+        t["status"] = "done" if i < n else "in_progress" if i == n else "pending"
+    plan = Plan(HOME / "view" / "code" / "parson")
+    plan.logs.mkdir(parents=True)
+    plan.state_path.write_text(json.dumps(state))
+    (plan.logs / "iterations.jsonl").write_text("".join(json.dumps(r) + "\n" for r in RECORDS[:n - 1]))
+    now, stats, last = time.monotonic(), events.Stats(), 0.0
+    view = taskview.TaskView(plan, started=now - run.span(n - 1)[0] * 60 - seconds, ends_at=harness.context_limit(PROFILE),
+                             minutes=task.TaskOptions(plan.project).max_minutes)
+    view.session(next(t for t in Plan.tasks(state) if t.id == record["task"]))
+    log = [ev for ev in map(events.parse, (RUN / f"logs/iter-{n:02d}.jsonl").open()) if ev]
+    for ev in log:
+        at = (ev["timestamp"] - log[0]["timestamp"]) / 1000
+        if at > seconds:
+            break
+        stats.add(ev)
+        view.step(ev)
+        last = at
+    memory = [json.loads(line) for line in (RUN / f"logs/memory-{n:02d}.jsonl").read_text().splitlines()]
+    m = min(memory, key=lambda m: abs(m["s"] - seconds))
+    # The log has no tokens before a step is finished: counted from the time and the speed
+    view.update(stats, ("thinking", now - (seconds - last), int((seconds - last) * stats.tok_per_s)), None,
+                machine.Memory(wired=int(m["wired_gb"] * GB), free=int(m["available_gb"] * GB), pressure=m["pressure"]), 0)
+    view._since = now - seconds
+    return static_svg(["", *(line.replace("~/view/", "~/") for line in view.lines()[1:])], "bonsai task", 80)
+
+
 def main(out: Path) -> None:
     run, wide = Run(80), Run(108)
     start, end = wide.excerpt()
-    for name, svg in (("run", run_svg(run)), ("context", context_svg(run)),
+    for name, svg in (("run", run_svg(run)), ("view", view_svg(run)), ("context", context_svg(run)),
                       ("session", static_svg([line for _, _, line in wide.lines[start:end]], "bonsai task", 108)),
                       ("task-end", static_svg(wide.final, "bonsai task", 108))):
         (out / f"{name}.svg").write_text(svg, encoding="utf-8")

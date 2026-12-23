@@ -69,8 +69,13 @@ job on its own.
 The first session (T0) breaks the goal into small tasks, each with its own check. Every session
 after that does one task and exits, and the next one starts fresh with what it needs from the plan
 in `.bonsai/`. If a session's context is nearly full, bonsai ends it, and the next session picks up
-from the task's latest checkpoint. The output shows the model's thinking (`∴`), what it says (`│`),
-its tool calls and a summary of each session, and ends with a table of all sessions. The
+from the task's latest checkpoint.
+
+<img src="docs/images/view.svg" alt="The live view of bonsai task: three tasks done with their times, the fourth at work, two to come, how full the context is, and the agent's last steps" width="720">
+
+While it runs, you see how far the plan is, how full the context is and what the agent does right
+now. `bonsai task -v` prints every step instead, as in the recording above: the model's thinking
+(`∴`), what it says (`│`) and its tool calls. Both end with a table of all sessions. The
 [user guide](https://tchekov.github.io/bonsai-mac/guide.html#tasks) explains the output, the
 limits and when a run stops.
 
@@ -164,7 +169,7 @@ has the details.
 |---|---|
 | `bonsai setup` | install the runtime, the model and Pi |
 | `bonsai code [dir]` | open the agent (`-p fast`, `-m qwen-35b`) |
-| `bonsai task ["goal"]` | plan a big job and work through it; with no goal, resume |
+| `bonsai task ["goal"]` | plan a big job and work through it; with no goal, resume; `-v` prints every step |
 | `bonsai steer "…"` | tell the working agent something without stopping it |
 | `bonsai watch` · `status` | follow the running task · show the server, memory and the task in this folder |
 | `bonsai model [name]` | list the models or pick the one bonsai uses; `-m` for a single command |

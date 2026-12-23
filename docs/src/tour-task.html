@@ -99,7 +99,7 @@ times.</p>
 read for 25 minutes. The tools took less than a minute.</p>
 <p>The model can't know how much room it has left or that the Mac is running out of memory. bonsai can.
 [[session.run_session]] reads the events that Pi prints, one JSON object per line. It writes them to a log, shows them
-to you and asks its <em>guards</em> after each one whether the session should go on:</p>
+to you ([[taskview.py]] in a terminal, one line after the other with <code>-v</code>) and asks its <em>guards</em> after each one whether the session should go on:</p>
 <table><thead><tr><th>what ends a session</th><th>why</th></tr></thead><tbody>
 <tr><td>its task is done or blocked</td><td>The agent gets two more steps for a summary. Without this it can start
   the next task in a context that is already half full. ([[rules.OneTaskGuard]])</td></tr>
@@ -121,7 +121,7 @@ to you and asks its <em>guards</em> after each one whether the session should go
   <li>Does the plan make sense? The model sometimes forgets to update a field, so [[plan.Plan.normalize]] works out the
     plan's status and the next task from the list of tasks.</li>
 </ol>
-<p>It then adds the session to <code>logs/iterations.jsonl</code>, prints one line about it, commits if you asked for that, and
+<p>It then adds the session to <code>logs/iterations.jsonl</code>, commits if you asked for that, and
 goes back to step 3. In our run this happened six times, and then the plan was done.</p>
 
 <h2 id="stuck">6. When a task doesn't fit</h2>
