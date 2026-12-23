@@ -321,6 +321,7 @@ class Page:
 NAV_SECTIONS = ("Start", "Learn", "Guides", "Reference", "API")
 
 CSS = """
+@font-face { font-family: Inter; src: url("blog/fonts/inter.woff2") format("woff2"); font-weight: 100 900; }
 /* Dark, in Catppuccin Mocha (https://catppuccin.com/palette), like the figures in tools/figures/:
    the page on base, the sidebar, cards and code on mantle, lines in surface0, Bonsai's blue as the accent. */
 :root { color-scheme: dark;
@@ -336,7 +337,7 @@ a { color: var(--link); text-decoration: none; }
 ::selection { background: rgba(137,180,250,.3); }
 a:hover { text-decoration: underline; }
 code, pre, kbd { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .88em; }
-code { background: var(--code); padding: .1em .35em; border-radius: 4px; }
+code { background: var(--code); padding: .1em .35em; border-radius: 4px; overflow-wrap: break-word; }
 kbd { background: var(--code); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px;
       padding: .05em .4em; }
 img { max-width: 100%; }
@@ -355,16 +356,23 @@ nav.side ul { list-style: none; margin: 0; padding: 0; }
 nav.side li a { display: block; padding: .18rem .55rem; border-radius: 6px; color: var(--fg); }
 nav.side li a:hover { background: var(--accent-soft); text-decoration: none; }
 nav.side li a.current { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+nav.side li li a { padding-left: 1.3rem; font-size: .86rem; color: var(--muted); }
+nav.side .menu { display: none; }
 main { padding: 2.2rem 3rem 5rem; max-width: 980px; }
 main h1 { font-size: 2rem; font-weight: 600; line-height: 1.2; margin: 0 0 .4rem; }
 main h2, main h3 { font-weight: 600; }
 main .lede { color: var(--muted); font-size: 1.08rem; margin-top: 0; }
 main h2 { margin-top: 2.6rem; padding-top: .4rem; border-top: 1px solid var(--line); font-size: 1.4rem; }
 main h3 { margin-top: 1.8rem; font-size: 1.12rem; }
+main > p, main > ul, main > ol, main > dl, main > details { max-width: 47rem; }
+main li { margin: .3rem 0; }
+dt { font-weight: 600; margin-top: 1rem; }
+dd { margin: .15rem 0 0; }
 table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .92rem; }
 th, td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { color: var(--muted); font-weight: 600; font-size: .82rem; }
 tbody tr:hover { background: var(--accent-soft); }
+td:first-child code { white-space: nowrap; }
 .note, .warn, .danger, .tip { border-left: 4px solid var(--accent); background: var(--accent-soft);
         padding: .8rem 1rem; border-radius: 0 8px 8px 0; margin: 1.2rem 0; }
 .warn { border-color: var(--warn); background: var(--warn-soft); }
@@ -395,7 +403,8 @@ details[open] summary { margin-bottom: .5rem; }
          background: var(--code); color: var(--muted); margin-left: .4rem; vertical-align: middle;
          font-family: Inter, system-ui, sans-serif; font-weight: 600; }
 .badge.internal { background: transparent; border: 1px solid var(--line); }
-svg.diagram { width: 100%; height: auto; margin: 1rem 0; }
+.scroll { overflow-x: auto; margin: 1.2rem 0; }
+svg.diagram { display: block; width: 100%; height: auto; }
 svg.diagram text { font-family: Inter, system-ui, sans-serif; fill: var(--fg); font-size: 13px; }
 svg.diagram .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
 svg.diagram .box.accent { stroke: var(--accent); }
@@ -404,6 +413,15 @@ svg.diagram .zone { fill: var(--accent-soft); stroke: var(--accent); stroke-dash
 svg.diagram .zone.out { fill: transparent; stroke: var(--line); }
 svg.diagram .arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
 svg.diagram .small { font-size: 11px; fill: var(--muted); }
+svg.diagram .grid { stroke: var(--line); fill: none; }
+svg.diagram .limit { stroke: var(--warn); stroke-dasharray: 5 4; fill: none; }
+svg.diagram .line { stroke: var(--accent); stroke-width: 2; fill: none; stroke-linejoin: round; }
+svg.diagram .area { fill: var(--accent-soft); }
+svg.diagram .line.full { stroke: var(--warn); }
+svg.diagram .area.full { fill: var(--warn-soft); }
+svg.diagram g:hover .area { fill: rgba(137,180,250,.25); }
+svg.diagram .dot { fill: var(--fg); stroke: var(--bg); stroke-width: 2; }
+figcaption, .caption { color: var(--muted); font-size: .88rem; }
 svg.diagram .title { font-weight: 700; }
 footer { margin-top: 4rem; color: var(--faint); font-size: .82rem; border-top: 1px solid var(--line);
          padding-top: 1rem; }
@@ -424,9 +442,18 @@ footer { margin-top: 4rem; color: var(--faint); font-size: .82rem; border-top: 1
 .pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3rem; }
 .pager a { border: 1px solid var(--line); border-radius: 8px; padding: .6rem 1rem; background: var(--card); }
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; }
-  nav.side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .layout { display: block; }
+  nav.side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line);
+             padding: 1rem 1.2rem; }
+  nav.side .version { margin-bottom: .8rem; }
+  nav.side .search { margin: 0; }
+  nav.side .menu { display: block; margin-top: .7rem; color: var(--link); cursor: pointer; }
+  nav.side .menu input { position: absolute; opacity: 0; }
+  nav.side .menu:focus-within { outline: 2px solid var(--accent); }
+  nav.side .menu:not(:has(:checked)) + .pages { display: none; }
   main { padding: 1.5rem 1.2rem 4rem; }
+  main table { display: block; overflow-x: auto; }
+  svg.diagram { min-width: 680px; }
   #search-results { left: .6rem; right: .6rem; width: auto; top: .6rem; }
 }
 """
@@ -434,12 +461,14 @@ footer { margin-top: 4rem; color: var(--faint); font-size: .82rem; border-top: 1
 
 def render(page: Page, pages: list[Page], version: str) -> str:
     groups = []
+    here = "".join(f'<li><a href="#{id_}">{title}</a></li>' for id_, title in
+                   re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', page.body, re.S)) if page.nav not in ("Reference", "API") else ""
     for section in NAV_SECTIONS:
         items = sorted((p for p in pages if p.nav == section), key=lambda p: (p.order, p.title))
-        if not items:
-            continue
-        lis = "".join(f'<li><a href="{p.file}"{" class=current" if p is page else ""}>{esc(p.title)}</a></li>'
-                      for p in items)
+        if not items or section == "API" and page.nav not in ("Reference", "API"):
+            continue     # one entry per module: only beside the reference
+        lis = "".join(f'<li><a href="{p.file}"{" class=current" if p is page else ""}>{esc(p.title)}</a>'
+                      f'{f"<ul>{here}</ul>" if p is page and here else ""}</li>' for p in items)
         groups.append(f"<h4>{section}</h4><ul>{lis}</ul>")
     seq = [p for s in NAV_SECTIONS for p in sorted((q for q in pages if q.nav == s), key=lambda q: (q.order, q.title))]
     i = seq.index(page)
@@ -460,7 +489,8 @@ def render(page: Page, pages: list[Page], version: str) -> str:
 <div class="version">version {esc(version)} · command <code>bonsai</code></div>
 <div class="search"><input id="search" type="search" placeholder="Search  ( / )" autocomplete="off"
   aria-label="Search the docs" aria-controls="search-results"></div>
-{"".join(groups)}
+<label class="menu"><input type="checkbox"> Menu</label>
+<div class="pages">{"".join(groups)}</div>
 </nav>
 <main>
 {page.body}
