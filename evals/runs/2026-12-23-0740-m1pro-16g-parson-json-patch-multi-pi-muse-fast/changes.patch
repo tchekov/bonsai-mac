@@ -1,0 +1,13 @@
+diff --git a/parson.h b/parson.h
+index ee92be0..66e0291 100644
+--- a/parson.h
++++ b/parson.h
+@@ -257,6 +257,8 @@ size_t          json_value_get_string_len(const JSON_Value *value); /* doesn't a
+ double          json_value_get_number (const JSON_Value *value);
+ int             json_value_get_boolean(const JSON_Value *value);
+ JSON_Value  *   json_value_get_parent (const JSON_Value *value);
++JSON_Value  *   json_value_get_pointer(const JSON_Value *root, const char *pointer); /* RFC 6901; returns a borrowed pointer into root, or NULL */
++JSON_Value  *   json_value_patch(const JSON_Value *document, const JSON_Value *patch); /* RFC 6902; returns a new value, or NULL */
+ 
+ /* Same as above, but shorter */
+ JSON_Value_Type json_type   (const JSON_Value *value);

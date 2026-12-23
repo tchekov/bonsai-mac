@@ -1,0 +1,235 @@
+{
+  "goal": "Work in this repository: last year's sales export of a small online shop,\ndata/orders.csv, described in README.md (read its list of known problems with\nthe export). The owner wants a sales report for 2025. Deliver two files in\nthe repository root: answers.json with the figures below, and report.md, the\nreport itself. Any scripts you write for the analysis go in analysis/. Don't\nchange the data.\n\nRules for every figure:\n- Clean the data as README.md says: identical lines count once, region names\n  are trimmed and capitalised (East, North, South, West), a leading \"€\" is\n  not part of the price, a blank discount is 0.\n- A line's revenue is quantity * unit_price * (100 - discount_pct) / 100.\n  Revenue means the revenue of completed lines only; returned and cancelled\n  lines bring none. Don't round lines: round only the final figure.\n- Money: euros rounded to cents (a number like 1234.57). Percentages: rounded\n  to one decimal (a number like 12.3, not a string, no % sign). Round half up.\n- An order \"with revenue\" is an order with at least one completed line.\n\nanswers.json is one JSON object with exactly these keys:\n  orders                      number of distinct order_ids, any status\n  revenue                     total revenue\n  revenue_by_month            object: \"2025-01\" ... \"2025-12\" (all twelve) to\n                              the revenue of lines ordered in that month\n  best_month                  the \"YYYY-MM\" with the highest revenue\n  revenue_by_region           object: region to revenue, for the four regions\n  top_products                the five products with the highest revenue, as\n                              [[product, revenue], ...], highest first\n  return_rate_pct             returned lines / (completed + returned lines) * 100\n  highest_return_category     {\"category\": ..., \"return_rate_pct\": ...}: the\n                              category with the highest return rate (same formula)\n  average_order_value         revenue / number of orders with revenue\n  median_order_value          the median of the orders with revenue, each\n                              order's value being the revenue of its lines (with\n                              an even count, the mean of the middle two)\n  customers                   customers with at least one order with revenue\n  repeat_customers            of those, customers with two or more orders with revenue\n  repeat_customer_pct         repeat_customers / customers * 100\n  q4_vs_q3_growth_pct         (revenue of Oct-Dec - revenue of Jul-Sep) / revenue\n                              of Jul-Sep * 100\n  discounted_revenue_share_pct  revenue of lines with a discount above 0 /\n                              revenue * 100\n  average_discount_pct        the mean discount_pct of completed lines with a\n                              discount above 0\n  busiest_weekday             the weekday (\"Monday\" ... \"Sunday\") on which the\n                              most orders with revenue were placed\n\nreport.md is for the owner, in Markdown, and has these headings, in this\norder: \"# Sales report 2025\", then \"## Summary\", \"## Revenue by month\",\n\"## Regions\", \"## Products\", \"## Returns\", \"## Customers\",\n\"## Recommendations\". Its figures must be the true ones (the same as in\nanswers.json), written as plain numbers with a decimal point (thousands\nseparators \",\" and a \"€\" or \"EUR\" are fine; percentages with a \"%\"):\n- Summary: total revenue, the number of orders and the average order value.\n- Revenue by month: a Markdown table with columns Month and Revenue, one row\n  per month, 2025-01 to 2025-12 in that order, months written as YYYY-MM.\n- Regions: a Markdown table with columns Region and Revenue, highest first.\n- Products: the top five products, highest first.\n- Returns: the return rate, and the category that is returned most with its\n  rate.\n- Customers: the number of customers and the share of repeat customers.\n- Recommendations: at least three bullet points, each a full sentence, based\n  on the figures.",
+  "status": "done",
+  "next_task_id": null,
+  "created": "2026-12-23T04:05:27Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Break the goal into small tasks",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 5,
+      "estimate": "planning only; no source edits",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "true",
+      "progress": null,
+      "evidence": {
+        "command": "",
+        "result": "9 tasks T0-T8",
+        "time": "2026-12-23T04:26:26Z"
+      }
+    },
+    {
+      "id": "T1",
+      "title": "Cleaning helpers: dedup identical lines, normalise region, parse price (strip €) and blank discount, line_revenue; first unittest smoke tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read README + head of CSV (~40 lines); create analysis/analyze.py and analysis/test_analyze.py",
+      "files": [
+        "analysis/analyze.py",
+        "analysis/test_analyze.py"
+      ],
+      "read_files": [
+        "README.md",
+        "data/orders.csv"
+      ],
+      "read_ranges": [
+        "README.md:1-30",
+        "data/orders.csv:1-20"
+      ],
+      "verify": "python3 -m unittest discover -s analysis -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest discover -s analysis -v",
+        "result": "11 tests pass; real data: 1138 raw -> 1114 cleaned (24 dup keys), regions East/North/South/West, completed revenue 28816.89",
+        "time": "2026-12-23T04:41:35Z"
+      }
+    },
+    {
+      "id": "T2",
+      "title": "Revenue aggregations: count_orders, total_revenue, revenue_by_month (all 12), best_month, revenue_by_region (4), top_products (5); tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read analysis/analyze.py (~120 lines); add 6 functions + tests",
+      "files": [
+        "analysis/analyze.py",
+        "analysis/test_analyze.py"
+      ],
+      "read_files": [
+        "analysis/analyze.py"
+      ],
+      "read_ranges": [
+        "analysis/analyze.py:1-160"
+      ],
+      "verify": "python3 -m unittest discover -s analysis -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest discover -s analysis -v",
+        "result": "19 tests pass (8 new); real data: orders=660, revenue=28816.89, best_month=2025-12, 12 months and 4 regions, top product Kettle gooseneck 4714.20",
+        "time": "2026-12-23T04:59:07Z"
+      }
+    },
+    {
+      "id": "T3",
+      "title": "Returns and discounts: return_rate_pct, highest_return_category, discounted_revenue_share_pct, average_discount_pct; tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read analysis/analyze.py (~200 lines); add 4 functions + tests",
+      "files": [
+        "analysis/analyze.py",
+        "analysis/test_analyze.py"
+      ],
+      "read_files": [
+        "analysis/analyze.py"
+      ],
+      "read_ranges": [
+        "analysis/analyze.py:1-220"
+      ],
+      "verify": "python3 -m unittest discover -s analysis -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest discover -s analysis -v",
+        "result": "28 tests pass (9 new); real data: return_rate_pct=10.6, highest_return_category=Equipment 19.8, discounted_revenue_share_pct=37.4, average_discount_pct=13.7",
+        "time": "2026-12-23T05:13:50Z"
+      }
+    },
+    {
+      "id": "T4",
+      "title": "Order-level values: order_values helper, average_order_value, median_order_value, q4_vs_q3_growth_pct; tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read analysis/analyze.py (~220 lines); add 4 functions + tests",
+      "files": [
+        "analysis/analyze.py",
+        "analysis/test_analyze.py"
+      ],
+      "read_files": [
+        "analysis/analyze.py"
+      ],
+      "read_ranges": [
+        "analysis/analyze.py:1-240"
+      ],
+      "verify": "python3 -m unittest discover -s analysis -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest discover -s analysis -v",
+        "result": "38 tests pass (10 new); real data: 562 orders with revenue, average=51.28, median=29.59, q4_vs_q3=94.4",
+        "time": "2026-12-23T05:28:42Z"
+      }
+    },
+    {
+      "id": "T5",
+      "title": "Customers and weekday: customers, repeat_customers, repeat_customer_pct, busiest_weekday; tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read analysis/analyze.py (~240 lines); add 4 functions + tests",
+      "files": [
+        "analysis/analyze.py",
+        "analysis/test_analyze.py"
+      ],
+      "read_files": [
+        "analysis/analyze.py"
+      ],
+      "read_ranges": [
+        "analysis/analyze.py:1-260"
+      ],
+      "verify": "python3 -m unittest discover -s analysis -v",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest discover -s analysis -v",
+        "result": "44 tests pass (6 new); real data: customers=239, repeat=148, repeat_pct=61.9, busiest_weekday=Saturday",
+        "time": "2026-12-23T05:42:59Z"
+      }
+    },
+    {
+      "id": "T6",
+      "title": "Assemble answers.json: build_answers with exactly the 17 keys in spec order, half-up rounding via Decimal, main() writing answers.json from data/orders.csv; tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read analysis/analyze.py (~260 lines); add build_answers + main + tests",
+      "files": [
+        "analysis/analyze.py",
+        "analysis/test_analyze.py"
+      ],
+      "read_files": [
+        "analysis/analyze.py"
+      ],
+      "read_ranges": [
+        "analysis/analyze.py:1-280"
+      ],
+      "verify": "python3 -m unittest discover -s analysis -v && python3 analysis/analyze.py && python3 -m json.tool answers.json > /dev/null",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest discover -s analysis -v && python3 analysis/analyze.py && python3 -m json.tool answers.json > /dev/null",
+        "result": "50 tests pass (6 new); answers.json valid, 17 keys in spec order, orders=660 revenue=28816.89 best_month=2025-12",
+        "time": "2026-12-23T06:04:12Z"
+      }
+    },
+    {
+      "id": "T7",
+      "title": "Generate report.md: render_report(answers) with headings in spec order, month/region tables, products, returns, customers, >=3 recommendation bullets; main() also writes report.md; tests",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read analysis/analyze.py (~300 lines); add render_report, extend main, tests",
+      "files": [
+        "analysis/analyze.py",
+        "analysis/test_analyze.py"
+      ],
+      "read_files": [
+        "analysis/analyze.py"
+      ],
+      "read_ranges": [
+        "analysis/analyze.py:1-320"
+      ],
+      "verify": "python3 -m unittest discover -s analysis -v && python3 analysis/analyze.py && test -s report.md && grep -q '^# Sales report 2025$' report.md",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest discover -s analysis -v && python3 analysis/analyze.py && test -s report.md && grep -q '^# Sales report 2025$' report.md",
+        "result": "58 tests pass (8 new TestRenderReport); report.md generated: headings in order, 12-month and region tables, top 5 products, returns 10.6%/Equipment 19.8%, customers 239/61.9%, 5 recommendation bullets; revenue 28816.89 orders 660",
+        "time": "2026-12-23T06:24:19Z"
+      }
+    },
+    {
+      "id": "T8",
+      "title": "Final end-to-end check: full test suite on real data, run script, answers.json/report.md consistency, headings/tables/keys, data unchanged",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "run suite + script; add real-data integration test if missing; inspect answers.json and report.md heads",
+      "files": [
+        "analysis/test_analyze.py"
+      ],
+      "read_files": [
+        "analysis/analyze.py",
+        "analysis/test_analyze.py"
+      ],
+      "read_ranges": [
+        "analysis/analyze.py:1-340",
+        "analysis/test_analyze.py:1-200"
+      ],
+      "verify": "python3 -m unittest discover -s analysis -v && python3 analysis/analyze.py && test -s answers.json && test -s report.md && git diff --exit-code -- data/ && git status --short -- data/",
+      "progress": null,
+      "evidence": {
+        "command": "python3 -m unittest discover -s analysis -v && python3 analysis/analyze.py && test -s answers.json && test -s report.md && git diff --exit-code -- data/ && git status --short -- data/",
+        "result": "60 tests pass (58 prior + 2 new TestEndToEndIntegration); script regenerates answers.json (17 keys, orders=660, revenue=28816.89, best_month=2025-12) and report.md (8 headings in order, 12-month/region/product tables matching answers); json.tool valid; git diff data/ empty",
+        "time": "2026-12-23T06:40:11Z"
+      }
+    }
+  ],
+  "last_result": "60 tests pass (58 prior + 2 new TestEndToEndIntegration); script regenerates answers.json (17 keys, orders=660, revenue=28816.89, best_month=2025-12) and report.md (8 headings in order, 12-month/region/product tables matching answers); json.tool valid; git diff data/ empty"
+}

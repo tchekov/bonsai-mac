@@ -1,0 +1,48 @@
+$ node --test
+(exit 0)
+
+✔ isValidEmail accepts a simple address (1.030792ms)
+✔ isValidEmail rejects missing or doubled @ (0.054417ms)
+✔ isValidEmail requires at least two non-empty domain labels (0.044709ms)
+✔ isValidEmail rejects whitespace and empty input (0.037209ms)
+✔ an empty form has errors (0.104583ms)
+✔ validateSignup accepts valid name and email (0.279917ms)
+✔ validateSignup: empty or whitespace-only name (0.075208ms)
+✔ validateSignup: name longer than 80 characters after trimming (0.052125ms)
+✔ validateSignup: empty email wins over invalid email (0.0575ms)
+✔ validateSignup: empty password (0.086875ms)
+✔ validateSignup: password fewer than 12 characters wins over other rules (0.048458ms)
+✔ validateSignup: password needs a letter and a number (0.036333ms)
+✔ validateSignup: password must not contain the email name (case-insensitive) (0.04375ms)
+✔ validateSignup: empty confirm (0.032208ms)
+✔ validateSignup: confirm must equal password (0.026709ms)
+✔ validateSignup: plot must be small, medium or large (0.043917ms)
+✔ validateSignup: terms must be true (0.032042ms)
+✔ validateSignup: missing values default to empty string / false (0.043792ms)
+✔ firstInvalidField returns null when there are no errors (0.046ms)
+✔ firstInvalidField follows the form order, not the object's key order (0.041292ms)
+✔ firstInvalidField ignores fields outside the form order (0.022292ms)
+✔ firstInvalidField works on validateSignup results (0.02725ms)
+✔ validateSignup: invalid email (0.023667ms)
+✔ isValidEmail accepts single-character labels and symbols in the local part (0.026958ms)
+✔ isValidEmail rejects non-strings, a lone @, and tab/newline anywhere (0.021375ms)
+✔ validateSignup({}) reports the first rule for every field (0.068958ms)
+✔ validateSignup: every field failing gives each field its first failing rule (0.026666ms)
+✔ validateSignup: a long whitespace-only name reports empty, not length (0.023792ms)
+✔ validateSignup: tab-padded or double-@ email is invalid, not empty (0.023208ms)
+✔ validateSignup: short password wins over letter/number and email-name rules (0.024ms)
+✔ validateSignup: non-ASCII letters do not satisfy the letter rule (0.016916ms)
+✔ validateSignup: email-name rule needs 3+ characters and applies even when email is invalid (0.023667ms)
+✔ validateSignup: confirm is case-sensitive and independent of password validity (0.019125ms)
+✔ validateSignup: plot rejects surrounding whitespace and other casings (0.018916ms)
+✔ validateSignup: only boolean true accepts the terms, and newsletter is ignored (0.022125ms)
+✔ validateSignup: missing or null input counts as all missing (0.017916ms)
+✔ firstInvalidField skips empty messages and non-object input (0.022125ms)
+ℹ tests 37
+ℹ suites 0
+ℹ pass 37
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 73.92625

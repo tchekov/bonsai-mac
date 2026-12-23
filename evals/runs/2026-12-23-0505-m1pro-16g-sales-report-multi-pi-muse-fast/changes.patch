@@ -1,0 +1,1475 @@
+diff --git a/analysis/analyze.py b/analysis/analyze.py
+new file mode 100644
+index 0000000..e5a433e
+--- /dev/null
++++ b/analysis/analyze.py
+@@ -0,0 +1,467 @@
++"""Sales analysis for data/orders.csv (stdlib only).
++
++Cleaning (see README.md): identical lines count once, region names are
++trimmed and capitalised (East, North, South, West), a leading "€" is not
++part of the price, and a blank discount is 0.  Money is Decimal end to
++end; a line's revenue is quantity * unit_price * (100 - discount_pct) / 100.
++"""
++
++import csv
++import json
++from datetime import datetime
++from decimal import Decimal, ROUND_HALF_UP
++from pathlib import Path
++
++FIELDS = [
++    "order_id",
++    "order_date",
++    "customer_id",
++    "region",
++    "product",
++    "category",
++    "quantity",
++    "unit_price",
++    "discount_pct",
++    "status",
++]
++
++
++def parse_price(value):
++    """Parse a unit price, stripping a leading euro sign."""
++    text = str(value).strip()
++    if text.startswith("€"):
++        text = text[1:].strip()
++    return Decimal(text)
++
++
++def parse_discount(value):
++    """Parse discount_pct; blank means no discount (0)."""
++    if value is None:
++        return Decimal("0")
++    text = str(value).strip()
++    if not text:
++        return Decimal("0")
++    return Decimal(text)
++
++
++def normalize_region(value):
++    """Trim and capitalise a region name, e.g. ' NORTH ' -> 'North'."""
++    return str(value).strip().title()
++
++
++def clean_row(row):
++    """Return a cleaned copy of one raw DictReader row.
++
++    Strings are trimmed, region is normalised, quantity is int,
++    unit_price and discount_pct are Decimal.
++    """
++    cleaned = {}
++    for field in FIELDS:
++        value = row.get(field, "")
++        if field == "region":
++            cleaned[field] = normalize_region(value)
++        elif field == "quantity":
++            cleaned[field] = int(str(value).strip())
++        elif field == "unit_price":
++            cleaned[field] = parse_price(value)
++        elif field == "discount_pct":
++            cleaned[field] = parse_discount(value)
++        else:
++            cleaned[field] = str(value).strip()
++    return cleaned
++
++
++def clean_rows(rows):
++    """Dedup exactly-identical raw rows (first occurrence wins), then clean.
++
++    Dedup runs on the raw row tuple before any normalisation, so lines
++    that differ only in region casing/whitespace are distinct lines.
++    """
++    seen = set()
++    cleaned = []
++    for row in rows:
++        key = tuple(row.get(field, "") for field in FIELDS)
++        if key in seen:
++            continue
++        seen.add(key)
++        cleaned.append(clean_row(row))
++    return cleaned
++
++
++def load_rows(path):
++    """Read a CSV file and return its cleaned, deduplicated rows."""
++    with open(path, newline="", encoding="utf-8") as handle:
++        return clean_rows(csv.DictReader(handle))
++
++
++def line_revenue(row):
++    """Revenue of one cleaned line: qty * price * (100 - discount) / 100."""
++    quantity = Decimal(str(row["quantity"]))
++    return (
++        quantity
++        * Decimal(row["unit_price"])
++        * (Decimal("100") - Decimal(row["discount_pct"]))
++        / Decimal("100")
++    )
++
++
++def round_money(value):
++    """Round a money amount half-up to cents."""
++    return Decimal(value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
++
++
++def round_pct(value):
++    """Round a percentage half-up to one decimal place."""
++    return Decimal(value).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
++
++
++REGIONS = ["East", "North", "South", "West"]
++MONTHS = ["2025-%02d" % month for month in range(1, 13)]
++
++
++def _completed(rows):
++    """Yield only the completed lines (the only ones with revenue)."""
++    for row in rows:
++        if row["status"] == "completed":
++            yield row
++
++
++def count_orders(rows):
++    """Number of distinct order_ids, of any status."""
++    return len({row["order_id"] for row in rows})
++
++
++def total_revenue(rows):
++    """Total revenue of completed lines, rounded to cents."""
++    total = sum((line_revenue(row) for row in _completed(rows)), Decimal("0"))
++    return round_money(total)
++
++
++def _revenue_by_month_raw(rows):
++    totals = {month: Decimal("0") for month in MONTHS}
++    for row in _completed(rows):
++        month = str(row["order_date"])[:7]
++        if month in totals:
++            totals[month] += line_revenue(row)
++    return totals
++
++
++def revenue_by_month(rows):
++    """Revenue per month, all twelve 2025 months, rounded to cents."""
++    return {
++        month: round_money(total)
++        for month, total in _revenue_by_month_raw(rows).items()
++    }
++
++
++def best_month(rows):
++    """The YYYY-MM with the highest revenue; earliest month on a tie."""
++    totals = _revenue_by_month_raw(rows)
++    return max(MONTHS, key=lambda month: (totals[month], -MONTHS.index(month)))
++
++
++def revenue_by_region(rows):
++    """Revenue per region (all four), rounded to cents."""
++    totals = {region: Decimal("0") for region in REGIONS}
++    for row in _completed(rows):
++        if row["region"] in totals:
++            totals[row["region"]] += line_revenue(row)
++    return {region: round_money(total) for region, total in totals.items()}
++
++
++def top_products(rows, limit=5):
++    """The highest-revenue products as [[product, revenue], ...], highest first.
++
++    Ties are broken alphabetically by product name. Revenue is rounded
++    to cents.
++    """
++    totals = {}
++    for row in _completed(rows):
++        totals[row["product"]] = totals.get(row["product"], Decimal("0")) + line_revenue(row)
++    ranked = sorted(totals.items(), key=lambda item: (-item[1], item[0]))
++    return [[product, round_money(total)] for product, total in ranked[:limit]]
++
++
++def return_rate_pct(rows):
++    """Returned lines / (completed + returned lines) * 100, rounded to 0.1%."""
++    completed = sum(1 for row in rows if row["status"] == "completed")
++    returned = sum(1 for row in rows if row["status"] == "returned")
++    if completed + returned == 0:
++        return round_pct(Decimal("0"))
++    return round_pct(Decimal(returned) * Decimal("100") / Decimal(completed + returned))
++
++
++def highest_return_category(rows):
++    """Category with the highest return rate (same formula as return_rate_pct).
++
++    Ties are broken alphabetically by category. Returns a dict with the
++    category and its return_rate_pct, rounded to 0.1%.
++    """
++    counts = {}
++    for row in rows:
++        if row["status"] in ("completed", "returned"):
++            completed, returned = counts.get(row["category"], (0, 0))
++            if row["status"] == "completed":
++                completed += 1
++            else:
++                returned += 1
++            counts[row["category"]] = (completed, returned)
++    if not counts:
++        return {"category": "", "return_rate_pct": round_pct(Decimal("0"))}
++    def rate(category):
++        completed, returned = counts[category]
++        return Decimal(returned) * Decimal("100") / Decimal(completed + returned)
++    best = min(counts, key=lambda category: (-rate(category), category))
++    return {"category": best, "return_rate_pct": round_pct(rate(best))}
++
++
++def discounted_revenue_share_pct(rows):
++    """Revenue of completed discounted lines / total revenue * 100, rounded."""
++    discounted = Decimal("0")
++    total = Decimal("0")
++    for row in _completed(rows):
++        revenue = line_revenue(row)
++        total += revenue
++        if Decimal(row["discount_pct"]) > 0:
++            discounted += revenue
++    if total == 0:
++        return round_pct(Decimal("0"))
++    return round_pct(discounted * Decimal("100") / total)
++
++
++def average_discount_pct(rows):
++    """Mean discount_pct of completed lines with a discount above 0, rounded."""
++    discounts = [
++        Decimal(row["discount_pct"])
++        for row in _completed(rows)
++        if Decimal(row["discount_pct"]) > 0
++    ]
++    if not discounts:
++        return round_pct(Decimal("0"))
++    return round_pct(sum(discounts, Decimal("0")) / Decimal(len(discounts)))
++
++
++def order_values(rows):
++    """Revenue per order_id for orders with revenue, as raw Decimals.
++
++    An order has revenue when it has at least one completed line; only
++    completed lines contribute. Orders with only returned/cancelled
++    lines are absent.
++    """
++    values = {}
++    for row in _completed(rows):
++        values[row["order_id"]] = values.get(row["order_id"], Decimal("0")) + line_revenue(row)
++    return values
++
++
++def average_order_value(rows):
++    """Total revenue / number of orders with revenue, rounded to cents."""
++    values = order_values(rows)
++    if not values:
++        return round_money(Decimal("0"))
++    return round_money(sum(values.values(), Decimal("0")) / Decimal(len(values)))
++
++
++def median_order_value(rows):
++    """Median order value (mean of the middle two if even), rounded to cents."""
++    values = sorted(order_values(rows).values())
++    if not values:
++        return round_money(Decimal("0"))
++    middle = len(values) // 2
++    if len(values) % 2:
++        return round_money(values[middle])
++    return round_money((values[middle - 1] + values[middle]) / Decimal("2"))
++
++
++def _revenue_order_info(rows):
++    """Map order_id -> (customer_id, order_date) for orders with revenue.
++
++    An order has revenue when it has at least one completed line; the
++    order's customer and date are taken from its first completed line.
++    """
++    info = {}
++    for row in _completed(rows):
++        if row["order_id"] not in info:
++            info[row["order_id"]] = (row["customer_id"], row["order_date"])
++    return info
++
++
++def customers(rows):
++    """Number of customers with at least one order with revenue."""
++    return len({customer_id for customer_id, _ in _revenue_order_info(rows).values()})
++
++
++def repeat_customers(rows):
++    """Customers with two or more orders with revenue."""
++    counts = {}
++    for customer_id, _ in _revenue_order_info(rows).values():
++        counts[customer_id] = counts.get(customer_id, 0) + 1
++    return sum(1 for count in counts.values() if count >= 2)
++
++
++def repeat_customer_pct(rows):
++    """repeat_customers / customers * 100, rounded to 0.1%."""
++    total = customers(rows)
++    if total == 0:
++        return round_pct(Decimal("0"))
++    return round_pct(Decimal(repeat_customers(rows)) * Decimal("100") / Decimal(total))
++
++
++WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
++
++
++def busiest_weekday(rows):
++    """Weekday on which the most orders with revenue were placed.
++
++    Orders are counted once (by their first completed line's date);
++    ties are broken by earliest weekday, Monday first. Empty -> "".
++    """
++    counts = {weekday: 0 for weekday in WEEKDAYS}
++    for _, order_date in _revenue_order_info(rows).values():
++        weekday = WEEKDAYS[datetime.strptime(str(order_date), "%Y-%m-%d").weekday()]
++        counts[weekday] += 1
++    if not any(counts.values()):
++        return ""
++    return max(WEEKDAYS, key=lambda weekday: (counts[weekday], -WEEKDAYS.index(weekday)))
++
++
++def q4_vs_q3_growth_pct(rows):
++    """(Q4 revenue - Q3 revenue) / Q3 revenue * 100, rounded to 0.1%."""
++    totals = _revenue_by_month_raw(rows)
++    q3 = sum((totals[month] for month in MONTHS[6:9]), Decimal("0"))
++    q4 = sum((totals[month] for month in MONTHS[9:12]), Decimal("0"))
++    if q3 == 0:
++        return round_pct(Decimal("0"))
++    return round_pct((q4 - q3) * Decimal("100") / q3)
++
++
++def build_answers(rows):
++    """Assemble the 17 answers keys, in spec order, as JSON-ready values.
++
++    Money and percentages are converted from rounded Decimals to floats
++    (half-up rounding already applied by the metric functions); counts
++    stay ints. All twelve months and all four regions are always present.
++    """
++    highest = highest_return_category(rows)
++    return {
++        "orders": count_orders(rows),
++        "revenue": float(total_revenue(rows)),
++        "revenue_by_month": {
++            month: float(value) for month, value in revenue_by_month(rows).items()
++        },
++        "best_month": best_month(rows),
++        "revenue_by_region": {
++            region: float(value)
++            for region, value in revenue_by_region(rows).items()
++        },
++        "top_products": [
++            [product, float(revenue)] for product, revenue in top_products(rows)
++        ],
++        "return_rate_pct": float(return_rate_pct(rows)),
++        "highest_return_category": {
++            "category": highest["category"],
++            "return_rate_pct": float(highest["return_rate_pct"]),
++        },
++        "average_order_value": float(average_order_value(rows)),
++        "median_order_value": float(median_order_value(rows)),
++        "customers": customers(rows),
++        "repeat_customers": repeat_customers(rows),
++        "repeat_customer_pct": float(repeat_customer_pct(rows)),
++        "q4_vs_q3_growth_pct": float(q4_vs_q3_growth_pct(rows)),
++        "discounted_revenue_share_pct": float(discounted_revenue_share_pct(rows)),
++        "average_discount_pct": float(average_discount_pct(rows)),
++        "busiest_weekday": busiest_weekday(rows),
++    }
++
++
++def _fmt_money(value):
++    """Format a money figure as e.g. €28,816.89."""
++    return f"\u20ac{float(value):,.2f}"
++
++
++def _fmt_pct(value):
++    """Format a percentage figure as e.g. 10.6%."""
++    return f"{float(value):.1f}%"
++
++
++def render_report(answers):
++    """Render report.md (as text) from an answers dict only.
++
++    Headings appear in spec order; every figure is taken verbatim
++    from ``answers`` so the report cannot drift from answers.json.
++    """
++    lines = []
++    lines.append("# Sales report 2025")
++    lines.append("")
++    lines.append("## Summary")
++    lines.append("")
++    lines.append(f"Total revenue was {_fmt_money(answers['revenue'])} from {answers['orders']} orders, for an average order value of {_fmt_money(answers['average_order_value'])}.")
++    lines.append(f"The best month was {answers['best_month']}, and the median order value was {_fmt_money(answers['median_order_value'])}.")
++    lines.append("")
++    lines.append("## Revenue by month")
++    lines.append("")
++    lines.append("| Month | Revenue |")
++    lines.append("| --- | ---: |")
++    for month in MONTHS:
++        lines.append(f"| {month} | {_fmt_money(answers['revenue_by_month'].get(month, 0))} |")
++    lines.append("")
++    lines.append("## Regions")
++    lines.append("")
++    lines.append("| Region | Revenue |")
++    lines.append("| --- | ---: |")
++    for region, revenue in sorted(answers['revenue_by_region'].items(), key=lambda item: item[1], reverse=True):
++        lines.append(f"| {region} | {_fmt_money(revenue)} |")
++    lines.append("")
++    lines.append("## Products")
++    lines.append("")
++    lines.append("| Product | Revenue |")
++    lines.append("| --- | ---: |")
++    for product, revenue in answers['top_products']:
++        lines.append(f"| {product} | {_fmt_money(revenue)} |")
++    lines.append("")
++    lines.append("## Returns")
++    lines.append("")
++    highest = answers['highest_return_category']
++    lines.append(f"The return rate was {_fmt_pct(answers['return_rate_pct'])}.")
++    lines.append(f"The category returned most was {highest['category']} with a return rate of {_fmt_pct(highest['return_rate_pct'])}.")
++    lines.append("")
++    lines.append("## Customers")
++    lines.append("")
++    lines.append(f"There were {answers['customers']} customers, of whom {answers['repeat_customers']} ({_fmt_pct(answers['repeat_customer_pct'])}) were repeat customers.")
++    lines.append(f"The busiest weekday was {answers['busiest_weekday']}.")
++    lines.append("")
++    lines.append("## Recommendations")
++    lines.append("")
++    if answers['top_products']:
++        top_product, top_revenue = answers['top_products'][0]
++        lines.append(f"- Promote and keep well stocked the best-selling product, {top_product}, which generated {_fmt_money(top_revenue)} in revenue.")
++    else:
++        lines.append("- Build a best-selling product range and track its revenue to focus promotion on the strongest sellers.")
++    lines.append(f"- Investigate why {highest['category']} is returned most ({_fmt_pct(highest['return_rate_pct'])} versus an overall return rate of {_fmt_pct(answers['return_rate_pct'])}), and improve product information or quality for that category.")
++    lines.append(f"- Encourage repeat purchases, since {answers['repeat_customers']} of {answers['customers']} customers ({_fmt_pct(answers['repeat_customer_pct'])} repeat rate) already buy more than once.")
++    lines.append(f"- Plan campaigns around the best month, {answers['best_month']}, and the busiest weekday, {answers['busiest_weekday']}, to build on proven demand.")
++    lines.append(f"- Review discounting, since discounted lines account for {_fmt_pct(answers['discounted_revenue_share_pct'])} of revenue at an average discount of {_fmt_pct(answers['average_discount_pct'])}.")
++    lines.append("")
++    return "\n".join(lines)
++
++
++def main(input_path=None, output_path=None, report_path=None):
++    """Read data/orders.csv (repo root) and write answers.json and report.md."""
++    root = Path(__file__).resolve().parent.parent
++    if input_path is None:
++        input_path = root / "data" / "orders.csv"
++    if output_path is None:
++        output_path = root / "answers.json"
++    if report_path is None:
++        report_path = Path(output_path).with_name("report.md")
++    answers = build_answers(load_rows(input_path))
++    with open(output_path, "w", encoding="utf-8") as handle:
++        json.dump(answers, handle, indent=2)
++        handle.write("\n")
++    with open(report_path, "w", encoding="utf-8") as handle:
++        handle.write(render_report(answers))
++    return answers
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/analysis/test_analyze.py b/analysis/test_analyze.py
+new file mode 100644
+index 0000000..bcf5b67
+--- /dev/null
++++ b/analysis/test_analyze.py
+@@ -0,0 +1,863 @@
++import csv
++import json
++import os
++import tempfile
++import unittest
++from decimal import ROUND_HALF_UP, Decimal
++
++from analyze import (
++    MONTHS,
++    WEEKDAYS,
++    build_answers,
++    main,
++    average_discount_pct,
++    average_order_value,
++    best_month,
++    busiest_weekday,
++    customers,
++    repeat_customer_pct,
++    repeat_customers,
++    clean_rows,
++    count_orders,
++    discounted_revenue_share_pct,
++    highest_return_category,
++    line_revenue,
++    load_rows,
++    median_order_value,
++    normalize_region,
++    order_values,
++    parse_discount,
++    parse_price,
++    q4_vs_q3_growth_pct,
++    render_report,
++    return_rate_pct,
++    revenue_by_month,
++    revenue_by_region,
++    round_money,
++    round_pct,
++    top_products,
++    total_revenue,
++)
++
++
++def make_row(**overrides):
++    row = {
++        "order_id": "50001",
++        "order_date": "2025-01-01",
++        "customer_id": "1108",
++        "region": "north",
++        "product": "Dried mango",
++        "category": "Snacks",
++        "quantity": "4",
++        "unit_price": "5.10",
++        "discount_pct": "",
++        "status": "completed",
++    }
++    row.update(overrides)
++    return row
++
++
++class TestCleaningHelpers(unittest.TestCase):
++    def test_parse_price_strips_euro_sign(self):
++        self.assertEqual(parse_price("€24.90"), Decimal("24.90"))
++        self.assertEqual(parse_price("24.90"), Decimal("24.90"))
++        self.assertEqual(parse_price(" €39.00 "), Decimal("39.00"))
++
++    def test_parse_discount_blank_is_zero(self):
++        self.assertEqual(parse_discount(""), Decimal("0"))
++        self.assertEqual(parse_discount("   "), Decimal("0"))
++        self.assertEqual(parse_discount(None), Decimal("0"))
++        self.assertEqual(parse_discount("20"), Decimal("20"))
++        self.assertEqual(parse_discount(" 15 "), Decimal("15"))
++
++    def test_normalize_region(self):
++        self.assertEqual(normalize_region("north"), "North")
++        self.assertEqual(normalize_region(" North"), "North")
++        self.assertEqual(normalize_region("NORTH "), "North")
++        self.assertEqual(normalize_region(" SOUTH"), "South")
++        self.assertEqual(normalize_region("EAST"), "East")
++        self.assertEqual(normalize_region(" west"), "West")
++
++    def test_clean_rows_dedup_identical_lines(self):
++        rows = [make_row(), make_row(), make_row(order_id="50002")]
++        cleaned = clean_rows(rows)
++        self.assertEqual(len(cleaned), 2)
++        self.assertEqual(cleaned[0]["order_id"], "50001")
++        self.assertEqual(cleaned[1]["order_id"], "50002")
++
++    def test_clean_rows_keeps_lines_differing_only_in_region_case(self):
++        # Dedup is on the raw tuple before normalisation.
++        rows = [make_row(region="north"), make_row(region=" NORTH ")]
++        self.assertEqual(len(clean_rows(rows)), 2)
++
++    def test_clean_rows_types_and_normalisation(self):
++        cleaned = clean_rows(
++            [make_row(region=" NORTH ", unit_price="€5.10", discount_pct="")]
++        )
++        self.assertEqual(len(cleaned), 1)
++        row = cleaned[0]
++        self.assertEqual(row["region"], "North")
++        self.assertEqual(row["quantity"], 4)
++        self.assertIsInstance(row["quantity"], int)
++        self.assertEqual(row["unit_price"], Decimal("5.10"))
++        self.assertEqual(row["discount_pct"], Decimal("0"))
++
++
++class TestLineRevenue(unittest.TestCase):
++    def test_line_revenue_no_discount(self):
++        row = clean_rows([make_row()])[0]
++        # 4 * 5.10
++        self.assertEqual(line_revenue(row), Decimal("20.40"))
++
++    def test_line_revenue_with_discount(self):
++        row = clean_rows(
++            [make_row(quantity="2", unit_price="€39.00", discount_pct="20")]
++        )[0]
++        # 2 * 39.00 * 80 / 100
++        self.assertEqual(line_revenue(row), Decimal("62.40"))
++
++
++class TestRounding(unittest.TestCase):
++    def test_round_money_half_up(self):
++        self.assertEqual(round_money(Decimal("1234.565")), Decimal("1234.57"))
++        self.assertEqual(round_money(Decimal("1234.564")), Decimal("1234.56"))
++
++    def test_round_pct_half_up(self):
++        self.assertEqual(round_pct(Decimal("12.25")), Decimal("12.3"))
++        self.assertEqual(round_pct(Decimal("12.24")), Decimal("12.2"))
++
++
++class TestLoadRows(unittest.TestCase):
++    def test_load_rows_dedups_and_cleans(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            path = os.path.join(tmp, "orders.csv")
++            with open(path, "w", newline="", encoding="utf-8") as handle:
++                writer = csv.DictWriter(
++                    handle,
++                    fieldnames=[
++                        "order_id",
++                        "order_date",
++                        "customer_id",
++                        "region",
++                        "product",
++                        "category",
++                        "quantity",
++                        "unit_price",
++                        "discount_pct",
++                        "status",
++                    ],
++                )
++                writer.writeheader()
++                writer.writerow(make_row())
++                writer.writerow(make_row())  # exact duplicate
++                writer.writerow(
++                    make_row(
++                        order_id="50002",
++                        region=" SOUTH",
++                        unit_price="€54.00",
++                        discount_pct="20",
++                    )
++                )
++            rows = load_rows(path)
++        self.assertEqual(len(rows), 2)
++        self.assertEqual(rows[0]["region"], "North")
++        self.assertEqual(rows[1]["region"], "South")
++        self.assertEqual(rows[1]["unit_price"], Decimal("54.00"))
++        self.assertEqual(rows[1]["discount_pct"], Decimal("20"))
++
++
++class TestRevenueAggregations(unittest.TestCase):
++    def test_count_orders_distinct_any_status(self):
++        rows = clean_rows([
++            make_row(order_id="1"),
++            make_row(order_id="1", status="returned"),
++            make_row(order_id="2", status="cancelled"),
++        ])
++        self.assertEqual(count_orders(rows), 2)
++
++    def test_total_revenue_completed_only(self):
++        rows = clean_rows([
++            make_row(),  # 4 * 5.10 = 20.40
++            make_row(order_id="2", quantity="2", unit_price="39.00", discount_pct="20"),  # 62.40
++            make_row(order_id="3", quantity="10", unit_price="100.00", status="returned"),
++            make_row(order_id="4", quantity="10", unit_price="100.00", status="cancelled"),
++        ])
++        self.assertEqual(total_revenue(rows), Decimal("82.80"))
++
++    def test_revenue_by_month_all_twelve(self):
++        rows = clean_rows([
++            make_row(order_date="2025-01-15"),  # 20.40
++            make_row(order_id="2", order_date="2025-02-01", quantity="2", unit_price="10.00"),  # 20.00
++            make_row(order_id="3", order_date="2025-12-31", quantity="1", unit_price="5.00"),
++            make_row(order_id="4", order_date="2025-01-20", quantity="9", unit_price="99.00", status="returned"),
++        ])
++        by_month = revenue_by_month(rows)
++        self.assertEqual(list(by_month), MONTHS)
++        self.assertEqual(by_month["2025-01"], Decimal("20.40"))
++        self.assertEqual(by_month["2025-02"], Decimal("20.00"))
++        self.assertEqual(by_month["2025-12"], Decimal("5.00"))
++        self.assertEqual(by_month["2025-06"], Decimal("0.00"))
++
++    def test_best_month_highest_and_tie_earliest(self):
++        rows = clean_rows([
++            make_row(order_date="2025-03-01", quantity="1", unit_price="10.00"),
++            make_row(order_id="2", order_date="2025-02-01", quantity="1", unit_price="30.00"),
++        ])
++        self.assertEqual(best_month(rows), "2025-02")
++        tie = clean_rows([
++            make_row(order_date="2025-03-01", quantity="1", unit_price="10.00"),
++            make_row(order_id="2", order_date="2025-02-01", quantity="1", unit_price="10.00"),
++        ])
++        self.assertEqual(best_month(tie), "2025-02")
++
++    def test_revenue_by_region_all_four(self):
++        rows = clean_rows([
++            make_row(region="north"),  # 20.40
++            make_row(order_id="2", region=" SOUTH", quantity="1", unit_price="10.00"),
++            make_row(order_id="3", region="east", quantity="1", unit_price="50.00"),
++            make_row(order_id="4", region="west", quantity="1", unit_price="5.00", status="returned"),
++        ])
++        self.assertEqual(revenue_by_region(rows), {
++            "East": Decimal("50.00"),
++            "North": Decimal("20.40"),
++            "South": Decimal("10.00"),
++            "West": Decimal("0.00"),
++        })
++
++    def test_top_products_five_highest_first(self):
++        rows = clean_rows([
++            make_row(product="Coffee", quantity="1", unit_price="50.00"),
++            make_row(order_id="2", product="Tea", quantity="2", unit_price="9.00", discount_pct="10"),  # 16.20
++            make_row(order_id="3", product="Tea", quantity="1", unit_price="10.00"),  # Tea total 26.20
++            make_row(order_id="4", product="Dried mango", quantity="4", unit_price="5.10"),  # 20.40
++            make_row(order_id="5", product="Apple", quantity="1", unit_price="5.00"),
++            make_row(order_id="6", product="Banana", quantity="1", unit_price="3.00"),
++            make_row(order_id="7", product="Cherry", quantity="1", unit_price="2.00"),
++            make_row(order_id="8", product="Gold", quantity="10", unit_price="100.00", status="returned"),
++        ])
++        self.assertEqual(top_products(rows), [
++            ["Coffee", Decimal("50.00")],
++            ["Tea", Decimal("26.20")],
++            ["Dried mango", Decimal("20.40")],
++            ["Apple", Decimal("5.00")],
++            ["Banana", Decimal("3.00")],
++        ])
++
++    def test_top_products_tie_alphabetical(self):
++        rows = clean_rows([
++            make_row(product="Banana", quantity="1", unit_price="10.00"),
++            make_row(order_id="2", product="Apple", quantity="1", unit_price="10.00"),
++        ])
++        self.assertEqual(top_products(rows), [
++            ["Apple", Decimal("10.00")],
++            ["Banana", Decimal("10.00")],
++        ])
++
++    def test_revenue_aggregations_on_real_data(self):
++        import os
++        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "orders.csv")
++        rows = load_rows(path)
++        self.assertGreater(count_orders(rows), 0)
++        self.assertGreater(total_revenue(rows), Decimal("0"))
++        self.assertEqual(list(revenue_by_month(rows)), MONTHS)
++        self.assertIn(best_month(rows), MONTHS)
++        self.assertEqual(set(revenue_by_region(rows)), {"East", "North", "South", "West"})
++        products = top_products(rows)
++        self.assertEqual(len(products), 5)
++        revenues = [revenue for _, revenue in products]
++        self.assertEqual(revenues, sorted(revenues, reverse=True))
++
++
++class TestReturnsAndDiscounts(unittest.TestCase):
++    def test_return_rate_pct_excludes_cancelled(self):
++        rows = clean_rows([
++            make_row(),
++            make_row(order_id="2"),
++            make_row(order_id="3"),
++            make_row(order_id="4", status="returned"),
++            make_row(order_id="5", status="cancelled"),
++        ])
++        # 1 returned / (3 completed + 1 returned) * 100
++        self.assertEqual(return_rate_pct(rows), Decimal("25.0"))
++
++    def test_return_rate_pct_rounding_and_empty(self):
++        rows = clean_rows([
++            make_row(),
++            make_row(order_id="2", status="returned"),
++            make_row(order_id="3", status="returned"),
++        ])
++        self.assertEqual(return_rate_pct(rows), Decimal("66.7"))
++        self.assertEqual(return_rate_pct([]), Decimal("0.0"))
++        self.assertEqual(
++            return_rate_pct(clean_rows([make_row(status="cancelled")])),
++            Decimal("0.0"),
++        )
++
++    def test_highest_return_category_highest_rate(self):
++        rows = clean_rows([
++            make_row(category="Snacks"),
++            make_row(order_id="2", category="Snacks", status="returned"),
++            make_row(order_id="3", category="Kitchen"),
++            make_row(order_id="4", category="Kitchen"),
++            make_row(order_id="5", category="Kitchen"),
++            make_row(order_id="6", category="Kitchen", status="returned"),
++            make_row(order_id="7", category="Kitchen", status="cancelled"),
++        ])
++        # Snacks 1/2 = 50.0; Kitchen 1/4 = 25.0
++        self.assertEqual(
++            highest_return_category(rows),
++            {"category": "Snacks", "return_rate_pct": Decimal("50.0")},
++        )
++
++    def test_highest_return_category_tie_alphabetical(self):
++        rows = clean_rows([
++            make_row(category="Zebra"),
++            make_row(order_id="2", category="Zebra", status="returned"),
++            make_row(order_id="3", category="Apple"),
++            make_row(order_id="4", category="Apple", status="returned"),
++        ])
++        self.assertEqual(
++            highest_return_category(rows),
++            {"category": "Apple", "return_rate_pct": Decimal("50.0")},
++        )
++
++    def test_discounted_revenue_share_pct(self):
++        rows = clean_rows([
++            make_row(),  # 4 * 5.10, no discount -> 20.40
++            make_row(order_id="2", quantity="2", unit_price="39.00", discount_pct="20"),  # 62.40 discounted
++            make_row(order_id="3", quantity="10", unit_price="100.00", discount_pct="50", status="returned"),
++        ])
++        # 62.40 / 82.80 * 100 = 75.362... -> 75.4
++        self.assertEqual(discounted_revenue_share_pct(rows), Decimal("75.4"))
++
++    def test_discounted_revenue_share_pct_none(self):
++        rows = clean_rows([make_row()])
++        self.assertEqual(discounted_revenue_share_pct(rows), Decimal("0.0"))
++        self.assertEqual(discounted_revenue_share_pct([]), Decimal("0.0"))
++
++    def test_average_discount_pct_completed_discounted_only(self):
++        rows = clean_rows([
++            make_row(discount_pct="20"),
++            make_row(order_id="2", discount_pct="10"),
++            make_row(order_id="3"),  # blank discount excluded
++            make_row(order_id="4", discount_pct="50", status="returned"),
++            make_row(order_id="5", discount_pct="50", status="cancelled"),
++        ])
++        self.assertEqual(average_discount_pct(rows), Decimal("15.0"))
++
++    def test_average_discount_pct_none(self):
++        self.assertEqual(average_discount_pct(clean_rows([make_row()])), Decimal("0.0"))
++        self.assertEqual(average_discount_pct([]), Decimal("0.0"))
++
++    def test_returns_and_discounts_on_real_data(self):
++        import os
++        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "orders.csv")
++        rows = load_rows(path)
++        rate = return_rate_pct(rows)
++        self.assertTrue(Decimal("0") <= rate <= Decimal("100"))
++        best = highest_return_category(rows)
++        self.assertIsInstance(best["category"], str)
++        self.assertTrue(best["category"])
++        self.assertTrue(Decimal("0") <= best["return_rate_pct"] <= Decimal("100"))
++        self.assertTrue(Decimal("0") <= discounted_revenue_share_pct(rows) <= Decimal("100"))
++        self.assertGreater(average_discount_pct(rows), Decimal("0"))
++
++
++class TestOrderValues(unittest.TestCase):
++    def test_order_values_groups_completed_lines_per_order(self):
++        rows = clean_rows([
++            make_row(order_id="1", quantity="1", unit_price="10.00"),
++            make_row(order_id="1", quantity="2", unit_price="5.00"),  # +10.00
++            make_row(order_id="2", quantity="1", unit_price="20.00"),
++        ])
++        self.assertEqual(order_values(rows), {"1": Decimal("20.00"), "2": Decimal("20.00")})
++
++    def test_order_values_excludes_non_completed_and_return_only_orders(self):
++        rows = clean_rows([
++            make_row(order_id="1", quantity="1", unit_price="10.00"),
++            make_row(order_id="1", quantity="9", unit_price="99.00", status="returned"),
++            make_row(order_id="2", quantity="9", unit_price="99.00", status="returned"),
++            make_row(order_id="3", quantity="9", unit_price="99.00", status="cancelled"),
++        ])
++        self.assertEqual(order_values(rows), {"1": Decimal("10.00")})
++        self.assertEqual(order_values([]), {})
++
++    def test_average_order_value(self):
++        rows = clean_rows([
++            make_row(order_id="1", quantity="1", unit_price="10.00"),
++            make_row(order_id="2", quantity="1", unit_price="20.00"),
++            make_row(order_id="3", quantity="1", unit_price="30.00"),
++            make_row(order_id="4", quantity="9", unit_price="99.00", status="returned"),
++        ])
++        self.assertEqual(average_order_value(rows), Decimal("20.00"))
++        self.assertEqual(average_order_value([]), Decimal("0.00"))
++
++    def test_average_order_value_rounding(self):
++        rows = clean_rows([
++            make_row(order_id="1", quantity="1", unit_price="10.00"),
++            make_row(order_id="2", quantity="1", unit_price="10.01"),
++        ])
++        # 20.01 / 2 = 10.005 -> half-up 10.01
++        self.assertEqual(average_order_value(rows), Decimal("10.01"))
++
++    def test_median_order_value_odd(self):
++        rows = clean_rows([
++            make_row(order_id="1", quantity="1", unit_price="30.00"),
++            make_row(order_id="2", quantity="1", unit_price="10.00"),
++            make_row(order_id="3", quantity="1", unit_price="20.00"),
++        ])
++        self.assertEqual(median_order_value(rows), Decimal("20.00"))
++
++    def test_median_order_value_even_mean_of_middle_two(self):
++        rows = clean_rows([
++            make_row(order_id="1", quantity="1", unit_price="10.00"),
++            make_row(order_id="2", quantity="1", unit_price="20.00"),
++            make_row(order_id="3", quantity="1", unit_price="30.00"),
++            make_row(order_id="4", quantity="1", unit_price="41.00"),
++        ])
++        self.assertEqual(median_order_value(rows), Decimal("25.00"))
++
++    def test_median_order_value_single_and_empty(self):
++        rows = clean_rows([make_row(order_id="1", quantity="1", unit_price="10.01")])
++        self.assertEqual(median_order_value(rows), Decimal("10.01"))
++        self.assertEqual(median_order_value([]), Decimal("0.00"))
++
++    def test_q4_vs_q3_growth_pct(self):
++        rows = clean_rows([
++            make_row(order_id="1", order_date="2025-07-15", quantity="1", unit_price="100.00"),
++            make_row(order_id="2", order_date="2025-08-15", quantity="1", unit_price="100.00"),
++            make_row(order_id="3", order_date="2025-09-15", quantity="1", unit_price="100.00"),
++            make_row(order_id="4", order_date="2025-10-15", quantity="1", unit_price="150.00"),
++            make_row(order_id="5", order_date="2025-11-15", quantity="1", unit_price="150.00"),
++            make_row(order_id="6", order_date="2025-12-15", quantity="1", unit_price="150.00"),
++            make_row(order_id="7", order_date="2025-01-15", quantity="1", unit_price="999.00"),
++            make_row(order_id="8", order_date="2025-10-20", quantity="9", unit_price="99.00", status="returned"),
++        ])
++        # Q3 = 300, Q4 = 450 -> +50.0%
++        self.assertEqual(q4_vs_q3_growth_pct(rows), Decimal("50.0"))
++
++    def test_q4_vs_q3_growth_pct_negative_and_no_q3(self):
++        rows = clean_rows([
++            make_row(order_id="1", order_date="2025-07-15", quantity="1", unit_price="200.00"),
++            make_row(order_id="2", order_date="2025-10-15", quantity="1", unit_price="150.00"),
++        ])
++        self.assertEqual(q4_vs_q3_growth_pct(rows), Decimal("-25.0"))
++        self.assertEqual(q4_vs_q3_growth_pct([]), Decimal("0.0"))
++        q4_only = clean_rows([
++            make_row(order_id="1", order_date="2025-11-15", quantity="1", unit_price="10.00"),
++        ])
++        self.assertEqual(q4_vs_q3_growth_pct(q4_only), Decimal("0.0"))
++
++    def test_order_values_on_real_data(self):
++        import os
++        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "orders.csv")
++        rows = load_rows(path)
++        values = order_values(rows)
++        self.assertTrue(values)
++        self.assertEqual(sum(values.values(), Decimal("0")), total_revenue(rows))
++        self.assertGreater(average_order_value(rows), Decimal("0"))
++        self.assertGreater(median_order_value(rows), Decimal("0"))
++        self.assertEqual(
++            average_order_value(rows),
++            round_money(sum(values.values(), Decimal("0")) / Decimal(len(values))),
++        )
++        growth = q4_vs_q3_growth_pct(rows)
++        self.assertTrue(Decimal("-100") <= growth <= Decimal("1000"))
++
++
++class TestCustomersAndWeekday(unittest.TestCase):
++    def test_customers_only_revenue_orders(self):
++        rows = clean_rows([
++            make_row(order_id="1", customer_id="A", quantity="1", unit_price="10.00"),
++            make_row(order_id="1", customer_id="A", quantity="1", unit_price="5.00"),  # same order
++            make_row(order_id="2", customer_id="A", quantity="1", unit_price="10.00"),
++            make_row(order_id="3", customer_id="B", quantity="1", unit_price="10.00"),
++            make_row(order_id="4", customer_id="C", quantity="9", unit_price="99.00", status="returned"),
++            make_row(order_id="5", customer_id="D", quantity="9", unit_price="99.00", status="cancelled"),
++        ])
++        self.assertEqual(customers(rows), 2)
++        self.assertEqual(customers([]), 0)
++
++    def test_repeat_customers_requires_two_revenue_orders(self):
++        rows = clean_rows([
++            make_row(order_id="1", customer_id="A", quantity="1", unit_price="10.00"),
++            make_row(order_id="1", customer_id="A", quantity="1", unit_price="5.00"),  # same order, not repeat
++            make_row(order_id="2", customer_id="A", quantity="1", unit_price="10.00"),
++            make_row(order_id="3", customer_id="B", quantity="1", unit_price="10.00"),
++            make_row(order_id="4", customer_id="B", quantity="9", unit_price="99.00", status="returned"),
++            make_row(order_id="5", customer_id="C", quantity="1", unit_price="10.00"),
++            make_row(order_id="6", customer_id="C", quantity="1", unit_price="10.00"),
++            make_row(order_id="7", customer_id="C", quantity="1", unit_price="10.00"),
++        ])
++        self.assertEqual(repeat_customers(rows), 2)
++        self.assertEqual(repeat_customers([]), 0)
++
++    def test_repeat_customer_pct(self):
++        rows = clean_rows([
++            make_row(order_id="1", customer_id="A", quantity="1", unit_price="10.00"),
++            make_row(order_id="2", customer_id="A", quantity="1", unit_price="10.00"),
++            make_row(order_id="3", customer_id="B", quantity="1", unit_price="10.00"),
++            make_row(order_id="4", customer_id="C", quantity="1", unit_price="10.00"),
++        ])
++        # 1 repeat of 3 customers -> 33.3%
++        self.assertEqual(repeat_customer_pct(rows), Decimal("33.3"))
++        self.assertEqual(repeat_customer_pct([]), Decimal("0.0"))
++        all_repeat = clean_rows([
++            make_row(order_id="1", customer_id="A", quantity="1", unit_price="10.00"),
++            make_row(order_id="2", customer_id="A", quantity="1", unit_price="10.00"),
++        ])
++        self.assertEqual(repeat_customer_pct(all_repeat), Decimal("100.0"))
++
++    def test_busiest_weekday_counts_orders_not_lines(self):
++        rows = clean_rows([
++            # 2025-01-01 is a Wednesday; two lines in one order count once
++            make_row(order_id="1", order_date="2025-01-01", quantity="1", unit_price="10.00"),
++            make_row(order_id="1", order_date="2025-01-01", quantity="1", unit_price="5.00"),
++            # 2025-01-06 is a Monday; two distinct orders
++            make_row(order_id="2", order_date="2025-01-06", quantity="1", unit_price="10.00"),
++            make_row(order_id="3", order_date="2025-01-06", quantity="1", unit_price="10.00"),
++            # returned-only order on a Tuesday must not count
++            make_row(order_id="4", order_date="2025-01-07", quantity="9", unit_price="99.00", status="returned"),
++        ])
++        self.assertEqual(busiest_weekday(rows), "Monday")
++
++    def test_busiest_weekday_tie_earliest_and_empty(self):
++        rows = clean_rows([
++            make_row(order_id="1", order_date="2025-01-05", quantity="1", unit_price="10.00"),  # Sunday
++            make_row(order_id="2", order_date="2025-01-06", quantity="1", unit_price="10.00"),  # Monday
++        ])
++        self.assertEqual(busiest_weekday(rows), "Monday")
++        self.assertEqual(busiest_weekday([]), "")
++
++    def test_customers_and_weekday_on_real_data(self):
++        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "orders.csv")
++        rows = load_rows(path)
++        total = customers(rows)
++        repeat = repeat_customers(rows)
++        self.assertGreater(total, 0)
++        self.assertGreaterEqual(repeat, 0)
++        self.assertLessEqual(repeat, total)
++        self.assertEqual(
++            repeat_customer_pct(rows),
++            round_pct(Decimal(repeat) * Decimal("100") / Decimal(total)),
++        )
++        self.assertIn(busiest_weekday(rows), WEEKDAYS)
++
++
++class TestBuildAnswers(unittest.TestCase):
++    EXPECTED_KEYS = [
++        "orders",
++        "revenue",
++        "revenue_by_month",
++        "best_month",
++        "revenue_by_region",
++        "top_products",
++        "return_rate_pct",
++        "highest_return_category",
++        "average_order_value",
++        "median_order_value",
++        "customers",
++        "repeat_customers",
++        "repeat_customer_pct",
++        "q4_vs_q3_growth_pct",
++        "discounted_revenue_share_pct",
++        "average_discount_pct",
++        "busiest_weekday",
++    ]
++
++    def fixture_rows(self):
++        return clean_rows([
++            make_row(order_id="1", order_date="2025-01-06", customer_id="A",
++                     region="North", product="X", category="Snacks",
++                     quantity="2", unit_price="10.00", discount_pct="10"),
++            make_row(order_id="1", order_date="2025-01-06", customer_id="A",
++                     region="North", product="Y", category="Snacks",
++                     quantity="1", unit_price="5.00"),
++            make_row(order_id="2", order_date="2025-01-07", customer_id="A",
++                     region="South", product="X", category="Snacks",
++                     quantity="1", unit_price="20.00"),
++            make_row(order_id="3", order_date="2025-02-01", customer_id="B",
++                     region="East", product="Z", category="Equipment",
++                     quantity="1", unit_price="100.00", discount_pct="50"),
++            make_row(order_id="4", order_date="2025-02-02", customer_id="C",
++                     region="West", product="Z", category="Equipment",
++                     quantity="1", unit_price="99.00", status="returned"),
++            make_row(order_id="5", order_date="2025-02-03", customer_id="D",
++                     region="West", product="Z", category="Equipment",
++                     quantity="1", unit_price="99.00", status="cancelled"),
++        ])
++
++    def test_keys_exactly_17_in_spec_order(self):
++        answers = build_answers(self.fixture_rows())
++        self.assertEqual(list(answers.keys()), self.EXPECTED_KEYS)
++        self.assertEqual(len(answers), 17)
++
++    def test_fixture_values_and_types(self):
++        answers = build_answers(self.fixture_rows())
++        self.assertEqual(answers["orders"], 5)
++        self.assertEqual(answers["revenue"], 93.0)
++        self.assertIsInstance(answers["revenue"], float)
++        self.assertEqual(list(answers["revenue_by_month"].keys()), MONTHS)
++        self.assertEqual(answers["revenue_by_month"]["2025-01"], 43.0)
++        self.assertEqual(answers["revenue_by_month"]["2025-02"], 50.0)
++        self.assertEqual(answers["revenue_by_month"]["2025-03"], 0.0)
++        self.assertEqual(answers["best_month"], "2025-02")
++        self.assertEqual(
++            answers["revenue_by_region"],
++            {"East": 50.0, "North": 23.0, "South": 20.0, "West": 0.0},
++        )
++        self.assertEqual(
++            answers["top_products"], [["Z", 50.0], ["X", 38.0], ["Y", 5.0]]
++        )
++        self.assertEqual(answers["return_rate_pct"], 20.0)
++        self.assertEqual(
++            answers["highest_return_category"],
++            {"category": "Equipment", "return_rate_pct": 50.0},
++        )
++        self.assertEqual(answers["average_order_value"], 31.0)
++        self.assertEqual(answers["median_order_value"], 23.0)
++        self.assertEqual(answers["customers"], 2)
++        self.assertEqual(answers["repeat_customers"], 1)
++        self.assertEqual(answers["repeat_customer_pct"], 50.0)
++        self.assertEqual(answers["q4_vs_q3_growth_pct"], 0.0)
++        self.assertEqual(answers["discounted_revenue_share_pct"], 73.1)
++        self.assertEqual(answers["average_discount_pct"], 30.0)
++        self.assertEqual(answers["busiest_weekday"], "Monday")
++        # No value should be a string where a number is expected.
++        for key in ("revenue", "return_rate_pct", "average_order_value",
++                    "median_order_value", "repeat_customer_pct",
++                    "q4_vs_q3_growth_pct", "discounted_revenue_share_pct",
++                    "average_discount_pct"):
++            self.assertIsInstance(answers[key], float, key)
++
++    def test_half_up_rounding_in_build_answers(self):
++        rows = clean_rows([
++            make_row(quantity="1", unit_price="2.345", discount_pct="0"),
++        ])
++        self.assertEqual(build_answers(rows)["revenue"], 2.35)
++
++    def test_build_answers_empty(self):
++        answers = build_answers([])
++        self.assertEqual(list(answers.keys()), self.EXPECTED_KEYS)
++        self.assertEqual(answers["orders"], 0)
++        self.assertEqual(answers["revenue"], 0.0)
++        self.assertEqual(len(answers["revenue_by_month"]), 12)
++        self.assertEqual(len(answers["revenue_by_region"]), 4)
++        self.assertEqual(answers["top_products"], [])
++
++    def test_main_writes_answers_json(self):
++        import csv as csv_module
++        import json as json_module
++
++        with tempfile.TemporaryDirectory() as tmp:
++            in_path = os.path.join(tmp, "orders.csv")
++            out_path = os.path.join(tmp, "answers.json")
++            with open(in_path, "w", newline="", encoding="utf-8") as handle:
++                writer = csv_module.DictWriter(handle, fieldnames=[
++                    "order_id", "order_date", "customer_id", "region",
++                    "product", "category", "quantity", "unit_price",
++                    "discount_pct", "status",
++                ])
++                writer.writeheader()
++                writer.writerow({
++                    "order_id": "1", "order_date": "2025-01-06",
++                    "customer_id": "A", "region": "north", "product": "X",
++                    "category": "Snacks", "quantity": "1",
++                    "unit_price": "10.00", "discount_pct": "", "status": "completed",
++                })
++            returned = main(in_path, out_path)
++            with open(out_path, encoding="utf-8") as handle:
++                written = json_module.load(handle)
++            self.assertEqual(list(written.keys()), self.EXPECTED_KEYS)
++            self.assertEqual(written, returned)
++            self.assertEqual(written["orders"], 1)
++            self.assertEqual(written["revenue"], 10.0)
++
++    def test_build_answers_on_real_data(self):
++        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "orders.csv")
++        answers = build_answers(load_rows(path))
++        self.assertEqual(list(answers.keys()), self.EXPECTED_KEYS)
++        self.assertEqual(answers["orders"], 660)
++        self.assertEqual(answers["revenue"], 28816.89)
++        self.assertEqual(answers["best_month"], "2025-12")
++        self.assertEqual(answers["return_rate_pct"], 10.6)
++        self.assertEqual(answers["customers"], 239)
++        self.assertEqual(answers["repeat_customers"], 148)
++        self.assertEqual(answers["busiest_weekday"], "Saturday")
++        self.assertEqual(len(answers["revenue_by_month"]), 12)
++        self.assertEqual(len(answers["revenue_by_region"]), 4)
++        self.assertEqual(len(answers["top_products"]), 5)
++        revenues = [revenue for _, revenue in answers["top_products"]]
++        self.assertEqual(revenues, sorted(revenues, reverse=True))
++
++
++class TestRenderReport(unittest.TestCase):
++    EXPECTED_HEADINGS = [
++        "# Sales report 2025",
++        "## Summary",
++        "## Revenue by month",
++        "## Regions",
++        "## Products",
++        "## Returns",
++        "## Customers",
++        "## Recommendations",
++    ]
++
++    def real_answers(self):
++        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "orders.csv")
++        return build_answers(load_rows(path))
++
++    def test_headings_in_order(self):
++        text = render_report(self.real_answers())
++        positions = [text.index(heading) for heading in self.EXPECTED_HEADINGS]
++        self.assertEqual(positions, sorted(positions))
++        self.assertTrue(text.startswith("# Sales report 2025"))
++
++    def test_summary_figures(self):
++        text = render_report(self.real_answers())
++        self.assertIn("€28,816.89", text)
++        self.assertIn("660 orders", text)
++        self.assertIn("€51.28", text)
++
++    def test_month_table_twelve_rows_in_order(self):
++        text = render_report(self.real_answers())
++        section = text.split("## Revenue by month")[1].split("## Regions")[0]
++        self.assertIn("| Month | Revenue |", section)
++        rows = [line for line in section.splitlines() if line.startswith("| 2025-")]
++        self.assertEqual(len(rows), 12)
++        self.assertEqual([row.split("|")[1].strip() for row in rows], list(MONTHS))
++        self.assertIn("€2,664.58", rows[0])
++        self.assertIn("€5,065.75", rows[-1])
++
++    def test_region_table_highest_first(self):
++        text = render_report(self.real_answers())
++        section = text.split("## Regions")[1].split("## Products")[0]
++        self.assertIn("| Region | Revenue |", section)
++        rows = [line for line in section.splitlines() if line.startswith("| ") and "Revenue" not in line and "---" not in line]
++        self.assertEqual([row.split("|")[1].strip() for row in rows], ["North", "West", "East", "South"])
++        self.assertIn("€7,542.67", rows[0])
++
++    def test_products_top_five_highest_first(self):
++        text = render_report(self.real_answers())
++        section = text.split("## Products")[1].split("## Returns")[0]
++        for product, revenue in self.real_answers()["top_products"]:
++            self.assertIn(product, section)
++        positions = [section.index(product) for product, _ in self.real_answers()["top_products"]]
++        self.assertEqual(positions, sorted(positions))
++
++    def test_returns_and_customers(self):
++        text = render_report(self.real_answers())
++        self.assertIn("10.6%", text)
++        self.assertIn("Equipment", text)
++        self.assertIn("19.8%", text)
++        self.assertIn("239 customers", text)
++        self.assertIn("61.9%", text)
++
++    def test_recommendations_at_least_three_full_sentences(self):
++        text = render_report(self.real_answers())
++        section = text.split("## Recommendations")[1]
++        bullets = [line for line in section.splitlines() if line.startswith("- ")]
++        self.assertGreaterEqual(len(bullets), 3)
++        for bullet in bullets:
++            self.assertTrue(bullet.rstrip().endswith("."), bullet)
++            self.assertGreater(len(bullet), 40, bullet)
++
++    def test_main_also_writes_report_md(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            in_path = os.path.join(tmp, "orders.csv")
++            out_path = os.path.join(tmp, "answers.json")
++            report_path = os.path.join(tmp, "report.md")
++            with open(in_path, "w", newline="", encoding="utf-8") as handle:
++                writer = csv.DictWriter(handle, fieldnames=[
++                    "order_id", "order_date", "customer_id", "region",
++                    "product", "category", "quantity", "unit_price",
++                    "discount_pct", "status",
++                ])
++                writer.writeheader()
++                writer.writerow({
++                    "order_id": "1", "order_date": "2025-01-06",
++                    "customer_id": "A", "region": "north", "product": "X",
++                    "category": "Snacks", "quantity": "1",
++                    "unit_price": "10.00", "discount_pct": "", "status": "completed",
++                })
++            main(in_path, out_path)
++            self.assertTrue(os.path.exists(report_path))
++            with open(report_path, encoding="utf-8") as handle:
++                text = handle.read()
++            self.assertTrue(text.startswith("# Sales report 2025"))
++            self.assertIn("€10.00", text)
++
++
++class TestEndToEndIntegration(unittest.TestCase):
++    """Full pipeline on the real data: main() -> answers.json + report.md."""
++
++    def setUp(self):
++        self.real_path = os.path.join(
++            os.path.dirname(os.path.abspath(__file__)), "..", "data", "orders.csv"
++        )
++
++    def test_main_writes_consistent_answers_and_report(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            out_path = os.path.join(tmp, "answers.json")
++            report_path = os.path.join(tmp, "report.md")
++            returned = main(self.real_path, out_path, report_path)
++            with open(out_path, encoding="utf-8") as handle:
++                written = json.load(handle)
++            with open(report_path, encoding="utf-8") as handle:
++                report = handle.read()
++        # Written answers match the returned dict and a fresh computation.
++        self.assertEqual(written, returned)
++        self.assertEqual(written, build_answers(load_rows(self.real_path)))
++        self.assertEqual(len(written), 17)
++        self.assertEqual(list(written["revenue_by_month"]), list(MONTHS))
++        self.assertEqual(len(written["revenue_by_region"]), 4)
++        self.assertEqual(len(written["top_products"]), 5)
++        for value in (written["revenue"], written["return_rate_pct"],
++                      written["average_order_value"], written["q4_vs_q3_growth_pct"]):
++            self.assertIsInstance(value, float)
++        # Headings in spec order.
++        headings = ["# Sales report 2025", "## Summary", "## Revenue by month",
++                    "## Regions", "## Products", "## Returns", "## Customers",
++                    "## Recommendations"]
++        positions = [report.index(h) for h in headings]
++        self.assertEqual(positions, sorted(positions))
++        # Every month / region / product figure in the report matches answers.
++        for month in MONTHS:
++            self.assertIn(f"| {month} | \u20ac{written['revenue_by_month'][month]:,.2f} |", report)
++        for region, revenue in sorted(written["revenue_by_region"].items(),
++                                      key=lambda item: item[1], reverse=True):
++            self.assertIn(f"| {region} | \u20ac{revenue:,.2f} |", report)
++        for product, revenue in written["top_products"]:
++            self.assertIn(f"| {product} | \u20ac{revenue:,.2f} |", report)
++        self.assertIn(f"\u20ac{written['revenue']:,.2f}", report)
++        self.assertIn(f"{written['orders']} orders", report)
++        self.assertIn(f"\u20ac{written['average_order_value']:,.2f}", report)
++        self.assertIn(f"{written['return_rate_pct']:.1f}%", report)
++        self.assertIn(written["highest_return_category"]["category"], report)
++        self.assertIn(f"{written['highest_return_category']['return_rate_pct']:.1f}%", report)
++        self.assertIn(f"{written['customers']} customers", report)
++        self.assertIn(f"{written['repeat_customer_pct']:.1f}%", report)
++        bullets = [line for line in report.splitlines() if line.startswith("- ")]
++        self.assertGreaterEqual(len(bullets), 3)
++
++    def test_answers_internal_consistency(self):
++        answers = build_answers(load_rows(self.real_path))
++        # Each figure is rounded independently, so sums agree within a few cents.
++        self.assertAlmostEqual(sum(answers["revenue_by_month"].values()),
++                               answers["revenue"], delta=0.05)
++        self.assertAlmostEqual(sum(answers["revenue_by_region"].values()),
++                               answers["revenue"], delta=0.05)
++        best = max(MONTHS, key=lambda m: answers["revenue_by_month"][m])
++        self.assertEqual(answers["best_month"], best)
++        expected_pct = float((Decimal(100 * answers["repeat_customers"])
++                              / Decimal(answers["customers"])).quantize(
++                                  Decimal("0.1"), rounding=ROUND_HALF_UP))
++        self.assertEqual(answers["repeat_customer_pct"], expected_pct)
++        q4 = sum(answers["revenue_by_month"][m] for m in MONTHS[9:])
++        q3 = sum(answers["revenue_by_month"][m] for m in MONTHS[6:9])
++        self.assertAlmostEqual(answers["q4_vs_q3_growth_pct"],
++                               100.0 * (q4 - q3) / q3, delta=0.1)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/answers.json b/answers.json
+new file mode 100644
+index 0000000..367fb2e
+--- /dev/null
++++ b/answers.json
+@@ -0,0 +1,61 @@
++{
++  "orders": 660,
++  "revenue": 28816.89,
++  "revenue_by_month": {
++    "2025-01": 2664.58,
++    "2025-02": 1919.07,
++    "2025-03": 2437.82,
++    "2025-04": 1873.35,
++    "2025-05": 2660.85,
++    "2025-06": 1682.31,
++    "2025-07": 1005.24,
++    "2025-08": 1301.01,
++    "2025-09": 2985.37,
++    "2025-10": 1617.89,
++    "2025-11": 3603.68,
++    "2025-12": 5065.75
++  },
++  "best_month": "2025-12",
++  "revenue_by_region": {
++    "East": 7337.42,
++    "North": 7542.67,
++    "South": 6536.03,
++    "West": 7400.78
++  },
++  "top_products": [
++    [
++      "Kettle gooseneck",
++      4714.2
++    ],
++    [
++      "Hand grinder",
++      4153.6
++    ],
++    [
++      "Pour-over kit",
++      3127.8
++    ],
++    [
++      "Matcha 30g",
++      2052.58
++    ],
++    [
++      "Scale 0.1g",
++      1936.13
++    ]
++  ],
++  "return_rate_pct": 10.6,
++  "highest_return_category": {
++    "category": "Equipment",
++    "return_rate_pct": 19.8
++  },
++  "average_order_value": 51.28,
++  "median_order_value": 29.59,
++  "customers": 239,
++  "repeat_customers": 148,
++  "repeat_customer_pct": 61.9,
++  "q4_vs_q3_growth_pct": 94.4,
++  "discounted_revenue_share_pct": 37.4,
++  "average_discount_pct": 13.7,
++  "busiest_weekday": "Saturday"
++}
+diff --git a/report.md b/report.md
+new file mode 100644
+index 0000000..d5eaadb
+--- /dev/null
++++ b/report.md
+@@ -0,0 +1,60 @@
++# Sales report 2025
++
++## Summary
++
++Total revenue was €28,816.89 from 660 orders, for an average order value of €51.28.
++The best month was 2025-12, and the median order value was €29.59.
++
++## Revenue by month
++
++| Month | Revenue |
++| --- | ---: |
++| 2025-01 | €2,664.58 |
++| 2025-02 | €1,919.07 |
++| 2025-03 | €2,437.82 |
++| 2025-04 | €1,873.35 |
++| 2025-05 | €2,660.85 |
++| 2025-06 | €1,682.31 |
++| 2025-07 | €1,005.24 |
++| 2025-08 | €1,301.01 |
++| 2025-09 | €2,985.37 |
++| 2025-10 | €1,617.89 |
++| 2025-11 | €3,603.68 |
++| 2025-12 | €5,065.75 |
++
++## Regions
++
++| Region | Revenue |
++| --- | ---: |
++| North | €7,542.67 |
++| West | €7,400.78 |
++| East | €7,337.42 |
++| South | €6,536.03 |
++
++## Products
++
++| Product | Revenue |
++| --- | ---: |
++| Kettle gooseneck | €4,714.20 |
++| Hand grinder | €4,153.60 |
++| Pour-over kit | €3,127.80 |
++| Matcha 30g | €2,052.58 |
++| Scale 0.1g | €1,936.13 |
++
++## Returns
++
++The return rate was 10.6%.
++The category returned most was Equipment with a return rate of 19.8%.
++
++## Customers
++
++There were 239 customers, of whom 148 (61.9%) were repeat customers.
++The busiest weekday was Saturday.
++
++## Recommendations
++
++- Promote and keep well stocked the best-selling product, Kettle gooseneck, which generated €4,714.20 in revenue.
++- Investigate why Equipment is returned most (19.8% versus an overall return rate of 10.6%), and improve product information or quality for that category.
++- Encourage repeat purchases, since 148 of 239 customers (61.9% repeat rate) already buy more than once.
++- Plan campaigns around the best month, 2025-12, and the busiest weekday, Saturday, to build on proven demand.
++- Review discounting, since discounted lines account for 37.4% of revenue at an average discount of 13.7%.

@@ -1,0 +1,322 @@
+{
+  "goal": "Work in this repository. semver.py (semantic versions and npm-style ranges,\ndescribed in README.md) is used in production but has no tests at all.\nWrite its test suite.\n\n- Put the tests in tests/, as unittest test files named tests/test_*.py;\n  `make test` runs them. Python 3.9, standard library only.\n- Test the behaviour README.md describes, through the module's public API\n  (Version, Range, max_satisfying, min_satisfying): parsing and what it\n  rejects, precedence, bump, every kind of range and comparator, the\n  prerelease rule, and picking versions.\n- The suite must pass on semver.py as it is now. Do not change semver.py or\n  README.md. If you think the code disagrees with README.md, note it in\n  your report and leave the test out.\n- Don't read semver.py's source from the tests (no inspect, no opening the\n  file): test what the code does.\n\nHow good the suite is will be measured by how many deliberately introduced\nbugs in semver.py it catches: small changes such as a wrong comparison, an\noff-by-one bound or a missing rule, each of which breaks a rule written in\nREADME.md. Tests that fail on the unchanged module don't count.\n",
+  "status": "done",
+  "next_task_id": null,
+  "created": "2026-12-22T22:39:10Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Break the goal into small tasks",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 5,
+      "estimate": "planning only; no source edits",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "true",
+      "progress": null,
+      "evidence": {
+        "command": "true",
+        "result": "12 tasks (T1-T12) planned, one test file each, all verify make test",
+        "time": "2026-12-22T22:54:58Z"
+      }
+    },
+    {
+      "id": "T1",
+      "title": "test_version_parse.py: valid parsing, str/repr round-trip, constructor attributes",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read README.md Versions section (~40 lines); one new test file, ~60 lines",
+      "files": [
+        "tests/test_version_parse.py"
+      ],
+      "read_files": [
+        "README.md",
+        "Makefile"
+      ],
+      "read_ranges": [
+        "README.md:1-40"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "17 tests OK: valid parsing, str/repr round-trip, constructor attributes",
+        "time": "2026-12-22T23:14:03Z"
+      }
+    },
+    {
+      "id": "T2",
+      "title": "test_version_parse_reject.py: parse and constructor rejections",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read README.md Versions section; one new test file, ~70 lines",
+      "files": [
+        "tests/test_version_parse_reject.py"
+      ],
+      "read_files": [
+        "README.md"
+      ],
+      "read_ranges": [
+        "README.md:19-28"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "33 tests OK (17 existing + 16 new rejection tests)",
+        "time": "2026-12-22T23:41:27Z"
+      }
+    },
+    {
+      "id": "T3",
+      "title": "test_version_compare.py: precedence, compare(), string/other comparisons, build-ignored hash",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 9,
+      "estimate": "read README.md precedence section; one new test file, ~90 lines",
+      "files": [
+        "tests/test_version_compare.py"
+      ],
+      "read_files": [
+        "README.md"
+      ],
+      "read_ranges": [
+        "README.md:30-42"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "58 tests OK (33 existing + 25 new): precedence chain, numeric/ASCII/fewer-identifier prerelease rules, compare() exact -1/0/1 and operator consistency, build-ignored equality/hash/set/dict, string and other-object comparisons",
+        "time": "2026-12-23T00:11:18Z"
+      }
+    },
+    {
+      "id": "T4",
+      "title": "test_version_bump.py: all five bump parts, prerelease special cases, build dropped",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read README.md bump section; one new test file, ~60 lines",
+      "files": [
+        "tests/test_version_bump.py"
+      ],
+      "read_files": [
+        "README.md"
+      ],
+      "read_ranges": [
+        "README.md:44-55"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "76 tests OK (58 existing + 18 new): major/minor/patch resets, prerelease-of-target special cases, prerelease increment/append, build dropped for all parts, invalid parts raise ValueError",
+        "time": "2026-12-23T00:28:27Z"
+      }
+    },
+    {
+      "id": "T5",
+      "title": "test_range_basic.py: = > >= < <= bare comparators, `in` and contains(), empty range/set",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 9,
+      "estimate": "read README.md Ranges intro; one new test file, ~70 lines",
+      "files": [
+        "tests/test_range_basic.py"
+      ],
+      "read_files": [
+        "README.md"
+      ],
+      "read_ranges": [
+        "README.md:57-70"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "103 tests OK (76 existing + 27 new): = > >= < <= bare comparators both sides of bounds, build ignored, AND sets / OR sets, in and contains() with strings and Version objects, empty range/set incl. || variants, unparseable version arg raises ValueError",
+        "time": "2026-12-23T00:52:44Z"
+      }
+    },
+    {
+      "id": "T6",
+      "title": "test_range_partial.py: partials and wildcards for every operator, >=*/<=*/>* /<*",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 10,
+      "estimate": "read README.md partial/wildcard bullet; one new test file, ~90 lines",
+      "files": [
+        "tests/test_range_partial.py"
+      ],
+      "read_files": [
+        "README.md"
+      ],
+      "read_ranges": [
+        "README.md:70-79"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "125 tests OK (103 existing + 22 new): partials/wildcards for every operator incl >=*/<=*/>* /<*, wildcard-after-wildcard, zero partials, prerelease-on-partial rejection",
+        "time": "2026-12-23T01:17:57Z"
+      }
+    },
+    {
+      "id": "T7",
+      "title": "test_range_tilde_caret.py: ~ and ^ expansions incl. 0.x and partial bases",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 9,
+      "estimate": "read README.md tilde/caret bullets; one new test file, ~80 lines",
+      "files": [
+        "tests/test_range_tilde_caret.py"
+      ],
+      "read_files": [
+        "README.md"
+      ],
+      "read_ranges": [
+        "README.md:80-87"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "147 tests OK (125 existing + 22 new): ~ and ^ full/partial/wildcard/0.x expansions both bounds, prerelease bases, OR/AND sets, build ignored, malformed bases",
+        "time": "2026-12-23T01:50:36Z"
+      }
+    },
+    {
+      "id": "T8",
+      "title": "test_range_hyphen.py: hyphen ranges, partial upper bound, A - *, lower-bound padding",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read README.md hyphen bullet; one new test file, ~50 lines",
+      "files": [
+        "tests/test_range_hyphen.py"
+      ],
+      "read_files": [
+        "README.md"
+      ],
+      "read_ranges": [
+        "README.md:88-90"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "166 tests OK (147 existing + 19 new): complete/partial/wildcard bounds both sides, lower padding, A - *, prerelease ends, OR sets, spacing, malformed",
+        "time": "2026-12-23T02:19:08Z"
+      }
+    },
+    {
+      "id": "T9",
+      "title": "test_range_malformed.py: malformed ranges raise ValueError, unparseable version argument",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read README.md malformed bullet + contains() contract; one new test file, ~50 lines",
+      "files": [
+        "tests/test_range_malformed.py"
+      ],
+      "read_files": [
+        "README.md"
+      ],
+      "read_ranges": [
+        "README.md:57-59",
+        "README.md:92-95"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "182 tests OK (166 existing + 16 new): malformed ranges raise ValueError (bare/space/doubled operators, invalid versions/partials, prerelease-on-partial, stray hyphen, wrong separators, one bad set poisons range, non-string Range arg); unparseable version strings raise ValueError via contains() and in on several ranges",
+        "time": "2026-12-23T02:39:57Z"
+      }
+    },
+    {
+      "id": "T10",
+      "title": "test_range_prerelease.py: prerelease rule - same major.minor.patch gate, per-set, ^1.2.0 excludes all",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 9,
+      "estimate": "read README.md prerelease paragraph; one new test file, ~60 lines",
+      "files": [
+        "tests/test_range_prerelease.py"
+      ],
+      "read_files": [
+        "README.md"
+      ],
+      "read_ranges": [
+        "README.md:92-95"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "201 tests OK (182 existing + 19 new): prerelease gate same-tuple rule, upper/lower/both ends, caret/tilde/0.x expansions, no-gate sets incl empty/wildcard, per-set gate isolation, exact and hyphen prerelease ends, build ignored",
+        "time": "2026-12-23T03:12:59Z"
+      }
+    },
+    {
+      "id": "T11",
+      "title": "test_satisfying.py: max_satisfying/min_satisfying - picking, None, skipping invalid, first-wins on build ties",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 9,
+      "estimate": "read README.md Picking versions section; one new test file, ~70 lines",
+      "files": [
+        "tests/test_satisfying.py"
+      ],
+      "read_files": [
+        "README.md"
+      ],
+      "read_ranges": [
+        "README.md:97-108"
+      ],
+      "verify": "make test",
+      "progress": null,
+      "evidence": {
+        "command": "make test",
+        "result": "230 tests OK (201 existing + 29 new): max/min picking across range kinds, order independence, bounds, OR, prerelease precedence/gate, None cases, Version/mixed/iterable/Range inputs, invalid strings skipped, invalid range raises, first-wins build ties incl identity",
+        "time": "2026-12-23T03:37:59Z"
+      }
+    },
+    {
+      "id": "T12",
+      "title": "Final sweep: cross-cutting README examples and interactions; full check",
+      "status": "done",
+      "effort": "small",
+      "estimate_pct": 8,
+      "estimate": "read README.md examples + all test files list; add one gap-filling test file if needed, then full make test",
+      "files": [
+        "tests/test_readme_examples.py"
+      ],
+      "read_files": [
+        "README.md"
+      ],
+      "read_ranges": [
+        "README.md:1-15"
+      ],
+      "verify": "make test && python3 -m py_compile semver.py tests/test_*.py",
+      "progress": null,
+      "evidence": {
+        "command": "make test && python3 -m py_compile semver.py tests/test_*.py",
+        "result": "250 tests OK (230 existing + 20 new in tests/test_readme_examples.py): README header examples, v/whitespace strings in Range.contains and max_satisfying, tab/newline range separators, bump immutability/chaining/order/picking, hyphen+|| prerelease gate, caret prerelease-base picking; py_compile OK (needed PYTHONPYCACHEPREFIX due macOS cache-dir permission); semver.py and README.md unchanged",
+        "time": "2026-12-23T04:04:58Z"
+      }
+    }
+  ],
+  "last_result": "250 tests OK (230 existing + 20 new in tests/test_readme_examples.py): README header examples, v/whitespace strings in Range.contains and max_satisfying, tab/newline range separators, bump immutability/chaining/order/picking, hyphen+|| prerelease gate, caret prerelease-base picking; py_compile OK (needed PYTHONPYCACHEPREFIX due macOS cache-dir permission); semver.py and README.md unchanged"
+}

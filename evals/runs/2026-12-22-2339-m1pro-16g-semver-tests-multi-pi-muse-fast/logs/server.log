@@ -1,0 +1,1171 @@
+151.23.430.060 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.447 (> 0.100 thold), f_keep = 0.117
+151.23.430.566 I slot launch_slot_: id  0 | task 39476 | processing task, is_child = 0
+151.53.306.259 I slot print_timing: id  0 | task 39476 | prompt processing, n_tokens =   2048, progress = 0.47, t =  29.88 s / 68.55 tokens per second
+152.28.519.283 I slot print_timing: id  0 | task 39476 | prompt processing, n_tokens =   4054, progress = 0.94, t =  65.09 s / 62.28 tokens per second
+152.32.459.462 I slot print_timing: id  0 | task 39476 | prompt processing, n_tokens =   4208, progress = 0.98, t =  69.03 s / 60.96 tokens per second
+152.35.315.003 I slot print_timing: id  0 | task 39476 | prompt processing, n_tokens =   4310, progress = 1.00, t =  71.88 s / 59.96 tokens per second
+153.09.848.053 I slot print_timing: id  0 | task 39476 | prompt eval time =   74418.10 ms /  4314 tokens (   17.25 ms per token,    57.97 tokens per second)
+153.09.848.058 I slot print_timing: id  0 | task 39476 |        eval time =   31999.06 ms /   214 tokens (  150.23 ms per token,     6.66 tokens per second)
+153.09.848.059 I slot print_timing: id  0 | task 39476 |       total time =  106417.16 ms /  4528 tokens
+153.09.850.370 I slot      release: id  0 | task 39476 | stop processing: n_tokens = 4527, truncated = 0
+153.10.078.802 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.718 (> 0.100 thold), f_keep = 1.000
+153.10.079.305 I slot launch_slot_: id  0 | task 39695 | processing task, is_child = 0
+153.32.440.168 I slot print_timing: id  0 | task 39695 | prompt processing, n_tokens =   1519, progress = 0.96, t =  22.36 s / 67.93 tokens per second
+153.36.973.813 I slot print_timing: id  0 | task 39695 | prompt processing, n_tokens =   1775, progress = 1.00, t =  26.89 s / 66.00 tokens per second
+154.08.160.060 I slot print_timing: id  0 | task 39695 | prompt eval time =   31694.87 ms /  1779 tokens (   17.82 ms per token,    56.13 tokens per second)
+154.08.160.064 I slot print_timing: id  0 | task 39695 |        eval time =   26385.65 ms /   176 tokens (  150.78 ms per token,     6.63 tokens per second)
+154.08.160.064 I slot print_timing: id  0 | task 39695 |       total time =   58080.51 ms /  1955 tokens
+154.08.164.895 I slot      release: id  0 | task 39695 | stop processing: n_tokens = 6481, truncated = 0
+154.08.383.708 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.754 (> 0.100 thold), f_keep = 1.000
+154.08.384.966 I slot launch_slot_: id  0 | task 39874 | processing task, is_child = 0
+154.40.127.257 I slot print_timing: id  0 | task 39874 | prompt processing, n_tokens =   1856, progress = 0.97, t =  31.74 s / 58.47 tokens per second
+154.41.334.267 I slot print_timing: id  0 | task 39874 | prompt processing, n_tokens =   2112, progress = 1.00, t =  32.95 s / 64.10 tokens per second
+154.41.335.997 W slot create_check: id  0 | task 39874 | erasing old context checkpoint (pos_min = 1750, pos_max = 4053, n_tokens = 4054, size = 78.024 MiB)
+155.10.526.189 I slot print_timing: id  0 | task 39874 | prompt eval time =   37813.06 ms /  2116 tokens (   17.87 ms per token,    55.96 tokens per second)
+155.10.526.192 I slot print_timing: id  0 | task 39874 |        eval time =   24328.14 ms /   161 tokens (  152.05 ms per token,     6.58 tokens per second)
+155.10.526.192 I slot print_timing: id  0 | task 39874 |       total time =   62141.20 ms /  2277 tokens
+155.10.531.911 I slot      release: id  0 | task 39874 | stop processing: n_tokens = 8757, truncated = 0
+155.10.771.039 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.951 (> 0.100 thold), f_keep = 1.000
+155.10.771.761 I slot launch_slot_: id  0 | task 40038 | processing task, is_child = 0
+155.10.782.481 W slot create_check: id  0 | task 40038 | erasing old context checkpoint (pos_min = 1904, pos_max = 4207, n_tokens = 4208, size = 78.024 MiB)
+155.14.805.140 I slot print_timing: id  0 | task 40038 | prompt processing, n_tokens =    451, progress = 1.00, t =   4.03 s / 111.82 tokens per second
+155.14.806.148 W slot create_check: id  0 | task 40038 | erasing old context checkpoint (pos_min = 2006, pos_max = 4309, n_tokens = 4310, size = 78.024 MiB)
+158.08.718.907 I slot print_timing: id  0 | task 40038 | prompt eval time =    8907.53 ms /   455 tokens (   19.58 ms per token,    51.08 tokens per second)
+158.08.718.910 I slot print_timing: id  0 | task 40038 |        eval time =  169038.68 ms /  1109 tokens (  152.56 ms per token,     6.55 tokens per second)
+158.08.718.916 I slot print_timing: id  0 | task 40038 |       total time =  177946.22 ms /  1564 tokens
+158.08.723.173 I slot      release: id  0 | task 40038 | stop processing: n_tokens = 10320, truncated = 0
+158.08.932.248 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.982 (> 0.100 thold), f_keep = 1.000
+158.08.932.736 I slot launch_slot_: id  0 | task 41150 | processing task, is_child = 0
+158.08.932.943 W slot create_check: id  0 | task 41150 | erasing old context checkpoint (pos_min = 3742, pos_max = 6045, n_tokens = 6046, size = 78.024 MiB)
+158.08.961.205 W slot create_check: id  0 | task 41150 | erasing old context checkpoint (pos_min = 3998, pos_max = 6301, n_tokens = 6302, size = 78.024 MiB)
+163.40.158.150 I slot print_timing: id  0 | task 41150 | prompt eval time =    3864.09 ms /   193 tokens (   20.02 ms per token,    49.95 tokens per second)
+163.40.158.153 I slot print_timing: id  0 | task 41150 |        eval time =  327359.30 ms /  2143 tokens (  152.83 ms per token,     6.54 tokens per second)
+163.40.158.153 I slot print_timing: id  0 | task 41150 |       total time =  331223.39 ms /  2336 tokens
+163.40.160.569 I slot      release: id  0 | task 41150 | stop processing: n_tokens = 12655, truncated = 0
+163.40.268.438 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+163.40.269.010 I slot launch_slot_: id  0 | task 43295 | processing task, is_child = 0
+163.40.269.199 W slot create_check: id  0 | task 43295 | erasing old context checkpoint (pos_min = 6033, pos_max = 8336, n_tokens = 8337, size = 78.024 MiB)
+163.40.292.508 W slot create_check: id  0 | task 43295 | erasing old context checkpoint (pos_min = 6289, pos_max = 8592, n_tokens = 8593, size = 78.024 MiB)
+166.40.131.164 I slot print_timing: id  0 | task 43295 | prompt eval time =     983.66 ms /    28 tokens (   35.13 ms per token,    28.47 tokens per second)
+166.40.131.167 I slot print_timing: id  0 | task 43295 |        eval time =  178876.43 ms /  1165 tokens (  153.67 ms per token,     6.51 tokens per second)
+166.40.131.167 I slot print_timing: id  0 | task 43295 |       total time =  179860.09 ms /  1193 tokens
+166.40.133.787 I slot      release: id  0 | task 43295 | stop processing: n_tokens = 13847, truncated = 0
+166.40.238.092 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+166.40.238.764 I slot launch_slot_: id  0 | task 44462 | processing task, is_child = 0
+166.40.238.923 W slot create_check: id  0 | task 44462 | erasing old context checkpoint (pos_min = 6648, pos_max = 8951, n_tokens = 8952, size = 78.024 MiB)
+166.40.260.766 W slot create_check: id  0 | task 44462 | erasing old context checkpoint (pos_min = 6904, pos_max = 9207, n_tokens = 9208, size = 78.024 MiB)
+166.55.533.155 I slot print_timing: id  0 | task 44462 | prompt eval time =    1005.28 ms /    29 tokens (   34.66 ms per token,    28.85 tokens per second)
+166.55.533.157 I slot print_timing: id  0 | task 44462 |        eval time =   14289.04 ms /    94 tokens (  153.65 ms per token,     6.51 tokens per second)
+166.55.533.158 I slot print_timing: id  0 | task 44462 |       total time =   15294.33 ms /   123 tokens
+166.55.542.906 I slot      release: id  0 | task 44462 | stop processing: n_tokens = 13969, truncated = 0
+166.55.847.044 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+166.55.847.379 I slot launch_slot_: id  0 | task 44558 | processing task, is_child = 0
+166.55.847.403 W slot create_check: id  0 | task 44558 | erasing old context checkpoint (pos_min = 8016, pos_max = 10319, n_tokens = 10320, size = 78.024 MiB)
+166.55.868.761 W slot create_check: id  0 | task 44558 | erasing old context checkpoint (pos_min = 8205, pos_max = 10508, n_tokens = 10509, size = 78.024 MiB)
+167.10.840.016 I slot print_timing: id  0 | task 44558 | prompt eval time =    1005.51 ms /    30 tokens (   33.52 ms per token,    29.84 tokens per second)
+167.10.840.030 I slot print_timing: id  0 | task 44558 |        eval time =   13987.11 ms /    92 tokens (  153.70 ms per token,     6.51 tokens per second)
+167.10.840.030 I slot print_timing: id  0 | task 44558 |       total time =   14992.62 ms /   122 tokens
+167.10.840.456 I slot      release: id  0 | task 44558 | stop processing: n_tokens = 14090, truncated = 0
+167.11.005.390 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.996 (> 0.100 thold), f_keep = 1.000
+167.11.005.688 I slot launch_slot_: id  0 | task 44652 | processing task, is_child = 0
+167.11.005.727 W slot create_check: id  0 | task 44652 | erasing old context checkpoint (pos_min = 10351, pos_max = 12654, n_tokens = 12655, size = 78.024 MiB)
+167.11.034.641 W slot create_check: id  0 | task 44652 | erasing old context checkpoint (pos_min = 10375, pos_max = 12678, n_tokens = 12679, size = 78.024 MiB)
+167.23.956.459 I slot print_timing: id  0 | task 44652 | prompt eval time =    1560.92 ms /    56 tokens (   27.87 ms per token,    35.88 tokens per second)
+167.23.956.462 I slot print_timing: id  0 | task 44652 |        eval time =   11389.82 ms /    75 tokens (  153.92 ms per token,     6.50 tokens per second)
+167.23.956.462 I slot print_timing: id  0 | task 44652 |       total time =   12950.74 ms /   131 tokens
+167.23.957.552 I slot      release: id  0 | task 44652 | stop processing: n_tokens = 14220, truncated = 0
+167.24.721.468 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.984 (> 0.100 thold), f_keep = 0.297
+167.24.721.801 I slot launch_slot_: id  0 | task 44729 | processing task, is_child = 0
+167.54.579.765 I slot print_timing: id  0 | task 44729 | prompt processing, n_tokens =   2048, progress = 0.48, t =  29.86 s / 68.59 tokens per second
+168.29.783.027 I slot print_timing: id  0 | task 44729 | prompt processing, n_tokens =   4034, progress = 0.94, t =  65.06 s / 62.00 tokens per second
+168.33.692.034 I slot print_timing: id  0 | task 44729 | prompt processing, n_tokens =   4208, progress = 0.98, t =  68.97 s / 61.01 tokens per second
+168.37.069.485 I slot print_timing: id  0 | task 44729 | prompt processing, n_tokens =   4290, progress = 1.00, t =  72.35 s / 59.30 tokens per second
+169.11.370.923 I slot print_timing: id  0 | task 44729 | prompt eval time =   74365.76 ms /  4294 tokens (   17.32 ms per token,    57.74 tokens per second)
+169.11.370.925 I slot print_timing: id  0 | task 44729 |        eval time =   32283.34 ms /   216 tokens (  150.16 ms per token,     6.66 tokens per second)
+169.11.370.926 I slot print_timing: id  0 | task 44729 |       total time =  106649.09 ms /  4510 tokens
+169.11.375.119 I slot      release: id  0 | task 44729 | stop processing: n_tokens = 4509, truncated = 0
+169.11.611.311 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.513 (> 0.100 thold), f_keep = 1.000
+169.11.611.866 I slot launch_slot_: id  0 | task 44950 | processing task, is_child = 0
+169.42.935.812 I slot print_timing: id  0 | task 44950 | prompt processing, n_tokens =   2048, progress = 0.75, t =  31.32 s / 65.38 tokens per second
+170.19.134.294 I slot print_timing: id  0 | task 44950 | prompt processing, n_tokens =   4029, progress = 0.97, t =  67.52 s / 59.67 tokens per second
+170.22.629.648 I slot print_timing: id  0 | task 44950 | prompt processing, n_tokens =   4285, progress = 1.00, t =  71.02 s / 60.34 tokens per second
+170.52.238.812 I slot print_timing: id  0 | task 44950 | prompt eval time =   75886.32 ms /  4289 tokens (   17.69 ms per token,    56.52 tokens per second)
+170.52.238.814 I slot print_timing: id  0 | task 44950 |        eval time =   24739.66 ms /   164 tokens (  151.78 ms per token,     6.59 tokens per second)
+170.52.238.815 I slot print_timing: id  0 | task 44950 |       total time =  100625.98 ms /  4453 tokens
+170.52.241.867 I slot      release: id  0 | task 44950 | stop processing: n_tokens = 8961, truncated = 0
+170.52.401.643 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.810 (> 0.100 thold), f_keep = 1.000
+170.52.402.189 I slot launch_slot_: id  0 | task 45118 | processing task, is_child = 0
+171.24.550.109 I slot print_timing: id  0 | task 45118 | prompt processing, n_tokens =   1836, progress = 0.98, t =  32.15 s / 57.11 tokens per second
+171.25.750.460 I slot print_timing: id  0 | task 45118 | prompt processing, n_tokens =   2092, progress = 1.00, t =  33.35 s / 62.73 tokens per second
+171.25.751.888 W slot create_check: id  0 | task 45118 | erasing old context checkpoint (pos_min = 1730, pos_max = 4033, n_tokens = 4034, size = 78.024 MiB)
+173.00.987.440 I slot print_timing: id  0 | task 45118 | prompt eval time =   38280.55 ms /  2096 tokens (   18.26 ms per token,    54.75 tokens per second)
+173.00.987.444 I slot print_timing: id  0 | task 45118 |        eval time =   90302.82 ms /   592 tokens (  152.80 ms per token,     6.54 tokens per second)
+173.00.987.448 I slot print_timing: id  0 | task 45118 |       total time =  128583.38 ms /  2688 tokens
+173.00.990.918 I slot      release: id  0 | task 45118 | stop processing: n_tokens = 11648, truncated = 0
+173.01.349.661 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 11648, t_last = 11103111466
+173.01.350.532 I slot launch_slot_: id  0 | task 45713 | processing task, is_child = 0
+173.31.219.707 I slot print_timing: id  0 | task 45713 | prompt processing, n_tokens =   2048, progress = 0.17, t =  29.87 s / 68.57 tokens per second
+174.06.405.191 I slot print_timing: id  0 | task 45713 | prompt processing, n_tokens =   4096, progress = 0.34, t =  65.05 s / 62.96 tokens per second
+174.10.835.966 I slot print_timing: id  0 | task 45713 | prompt processing, n_tokens =   4208, progress = 0.35, t =  69.49 s / 60.56 tokens per second
+174.44.332.748 I slot print_timing: id  0 | task 45713 | prompt processing, n_tokens =   6256, progress = 0.52, t = 102.98 s / 60.75 tokens per second
+175.20.453.212 I slot print_timing: id  0 | task 45713 | prompt processing, n_tokens =   8304, progress = 0.69, t = 139.10 s / 59.70 tokens per second
+175.57.000.938 I slot print_timing: id  0 | task 45713 | prompt processing, n_tokens =  10352, progress = 0.86, t = 175.65 s / 58.94 tokens per second
+176.24.688.553 I slot print_timing: id  0 | task 45713 | prompt processing, n_tokens =  11805, progress = 0.98, t = 203.34 s / 58.06 tokens per second
+176.28.200.190 I slot print_timing: id  0 | task 45713 | prompt processing, n_tokens =  12061, progress = 1.00, t = 206.85 s / 58.31 tokens per second
+177.42.871.726 I slot print_timing: id  0 | task 45713 | prompt eval time =  211815.90 ms / 12065 tokens (   17.56 ms per token,    56.96 tokens per second)
+177.42.871.736 I slot print_timing: id  0 | task 45713 |        eval time =   69703.56 ms /   456 tokens (  153.19 ms per token,     6.53 tokens per second)
+177.42.871.736 I slot print_timing: id  0 | task 45713 |       total time =  281519.47 ms / 12521 tokens
+177.42.875.708 I slot      release: id  0 | task 45713 | stop processing: n_tokens = 12520, truncated = 0
+177.43.105.150 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.969 (> 0.100 thold), f_keep = 1.000
+177.43.105.689 I slot launch_slot_: id  0 | task 46178 | processing task, is_child = 0
+184.48.968.429 I slot print_timing: id  0 | task 46178 | prompt eval time =    7958.30 ms /   400 tokens (   19.90 ms per token,    50.26 tokens per second)
+184.48.968.432 I slot print_timing: id  0 | task 46178 |        eval time =  417902.28 ms /  2718 tokens (  153.81 ms per token,     6.50 tokens per second)
+184.48.968.432 I slot print_timing: id  0 | task 46178 |       total time =  425860.58 ms /  3118 tokens
+184.48.973.500 I slot      release: id  0 | task 46178 | stop processing: n_tokens = 15637, truncated = 0
+184.49.102.516 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+184.49.103.191 I slot launch_slot_: id  0 | task 48899 | processing task, is_child = 0
+184.49.144.790 W slot create_check: id  0 | task 48899 | erasing old context checkpoint (pos_min = 1904, pos_max = 4207, n_tokens = 4208, size = 78.024 MiB)
+184.57.835.657 I slot print_timing: id  0 | task 48899 | prompt eval time =    1015.26 ms /    28 tokens (   36.26 ms per token,    27.58 tokens per second)
+184.57.835.659 I slot print_timing: id  0 | task 48899 |        eval time =    7717.19 ms /    51 tokens (  154.34 ms per token,     6.48 tokens per second)
+184.57.835.659 I slot print_timing: id  0 | task 48899 |       total time =    8732.45 ms /    79 tokens
+184.57.836.369 I slot      release: id  0 | task 48899 | stop processing: n_tokens = 15715, truncated = 0
+184.58.182.407 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.979 (> 0.100 thold), f_keep = 1.000
+184.58.182.718 I slot launch_slot_: id  0 | task 48952 | processing task, is_child = 0
+184.58.190.991 W slot create_check: id  0 | task 48952 | erasing old context checkpoint (pos_min = 9501, pos_max = 11804, n_tokens = 11805, size = 78.024 MiB)
+185.00.005.828 W slot create_check: id  0 | task 48952 | erasing old context checkpoint (pos_min = 9757, pos_max = 12060, n_tokens = 12061, size = 78.024 MiB)
+185.47.566.075 I slot print_timing: id  0 | task 48952 | prompt eval time =    6887.41 ms /   331 tokens (   20.81 ms per token,    48.06 tokens per second)
+185.47.566.093 I slot print_timing: id  0 | task 48952 |        eval time =   42495.92 ms /   276 tokens (  154.53 ms per token,     6.47 tokens per second)
+185.47.566.093 I slot print_timing: id  0 | task 48952 |       total time =   49383.33 ms /   607 tokens
+185.47.571.994 I slot      release: id  0 | task 48952 | stop processing: n_tokens = 16321, truncated = 0
+185.47.656.940 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+185.47.657.302 I slot launch_slot_: id  0 | task 49231 | processing task, is_child = 0
+185.47.657.341 W slot create_check: id  0 | task 49231 | erasing old context checkpoint (pos_min = 10356, pos_max = 12659, n_tokens = 12660, size = 78.024 MiB)
+185.47.682.303 W slot create_check: id  0 | task 49231 | erasing old context checkpoint (pos_min = 10612, pos_max = 12915, n_tokens = 12916, size = 78.024 MiB)
+185.56.412.932 I slot print_timing: id  0 | task 49231 | prompt eval time =    1030.20 ms /    33 tokens (   31.22 ms per token,    32.03 tokens per second)
+185.56.412.934 I slot print_timing: id  0 | task 49231 |        eval time =    7725.41 ms /    51 tokens (  154.51 ms per token,     6.47 tokens per second)
+185.56.412.934 I slot print_timing: id  0 | task 49231 |       total time =    8755.61 ms /    84 tokens
+185.56.413.398 I slot      release: id  0 | task 49231 | stop processing: n_tokens = 16404, truncated = 0
+185.56.670.102 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.997 (> 0.100 thold), f_keep = 1.000
+185.56.670.399 I slot launch_slot_: id  0 | task 49284 | processing task, is_child = 0
+185.56.670.432 W slot create_check: id  0 | task 49284 | erasing old context checkpoint (pos_min = 13333, pos_max = 15636, n_tokens = 15637, size = 78.024 MiB)
+185.56.687.767 W slot create_check: id  0 | task 49284 | erasing old context checkpoint (pos_min = 13357, pos_max = 15660, n_tokens = 15661, size = 78.024 MiB)
+186.15.989.550 I slot print_timing: id  0 | task 49284 | prompt eval time =    1533.46 ms /    48 tokens (   31.95 ms per token,    31.30 tokens per second)
+186.15.989.552 I slot print_timing: id  0 | task 49284 |        eval time =   17785.67 ms /   116 tokens (  154.66 ms per token,     6.47 tokens per second)
+186.15.989.553 I slot print_timing: id  0 | task 49284 |       total time =   19319.13 ms /   164 tokens
+186.15.990.111 I slot      release: id  0 | task 49284 | stop processing: n_tokens = 16567, truncated = 0
+186.16.171.557 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.997 (> 0.100 thold), f_keep = 1.000
+186.16.171.859 I slot launch_slot_: id  0 | task 49402 | processing task, is_child = 0
+186.16.171.893 W slot create_check: id  0 | task 49402 | erasing old context checkpoint (pos_min = 13482, pos_max = 15785, n_tokens = 15786, size = 78.024 MiB)
+186.16.200.581 W slot create_check: id  0 | task 49402 | erasing old context checkpoint (pos_min = 13738, pos_max = 16041, n_tokens = 16042, size = 78.024 MiB)
+186.36.791.576 I slot print_timing: id  0 | task 49402 | prompt eval time =    1575.56 ms /    56 tokens (   28.13 ms per token,    35.54 tokens per second)
+186.36.791.579 I slot print_timing: id  0 | task 49402 |        eval time =   19044.14 ms /   124 tokens (  154.83 ms per token,     6.46 tokens per second)
+186.36.791.580 I slot print_timing: id  0 | task 49402 |       total time =   20619.70 ms /   180 tokens
+186.36.793.542 I slot      release: id  0 | task 49402 | stop processing: n_tokens = 16746, truncated = 0
+186.37.665.834 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.985 (> 0.100 thold), f_keep = 0.252
+186.37.666.347 I slot launch_slot_: id  0 | task 49528 | processing task, is_child = 0
+187.07.517.701 I slot print_timing: id  0 | task 49528 | prompt processing, n_tokens =   2048, progress = 0.48, t =  29.85 s / 68.61 tokens per second
+187.42.731.869 I slot print_timing: id  0 | task 49528 | prompt processing, n_tokens =   4030, progress = 0.94, t =  65.06 s / 61.94 tokens per second
+187.46.132.363 I slot print_timing: id  0 | task 49528 | prompt processing, n_tokens =   4208, progress = 0.98, t =  68.47 s / 61.46 tokens per second
+187.49.518.242 I slot print_timing: id  0 | task 49528 | prompt processing, n_tokens =   4286, progress = 1.00, t =  71.85 s / 59.65 tokens per second
+188.30.748.286 I slot print_timing: id  0 | task 49528 | prompt eval time =   73854.82 ms /  4290 tokens (   17.22 ms per token,    58.09 tokens per second)
+188.30.748.288 I slot print_timing: id  0 | task 49528 |        eval time =   39227.10 ms /   262 tokens (  150.30 ms per token,     6.65 tokens per second)
+188.30.748.289 I slot print_timing: id  0 | task 49528 |       total time =  113081.92 ms /  4552 tokens
+188.30.750.949 I slot      release: id  0 | task 49528 | stop processing: n_tokens = 4551, truncated = 0
+188.30.888.449 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.530 (> 0.100 thold), f_keep = 1.000
+188.30.889.044 I slot launch_slot_: id  0 | task 49795 | processing task, is_child = 0
+189.02.206.539 I slot print_timing: id  0 | task 49795 | prompt processing, n_tokens =   2048, progress = 0.77, t =  31.32 s / 65.39 tokens per second
+189.33.837.536 I slot print_timing: id  0 | task 49795 | prompt processing, n_tokens =   3773, progress = 0.97, t =  62.95 s / 59.94 tokens per second
+189.37.324.835 I slot print_timing: id  0 | task 49795 | prompt processing, n_tokens =   4029, progress = 1.00, t =  66.44 s / 60.65 tokens per second
+190.04.944.585 I slot print_timing: id  0 | task 49795 | prompt eval time =   71298.09 ms /  4033 tokens (   17.68 ms per token,    56.57 tokens per second)
+190.04.944.587 I slot print_timing: id  0 | task 49795 |        eval time =   22757.43 ms /   151 tokens (  151.72 ms per token,     6.59 tokens per second)
+190.04.944.587 I slot print_timing: id  0 | task 49795 |       total time =   94055.52 ms /  4184 tokens
+190.04.948.041 I slot      release: id  0 | task 49795 | stop processing: n_tokens = 8734, truncated = 0
+190.05.047.136 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.671 (> 0.100 thold), f_keep = 1.000
+190.05.047.673 I slot launch_slot_: id  0 | task 49950 | processing task, is_child = 0
+190.37.159.491 I slot print_timing: id  0 | task 49950 | prompt processing, n_tokens =   2048, progress = 0.83, t =  32.11 s / 63.78 tokens per second
+191.14.251.810 I slot print_timing: id  0 | task 49950 | prompt processing, n_tokens =   4023, progress = 0.98, t =  69.20 s / 58.13 tokens per second
+191.17.803.554 I slot print_timing: id  0 | task 49950 | prompt processing, n_tokens =   4279, progress = 1.00, t =  72.76 s / 58.81 tokens per second
+195.26.957.078 I slot print_timing: id  0 | task 49950 | prompt eval time =   77747.10 ms /  4283 tokens (   18.15 ms per token,    55.09 tokens per second)
+195.26.957.085 I slot print_timing: id  0 | task 49950 |        eval time =  244161.31 ms /  1588 tokens (  153.85 ms per token,     6.50 tokens per second)
+195.26.957.091 I slot print_timing: id  0 | task 49950 |       total time =  321908.42 ms /  5871 tokens
+195.26.960.056 I slot      release: id  0 | task 49950 | stop processing: n_tokens = 14604, truncated = 0
+195.27.163.746 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.997 (> 0.100 thold), f_keep = 1.000
+195.27.164.267 I slot launch_slot_: id  0 | task 51542 | processing task, is_child = 0
+195.27.189.917 W slot create_check: id  0 | task 51542 | erasing old context checkpoint (pos_min = 1726, pos_max = 4029, n_tokens = 4030, size = 78.024 MiB)
+197.54.276.114 I slot print_timing: id  0 | task 51542 | prompt eval time =    1529.92 ms /    42 tokens (   36.43 ms per token,    27.45 tokens per second)
+197.54.276.119 I slot print_timing: id  0 | task 51542 |        eval time =  145580.01 ms /   946 tokens (  154.05 ms per token,     6.49 tokens per second)
+197.54.276.119 I slot print_timing: id  0 | task 51542 |       total time =  147109.94 ms /   988 tokens
+197.54.287.106 I slot      release: id  0 | task 51542 | stop processing: n_tokens = 15591, truncated = 0
+197.54.551.398 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.868 (> 0.100 thold), f_keep = 1.000
+197.54.552.053 I slot launch_slot_: id  0 | task 52490 | processing task, is_child = 0
+198.27.912.239 I slot print_timing: id  0 | task 52490 | prompt processing, n_tokens =   2048, progress = 0.98, t =  33.36 s / 61.39 tokens per second
+198.32.701.353 I slot print_timing: id  0 | task 52490 | prompt processing, n_tokens =   2104, progress = 0.99, t =  38.15 s / 55.15 tokens per second
+198.33.960.937 I slot print_timing: id  0 | task 52490 | prompt processing, n_tokens =   2360, progress = 1.00, t =  39.41 s / 59.89 tokens per second
+198.33.963.236 W slot create_check: id  0 | task 52490 | erasing old context checkpoint (pos_min = 6020, pos_max = 8323, n_tokens = 8324, size = 78.024 MiB)
+200.39.858.499 I slot print_timing: id  0 | task 52490 | prompt eval time =   44530.07 ms /  2364 tokens (   18.84 ms per token,    53.09 tokens per second)
+200.39.858.501 I slot print_timing: id  0 | task 52490 |        eval time =  120776.34 ms /   779 tokens (  155.24 ms per token,     6.44 tokens per second)
+200.39.858.502 I slot print_timing: id  0 | task 52490 |       total time =  165306.41 ms /  3143 tokens
+200.39.869.142 I slot      release: id  0 | task 52490 | stop processing: n_tokens = 18733, truncated = 0
+200.40.115.061 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.929 (> 0.100 thold), f_keep = 1.000
+200.40.115.875 I slot launch_slot_: id  0 | task 53273 | processing task, is_child = 0
+200.59.479.958 I slot print_timing: id  0 | task 53273 | prompt processing, n_tokens =   1177, progress = 0.99, t =  19.36 s / 60.78 tokens per second
+200.59.480.894 W slot create_check: id  0 | task 53273 | erasing old context checkpoint (pos_min = 10453, pos_max = 12756, n_tokens = 12757, size = 78.024 MiB)
+201.02.595.672 I slot print_timing: id  0 | task 53273 | prompt processing, n_tokens =   1433, progress = 1.00, t =  22.48 s / 63.75 tokens per second
+201.02.597.939 W slot create_check: id  0 | task 53273 | erasing old context checkpoint (pos_min = 10709, pos_max = 13012, n_tokens = 13013, size = 78.024 MiB)
+202.37.591.563 I slot print_timing: id  0 | task 53273 | prompt eval time =   27660.22 ms /  1437 tokens (   19.25 ms per token,    51.95 tokens per second)
+202.37.591.566 I slot print_timing: id  0 | task 53273 |        eval time =   89815.43 ms /   576 tokens (  156.20 ms per token,     6.40 tokens per second)
+202.37.591.566 I slot print_timing: id  0 | task 53273 |       total time =  117475.65 ms /  2013 tokens
+202.37.602.166 I slot      release: id  0 | task 53273 | stop processing: n_tokens = 20745, truncated = 0
+202.37.791.644 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.988 (> 0.100 thold), f_keep = 1.000
+202.37.792.011 I slot launch_slot_: id  0 | task 53852 | processing task, is_child = 0
+202.37.792.050 W slot create_check: id  0 | task 53852 | erasing old context checkpoint (pos_min = 12300, pos_max = 14603, n_tokens = 14604, size = 78.024 MiB)
+202.37.819.945 W slot create_check: id  0 | task 53852 | erasing old context checkpoint (pos_min = 12338, pos_max = 14641, n_tokens = 14642, size = 78.024 MiB)
+205.43.157.709 I slot print_timing: id  0 | task 53852 | prompt eval time =    5228.11 ms /   260 tokens (   20.11 ms per token,    49.73 tokens per second)
+205.43.157.711 I slot print_timing: id  0 | task 53852 |        eval time =  180137.56 ms /  1151 tokens (  156.64 ms per token,     6.38 tokens per second)
+205.43.157.712 I slot print_timing: id  0 | task 53852 |       total time =  185365.67 ms /  1411 tokens
+205.43.162.884 I slot      release: id  0 | task 53852 | stop processing: n_tokens = 22155, truncated = 0
+205.43.353.975 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.969 (> 0.100 thold), f_keep = 1.000
+205.43.354.313 I slot launch_slot_: id  0 | task 55005 | processing task, is_child = 0
+205.48.295.235 I slot print_timing: id  0 | task 55005 | prompt processing, n_tokens =    460, progress = 0.99, t =   4.94 s / 93.10 tokens per second
+205.48.295.264 W slot create_check: id  0 | task 55005 | erasing old context checkpoint (pos_min = 15391, pos_max = 17694, n_tokens = 17695, size = 78.024 MiB)
+205.52.622.959 I slot print_timing: id  0 | task 55005 | prompt processing, n_tokens =    716, progress = 1.00, t =   9.27 s / 77.25 tokens per second
+205.52.625.433 W slot create_check: id  0 | task 55005 | erasing old context checkpoint (pos_min = 15647, pos_max = 17950, n_tokens = 17951, size = 78.024 MiB)
+212.26.905.167 I slot print_timing: id  0 | task 55005 | prompt eval time =   14519.28 ms /   720 tokens (   20.17 ms per token,    49.59 tokens per second)
+212.26.905.173 I slot print_timing: id  0 | task 55005 |        eval time =  389029.46 ms /  2472 tokens (  157.44 ms per token,     6.35 tokens per second)
+212.26.905.174 I slot print_timing: id  0 | task 55005 |       total time =  403548.74 ms /  3192 tokens
+212.26.910.665 I slot      release: id  0 | task 55005 | stop processing: n_tokens = 25346, truncated = 0
+212.27.046.043 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.999 (> 0.100 thold), f_keep = 1.000
+212.27.046.699 I slot launch_slot_: id  0 | task 57480 | processing task, is_child = 0
+212.27.046.919 W slot create_check: id  0 | task 57480 | erasing old context checkpoint (pos_min = 17606, pos_max = 19909, n_tokens = 19910, size = 78.024 MiB)
+212.27.067.104 W slot create_check: id  0 | task 57480 | erasing old context checkpoint (pos_min = 17862, pos_max = 20165, n_tokens = 20166, size = 78.024 MiB)
+212.35.379.708 I slot print_timing: id  0 | task 57480 | prompt eval time =    1073.99 ms /    30 tokens (   35.80 ms per token,    27.93 tokens per second)
+212.35.379.711 I slot print_timing: id  0 | task 57480 |        eval time =    7258.98 ms /    47 tokens (  157.80 ms per token,     6.34 tokens per second)
+212.35.379.712 I slot print_timing: id  0 | task 57480 |       total time =    8332.96 ms /    77 tokens
+212.35.381.123 I slot      release: id  0 | task 57480 | stop processing: n_tokens = 25422, truncated = 0
+212.35.696.799 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+212.35.697.125 I slot launch_slot_: id  0 | task 57529 | processing task, is_child = 0
+212.35.697.157 W slot create_check: id  0 | task 57529 | erasing old context checkpoint (pos_min = 18441, pos_max = 20744, n_tokens = 20745, size = 78.024 MiB)
+212.35.716.367 W slot create_check: id  0 | task 57529 | erasing old context checkpoint (pos_min = 18697, pos_max = 21000, n_tokens = 21001, size = 78.024 MiB)
+212.57.840.977 I slot print_timing: id  0 | task 57529 | prompt eval time =    1593.16 ms /    48 tokens (   33.19 ms per token,    30.13 tokens per second)
+212.57.840.979 I slot print_timing: id  0 | task 57529 |        eval time =   20550.68 ms /   131 tokens (  158.08 ms per token,     6.33 tokens per second)
+212.57.840.979 I slot print_timing: id  0 | task 57529 |       total time =   22143.84 ms /   179 tokens
+212.57.841.615 I slot      release: id  0 | task 57529 | stop processing: n_tokens = 25600, truncated = 0
+212.58.057.498 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.978 (> 0.100 thold), f_keep = 1.000
+212.58.057.802 I slot launch_slot_: id  0 | task 57662 | processing task, is_child = 0
+213.03.083.933 I slot print_timing: id  0 | task 57662 | prompt processing, n_tokens =    317, progress = 0.99, t =   5.03 s / 63.07 tokens per second
+213.03.083.952 W slot create_check: id  0 | task 57662 | erasing old context checkpoint (pos_min = 20311, pos_max = 22614, n_tokens = 22615, size = 78.024 MiB)
+213.04.423.123 I slot print_timing: id  0 | task 57662 | prompt processing, n_tokens =    573, progress = 1.00, t =   6.37 s / 90.02 tokens per second
+213.04.425.801 W slot create_check: id  0 | task 57662 | erasing old context checkpoint (pos_min = 20567, pos_max = 22870, n_tokens = 22871, size = 78.024 MiB)
+213.39.885.720 I slot print_timing: id  0 | task 57662 | prompt eval time =   11709.13 ms /   577 tokens (   20.29 ms per token,    49.28 tokens per second)
+213.39.885.726 I slot print_timing: id  0 | task 57662 |        eval time =   30118.77 ms /   191 tokens (  158.52 ms per token,     6.31 tokens per second)
+213.39.885.727 I slot print_timing: id  0 | task 57662 |       total time =   41827.89 ms /   768 tokens
+213.39.890.108 I slot      release: id  0 | task 57662 | stop processing: n_tokens = 26367, truncated = 0
+213.40.089.967 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+213.40.090.285 I slot launch_slot_: id  0 | task 57856 | processing task, is_child = 0
+213.40.090.312 W slot create_check: id  0 | task 57856 | erasing old context checkpoint (pos_min = 23042, pos_max = 25345, n_tokens = 25346, size = 78.024 MiB)
+213.40.109.732 W slot create_check: id  0 | task 57856 | erasing old context checkpoint (pos_min = 23068, pos_max = 25371, n_tokens = 25372, size = 78.024 MiB)
+214.10.442.683 I slot print_timing: id  0 | task 57856 | prompt eval time =    1638.29 ms /    56 tokens (   29.26 ms per token,    34.18 tokens per second)
+214.10.442.685 I slot print_timing: id  0 | task 57856 |        eval time =   28714.09 ms /   182 tokens (  158.64 ms per token,     6.30 tokens per second)
+214.10.442.685 I slot print_timing: id  0 | task 57856 |       total time =   30352.38 ms /   238 tokens
+214.10.444.169 I slot      release: id  0 | task 57856 | stop processing: n_tokens = 26604, truncated = 0
+214.11.255.192 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.984 (> 0.100 thold), f_keep = 0.159
+214.11.255.594 I slot launch_slot_: id  0 | task 58040 | processing task, is_child = 0
+214.41.141.937 I slot print_timing: id  0 | task 58040 | prompt processing, n_tokens =   2048, progress = 0.48, t =  29.88 s / 68.53 tokens per second
+215.16.338.183 I slot print_timing: id  0 | task 58040 | prompt processing, n_tokens =   4035, progress = 0.94, t =  65.08 s / 62.00 tokens per second
+215.20.247.094 I slot print_timing: id  0 | task 58040 | prompt processing, n_tokens =   4208, progress = 0.98, t =  68.99 s / 60.99 tokens per second
+215.23.616.741 I slot print_timing: id  0 | task 58040 | prompt processing, n_tokens =   4291, progress = 1.00, t =  72.36 s / 59.30 tokens per second
+215.53.578.189 I slot print_timing: id  0 | task 58040 | prompt eval time =   74378.09 ms /  4295 tokens (   17.32 ms per token,    57.75 tokens per second)
+215.53.578.191 I slot print_timing: id  0 | task 58040 |        eval time =   27944.48 ms /   187 tokens (  150.24 ms per token,     6.66 tokens per second)
+215.53.578.192 I slot print_timing: id  0 | task 58040 |       total time =  102322.57 ms /  4482 tokens
+215.53.581.156 I slot      release: id  0 | task 58040 | stop processing: n_tokens = 4481, truncated = 0
+215.53.701.725 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.532 (> 0.100 thold), f_keep = 1.000
+215.53.702.262 I slot launch_slot_: id  0 | task 58232 | processing task, is_child = 0
+216.25.014.033 I slot print_timing: id  0 | task 58232 | prompt processing, n_tokens =   2048, progress = 0.78, t =  31.31 s / 65.41 tokens per second
+216.56.637.994 I slot print_timing: id  0 | task 58232 | prompt processing, n_tokens =   3680, progress = 0.97, t =  62.94 s / 58.47 tokens per second
+216.58.405.475 I slot print_timing: id  0 | task 58232 | prompt processing, n_tokens =   3936, progress = 1.00, t =  64.70 s / 60.83 tokens per second
+217.23.449.868 I slot print_timing: id  0 | task 58232 | prompt eval time =   69566.05 ms /  3940 tokens (   17.66 ms per token,    56.64 tokens per second)
+217.23.449.896 I slot print_timing: id  0 | task 58232 |        eval time =   20181.54 ms /   134 tokens (  151.74 ms per token,     6.59 tokens per second)
+217.23.449.898 I slot print_timing: id  0 | task 58232 |       total time =   89747.59 ms /  4074 tokens
+217.23.452.437 I slot      release: id  0 | task 58232 | stop processing: n_tokens = 8554, truncated = 0
+217.23.647.327 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.812 (> 0.100 thold), f_keep = 1.000
+217.23.648.057 I slot launch_slot_: id  0 | task 58370 | processing task, is_child = 0
+217.51.121.749 I slot print_timing: id  0 | task 58370 | prompt processing, n_tokens =   1724, progress = 0.98, t =  27.47 s / 62.75 tokens per second
+217.54.643.134 I slot print_timing: id  0 | task 58370 | prompt processing, n_tokens =   1980, progress = 1.00, t =  31.00 s / 63.88 tokens per second
+217.54.645.615 W slot create_check: id  0 | task 58370 | erasing old context checkpoint (pos_min = 1731, pos_max = 4034, n_tokens = 4035, size = 78.024 MiB)
+218.15.716.197 I slot print_timing: id  0 | task 58370 | prompt eval time =   35911.83 ms /  1984 tokens (   18.10 ms per token,    55.25 tokens per second)
+218.15.716.199 I slot print_timing: id  0 | task 58370 |        eval time =   16156.27 ms /   107 tokens (  152.42 ms per token,     6.56 tokens per second)
+218.15.716.200 I slot print_timing: id  0 | task 58370 |       total time =   52068.10 ms /  2091 tokens
+218.15.719.642 I slot      release: id  0 | task 58370 | stop processing: n_tokens = 10644, truncated = 0
+218.15.821.831 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.702 (> 0.100 thold), f_keep = 1.000
+218.15.822.474 I slot launch_slot_: id  0 | task 58480 | processing task, is_child = 0
+218.48.274.559 I slot print_timing: id  0 | task 58480 | prompt processing, n_tokens =   2048, progress = 0.84, t =  32.45 s / 63.11 tokens per second
+219.25.744.366 I slot print_timing: id  0 | task 58480 | prompt processing, n_tokens =   4096, progress = 0.97, t =  69.92 s / 58.58 tokens per second
+219.30.457.735 I slot print_timing: id  0 | task 58480 | prompt processing, n_tokens =   4263, progress = 0.98, t =  74.64 s / 57.12 tokens per second
+219.34.000.259 I slot print_timing: id  0 | task 58480 | prompt processing, n_tokens =   4519, progress = 1.00, t =  78.18 s / 57.80 tokens per second
+219.34.002.322 W slot create_check: id  0 | task 58480 | erasing old context checkpoint (pos_min = 1904, pos_max = 4207, n_tokens = 4208, size = 78.024 MiB)
+223.58.592.401 I slot print_timing: id  0 | task 58480 | prompt eval time =   83222.59 ms /  4523 tokens (   18.40 ms per token,    54.35 tokens per second)
+223.58.592.404 I slot print_timing: id  0 | task 58480 |        eval time =  259545.30 ms /  1682 tokens (  154.40 ms per token,     6.48 tokens per second)
+223.58.592.405 I slot print_timing: id  0 | task 58480 |       total time =  342767.89 ms /  6205 tokens
+223.58.597.008 I slot      release: id  0 | task 58480 | stop processing: n_tokens = 16848, truncated = 0
+223.58.843.729 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.923 (> 0.100 thold), f_keep = 1.000
+223.58.844.337 I slot launch_slot_: id  0 | task 60167 | processing task, is_child = 0
+224.18.009.540 I slot print_timing: id  0 | task 60167 | prompt processing, n_tokens =   1152, progress = 0.99, t =  19.17 s / 60.11 tokens per second
+224.20.449.842 I slot print_timing: id  0 | task 60167 | prompt processing, n_tokens =   1408, progress = 1.00, t =  21.61 s / 65.17 tokens per second
+224.20.451.716 W slot create_check: id  0 | task 60167 | erasing old context checkpoint (pos_min = 5857, pos_max = 8160, n_tokens = 8161, size = 78.024 MiB)
+239.33.732.408 I slot print_timing: id  0 | task 60167 | prompt eval time =   26731.22 ms /  1412 tokens (   18.93 ms per token,    52.82 tokens per second)
+239.33.732.411 I slot print_timing: id  0 | task 60167 |        eval time =  908154.71 ms /  5807 tokens (  156.42 ms per token,     6.39 tokens per second)
+239.33.732.411 I slot print_timing: id  0 | task 60167 |       total time =  934885.93 ms /  7219 tokens
+239.33.738.266 I slot      release: id  0 | task 60167 | stop processing: n_tokens = 24066, truncated = 0
+239.33.897.564 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.999 (> 0.100 thold), f_keep = 1.000
+239.33.898.303 I slot launch_slot_: id  0 | task 65977 | processing task, is_child = 0
+240.23.806.694 I slot print_timing: id  0 | task 65977 | prompt eval time =    1035.14 ms /    28 tokens (   36.97 ms per token,    27.05 tokens per second)
+240.23.806.702 I slot print_timing: id  0 | task 65977 |        eval time =   48873.24 ms /   311 tokens (  157.66 ms per token,     6.34 tokens per second)
+240.23.806.702 I slot print_timing: id  0 | task 65977 |       total time =   49908.37 ms /   339 tokens
+240.23.807.405 I slot      release: id  0 | task 65977 | stop processing: n_tokens = 24404, truncated = 0
+240.23.880.570 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.999 (> 0.100 thold), f_keep = 1.000
+240.23.880.865 I slot launch_slot_: id  0 | task 66290 | processing task, is_child = 0
+240.23.901.739 W slot create_check: id  0 | task 66290 | erasing old context checkpoint (pos_min = 7974, pos_max = 10277, n_tokens = 10278, size = 78.024 MiB)
+240.31.551.044 I slot print_timing: id  0 | task 66290 | prompt eval time =    1052.27 ms /    33 tokens (   31.89 ms per token,    31.36 tokens per second)
+240.31.551.046 I slot print_timing: id  0 | task 66290 |        eval time =    6617.90 ms /    43 tokens (  157.57 ms per token,     6.35 tokens per second)
+240.31.551.047 I slot print_timing: id  0 | task 66290 |       total time =    7670.16 ms /    76 tokens
+240.31.551.682 I slot      release: id  0 | task 66290 | stop processing: n_tokens = 24479, truncated = 0
+240.31.901.155 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.867 (> 0.100 thold), f_keep = 1.000
+240.31.901.466 I slot launch_slot_: id  0 | task 66335 | processing task, is_child = 0
+241.06.909.815 I slot print_timing: id  0 | task 66335 | prompt processing, n_tokens =   2048, progress = 0.94, t =  35.01 s / 58.50 tokens per second
+241.37.160.018 I slot print_timing: id  0 | task 66335 | prompt processing, n_tokens =   3486, progress = 0.99, t =  65.26 s / 53.42 tokens per second
+241.40.417.790 I slot print_timing: id  0 | task 66335 | prompt processing, n_tokens =   3742, progress = 1.00, t =  68.52 s / 54.61 tokens per second
+241.40.420.716 W slot create_check: id  0 | task 66335 | erasing old context checkpoint (pos_min = 15696, pos_max = 17999, n_tokens = 18000, size = 78.024 MiB)
+242.55.499.569 I slot print_timing: id  0 | task 66335 | prompt eval time =   73917.66 ms /  3746 tokens (   19.73 ms per token,    50.68 tokens per second)
+242.55.499.571 I slot print_timing: id  0 | task 66335 |        eval time =   69680.43 ms /   439 tokens (  159.09 ms per token,     6.29 tokens per second)
+242.55.499.572 I slot print_timing: id  0 | task 66335 |       total time =  143598.09 ms /  4185 tokens
+242.55.501.464 I slot      release: id  0 | task 66335 | stop processing: n_tokens = 28663, truncated = 0
+242.55.601.474 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.999 (> 0.100 thold), f_keep = 1.000
+242.55.601.826 I slot launch_slot_: id  0 | task 66778 | processing task, is_child = 0
+242.55.601.864 W slot create_check: id  0 | task 66778 | erasing old context checkpoint (pos_min = 21762, pos_max = 24065, n_tokens = 24066, size = 78.024 MiB)
+242.55.623.640 W slot create_check: id  0 | task 66778 | erasing old context checkpoint (pos_min = 21786, pos_max = 24089, n_tokens = 24090, size = 78.024 MiB)
+243.03.367.052 I slot print_timing: id  0 | task 66778 | prompt eval time =    1082.38 ms /    33 tokens (   32.80 ms per token,    30.49 tokens per second)
+243.03.367.054 I slot print_timing: id  0 | task 66778 |        eval time =    6682.83 ms /    43 tokens (  159.12 ms per token,     6.28 tokens per second)
+243.03.367.055 I slot print_timing: id  0 | task 66778 |       total time =    7765.21 ms /    76 tokens
+243.03.367.725 I slot      release: id  0 | task 66778 | stop processing: n_tokens = 28738, truncated = 0
+243.03.651.317 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+243.03.651.613 I slot launch_slot_: id  0 | task 66823 | processing task, is_child = 0
+243.03.651.641 W slot create_check: id  0 | task 66823 | erasing old context checkpoint (pos_min = 22100, pos_max = 24403, n_tokens = 24404, size = 78.024 MiB)
+243.03.671.628 W slot create_check: id  0 | task 66823 | erasing old context checkpoint (pos_min = 22129, pos_max = 24432, n_tokens = 24433, size = 78.024 MiB)
+243.30.930.759 I slot print_timing: id  0 | task 66823 | prompt eval time =    1617.97 ms /    48 tokens (   33.71 ms per token,    29.67 tokens per second)
+243.30.930.763 I slot print_timing: id  0 | task 66823 |        eval time =   25661.15 ms /   162 tokens (  159.39 ms per token,     6.27 tokens per second)
+243.30.930.764 I slot print_timing: id  0 | task 66823 |       total time =   27279.12 ms /   210 tokens
+243.30.931.641 I slot      release: id  0 | task 66823 | stop processing: n_tokens = 28947, truncated = 0
+243.31.130.233 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+243.31.130.539 I slot launch_slot_: id  0 | task 66987 | processing task, is_child = 0
+243.31.130.572 W slot create_check: id  0 | task 66987 | erasing old context checkpoint (pos_min = 25661, pos_max = 27964, n_tokens = 27965, size = 78.024 MiB)
+243.31.150.079 W slot create_check: id  0 | task 66987 | erasing old context checkpoint (pos_min = 25917, pos_max = 28220, n_tokens = 28221, size = 78.024 MiB)
+243.48.409.344 I slot print_timing: id  0 | task 66987 | prompt eval time =    1654.17 ms /    56 tokens (   29.54 ms per token,    33.85 tokens per second)
+243.48.409.347 I slot print_timing: id  0 | task 66987 |        eval time =   15624.62 ms /    99 tokens (  159.43 ms per token,     6.27 tokens per second)
+243.48.409.347 I slot print_timing: id  0 | task 66987 |       total time =   17278.79 ms /   155 tokens
+243.48.411.113 I slot      release: id  0 | task 66987 | stop processing: n_tokens = 29101, truncated = 0
+243.49.219.648 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.983 (> 0.100 thold), f_keep = 0.145
+243.49.219.974 I slot launch_slot_: id  0 | task 67088 | processing task, is_child = 0
+244.19.075.774 I slot print_timing: id  0 | task 67088 | prompt processing, n_tokens =   2048, progress = 0.48, t =  29.86 s / 68.60 tokens per second
+244.54.273.539 I slot print_timing: id  0 | task 67088 | prompt processing, n_tokens =   4037, progress = 0.94, t =  65.05 s / 62.06 tokens per second
+244.58.186.072 I slot print_timing: id  0 | task 67088 | prompt processing, n_tokens =   4208, progress = 0.98, t =  68.97 s / 61.02 tokens per second
+245.01.548.491 I slot print_timing: id  0 | task 67088 | prompt processing, n_tokens =   4293, progress = 1.00, t =  72.33 s / 59.35 tokens per second
+245.31.506.650 I slot print_timing: id  0 | task 67088 | prompt eval time =   74351.98 ms /  4297 tokens (   17.30 ms per token,    57.79 tokens per second)
+245.31.506.652 I slot print_timing: id  0 | task 67088 |        eval time =   27934.69 ms /   187 tokens (  150.19 ms per token,     6.66 tokens per second)
+245.31.506.653 I slot print_timing: id  0 | task 67088 |       total time =  102286.66 ms /  4484 tokens
+245.31.507.728 I slot      release: id  0 | task 67088 | stop processing: n_tokens = 4483, truncated = 0
+245.31.595.122 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.513 (> 0.100 thold), f_keep = 1.000
+245.31.595.478 I slot launch_slot_: id  0 | task 67280 | processing task, is_child = 0
+246.02.898.227 I slot print_timing: id  0 | task 67280 | prompt processing, n_tokens =   2048, progress = 0.75, t =  31.30 s / 65.43 tokens per second
+246.39.065.797 I slot print_timing: id  0 | task 67280 | prompt processing, n_tokens =   3999, progress = 0.97, t =  67.47 s / 59.27 tokens per second
+246.41.991.206 I slot print_timing: id  0 | task 67280 | prompt processing, n_tokens =   4255, progress = 1.00, t =  70.40 s / 60.44 tokens per second
+247.19.174.676 I slot print_timing: id  0 | task 67280 | prompt eval time =   75263.82 ms /  4259 tokens (   17.67 ms per token,    56.59 tokens per second)
+247.19.174.680 I slot print_timing: id  0 | task 67280 |        eval time =   32315.36 ms /   214 tokens (  151.72 ms per token,     6.59 tokens per second)
+247.19.174.680 I slot print_timing: id  0 | task 67280 |       total time =  107579.18 ms /  4473 tokens
+247.19.176.020 I slot      release: id  0 | task 67280 | stop processing: n_tokens = 8955, truncated = 0
+247.19.364.248 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.674 (> 0.100 thold), f_keep = 1.000
+247.19.364.592 I slot launch_slot_: id  0 | task 67498 | processing task, is_child = 0
+247.51.510.251 I slot print_timing: id  0 | task 67498 | prompt processing, n_tokens =   2048, progress = 0.83, t =  32.14 s / 63.71 tokens per second
+248.28.619.019 I slot print_timing: id  0 | task 67498 | prompt processing, n_tokens =   4080, progress = 0.98, t =  69.25 s / 58.91 tokens per second
+248.33.306.730 I slot print_timing: id  0 | task 67498 | prompt processing, n_tokens =   4336, progress = 1.00, t =  73.94 s / 58.64 tokens per second
+251.32.639.168 I slot print_timing: id  0 | task 67498 | prompt eval time =   78943.49 ms /  4340 tokens (   18.19 ms per token,    54.98 tokens per second)
+251.32.639.170 I slot print_timing: id  0 | task 67498 |        eval time =  174331.05 ms /  1136 tokens (  153.60 ms per token,     6.51 tokens per second)
+251.32.639.171 I slot print_timing: id  0 | task 67498 |       total time =  253274.54 ms /  5476 tokens
+251.32.645.591 I slot      release: id  0 | task 67498 | stop processing: n_tokens = 14430, truncated = 0
+251.32.876.673 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.916 (> 0.100 thold), f_keep = 1.000
+251.32.877.192 I slot launch_slot_: id  0 | task 68638 | processing task, is_child = 0
+251.51.788.556 I slot print_timing: id  0 | task 68638 | prompt processing, n_tokens =   1070, progress = 0.98, t =  18.91 s / 56.58 tokens per second
+251.53.006.133 I slot print_timing: id  0 | task 68638 | prompt processing, n_tokens =   1326, progress = 1.00, t =  20.13 s / 65.88 tokens per second
+251.53.007.902 W slot create_check: id  0 | task 68638 | erasing old context checkpoint (pos_min = 1733, pos_max = 4036, n_tokens = 4037, size = 78.024 MiB)
+259.53.590.363 I slot print_timing: id  0 | task 68638 | prompt eval time =   25187.41 ms /  1330 tokens (   18.94 ms per token,    52.80 tokens per second)
+259.53.590.371 I slot print_timing: id  0 | task 68638 |        eval time =  475523.78 ms /  3072 tokens (  154.84 ms per token,     6.46 tokens per second)
+259.53.590.372 I slot print_timing: id  0 | task 68638 |       total time =  500711.20 ms /  4402 tokens
+259.53.594.547 I slot      release: id  0 | task 68638 | stop processing: n_tokens = 18831, truncated = 0
+259.53.707.309 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+259.53.707.995 I slot launch_slot_: id  0 | task 71713 | processing task, is_child = 0
+259.53.727.766 W slot create_check: id  0 | task 71713 | erasing old context checkpoint (pos_min = 6178, pos_max = 8481, n_tokens = 8482, size = 78.024 MiB)
+260.02.512.583 I slot print_timing: id  0 | task 71713 | prompt eval time =    1028.58 ms /    29 tokens (   35.47 ms per token,    28.19 tokens per second)
+260.02.512.587 I slot print_timing: id  0 | task 71713 |        eval time =    7775.98 ms /    51 tokens (  155.52 ms per token,     6.43 tokens per second)
+260.02.512.588 I slot print_timing: id  0 | task 71713 |       total time =    8804.56 ms /    80 tokens
+260.02.513.137 I slot      release: id  0 | task 71713 | stop processing: n_tokens = 18910, truncated = 0
+260.02.832.557 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.997 (> 0.100 thold), f_keep = 1.000
+260.02.832.863 I slot launch_slot_: id  0 | task 71766 | processing task, is_child = 0
+260.02.832.896 W slot create_check: id  0 | task 71766 | erasing old context checkpoint (pos_min = 10731, pos_max = 13034, n_tokens = 13035, size = 78.024 MiB)
+260.02.852.343 W slot create_check: id  0 | task 71766 | erasing old context checkpoint (pos_min = 10987, pos_max = 13290, n_tokens = 13291, size = 78.024 MiB)
+260.39.409.404 I slot print_timing: id  0 | task 71766 | prompt eval time =    1556.67 ms /    49 tokens (   31.77 ms per token,    31.48 tokens per second)
+260.39.409.406 I slot print_timing: id  0 | task 71766 |        eval time =   35019.84 ms /   226 tokens (  155.64 ms per token,     6.42 tokens per second)
+260.39.409.407 I slot print_timing: id  0 | task 71766 |       total time =   36576.51 ms /   275 tokens
+260.39.411.117 I slot      release: id  0 | task 71766 | stop processing: n_tokens = 19184, truncated = 0
+260.39.603.506 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.997 (> 0.100 thold), f_keep = 1.000
+260.39.603.850 I slot launch_slot_: id  0 | task 71994 | processing task, is_child = 0
+260.39.603.884 W slot create_check: id  0 | task 71994 | erasing old context checkpoint (pos_min = 13196, pos_max = 15499, n_tokens = 15500, size = 78.024 MiB)
+260.39.624.334 W slot create_check: id  0 | task 71994 | erasing old context checkpoint (pos_min = 13452, pos_max = 15755, n_tokens = 15756, size = 78.024 MiB)
+260.48.198.509 I slot print_timing: id  0 | task 71994 | prompt eval time =    1587.59 ms /    56 tokens (   28.35 ms per token,    35.27 tokens per second)
+260.48.198.511 I slot print_timing: id  0 | task 71994 |        eval time =    7007.05 ms /    46 tokens (  155.71 ms per token,     6.42 tokens per second)
+260.48.198.511 I slot print_timing: id  0 | task 71994 |       total time =    8594.64 ms /   102 tokens
+260.48.198.977 I slot      release: id  0 | task 71994 | stop processing: n_tokens = 19285, truncated = 0
+260.49.024.085 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.982 (> 0.100 thold), f_keep = 0.219
+260.49.024.386 I slot launch_slot_: id  0 | task 72042 | processing task, is_child = 0
+261.18.877.680 I slot print_timing: id  0 | task 72042 | prompt processing, n_tokens =   2048, progress = 0.48, t =  29.85 s / 68.60 tokens per second
+261.54.075.425 I slot print_timing: id  0 | task 72042 | prompt processing, n_tokens =   4041, progress = 0.94, t =  65.05 s / 62.12 tokens per second
+261.57.992.677 I slot print_timing: id  0 | task 72042 | prompt processing, n_tokens =   4208, progress = 0.98, t =  68.97 s / 61.01 tokens per second
+262.01.355.214 I slot print_timing: id  0 | task 72042 | prompt processing, n_tokens =   4297, progress = 1.00, t =  72.33 s / 59.41 tokens per second
+262.31.643.657 I slot print_timing: id  0 | task 72042 | prompt eval time =   74379.75 ms /  4301 tokens (   17.29 ms per token,    57.82 tokens per second)
+262.31.643.664 I slot print_timing: id  0 | task 72042 |        eval time =   28239.49 ms /   189 tokens (  150.21 ms per token,     6.66 tokens per second)
+262.31.643.664 I slot print_timing: id  0 | task 72042 |       total time =  102619.24 ms /  4490 tokens
+262.31.644.261 I slot      release: id  0 | task 72042 | stop processing: n_tokens = 4489, truncated = 0
+262.31.698.855 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.499 (> 0.100 thold), f_keep = 1.000
+262.31.699.164 I slot launch_slot_: id  0 | task 72236 | processing task, is_child = 0
+263.03.006.244 I slot print_timing: id  0 | task 72236 | prompt processing, n_tokens =   2048, progress = 0.73, t =  31.31 s / 65.42 tokens per second
+263.39.175.296 I slot print_timing: id  0 | task 72236 | prompt processing, n_tokens =   4096, progress = 0.95, t =  67.48 s / 60.70 tokens per second
+263.43.726.163 I slot print_timing: id  0 | task 72236 | prompt processing, n_tokens =   4254, progress = 0.97, t =  72.03 s / 59.06 tokens per second
+263.46.654.530 I slot print_timing: id  0 | task 72236 | prompt processing, n_tokens =   4510, progress = 1.00, t =  74.96 s / 60.17 tokens per second
+264.06.720.982 I slot print_timing: id  0 | task 72236 | prompt eval time =   79842.53 ms /  4514 tokens (   17.69 ms per token,    56.54 tokens per second)
+264.06.720.984 I slot print_timing: id  0 | task 72236 |        eval time =   15179.28 ms /   101 tokens (  151.79 ms per token,     6.59 tokens per second)
+264.06.720.984 I slot print_timing: id  0 | task 72236 |       total time =   95021.80 ms /  4615 tokens
+264.06.722.217 I slot      release: id  0 | task 72236 | stop processing: n_tokens = 9103, truncated = 0
+264.06.859.115 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.995 (> 0.100 thold), f_keep = 1.000
+264.06.859.438 I slot launch_slot_: id  0 | task 72342 | processing task, is_child = 0
+264.06.890.505 W slot create_check: id  0 | task 72342 | erasing old context checkpoint (pos_min = 1737, pos_max = 4040, n_tokens = 4041, size = 78.024 MiB)
+264.33.105.369 I slot print_timing: id  0 | task 72342 | prompt eval time =    1510.84 ms /    46 tokens (   32.84 ms per token,    30.45 tokens per second)
+264.33.105.371 I slot print_timing: id  0 | task 72342 |        eval time =   24735.08 ms /   164 tokens (  151.75 ms per token,     6.59 tokens per second)
+264.33.105.372 I slot print_timing: id  0 | task 72342 |       total time =   26245.92 ms /   210 tokens
+264.33.106.733 I slot      release: id  0 | task 72342 | stop processing: n_tokens = 9312, truncated = 0
+264.33.160.676 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.712 (> 0.100 thold), f_keep = 1.000
+264.33.161.010 I slot launch_slot_: id  0 | task 72508 | processing task, is_child = 0
+265.05.356.001 I slot print_timing: id  0 | task 72508 | prompt processing, n_tokens =   2048, progress = 0.87, t =  32.19 s / 63.61 tokens per second
+265.33.222.765 I slot print_timing: id  0 | task 72508 | prompt processing, n_tokens =   3511, progress = 0.98, t =  60.06 s / 58.46 tokens per second
+265.36.797.361 I slot print_timing: id  0 | task 72508 | prompt processing, n_tokens =   3767, progress = 1.00, t =  63.64 s / 59.20 tokens per second
+265.36.800.100 W slot create_check: id  0 | task 72508 | erasing old context checkpoint (pos_min = 1904, pos_max = 4207, n_tokens = 4208, size = 78.024 MiB)
+268.03.780.227 I slot print_timing: id  0 | task 72508 | prompt eval time =   68656.75 ms /  3771 tokens (   18.21 ms per token,    54.93 tokens per second)
+268.03.780.232 I slot print_timing: id  0 | task 72508 |        eval time =  141960.59 ms /   926 tokens (  153.47 ms per token,     6.52 tokens per second)
+268.03.780.233 I slot print_timing: id  0 | task 72508 |       total time =  210617.35 ms /  4697 tokens
+268.03.784.382 I slot      release: id  0 | task 72508 | stop processing: n_tokens = 14008, truncated = 0
+268.04.031.947 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.849 (> 0.100 thold), f_keep = 1.000
+268.04.032.451 I slot launch_slot_: id  0 | task 73438 | processing task, is_child = 0
+268.37.104.083 I slot print_timing: id  0 | task 73438 | prompt processing, n_tokens =   2048, progress = 0.97, t =  33.07 s / 61.93 tokens per second
+268.41.851.007 I slot print_timing: id  0 | task 73438 | prompt processing, n_tokens =   2241, progress = 0.98, t =  37.82 s / 59.26 tokens per second
+268.41.852.849 W slot create_check: id  0 | task 73438 | erasing old context checkpoint (pos_min = 6439, pos_max = 8742, n_tokens = 8743, size = 78.024 MiB)
+268.46.006.022 I slot print_timing: id  0 | task 73438 | prompt processing, n_tokens =   2497, progress = 1.00, t =  41.97 s / 59.49 tokens per second
+268.46.007.733 W slot create_check: id  0 | task 73438 | erasing old context checkpoint (pos_min = 6695, pos_max = 8998, n_tokens = 8999, size = 78.024 MiB)
+270.39.826.251 I slot print_timing: id  0 | task 73438 | prompt eval time =   47050.88 ms /  2501 tokens (   18.81 ms per token,    53.16 tokens per second)
+270.39.826.253 I slot print_timing: id  0 | task 73438 |        eval time =  108740.93 ms /   704 tokens (  154.68 ms per token,     6.46 tokens per second)
+270.39.826.254 I slot print_timing: id  0 | task 73438 |       total time =  155791.81 ms /  3205 tokens
+270.39.830.644 I slot      release: id  0 | task 73438 | stop processing: n_tokens = 17212, truncated = 0
+270.40.090.287 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.874 (> 0.100 thold), f_keep = 1.000
+270.40.090.926 I slot launch_slot_: id  0 | task 74146 | processing task, is_child = 0
+271.13.765.676 I slot print_timing: id  0 | task 74146 | prompt processing, n_tokens =   2048, progress = 0.98, t =  33.67 s / 60.82 tokens per second
+271.18.598.756 I slot print_timing: id  0 | task 74146 | prompt processing, n_tokens =   2222, progress = 0.99, t =  38.51 s / 57.70 tokens per second
+271.22.242.684 I slot print_timing: id  0 | task 74146 | prompt processing, n_tokens =   2478, progress = 1.00, t =  42.15 s / 58.79 tokens per second
+271.22.244.787 W slot create_check: id  0 | task 74146 | erasing old context checkpoint (pos_min = 6799, pos_max = 9102, n_tokens = 9103, size = 78.024 MiB)
+274.02.719.697 I slot print_timing: id  0 | task 74146 | prompt eval time =   47317.96 ms /  2482 tokens (   19.06 ms per token,    52.45 tokens per second)
+274.02.719.699 I slot print_timing: id  0 | task 74146 |        eval time =  155310.77 ms /   996 tokens (  156.09 ms per token,     6.41 tokens per second)
+274.02.719.700 I slot print_timing: id  0 | task 74146 |       total time =  202628.74 ms /  3478 tokens
+274.02.721.300 I slot      release: id  0 | task 74146 | stop processing: n_tokens = 20689, truncated = 0
+274.02.918.830 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.952 (> 0.100 thold), f_keep = 1.000
+274.02.919.190 I slot launch_slot_: id  0 | task 75146 | processing task, is_child = 0
+274.17.600.728 I slot print_timing: id  0 | task 75146 | prompt processing, n_tokens =    787, progress = 0.99, t =  14.68 s / 53.60 tokens per second
+274.18.384.843 I slot print_timing: id  0 | task 75146 | prompt processing, n_tokens =   1043, progress = 1.00, t =  15.47 s / 67.44 tokens per second
+274.18.387.067 W slot create_check: id  0 | task 75146 | erasing old context checkpoint (pos_min = 10519, pos_max = 12822, n_tokens = 12823, size = 78.024 MiB)
+284.20.961.803 I slot print_timing: id  0 | task 75146 | prompt eval time =   20689.42 ms /  1047 tokens (   19.76 ms per token,    50.61 tokens per second)
+284.20.961.806 I slot print_timing: id  0 | task 75146 |        eval time =  597351.19 ms /  3798 tokens (  157.32 ms per token,     6.36 tokens per second)
+284.20.961.806 I slot print_timing: id  0 | task 75146 |       total time =  618040.61 ms /  4845 tokens
+284.20.966.592 I slot      release: id  0 | task 75146 | stop processing: n_tokens = 25533, truncated = 0
+284.21.097.544 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.999 (> 0.100 thold), f_keep = 1.000
+284.21.098.159 I slot launch_slot_: id  0 | task 78947 | processing task, is_child = 0
+284.21.119.155 W slot create_check: id  0 | task 78947 | erasing old context checkpoint (pos_min = 13945, pos_max = 16248, n_tokens = 16249, size = 78.024 MiB)
+284.30.352.753 I slot print_timing: id  0 | task 78947 | prompt eval time =    1031.86 ms /    28 tokens (   36.85 ms per token,    27.14 tokens per second)
+284.30.352.755 I slot print_timing: id  0 | task 78947 |        eval time =    8222.72 ms /    53 tokens (  158.13 ms per token,     6.32 tokens per second)
+284.30.352.756 I slot print_timing: id  0 | task 78947 |       total time =    9254.58 ms /    81 tokens
+284.30.353.535 I slot      release: id  0 | task 78947 | stop processing: n_tokens = 25613, truncated = 0
+284.30.674.881 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+284.30.675.180 I slot launch_slot_: id  0 | task 79002 | processing task, is_child = 0
+284.30.675.213 W slot create_check: id  0 | task 79002 | erasing old context checkpoint (pos_min = 17130, pos_max = 19433, n_tokens = 19434, size = 78.024 MiB)
+284.30.694.297 W slot create_check: id  0 | task 79002 | erasing old context checkpoint (pos_min = 17386, pos_max = 19689, n_tokens = 19690, size = 78.024 MiB)
+284.57.121.534 I slot print_timing: id  0 | task 79002 | prompt eval time =    1594.85 ms /    49 tokens (   32.55 ms per token,    30.72 tokens per second)
+284.57.121.537 I slot print_timing: id  0 | task 79002 |        eval time =   24851.48 ms /   158 tokens (  158.29 ms per token,     6.32 tokens per second)
+284.57.121.537 I slot print_timing: id  0 | task 79002 |       total time =   26446.33 ms /   207 tokens
+284.57.122.679 I slot      release: id  0 | task 79002 | stop processing: n_tokens = 25819, truncated = 0
+284.57.313.109 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+284.57.313.410 I slot launch_slot_: id  0 | task 79162 | processing task, is_child = 0
+284.57.313.437 W slot create_check: id  0 | task 79162 | erasing old context checkpoint (pos_min = 19172, pos_max = 21475, n_tokens = 21476, size = 78.024 MiB)
+284.57.332.394 W slot create_check: id  0 | task 79162 | erasing old context checkpoint (pos_min = 19428, pos_max = 21731, n_tokens = 21732, size = 78.024 MiB)
+285.06.066.677 I slot print_timing: id  0 | task 79162 | prompt eval time =    1631.89 ms /    56 tokens (   29.14 ms per token,    34.32 tokens per second)
+285.06.066.679 I slot print_timing: id  0 | task 79162 |        eval time =    7121.36 ms /    46 tokens (  158.25 ms per token,     6.32 tokens per second)
+285.06.066.680 I slot print_timing: id  0 | task 79162 |       total time =    8753.25 ms /   102 tokens
+285.06.067.252 I slot      release: id  0 | task 79162 | stop processing: n_tokens = 25920, truncated = 0
+285.06.849.327 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.983 (> 0.100 thold), f_keep = 0.163
+285.06.849.643 I slot launch_slot_: id  0 | task 79210 | processing task, is_child = 0
+285.36.708.710 I slot print_timing: id  0 | task 79210 | prompt processing, n_tokens =   2048, progress = 0.48, t =  29.86 s / 68.59 tokens per second
+286.11.905.768 I slot print_timing: id  0 | task 79210 | prompt processing, n_tokens =   4039, progress = 0.94, t =  65.06 s / 62.08 tokens per second
+286.15.822.076 I slot print_timing: id  0 | task 79210 | prompt processing, n_tokens =   4208, progress = 0.98, t =  68.97 s / 61.01 tokens per second
+286.19.193.090 I slot print_timing: id  0 | task 79210 | prompt processing, n_tokens =   4295, progress = 1.00, t =  72.34 s / 59.37 tokens per second
+287.00.725.612 I slot print_timing: id  0 | task 79210 | prompt eval time =   74367.60 ms /  4299 tokens (   17.30 ms per token,    57.81 tokens per second)
+287.00.725.614 I slot print_timing: id  0 | task 79210 |        eval time =   39508.36 ms /   264 tokens (  150.22 ms per token,     6.66 tokens per second)
+287.00.725.614 I slot print_timing: id  0 | task 79210 |       total time =  113875.95 ms /  4563 tokens
+287.00.726.567 I slot      release: id  0 | task 79210 | stop processing: n_tokens = 4562, truncated = 0
+287.00.922.646 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.449 (> 0.100 thold), f_keep = 1.000
+287.00.923.120 I slot launch_slot_: id  0 | task 79479 | processing task, is_child = 0
+287.32.247.576 I slot print_timing: id  0 | task 79479 | prompt processing, n_tokens =   2048, progress = 0.65, t =  31.32 s / 65.38 tokens per second
+288.08.427.332 I slot print_timing: id  0 | task 79479 | prompt processing, n_tokens =   4096, progress = 0.85, t =  67.50 s / 60.68 tokens per second
+288.31.264.115 I slot print_timing: id  0 | task 79479 | prompt processing, n_tokens =   5334, progress = 0.97, t =  90.34 s / 59.04 tokens per second
+288.35.339.987 I slot print_timing: id  0 | task 79479 | prompt processing, n_tokens =   5590, progress = 1.00, t =  94.42 s / 59.21 tokens per second
+289.14.045.577 I slot print_timing: id  0 | task 79479 | prompt eval time =   99322.75 ms /  5594 tokens (   17.76 ms per token,    56.32 tokens per second)
+289.14.045.579 I slot print_timing: id  0 | task 79479 |        eval time =   33799.69 ms /   223 tokens (  152.25 ms per token,     6.57 tokens per second)
+289.14.045.579 I slot print_timing: id  0 | task 79479 |       total time =  133122.44 ms /  5817 tokens
+289.14.048.538 I slot      release: id  0 | task 79479 | stop processing: n_tokens = 10378, truncated = 0
+289.14.238.429 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.743 (> 0.100 thold), f_keep = 1.000
+289.14.239.062 I slot launch_slot_: id  0 | task 79707 | processing task, is_child = 0
+289.46.646.298 I slot print_timing: id  0 | task 79707 | prompt processing, n_tokens =   2048, progress = 0.89, t =  32.41 s / 63.20 tokens per second
+290.14.667.159 I slot print_timing: id  0 | task 79707 | prompt processing, n_tokens =   3335, progress = 0.98, t =  60.43 s / 55.19 tokens per second
+290.15.015.587 I slot print_timing: id  0 | task 79707 | prompt processing, n_tokens =   3591, progress = 1.00, t =  60.78 s / 59.09 tokens per second
+293.13.796.949 I slot print_timing: id  0 | task 79707 | prompt eval time =   65789.05 ms /  3595 tokens (   18.30 ms per token,    54.64 tokens per second)
+293.13.796.951 I slot print_timing: id  0 | task 79707 |        eval time =  173768.80 ms /  1130 tokens (  153.91 ms per token,     6.50 tokens per second)
+293.13.796.952 I slot print_timing: id  0 | task 79707 |       total time =  239557.86 ms /  4725 tokens
+293.13.802.293 I slot      release: id  0 | task 79707 | stop processing: n_tokens = 15102, truncated = 0
+293.14.052.861 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.743 (> 0.100 thold), f_keep = 1.000
+293.14.053.379 I slot launch_slot_: id  0 | task 80841 | processing task, is_child = 0
+293.47.330.535 I slot print_timing: id  0 | task 80841 | prompt processing, n_tokens =   2048, progress = 0.84, t =  33.28 s / 61.54 tokens per second
+294.25.741.862 I slot print_timing: id  0 | task 80841 | prompt processing, n_tokens =   4096, progress = 0.94, t =  71.69 s / 57.14 tokens per second
+294.45.107.773 I slot print_timing: id  0 | task 80841 | prompt processing, n_tokens =   4968, progress = 0.99, t =  91.05 s / 54.56 tokens per second
+294.47.516.054 I slot print_timing: id  0 | task 80841 | prompt processing, n_tokens =   5224, progress = 1.00, t =  93.46 s / 55.89 tokens per second
+299.03.033.011 I slot print_timing: id  0 | task 80841 | prompt eval time =   98646.10 ms /  5228 tokens (   18.87 ms per token,    53.00 tokens per second)
+299.03.033.015 I slot print_timing: id  0 | task 80841 |        eval time =  250331.56 ms /  1601 tokens (  156.46 ms per token,     6.39 tokens per second)
+299.03.033.015 I slot print_timing: id  0 | task 80841 |       total time =  348977.66 ms /  6829 tokens
+299.03.038.209 I slot      release: id  0 | task 80841 | stop processing: n_tokens = 21930, truncated = 0
+299.03.301.310 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.974 (> 0.100 thold), f_keep = 1.000
+299.03.301.921 I slot launch_slot_: id  0 | task 82447 | processing task, is_child = 0
+299.08.232.330 I slot print_timing: id  0 | task 82447 | prompt processing, n_tokens =    326, progress = 0.99, t =   4.93 s / 66.12 tokens per second
+299.10.076.244 I slot print_timing: id  0 | task 82447 | prompt processing, n_tokens =    582, progress = 1.00, t =   6.77 s / 85.91 tokens per second
+308.26.379.819 I slot print_timing: id  0 | task 82447 | prompt eval time =   12022.61 ms /   586 tokens (   20.52 ms per token,    48.74 tokens per second)
+308.26.379.822 I slot print_timing: id  0 | task 82447 |        eval time =  551053.16 ms /  3501 tokens (  157.44 ms per token,     6.35 tokens per second)
+308.26.379.823 I slot print_timing: id  0 | task 82447 |       total time =  563075.78 ms /  4087 tokens
+308.26.384.413 I slot      release: id  0 | task 82447 | stop processing: n_tokens = 26016, truncated = 0
+308.26.503.629 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.899 (> 0.100 thold), f_keep = 0.900
+308.26.504.104 I slot launch_slot_: id  0 | task 85951 | processing task, is_child = 0
+309.01.167.060 I slot print_timing: id  0 | task 85951 | prompt processing, n_tokens =   2048, progress = 0.94, t =  34.66 s / 59.08 tokens per second
+309.26.105.534 I slot print_timing: id  0 | task 85951 | prompt processing, n_tokens =   3274, progress = 0.99, t =  59.60 s / 54.93 tokens per second
+309.30.496.737 I slot print_timing: id  0 | task 85951 | prompt processing, n_tokens =   3530, progress = 1.00, t =  63.99 s / 55.16 tokens per second
+309.30.500.199 W slot create_check: id  0 | task 85951 | erasing old context checkpoint (pos_min = 1735, pos_max = 4038, n_tokens = 4039, size = 78.024 MiB)
+309.44.072.164 I slot print_timing: id  0 | task 85951 | prompt eval time =   69339.45 ms /  3534 tokens (   19.62 ms per token,    50.97 tokens per second)
+309.44.072.170 I slot print_timing: id  0 | task 85951 |        eval time =    8228.59 ms /    53 tokens (  158.24 ms per token,     6.32 tokens per second)
+309.44.072.171 I slot print_timing: id  0 | task 85951 |       total time =   77568.03 ms /  3587 tokens
+309.44.074.225 I slot      release: id  0 | task 85951 | stop processing: n_tokens = 26097, truncated = 0
+309.44.466.259 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+309.44.466.787 I slot launch_slot_: id  0 | task 86008 | processing task, is_child = 0
+309.44.466.824 W slot create_check: id  0 | task 86008 | erasing old context checkpoint (pos_min = 17766, pos_max = 20069, n_tokens = 20070, size = 78.024 MiB)
+309.44.497.453 W slot create_check: id  0 | task 86008 | erasing old context checkpoint (pos_min = 18022, pos_max = 20325, n_tokens = 20326, size = 78.024 MiB)
+310.09.686.787 I slot print_timing: id  0 | task 86008 | prompt eval time =    1613.88 ms /    49 tokens (   32.94 ms per token,    30.36 tokens per second)
+310.09.686.789 I slot print_timing: id  0 | task 86008 |        eval time =   23606.11 ms /   150 tokens (  158.43 ms per token,     6.31 tokens per second)
+310.09.686.789 I slot print_timing: id  0 | task 86008 |       total time =   25219.98 ms /   199 tokens
+310.09.687.388 I slot      release: id  0 | task 86008 | stop processing: n_tokens = 26295, truncated = 0
+310.09.869.669 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+310.09.870.019 I slot launch_slot_: id  0 | task 86160 | processing task, is_child = 0
+310.09.870.049 W slot create_check: id  0 | task 86160 | erasing old context checkpoint (pos_min = 19952, pos_max = 22255, n_tokens = 22256, size = 78.024 MiB)
+310.09.889.557 W slot create_check: id  0 | task 86160 | erasing old context checkpoint (pos_min = 20208, pos_max = 22511, n_tokens = 22512, size = 78.024 MiB)
+310.18.637.550 I slot print_timing: id  0 | task 86160 | prompt eval time =    1635.70 ms /    56 tokens (   29.21 ms per token,    34.24 tokens per second)
+310.18.637.554 I slot print_timing: id  0 | task 86160 |        eval time =    7131.81 ms /    46 tokens (  158.48 ms per token,     6.31 tokens per second)
+310.18.637.554 I slot print_timing: id  0 | task 86160 |       total time =    8767.51 ms /   102 tokens
+310.18.638.798 I slot      release: id  0 | task 86160 | stop processing: n_tokens = 26396, truncated = 0
+310.19.442.455 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.983 (> 0.100 thold), f_keep = 0.160
+310.19.442.810 I slot launch_slot_: id  0 | task 86208 | processing task, is_child = 0
+310.49.295.410 I slot print_timing: id  0 | task 86208 | prompt processing, n_tokens =   2048, progress = 0.48, t =  29.85 s / 68.60 tokens per second
+311.24.500.139 I slot print_timing: id  0 | task 86208 | prompt processing, n_tokens =   4038, progress = 0.94, t =  65.06 s / 62.07 tokens per second
+311.28.415.918 I slot print_timing: id  0 | task 86208 | prompt processing, n_tokens =   4208, progress = 0.98, t =  68.97 s / 61.01 tokens per second
+311.31.787.227 I slot print_timing: id  0 | task 86208 | prompt processing, n_tokens =   4294, progress = 1.00, t =  72.34 s / 59.35 tokens per second
+312.04.885.960 I slot print_timing: id  0 | task 86208 | prompt eval time =   74366.36 ms /  4298 tokens (   17.30 ms per token,    57.79 tokens per second)
+312.04.885.963 I slot print_timing: id  0 | task 86208 |        eval time =   31076.51 ms /   208 tokens (  150.13 ms per token,     6.66 tokens per second)
+312.04.885.964 I slot print_timing: id  0 | task 86208 |       total time =  105442.88 ms /  4506 tokens
+312.04.887.702 I slot      release: id  0 | task 86208 | stop processing: n_tokens = 4505, truncated = 0
+312.05.018.691 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.457 (> 0.100 thold), f_keep = 1.000
+312.05.019.360 I slot launch_slot_: id  0 | task 86421 | processing task, is_child = 0
+312.36.330.793 I slot print_timing: id  0 | task 86421 | prompt processing, n_tokens =   2048, progress = 0.66, t =  31.31 s / 65.41 tokens per second
+313.12.504.685 I slot print_timing: id  0 | task 86421 | prompt processing, n_tokens =   4096, progress = 0.87, t =  67.48 s / 60.70 tokens per second
+313.30.752.394 I slot print_timing: id  0 | task 86421 | prompt processing, n_tokens =   5100, progress = 0.97, t =  85.73 s / 59.49 tokens per second
+313.35.355.025 I slot print_timing: id  0 | task 86421 | prompt processing, n_tokens =   5356, progress = 1.00, t =  90.34 s / 59.29 tokens per second
+313.55.935.414 I slot print_timing: id  0 | task 86421 | prompt eval time =   95235.94 ms /  5360 tokens (   17.77 ms per token,    56.28 tokens per second)
+313.55.935.416 I slot print_timing: id  0 | task 86421 |        eval time =   15680.10 ms /   104 tokens (  152.23 ms per token,     6.57 tokens per second)
+313.55.935.429 I slot print_timing: id  0 | task 86421 |       total time =  110916.04 ms /  5464 tokens
+313.55.938.464 I slot      release: id  0 | task 86421 | stop processing: n_tokens = 9968, truncated = 0
+313.56.130.488 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.995 (> 0.100 thold), f_keep = 1.000
+313.56.131.014 I slot launch_slot_: id  0 | task 86530 | processing task, is_child = 0
+313.56.153.231 W slot create_check: id  0 | task 86530 | erasing old context checkpoint (pos_min = 1734, pos_max = 4037, n_tokens = 4038, size = 78.024 MiB)
+314.15.609.057 I slot print_timing: id  0 | task 86530 | prompt eval time =    1520.60 ms /    54 tokens (   28.16 ms per token,    35.51 tokens per second)
+314.15.609.059 I slot print_timing: id  0 | task 86530 |        eval time =   17957.42 ms /   119 tokens (  152.18 ms per token,     6.57 tokens per second)
+314.15.609.060 I slot print_timing: id  0 | task 86530 |       total time =   19478.02 ms /   173 tokens
+314.15.609.410 I slot      release: id  0 | task 86530 | stop processing: n_tokens = 10140, truncated = 0
+314.15.655.123 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.711 (> 0.100 thold), f_keep = 1.000
+314.15.655.438 I slot launch_slot_: id  0 | task 86651 | processing task, is_child = 0
+314.48.014.571 I slot print_timing: id  0 | task 86651 | prompt processing, n_tokens =   2048, progress = 0.85, t =  32.36 s / 63.29 tokens per second
+315.25.374.828 I slot print_timing: id  0 | task 86651 | prompt processing, n_tokens =   3866, progress = 0.98, t =  69.72 s / 55.45 tokens per second
+315.26.058.499 I slot print_timing: id  0 | task 86651 | prompt processing, n_tokens =   4122, progress = 1.00, t =  70.40 s / 58.55 tokens per second
+315.26.059.974 W slot create_check: id  0 | task 86651 | erasing old context checkpoint (pos_min = 1904, pos_max = 4207, n_tokens = 4208, size = 78.024 MiB)
+317.11.047.479 I slot print_timing: id  0 | task 86651 | prompt eval time =   75419.72 ms /  4126 tokens (   18.28 ms per token,    54.71 tokens per second)
+317.11.047.481 I slot print_timing: id  0 | task 86651 |        eval time =   99972.28 ms /   651 tokens (  153.80 ms per token,     6.50 tokens per second)
+317.11.047.482 I slot print_timing: id  0 | task 86651 |       total time =  175392.00 ms /  4777 tokens
+317.11.049.027 I slot      release: id  0 | task 86651 | stop processing: n_tokens = 14916, truncated = 0
+317.11.262.571 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.864 (> 0.100 thold), f_keep = 1.000
+317.11.262.926 I slot launch_slot_: id  0 | task 87306 | processing task, is_child = 0
+317.44.506.319 I slot print_timing: id  0 | task 87306 | prompt processing, n_tokens =   2048, progress = 0.98, t =  33.24 s / 61.61 tokens per second
+317.49.278.086 I slot print_timing: id  0 | task 87306 | prompt processing, n_tokens =   2085, progress = 0.98, t =  38.02 s / 54.85 tokens per second
+317.49.278.109 W slot create_check: id  0 | task 87306 | erasing old context checkpoint (pos_min = 7301, pos_max = 9604, n_tokens = 9605, size = 78.024 MiB)
+317.50.485.955 I slot print_timing: id  0 | task 87306 | prompt processing, n_tokens =   2341, progress = 1.00, t =  39.22 s / 59.68 tokens per second
+317.50.487.726 W slot create_check: id  0 | task 87306 | erasing old context checkpoint (pos_min = 7557, pos_max = 9860, n_tokens = 9861, size = 78.024 MiB)
+321.21.718.184 I slot print_timing: id  0 | task 87306 | prompt eval time =   44321.10 ms /  2345 tokens (   18.90 ms per token,    52.91 tokens per second)
+321.21.718.186 I slot print_timing: id  0 | task 87306 |        eval time =  206134.13 ms /  1330 tokens (  155.10 ms per token,     6.45 tokens per second)
+321.21.718.186 I slot print_timing: id  0 | task 87306 |       total time =  250455.23 ms /  3675 tokens
+321.21.723.429 I slot      release: id  0 | task 87306 | stop processing: n_tokens = 18590, truncated = 0
+321.21.952.132 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.864 (> 0.100 thold), f_keep = 1.000
+321.21.952.518 I slot launch_slot_: id  0 | task 88640 | processing task, is_child = 0
+321.55.872.122 I slot print_timing: id  0 | task 88640 | prompt processing, n_tokens =   2048, progress = 0.96, t =  33.92 s / 60.38 tokens per second
+322.10.499.466 I slot print_timing: id  0 | task 88640 | prompt processing, n_tokens =   2664, progress = 0.99, t =  48.55 s / 54.87 tokens per second
+322.12.926.008 I slot print_timing: id  0 | task 88640 | prompt processing, n_tokens =   2920, progress = 1.00, t =  50.97 s / 57.28 tokens per second
+322.12.928.495 W slot create_check: id  0 | task 88640 | erasing old context checkpoint (pos_min = 7664, pos_max = 9967, n_tokens = 9968, size = 78.024 MiB)
+325.14.762.614 I slot print_timing: id  0 | task 88640 | prompt eval time =   56189.10 ms /  2924 tokens (   19.22 ms per token,    52.04 tokens per second)
+325.14.762.617 I slot print_timing: id  0 | task 88640 |        eval time =  176619.98 ms /  1128 tokens (  156.72 ms per token,     6.38 tokens per second)
+325.14.762.618 I slot print_timing: id  0 | task 88640 |       total time =  232809.08 ms /  4052 tokens
+325.14.766.419 I slot      release: id  0 | task 88640 | stop processing: n_tokens = 22641, truncated = 0
+325.15.023.452 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.982 (> 0.100 thold), f_keep = 1.000
+325.15.024.111 I slot launch_slot_: id  0 | task 89772 | processing task, is_child = 0
+325.18.714.400 I slot print_timing: id  0 | task 89772 | prompt processing, n_tokens =    417, progress = 1.00, t =   3.69 s / 113.00 tokens per second
+325.18.716.745 W slot create_check: id  0 | task 89772 | erasing old context checkpoint (pos_min = 11702, pos_max = 14005, n_tokens = 14006, size = 78.024 MiB)
+339.23.953.528 I slot print_timing: id  0 | task 89772 | prompt eval time =    8950.94 ms /   421 tokens (   21.26 ms per token,    47.03 tokens per second)
+339.23.953.541 I slot print_timing: id  0 | task 89772 |        eval time =  839976.81 ms /  5318 tokens (  157.98 ms per token,     6.33 tokens per second)
+339.23.953.542 I slot print_timing: id  0 | task 89772 |       total time =  848927.74 ms /  5739 tokens
+339.23.958.558 I slot      release: id  0 | task 89772 | stop processing: n_tokens = 28379, truncated = 0
+339.24.098.847 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.883 (> 0.100 thold), f_keep = 0.884
+339.24.099.465 I slot launch_slot_: id  0 | task 95093 | processing task, is_child = 0
+339.58.883.138 I slot print_timing: id  0 | task 95093 | prompt processing, n_tokens =   2048, progress = 0.88, t =  34.78 s / 58.88 tokens per second
+340.38.987.842 I slot print_timing: id  0 | task 95093 | prompt processing, n_tokens =   4096, progress = 0.96, t =  74.89 s / 54.69 tokens per second
+340.59.202.329 I slot print_timing: id  0 | task 95093 | prompt processing, n_tokens =   5093, progress = 0.99, t =  95.10 s / 53.55 tokens per second
+341.04.229.737 I slot print_timing: id  0 | task 95093 | prompt processing, n_tokens =   5349, progress = 1.00, t = 100.13 s / 53.42 tokens per second
+341.04.233.866 W slot create_check: id  0 | task 95093 | erasing old context checkpoint (pos_min = 14697, pos_max = 17000, n_tokens = 17001, size = 78.024 MiB)
+342.07.749.052 I slot print_timing: id  0 | task 95093 | prompt eval time =  105539.85 ms /  5353 tokens (   19.72 ms per token,    50.72 tokens per second)
+342.07.749.054 I slot print_timing: id  0 | task 95093 |        eval time =   58109.71 ms /   366 tokens (  159.20 ms per token,     6.28 tokens per second)
+342.07.749.055 I slot print_timing: id  0 | task 95093 |       total time =  163649.56 ms /  5719 tokens
+342.07.755.728 I slot      release: id  0 | task 95093 | stop processing: n_tokens = 28775, truncated = 0
+342.07.892.938 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.999 (> 0.100 thold), f_keep = 1.000
+342.07.893.633 I slot launch_slot_: id  0 | task 95464 | processing task, is_child = 0
+342.07.893.675 W slot create_check: id  0 | task 95464 | erasing old context checkpoint (pos_min = 18950, pos_max = 21253, n_tokens = 21254, size = 78.024 MiB)
+342.07.916.282 W slot create_check: id  0 | task 95464 | erasing old context checkpoint (pos_min = 19206, pos_max = 21509, n_tokens = 21510, size = 78.024 MiB)
+342.16.919.603 I slot print_timing: id  0 | task 95464 | prompt eval time =    1058.99 ms /    36 tokens (   29.42 ms per token,    33.99 tokens per second)
+342.16.919.614 I slot print_timing: id  0 | task 95464 |        eval time =    7966.97 ms /    51 tokens (  159.34 ms per token,     6.28 tokens per second)
+342.16.919.614 I slot print_timing: id  0 | task 95464 |       total time =    9025.95 ms /    87 tokens
+342.16.920.255 I slot      release: id  0 | task 95464 | stop processing: n_tokens = 28861, truncated = 0
+342.17.268.245 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+342.17.268.543 I slot launch_slot_: id  0 | task 95517 | processing task, is_child = 0
+342.17.268.572 W slot create_check: id  0 | task 95517 | erasing old context checkpoint (pos_min = 20498, pos_max = 22801, n_tokens = 22802, size = 78.024 MiB)
+342.17.288.681 W slot create_check: id  0 | task 95517 | erasing old context checkpoint (pos_min = 20754, pos_max = 23057, n_tokens = 23058, size = 78.024 MiB)
+342.48.224.469 I slot print_timing: id  0 | task 95517 | prompt eval time =    1614.27 ms /    49 tokens (   32.94 ms per token,    30.35 tokens per second)
+342.48.224.474 I slot print_timing: id  0 | task 95517 |        eval time =   29341.64 ms /   185 tokens (  159.47 ms per token,     6.27 tokens per second)
+342.48.224.475 I slot print_timing: id  0 | task 95517 |       total time =   30955.91 ms /   234 tokens
+342.48.229.265 I slot      release: id  0 | task 95517 | stop processing: n_tokens = 29094, truncated = 0
+342.48.465.660 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+342.48.466.014 I slot launch_slot_: id  0 | task 95704 | processing task, is_child = 0
+342.48.466.046 W slot create_check: id  0 | task 95704 | erasing old context checkpoint (pos_min = 25846, pos_max = 28149, n_tokens = 28150, size = 78.024 MiB)
+342.48.487.586 W slot create_check: id  0 | task 95704 | erasing old context checkpoint (pos_min = 26102, pos_max = 28405, n_tokens = 28406, size = 78.024 MiB)
+343.01.604.464 I slot print_timing: id  0 | task 95704 | prompt eval time =    1656.45 ms /    56 tokens (   29.58 ms per token,    33.81 tokens per second)
+343.01.604.469 I slot print_timing: id  0 | task 95704 |        eval time =   11481.98 ms /    73 tokens (  159.47 ms per token,     6.27 tokens per second)
+343.01.604.469 I slot print_timing: id  0 | task 95704 |       total time =   13138.44 ms /   129 tokens
+343.01.605.116 I slot      release: id  0 | task 95704 | stop processing: n_tokens = 29222, truncated = 0
+343.02.407.989 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.983 (> 0.100 thold), f_keep = 0.145
+343.02.408.331 I slot launch_slot_: id  0 | task 95779 | processing task, is_child = 0
+343.32.273.347 I slot print_timing: id  0 | task 95779 | prompt processing, n_tokens =   2048, progress = 0.48, t =  29.86 s / 68.58 tokens per second
+344.07.468.311 I slot print_timing: id  0 | task 95779 | prompt processing, n_tokens =   4038, progress = 0.94, t =  65.06 s / 62.07 tokens per second
+344.11.379.119 I slot print_timing: id  0 | task 95779 | prompt processing, n_tokens =   4208, progress = 0.98, t =  68.97 s / 61.01 tokens per second
+344.14.749.599 I slot print_timing: id  0 | task 95779 | prompt processing, n_tokens =   4294, progress = 1.00, t =  72.34 s / 59.36 tokens per second
+344.47.577.872 I slot print_timing: id  0 | task 95779 | prompt eval time =   74377.46 ms /  4298 tokens (   17.31 ms per token,    57.79 tokens per second)
+344.47.577.878 I slot print_timing: id  0 | task 95779 |        eval time =   30792.06 ms /   206 tokens (  150.21 ms per token,     6.66 tokens per second)
+344.47.577.879 I slot print_timing: id  0 | task 95779 |       total time =  105169.52 ms /  4504 tokens
+344.47.579.082 I slot      release: id  0 | task 95779 | stop processing: n_tokens = 4503, truncated = 0
+344.47.741.849 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.425 (> 0.100 thold), f_keep = 1.000
+344.47.742.170 I slot launch_slot_: id  0 | task 95990 | processing task, is_child = 0
+345.19.047.407 I slot print_timing: id  0 | task 95990 | prompt processing, n_tokens =   2048, progress = 0.62, t =  31.31 s / 65.42 tokens per second
+345.55.208.933 I slot print_timing: id  0 | task 95990 | prompt processing, n_tokens =   4096, progress = 0.81, t =  67.47 s / 60.71 tokens per second
+346.27.207.455 I slot print_timing: id  0 | task 95990 | prompt processing, n_tokens =   5827, progress = 0.98, t =  99.47 s / 58.58 tokens per second
+346.31.253.432 I slot print_timing: id  0 | task 95990 | prompt processing, n_tokens =   6083, progress = 1.00, t = 103.51 s / 58.77 tokens per second
+347.09.240.465 I slot print_timing: id  0 | task 95990 | prompt eval time =  108426.52 ms /  6087 tokens (   17.81 ms per token,    56.14 tokens per second)
+347.09.240.485 I slot print_timing: id  0 | task 95990 |        eval time =   33071.76 ms /   218 tokens (  152.40 ms per token,     6.56 tokens per second)
+347.09.240.485 I slot print_timing: id  0 | task 95990 |       total time =  141498.28 ms /  6305 tokens
+347.09.241.798 I slot      release: id  0 | task 95990 | stop processing: n_tokens = 10807, truncated = 0
+347.09.398.265 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.648 (> 0.100 thold), f_keep = 1.000
+347.09.398.611 I slot launch_slot_: id  0 | task 96213 | processing task, is_child = 0
+347.41.875.334 I slot print_timing: id  0 | task 96213 | prompt processing, n_tokens =   2048, progress = 0.77, t =  32.48 s / 63.06 tokens per second
+348.19.369.910 I slot print_timing: id  0 | task 96213 | prompt processing, n_tokens =   4096, progress = 0.89, t =  69.97 s / 58.54 tokens per second
+348.47.773.240 I slot print_timing: id  0 | task 96213 | prompt processing, n_tokens =   5608, progress = 0.98, t =  98.37 s / 57.01 tokens per second
+348.52.521.454 I slot print_timing: id  0 | task 96213 | prompt processing, n_tokens =   5864, progress = 1.00, t = 103.12 s / 56.86 tokens per second
+355.05.106.258 I slot print_timing: id  0 | task 96213 | prompt eval time =  108206.09 ms /  5868 tokens (   18.44 ms per token,    54.23 tokens per second)
+355.05.106.261 I slot print_timing: id  0 | task 96213 |        eval time =  367501.11 ms /  2373 tokens (  154.93 ms per token,     6.45 tokens per second)
+355.05.106.261 I slot print_timing: id  0 | task 96213 |       total time =  475707.20 ms /  8241 tokens
+355.05.108.755 I slot      release: id  0 | task 96213 | stop processing: n_tokens = 19047, truncated = 0
+355.05.357.912 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.893 (> 0.100 thold), f_keep = 1.000
+355.05.358.387 I slot launch_slot_: id  0 | task 98591 | processing task, is_child = 0
+355.39.387.604 I slot print_timing: id  0 | task 98591 | prompt processing, n_tokens =   2023, progress = 0.99, t =  34.03 s / 59.45 tokens per second
+355.44.240.972 I slot print_timing: id  0 | task 98591 | prompt processing, n_tokens =   2279, progress = 1.00, t =  38.88 s / 58.61 tokens per second
+357.57.088.360 I slot print_timing: id  0 | task 98591 | prompt eval time =   44095.39 ms /  2283 tokens (   19.31 ms per token,    51.77 tokens per second)
+357.57.088.366 I slot print_timing: id  0 | task 98591 |        eval time =  127633.56 ms /   816 tokens (  156.61 ms per token,     6.39 tokens per second)
+357.57.088.366 I slot print_timing: id  0 | task 98591 |       total time =  171728.95 ms /  3099 tokens
+357.57.092.065 I slot      release: id  0 | task 98591 | stop processing: n_tokens = 22145, truncated = 0
+357.57.348.226 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.982 (> 0.100 thold), f_keep = 1.000
+357.57.348.757 I slot launch_slot_: id  0 | task 99410 | processing task, is_child = 0
+358.00.465.994 I slot print_timing: id  0 | task 99410 | prompt processing, n_tokens =    397, progress = 1.00, t =   3.12 s / 127.36 tokens per second
+358.00.469.189 W slot create_check: id  0 | task 99410 | erasing old context checkpoint (pos_min = 1734, pos_max = 4037, n_tokens = 4038, size = 78.024 MiB)
+370.41.444.495 I slot print_timing: id  0 | task 99410 | prompt eval time =    8361.62 ms /   401 tokens (   20.85 ms per token,    47.96 tokens per second)
+370.41.444.498 I slot print_timing: id  0 | task 99410 |        eval time =  755731.94 ms /  4793 tokens (  157.71 ms per token,     6.34 tokens per second)
+370.41.444.499 I slot print_timing: id  0 | task 99410 |       total time =  764093.56 ms /  5194 tokens
+370.41.449.048 I slot      release: id  0 | task 99410 | stop processing: n_tokens = 27338, truncated = 0
+370.41.589.000 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.999 (> 0.100 thold), f_keep = 1.000
+370.41.589.622 I slot launch_slot_: id  0 | task 104206 | processing task, is_child = 0
+370.41.610.914 W slot create_check: id  0 | task 104206 | erasing old context checkpoint (pos_min = 14111, pos_max = 16414, n_tokens = 16415, size = 78.024 MiB)
+370.52.024.424 I slot print_timing: id  0 | task 104206 | prompt eval time =    1072.04 ms /    30 tokens (   35.73 ms per token,    27.98 tokens per second)
+370.52.024.426 I slot print_timing: id  0 | task 104206 |        eval time =    9362.74 ms /    60 tokens (  158.69 ms per token,     6.30 tokens per second)
+370.52.024.427 I slot print_timing: id  0 | task 104206 |       total time =   10434.78 ms /    90 tokens
+370.52.025.345 I slot      release: id  0 | task 104206 | stop processing: n_tokens = 27427, truncated = 0
+370.52.382.696 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+370.52.382.995 I slot launch_slot_: id  0 | task 104268 | processing task, is_child = 0
+370.52.383.021 W slot create_check: id  0 | task 104268 | erasing old context checkpoint (pos_min = 18766, pos_max = 21069, n_tokens = 21070, size = 78.024 MiB)
+370.52.402.575 W slot create_check: id  0 | task 104268 | erasing old context checkpoint (pos_min = 19022, pos_max = 21325, n_tokens = 21326, size = 78.024 MiB)
+371.20.520.683 I slot print_timing: id  0 | task 104268 | prompt eval time =    1610.89 ms /    49 tokens (   32.88 ms per token,    30.42 tokens per second)
+371.20.520.685 I slot print_timing: id  0 | task 104268 |        eval time =   26526.76 ms /   168 tokens (  158.84 ms per token,     6.30 tokens per second)
+371.20.520.685 I slot print_timing: id  0 | task 104268 |       total time =   28137.65 ms /   217 tokens
+371.20.522.524 I slot      release: id  0 | task 104268 | stop processing: n_tokens = 27643, truncated = 0
+371.20.720.519 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+371.20.720.839 I slot launch_slot_: id  0 | task 104438 | processing task, is_child = 0
+371.20.720.879 W slot create_check: id  0 | task 104438 | erasing old context checkpoint (pos_min = 19982, pos_max = 22285, n_tokens = 22286, size = 78.024 MiB)
+371.20.755.625 W slot create_check: id  0 | task 104438 | erasing old context checkpoint (pos_min = 20238, pos_max = 22541, n_tokens = 22542, size = 78.024 MiB)
+371.28.895.543 I slot print_timing: id  0 | task 104438 | prompt eval time =    1662.78 ms /    56 tokens (   29.69 ms per token,    33.68 tokens per second)
+371.28.895.545 I slot print_timing: id  0 | task 104438 |        eval time =    6511.91 ms /    42 tokens (  158.83 ms per token,     6.30 tokens per second)
+371.28.895.546 I slot print_timing: id  0 | task 104438 |       total time =    8174.69 ms /    98 tokens
+371.28.896.150 I slot      release: id  0 | task 104438 | stop processing: n_tokens = 27740, truncated = 0
+371.29.672.574 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.983 (> 0.100 thold), f_keep = 0.152
+371.29.672.858 I slot launch_slot_: id  0 | task 104482 | processing task, is_child = 0
+371.59.527.568 I slot print_timing: id  0 | task 104482 | prompt processing, n_tokens =   2048, progress = 0.48, t =  29.85 s / 68.60 tokens per second
+372.34.729.431 I slot print_timing: id  0 | task 104482 | prompt processing, n_tokens =   4037, progress = 0.94, t =  65.06 s / 62.05 tokens per second
+372.38.641.674 I slot print_timing: id  0 | task 104482 | prompt processing, n_tokens =   4208, progress = 0.98, t =  68.97 s / 61.01 tokens per second
+372.42.003.959 I slot print_timing: id  0 | task 104482 | prompt processing, n_tokens =   4293, progress = 1.00, t =  72.33 s / 59.35 tokens per second
+373.36.306.444 I slot print_timing: id  0 | task 104482 | prompt eval time =   74352.78 ms /  4297 tokens (   17.30 ms per token,    57.79 tokens per second)
+373.36.306.446 I slot print_timing: id  0 | task 104482 |        eval time =   52280.79 ms /   349 tokens (  150.23 ms per token,     6.66 tokens per second)
+373.36.306.447 I slot print_timing: id  0 | task 104482 |       total time =  126633.57 ms /  4646 tokens
+373.36.307.583 I slot      release: id  0 | task 104482 | stop processing: n_tokens = 4645, truncated = 0
+373.36.398.963 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.443 (> 0.100 thold), f_keep = 1.000
+373.36.399.284 I slot launch_slot_: id  0 | task 104836 | processing task, is_child = 0
+374.07.744.927 I slot print_timing: id  0 | task 104836 | prompt processing, n_tokens =   2048, progress = 0.64, t =  31.35 s / 65.34 tokens per second
+374.43.947.783 I slot print_timing: id  0 | task 104836 | prompt processing, n_tokens =   4096, progress = 0.83, t =  67.55 s / 60.64 tokens per second
+375.11.380.277 I slot print_timing: id  0 | task 104836 | prompt processing, n_tokens =   5578, progress = 0.98, t =  94.98 s / 58.73 tokens per second
+375.15.443.039 I slot print_timing: id  0 | task 104836 | prompt processing, n_tokens =   5834, progress = 1.00, t =  99.04 s / 58.90 tokens per second
+376.06.380.446 I slot print_timing: id  0 | task 104836 | prompt eval time =  103966.26 ms /  5838 tokens (   17.81 ms per token,    56.15 tokens per second)
+376.06.380.452 I slot print_timing: id  0 | task 104836 |        eval time =   46014.88 ms /   303 tokens (  152.37 ms per token,     6.56 tokens per second)
+376.06.380.452 I slot print_timing: id  0 | task 104836 |       total time =  149981.15 ms /  6141 tokens
+376.06.381.722 I slot      release: id  0 | task 104836 | stop processing: n_tokens = 10785, truncated = 0
+376.06.564.157 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.675 (> 0.100 thold), f_keep = 1.000
+376.06.564.534 I slot launch_slot_: id  0 | task 105144 | processing task, is_child = 0
+376.39.044.941 I slot print_timing: id  0 | task 105144 | prompt processing, n_tokens =   2048, progress = 0.80, t =  32.48 s / 63.05 tokens per second
+377.16.542.559 I slot print_timing: id  0 | task 105144 | prompt processing, n_tokens =   4096, progress = 0.93, t =  69.98 s / 58.53 tokens per second
+377.35.452.549 I slot print_timing: id  0 | task 105144 | prompt processing, n_tokens =   4922, progress = 0.98, t =  88.89 s / 55.37 tokens per second
+377.36.725.907 I slot print_timing: id  0 | task 105144 | prompt processing, n_tokens =   5178, progress = 1.00, t =  90.16 s / 57.43 tokens per second
+381.21.196.108 I slot print_timing: id  0 | task 105144 | prompt eval time =   95233.84 ms /  5182 tokens (   18.38 ms per token,    54.41 tokens per second)
+381.21.196.112 I slot print_timing: id  0 | task 105144 |        eval time =  219395.86 ms /  1420 tokens (  154.61 ms per token,     6.47 tokens per second)
+381.21.196.112 I slot print_timing: id  0 | task 105144 |       total time =  314629.70 ms /  6602 tokens
+381.21.199.844 I slot      release: id  0 | task 105144 | stop processing: n_tokens = 17386, truncated = 0
+381.21.450.711 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.817 (> 0.100 thold), f_keep = 0.959
+381.21.451.231 I slot launch_slot_: id  0 | task 106569 | processing task, is_child = 0
+381.54.902.894 I slot print_timing: id  0 | task 106569 | prompt processing, n_tokens =   2048, progress = 0.88, t =  33.45 s / 61.22 tokens per second
+382.33.490.125 I slot print_timing: id  0 | task 106569 | prompt processing, n_tokens =   4096, progress = 0.98, t =  72.04 s / 56.86 tokens per second
+382.38.342.871 I slot print_timing: id  0 | task 106569 | prompt processing, n_tokens =   4187, progress = 0.99, t =  76.89 s / 54.45 tokens per second
+382.40.246.574 I slot print_timing: id  0 | task 106569 | prompt processing, n_tokens =   4443, progress = 1.00, t =  78.80 s / 56.39 tokens per second
+383.21.840.993 I slot print_timing: id  0 | task 106569 | prompt eval time =   83976.83 ms /  4447 tokens (   18.88 ms per token,    52.96 tokens per second)
+383.21.840.996 I slot print_timing: id  0 | task 106569 |        eval time =   36412.91 ms /   234 tokens (  156.28 ms per token,     6.40 tokens per second)
+383.21.841.006 I slot print_timing: id  0 | task 106569 |       total time =  120389.74 ms /  4681 tokens
+383.21.843.053 I slot      release: id  0 | task 106569 | stop processing: n_tokens = 20642, truncated = 0
+383.21.924.004 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.991 (> 0.100 thold), f_keep = 1.000
+383.21.924.333 I slot launch_slot_: id  0 | task 106808 | processing task, is_child = 0
+383.21.948.163 W slot create_check: id  0 | task 106808 | erasing old context checkpoint (pos_min = 1733, pos_max = 4036, n_tokens = 4037, size = 78.024 MiB)
+384.02.154.125 I slot print_timing: id  0 | task 106808 | prompt eval time =    4002.27 ms /   179 tokens (   22.36 ms per token,    44.72 tokens per second)
+384.02.154.128 I slot print_timing: id  0 | task 106808 |        eval time =   36227.50 ms /   233 tokens (  156.15 ms per token,     6.40 tokens per second)
+384.02.154.128 I slot print_timing: id  0 | task 106808 |       total time =   40229.78 ms /   412 tokens
+384.02.154.654 I slot      release: id  0 | task 106808 | stop processing: n_tokens = 21053, truncated = 0
+384.02.215.238 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.969 (> 0.100 thold), f_keep = 1.000
+384.02.215.554 I slot launch_slot_: id  0 | task 107043 | processing task, is_child = 0
+384.07.115.917 I slot print_timing: id  0 | task 107043 | prompt processing, n_tokens =    409, progress = 0.99, t =   4.90 s / 83.46 tokens per second
+384.07.115.935 W slot create_check: id  0 | task 107043 | erasing old context checkpoint (pos_min = 13403, pos_max = 15706, n_tokens = 15707, size = 78.024 MiB)
+384.10.246.732 I slot print_timing: id  0 | task 107043 | prompt processing, n_tokens =    665, progress = 1.00, t =   8.03 s / 82.80 tokens per second
+384.10.248.958 W slot create_check: id  0 | task 107043 | erasing old context checkpoint (pos_min = 13659, pos_max = 15962, n_tokens = 15963, size = 78.024 MiB)
+386.40.981.490 I slot print_timing: id  0 | task 107043 | prompt eval time =   13274.06 ms /   669 tokens (   19.84 ms per token,    50.40 tokens per second)
+386.40.981.493 I slot print_timing: id  0 | task 107043 |        eval time =  145491.42 ms /   929 tokens (  156.78 ms per token,     6.38 tokens per second)
+386.40.981.493 I slot print_timing: id  0 | task 107043 |       total time =  158765.48 ms /  1598 tokens
+386.40.984.455 I slot      release: id  0 | task 107043 | stop processing: n_tokens = 22650, truncated = 0
+386.41.240.821 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.991 (> 0.100 thold), f_keep = 1.000
+386.41.241.647 I slot launch_slot_: id  0 | task 107975 | processing task, is_child = 0
+386.41.241.926 W slot create_check: id  0 | task 107975 | erasing old context checkpoint (pos_min = 17845, pos_max = 20148, n_tokens = 20149, size = 78.024 MiB)
+386.41.267.406 W slot create_check: id  0 | task 107975 | erasing old context checkpoint (pos_min = 18101, pos_max = 20404, n_tokens = 20405, size = 78.024 MiB)
+391.31.870.455 I slot print_timing: id  0 | task 107975 | prompt eval time =    4642.56 ms /   203 tokens (   22.87 ms per token,    43.73 tokens per second)
+391.31.870.489 I slot print_timing: id  0 | task 107975 |        eval time =  285984.15 ms /  1819 tokens (  157.31 ms per token,     6.36 tokens per second)
+391.31.870.492 I slot print_timing: id  0 | task 107975 |       total time =  290626.70 ms /  2022 tokens
+391.31.874.872 I slot      release: id  0 | task 107975 | stop processing: n_tokens = 24671, truncated = 0
+391.32.004.088 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.997 (> 0.100 thold), f_keep = 1.000
+391.32.004.704 I slot launch_slot_: id  0 | task 109796 | processing task, is_child = 0
+391.32.004.905 W slot create_check: id  0 | task 109796 | erasing old context checkpoint (pos_min = 18338, pos_max = 20641, n_tokens = 20642, size = 78.024 MiB)
+391.32.028.990 W slot create_check: id  0 | task 109796 | erasing old context checkpoint (pos_min = 18513, pos_max = 20816, n_tokens = 20817, size = 78.024 MiB)
+391.42.079.442 I slot print_timing: id  0 | task 109796 | prompt eval time =    2191.61 ms /    70 tokens (   31.31 ms per token,    31.94 tokens per second)
+391.42.079.444 I slot print_timing: id  0 | task 109796 |        eval time =    7883.11 ms /    51 tokens (  157.66 ms per token,     6.34 tokens per second)
+391.42.079.444 I slot print_timing: id  0 | task 109796 |       total time =   10074.72 ms /   121 tokens
+391.42.080.226 I slot      release: id  0 | task 109796 | stop processing: n_tokens = 24791, truncated = 0
+391.42.433.965 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+391.42.434.271 I slot launch_slot_: id  0 | task 109849 | processing task, is_child = 0
+391.42.434.299 W slot create_check: id  0 | task 109849 | erasing old context checkpoint (pos_min = 19158, pos_max = 21461, n_tokens = 21462, size = 78.024 MiB)
+391.42.454.677 W slot create_check: id  0 | task 109849 | erasing old context checkpoint (pos_min = 19414, pos_max = 21717, n_tokens = 21718, size = 78.024 MiB)
+392.10.052.724 I slot print_timing: id  0 | task 109849 | prompt eval time =    1569.43 ms /    38 tokens (   41.30 ms per token,    24.21 tokens per second)
+392.10.052.727 I slot print_timing: id  0 | task 109849 |        eval time =   26049.00 ms /   166 tokens (  157.87 ms per token,     6.33 tokens per second)
+392.10.052.728 I slot print_timing: id  0 | task 109849 |       total time =   27618.43 ms /   204 tokens
+392.10.053.764 I slot      release: id  0 | task 109849 | stop processing: n_tokens = 24994, truncated = 0
+392.10.242.459 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+392.10.242.795 I slot launch_slot_: id  0 | task 110017 | processing task, is_child = 0
+392.10.242.824 W slot create_check: id  0 | task 110017 | erasing old context checkpoint (pos_min = 20346, pos_max = 22649, n_tokens = 22650, size = 78.024 MiB)
+392.10.263.387 W slot create_check: id  0 | task 110017 | erasing old context checkpoint (pos_min = 20545, pos_max = 22848, n_tokens = 22849, size = 78.024 MiB)
+392.18.033.888 I slot print_timing: id  0 | task 110017 | prompt eval time =    1630.27 ms /    56 tokens (   29.11 ms per token,    34.35 tokens per second)
+392.18.033.928 I slot print_timing: id  0 | task 110017 |        eval time =    6160.81 ms /    40 tokens (  157.97 ms per token,     6.33 tokens per second)
+392.18.033.933 I slot print_timing: id  0 | task 110017 |       total time =    7791.08 ms /    96 tokens
+392.18.034.601 I slot      release: id  0 | task 110017 | stop processing: n_tokens = 25089, truncated = 0
+392.18.829.239 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.981 (> 0.100 thold), f_keep = 0.168
+392.18.829.554 I slot launch_slot_: id  0 | task 110059 | processing task, is_child = 0
+392.48.680.690 I slot print_timing: id  0 | task 110059 | prompt processing, n_tokens =   2048, progress = 0.48, t =  29.85 s / 68.61 tokens per second
+393.23.887.288 I slot print_timing: id  0 | task 110059 | prompt processing, n_tokens =   4048, progress = 0.94, t =  65.06 s / 62.22 tokens per second
+393.27.818.814 I slot print_timing: id  0 | task 110059 | prompt processing, n_tokens =   4208, progress = 0.98, t =  68.99 s / 61.00 tokens per second
+393.30.638.185 I slot print_timing: id  0 | task 110059 | prompt processing, n_tokens =   4304, progress = 1.00, t =  71.81 s / 59.94 tokens per second
+394.04.505.136 I slot print_timing: id  0 | task 110059 | prompt eval time =   73826.29 ms /  4308 tokens (   17.14 ms per token,    58.35 tokens per second)
+394.04.505.140 I slot print_timing: id  0 | task 110059 |        eval time =   31849.28 ms /   213 tokens (  150.23 ms per token,     6.66 tokens per second)
+394.04.505.140 I slot print_timing: id  0 | task 110059 |       total time =  105675.57 ms /  4521 tokens
+394.04.506.677 I slot      release: id  0 | task 110059 | stop processing: n_tokens = 4520, truncated = 0
+394.04.684.228 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.420 (> 0.100 thold), f_keep = 1.000
+394.04.684.562 I slot launch_slot_: id  0 | task 110277 | processing task, is_child = 0
+394.36.011.409 I slot print_timing: id  0 | task 110277 | prompt processing, n_tokens =   2048, progress = 0.61, t =  31.33 s / 65.38 tokens per second
+395.12.189.785 I slot print_timing: id  0 | task 110277 | prompt processing, n_tokens =   4096, progress = 0.80, t =  67.51 s / 60.68 tokens per second
+395.48.792.703 I slot print_timing: id  0 | task 110277 | prompt processing, n_tokens =   5993, progress = 0.98, t = 104.11 s / 57.57 tokens per second
+395.51.118.471 I slot print_timing: id  0 | task 110277 | prompt processing, n_tokens =   6249, progress = 1.00, t = 106.43 s / 58.71 tokens per second
+396.16.927.643 I slot print_timing: id  0 | task 110277 | prompt eval time =  111359.10 ms /  6253 tokens (   17.81 ms per token,    56.15 tokens per second)
+396.16.927.645 I slot print_timing: id  0 | task 110277 |        eval time =   20883.95 ms /   138 tokens (  152.44 ms per token,     6.56 tokens per second)
+396.16.927.646 I slot print_timing: id  0 | task 110277 |       total time =  132243.05 ms /  6391 tokens
+396.16.929.683 I slot      release: id  0 | task 110277 | stop processing: n_tokens = 10910, truncated = 0
+396.16.996.938 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.712 (> 0.100 thold), f_keep = 1.000
+396.16.997.294 I slot launch_slot_: id  0 | task 110420 | processing task, is_child = 0
+396.49.496.187 I slot print_timing: id  0 | task 110420 | prompt processing, n_tokens =   2048, progress = 0.85, t =  32.50 s / 63.02 tokens per second
+397.27.021.440 I slot print_timing: id  0 | task 110420 | prompt processing, n_tokens =   4096, progress = 0.98, t =  70.02 s / 58.49 tokens per second
+397.31.742.533 I slot print_timing: id  0 | task 110420 | prompt processing, n_tokens =   4150, progress = 0.98, t =  74.75 s / 55.52 tokens per second
+397.32.986.535 I slot print_timing: id  0 | task 110420 | prompt processing, n_tokens =   4406, progress = 1.00, t =  75.99 s / 57.98 tokens per second
+402.01.488.516 I slot print_timing: id  0 | task 110420 | prompt eval time =   81046.10 ms /  4410 tokens (   18.38 ms per token,    54.41 tokens per second)
+402.01.488.523 I slot print_timing: id  0 | task 110420 |        eval time =  263444.17 ms /  1705 tokens (  154.60 ms per token,     6.47 tokens per second)
+402.01.488.523 I slot print_timing: id  0 | task 110420 |       total time =  344490.27 ms /  6115 tokens
+402.01.491.350 I slot      release: id  0 | task 110420 | stop processing: n_tokens = 17024, truncated = 0
+402.01.782.075 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.981 (> 0.100 thold), f_keep = 1.000
+402.01.782.586 I slot launch_slot_: id  0 | task 112130 | processing task, is_child = 0
+402.03.613.425 W slot create_check: id  0 | task 112130 | erasing old context checkpoint (pos_min = 1744, pos_max = 4047, n_tokens = 4048, size = 78.024 MiB)
+402.20.020.025 I slot print_timing: id  0 | task 112130 | prompt eval time =    6927.20 ms /   325 tokens (   21.31 ms per token,    46.92 tokens per second)
+402.20.020.027 I slot print_timing: id  0 | task 112130 |        eval time =   11310.23 ms /    74 tokens (  154.93 ms per token,     6.45 tokens per second)
+402.20.020.028 I slot print_timing: id  0 | task 112130 |       total time =   18237.42 ms /   399 tokens
+402.20.020.586 I slot      release: id  0 | task 112130 | stop processing: n_tokens = 17422, truncated = 0
+402.20.071.561 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.970 (> 0.100 thold), f_keep = 1.000
+402.20.071.853 I slot launch_slot_: id  0 | task 112207 | processing task, is_child = 0
+402.24.876.922 I slot print_timing: id  0 | task 112207 | prompt processing, n_tokens =    274, progress = 0.99, t =   4.81 s / 57.02 tokens per second
+402.24.876.938 W slot create_check: id  0 | task 112207 | erasing old context checkpoint (pos_min = 8209, pos_max = 10512, n_tokens = 10513, size = 78.024 MiB)
+402.25.629.539 I slot print_timing: id  0 | task 112207 | prompt processing, n_tokens =    530, progress = 1.00, t =   5.56 s / 95.36 tokens per second
+402.25.631.398 W slot create_check: id  0 | task 112207 | erasing old context checkpoint (pos_min = 8465, pos_max = 10768, n_tokens = 10769, size = 78.024 MiB)
+405.39.504.888 I slot print_timing: id  0 | task 112207 | prompt eval time =   10673.21 ms /   534 tokens (   19.99 ms per token,    50.03 tokens per second)
+405.39.504.890 I slot print_timing: id  0 | task 112207 |        eval time =  188759.79 ms /  1217 tokens (  155.23 ms per token,     6.44 tokens per second)
+405.39.504.891 I slot print_timing: id  0 | task 112207 |       total time =  199433.00 ms /  1751 tokens
+405.39.507.933 I slot      release: id  0 | task 112207 | stop processing: n_tokens = 19172, truncated = 0
+405.39.709.272 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.995 (> 0.100 thold), f_keep = 1.000
+405.39.709.606 I slot launch_slot_: id  0 | task 113427 | processing task, is_child = 0
+405.39.709.646 W slot create_check: id  0 | task 113427 | erasing old context checkpoint (pos_min = 12756, pos_max = 15059, n_tokens = 15060, size = 78.024 MiB)
+405.39.731.495 W slot create_check: id  0 | task 113427 | erasing old context checkpoint (pos_min = 13012, pos_max = 15315, n_tokens = 15316, size = 78.024 MiB)
+405.56.235.273 I slot print_timing: id  0 | task 113427 | prompt eval time =    2205.81 ms /    92 tokens (   23.98 ms per token,    41.71 tokens per second)
+405.56.235.275 I slot print_timing: id  0 | task 113427 |        eval time =   14319.84 ms /    93 tokens (  155.65 ms per token,     6.42 tokens per second)
+405.56.235.275 I slot print_timing: id  0 | task 113427 |       total time =   16525.65 ms /   185 tokens
+405.56.235.754 I slot      release: id  0 | task 113427 | stop processing: n_tokens = 19356, truncated = 0
+405.56.375.182 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.934 (> 0.100 thold), f_keep = 1.000
+405.56.375.488 I slot launch_slot_: id  0 | task 113522 | processing task, is_child = 0
+406.15.807.099 I slot print_timing: id  0 | task 113522 | prompt processing, n_tokens =   1118, progress = 0.99, t =  19.43 s / 57.54 tokens per second
+406.15.807.133 W slot create_check: id  0 | task 113522 | erasing old context checkpoint (pos_min = 14785, pos_max = 17088, n_tokens = 17089, size = 78.024 MiB)
+406.17.718.134 I slot print_timing: id  0 | task 113522 | prompt processing, n_tokens =   1374, progress = 1.00, t =  21.34 s / 64.38 tokens per second
+406.17.720.259 W slot create_check: id  0 | task 113522 | erasing old context checkpoint (pos_min = 15041, pos_max = 17344, n_tokens = 17345, size = 78.024 MiB)
+409.12.353.787 I slot print_timing: id  0 | task 113522 | prompt eval time =   26536.37 ms /  1378 tokens (   19.26 ms per token,    51.93 tokens per second)
+409.12.353.790 I slot print_timing: id  0 | task 113522 |        eval time =  169441.33 ms /  1084 tokens (  156.46 ms per token,     6.39 tokens per second)
+409.12.353.790 I slot print_timing: id  0 | task 113522 |       total time =  195977.70 ms /  2462 tokens
+409.12.356.506 I slot      release: id  0 | task 113522 | stop processing: n_tokens = 21817, truncated = 0
+409.12.617.379 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.974 (> 0.100 thold), f_keep = 1.000
+409.12.617.998 I slot launch_slot_: id  0 | task 114609 | processing task, is_child = 0
+409.17.550.123 I slot print_timing: id  0 | task 114609 | prompt processing, n_tokens =    317, progress = 0.99, t =   4.93 s / 64.27 tokens per second
+409.17.551.058 W slot create_check: id  0 | task 114609 | erasing old context checkpoint (pos_min = 15392, pos_max = 17695, n_tokens = 17696, size = 78.024 MiB)
+409.18.860.005 I slot print_timing: id  0 | task 114609 | prompt processing, n_tokens =    573, progress = 1.00, t =   6.24 s / 91.80 tokens per second
+409.18.862.312 W slot create_check: id  0 | task 114609 | erasing old context checkpoint (pos_min = 15648, pos_max = 17951, n_tokens = 17952, size = 78.024 MiB)
+410.15.389.416 I slot print_timing: id  0 | task 114609 | prompt eval time =   11482.91 ms /   577 tokens (   19.90 ms per token,    50.25 tokens per second)
+410.15.389.421 I slot print_timing: id  0 | task 114609 |        eval time =   51288.48 ms /   328 tokens (  156.85 ms per token,     6.38 tokens per second)
+410.15.389.421 I slot print_timing: id  0 | task 114609 |       total time =   62771.39 ms /   905 tokens
+410.15.390.561 I slot      release: id  0 | task 114609 | stop processing: n_tokens = 22721, truncated = 0
+410.15.554.443 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.989 (> 0.100 thold), f_keep = 1.000
+410.15.554.759 I slot launch_slot_: id  0 | task 114940 | processing task, is_child = 0
+410.15.554.795 W slot create_check: id  0 | task 114940 | erasing old context checkpoint (pos_min = 16868, pos_max = 19171, n_tokens = 19172, size = 78.024 MiB)
+410.15.575.158 W slot create_check: id  0 | task 114940 | erasing old context checkpoint (pos_min = 16956, pos_max = 19259, n_tokens = 19260, size = 78.024 MiB)
+421.24.815.760 I slot print_timing: id  0 | task 114940 | prompt eval time =    5292.90 ms /   250 tokens (   21.17 ms per token,    47.23 tokens per second)
+421.24.815.766 I slot print_timing: id  0 | task 114940 |        eval time =  663966.39 ms /  4208 tokens (  157.82 ms per token,     6.34 tokens per second)
+421.24.815.766 I slot print_timing: id  0 | task 114940 |       total time =  669259.29 ms /  4458 tokens
+421.24.820.343 I slot      release: id  0 | task 114940 | stop processing: n_tokens = 27178, truncated = 0
+421.24.958.454 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.999 (> 0.100 thold), f_keep = 1.000
+421.24.959.106 I slot launch_slot_: id  0 | task 119150 | processing task, is_child = 0
+421.24.959.316 W slot create_check: id  0 | task 119150 | erasing old context checkpoint (pos_min = 18170, pos_max = 20473, n_tokens = 20474, size = 78.024 MiB)
+421.24.982.086 W slot create_check: id  0 | task 119150 | erasing old context checkpoint (pos_min = 18426, pos_max = 20729, n_tokens = 20730, size = 78.024 MiB)
+423.03.759.586 I slot print_timing: id  0 | task 119150 | prompt eval time =    1070.60 ms /    30 tokens (   35.69 ms per token,    28.02 tokens per second)
+423.03.759.593 I slot print_timing: id  0 | task 119150 |        eval time =   97729.84 ms /   617 tokens (  158.65 ms per token,     6.30 tokens per second)
+423.03.759.593 I slot print_timing: id  0 | task 119150 |       total time =   98800.44 ms /   647 tokens
+423.03.761.499 I slot      release: id  0 | task 119150 | stop processing: n_tokens = 27824, truncated = 0
+423.03.871.489 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.999 (> 0.100 thold), f_keep = 1.000
+423.03.871.825 I slot launch_slot_: id  0 | task 119769 | processing task, is_child = 0
+423.03.871.852 W slot create_check: id  0 | task 119769 | erasing old context checkpoint (pos_min = 19830, pos_max = 22133, n_tokens = 22134, size = 78.024 MiB)
+423.03.892.316 W slot create_check: id  0 | task 119769 | erasing old context checkpoint (pos_min = 20086, pos_max = 22389, n_tokens = 22390, size = 78.024 MiB)
+423.13.208.799 I slot print_timing: id  0 | task 119769 | prompt eval time =    1072.03 ms /    35 tokens (   30.63 ms per token,    32.65 tokens per second)
+423.13.208.801 I slot print_timing: id  0 | task 119769 |        eval time =    8264.93 ms /    53 tokens (  158.94 ms per token,     6.29 tokens per second)
+423.13.208.801 I slot print_timing: id  0 | task 119769 |       total time =    9336.96 ms /    88 tokens
+423.13.209.416 I slot      release: id  0 | task 119769 | stop processing: n_tokens = 27911, truncated = 0
+423.13.613.558 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.993 (> 0.100 thold), f_keep = 1.000
+423.13.613.876 I slot launch_slot_: id  0 | task 119824 | processing task, is_child = 0
+423.13.613.928 W slot create_check: id  0 | task 119824 | erasing old context checkpoint (pos_min = 20417, pos_max = 22720, n_tokens = 22721, size = 78.024 MiB)
+423.13.641.239 W slot create_check: id  0 | task 119824 | erasing old context checkpoint (pos_min = 20663, pos_max = 22966, n_tokens = 22967, size = 78.024 MiB)
+424.33.716.138 I slot print_timing: id  0 | task 119824 | prompt eval time =    4747.04 ms /   199 tokens (   23.85 ms per token,    41.92 tokens per second)
+424.33.716.141 I slot print_timing: id  0 | task 119824 |        eval time =   75353.88 ms /   476 tokens (  158.64 ms per token,     6.30 tokens per second)
+424.33.716.142 I slot print_timing: id  0 | task 119824 |       total time =   80100.91 ms /   675 tokens
+424.33.720.343 I slot      release: id  0 | task 119824 | stop processing: n_tokens = 28585, truncated = 0
+424.33.860.863 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.999 (> 0.100 thold), f_keep = 1.000
+424.33.861.511 I slot launch_slot_: id  0 | task 120302 | processing task, is_child = 0
+424.33.861.761 W slot create_check: id  0 | task 120302 | erasing old context checkpoint (pos_min = 24874, pos_max = 27177, n_tokens = 27178, size = 78.024 MiB)
+424.33.889.874 W slot create_check: id  0 | task 120302 | erasing old context checkpoint (pos_min = 24900, pos_max = 27203, n_tokens = 27204, size = 78.024 MiB)
+424.45.145.388 I slot print_timing: id  0 | task 120302 | prompt eval time =    1087.38 ms /    35 tokens (   31.07 ms per token,    32.19 tokens per second)
+424.45.145.390 I slot print_timing: id  0 | task 120302 |        eval time =   10196.46 ms /    65 tokens (  159.32 ms per token,     6.28 tokens per second)
+424.45.145.391 I slot print_timing: id  0 | task 120302 |       total time =   11283.84 ms /   100 tokens
+424.45.150.378 I slot      release: id  0 | task 120302 | stop processing: n_tokens = 28684, truncated = 0
+424.45.586.926 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+424.45.587.285 I slot launch_slot_: id  0 | task 120369 | processing task, is_child = 0
+424.45.587.315 W slot create_check: id  0 | task 120369 | erasing old context checkpoint (pos_min = 25520, pos_max = 27823, n_tokens = 27824, size = 78.024 MiB)
+424.45.611.505 W slot create_check: id  0 | task 120369 | erasing old context checkpoint (pos_min = 25551, pos_max = 27854, n_tokens = 27855, size = 78.024 MiB)
+425.11.426.804 I slot print_timing: id  0 | task 120369 | prompt eval time =    1619.30 ms /    48 tokens (   33.74 ms per token,    29.64 tokens per second)
+425.11.426.806 I slot print_timing: id  0 | task 120369 |        eval time =   24220.19 ms /   153 tokens (  159.34 ms per token,     6.28 tokens per second)
+425.11.426.807 I slot print_timing: id  0 | task 120369 |       total time =   25839.49 ms /   201 tokens
+425.11.429.224 I slot      release: id  0 | task 120369 | stop processing: n_tokens = 28884, truncated = 0
+425.11.636.535 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+425.11.636.872 I slot launch_slot_: id  0 | task 120524 | processing task, is_child = 0
+425.11.636.908 W slot create_check: id  0 | task 120524 | erasing old context checkpoint (pos_min = 25607, pos_max = 27910, n_tokens = 27911, size = 78.024 MiB)
+425.11.657.448 W slot create_check: id  0 | task 120524 | erasing old context checkpoint (pos_min = 25802, pos_max = 28105, n_tokens = 28106, size = 78.024 MiB)
+425.32.279.459 I slot print_timing: id  0 | task 120524 | prompt eval time =    1667.56 ms /    56 tokens (   29.78 ms per token,    33.58 tokens per second)
+425.32.279.464 I slot print_timing: id  0 | task 120524 |        eval time =   18975.01 ms /   120 tokens (  159.45 ms per token,     6.27 tokens per second)
+425.32.279.464 I slot print_timing: id  0 | task 120524 |       total time =   20642.57 ms /   176 tokens
+425.32.280.110 I slot      release: id  0 | task 120524 | stop processing: n_tokens = 29059, truncated = 0
+425.33.069.010 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.981 (> 0.100 thold), f_keep = 0.145
+425.33.069.311 I slot launch_slot_: id  0 | task 120646 | processing task, is_child = 0
+426.02.927.553 I slot print_timing: id  0 | task 120646 | prompt processing, n_tokens =   2048, progress = 0.48, t =  29.86 s / 68.59 tokens per second
+426.38.136.908 I slot print_timing: id  0 | task 120646 | prompt processing, n_tokens =   4046, progress = 0.94, t =  65.07 s / 62.18 tokens per second
+426.42.060.147 I slot print_timing: id  0 | task 120646 | prompt processing, n_tokens =   4208, progress = 0.98, t =  68.99 s / 60.99 tokens per second
+426.45.420.144 I slot print_timing: id  0 | task 120646 | prompt processing, n_tokens =   4302, progress = 1.00, t =  72.35 s / 59.46 tokens per second
+427.20.792.626 I slot print_timing: id  0 | task 120646 | prompt eval time =   74385.06 ms /  4306 tokens (   17.27 ms per token,    57.89 tokens per second)
+427.20.792.629 I slot print_timing: id  0 | task 120646 |        eval time =   33338.25 ms /   223 tokens (  150.17 ms per token,     6.66 tokens per second)
+427.20.792.630 I slot print_timing: id  0 | task 120646 |       total time =  107723.30 ms /  4529 tokens
+427.20.793.638 I slot      release: id  0 | task 120646 | stop processing: n_tokens = 4528, truncated = 0
+427.21.002.409 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.394 (> 0.100 thold), f_keep = 1.000
+427.21.002.738 I slot launch_slot_: id  0 | task 120874 | processing task, is_child = 0
+427.52.310.710 I slot print_timing: id  0 | task 120874 | prompt processing, n_tokens =   2048, progress = 0.57, t =  31.31 s / 65.41 tokens per second
+428.28.478.665 I slot print_timing: id  0 | task 120874 | prompt processing, n_tokens =   4096, progress = 0.75, t =  67.48 s / 60.70 tokens per second
+429.05.076.383 I slot print_timing: id  0 | task 120874 | prompt processing, n_tokens =   6144, progress = 0.93, t = 104.07 s / 59.04 tokens per second
+429.18.916.585 I slot print_timing: id  0 | task 120874 | prompt processing, n_tokens =   6690, progress = 0.98, t = 117.91 s / 56.74 tokens per second
+429.20.091.443 I slot print_timing: id  0 | task 120874 | prompt processing, n_tokens =   6946, progress = 1.00, t = 119.09 s / 58.33 tokens per second
+429.41.063.239 I slot print_timing: id  0 | task 120874 | prompt eval time =  124035.22 ms /  6950 tokens (   17.85 ms per token,    56.03 tokens per second)
+429.41.063.241 I slot print_timing: id  0 | task 120874 |        eval time =   16025.25 ms /   106 tokens (  152.62 ms per token,     6.55 tokens per second)
+429.41.063.242 I slot print_timing: id  0 | task 120874 |       total time =  140060.47 ms /  7056 tokens
+429.41.066.962 I slot      release: id  0 | task 120874 | stop processing: n_tokens = 11583, truncated = 0
+429.41.239.282 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.996 (> 0.100 thold), f_keep = 1.000
+429.41.239.648 I slot launch_slot_: id  0 | task 120986 | processing task, is_child = 0
+429.41.260.481 W slot create_check: id  0 | task 120986 | erasing old context checkpoint (pos_min = 1742, pos_max = 4045, n_tokens = 4046, size = 78.024 MiB)
+430.07.794.065 I slot print_timing: id  0 | task 120986 | prompt eval time =    1509.90 ms /    52 tokens (   29.04 ms per token,    34.44 tokens per second)
+430.07.794.068 I slot print_timing: id  0 | task 120986 |        eval time =   25044.50 ms /   165 tokens (  152.71 ms per token,     6.55 tokens per second)
+430.07.794.080 I slot print_timing: id  0 | task 120986 |       total time =   26554.40 ms /   217 tokens
+430.07.796.283 I slot      release: id  0 | task 120986 | stop processing: n_tokens = 11799, truncated = 0
+430.07.870.695 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.770 (> 0.100 thold), f_keep = 1.000
+430.07.871.032 I slot launch_slot_: id  0 | task 121153 | processing task, is_child = 0
+430.40.538.963 I slot print_timing: id  0 | task 121153 | prompt processing, n_tokens =   2048, progress = 0.90, t =  32.67 s / 62.70 tokens per second
+431.04.049.925 I slot print_timing: id  0 | task 121153 | prompt processing, n_tokens =   3261, progress = 0.98, t =  56.18 s / 58.05 tokens per second
+431.07.659.506 I slot print_timing: id  0 | task 121153 | prompt processing, n_tokens =   3517, progress = 1.00, t =  59.79 s / 58.82 tokens per second
+431.07.661.319 W slot create_check: id  0 | task 121153 | erasing old context checkpoint (pos_min = 1904, pos_max = 4207, n_tokens = 4208, size = 78.024 MiB)
+434.59.034.278 I slot print_timing: id  0 | task 121153 | prompt eval time =   64845.62 ms /  3521 tokens (   18.42 ms per token,    54.30 tokens per second)
+434.59.034.281 I slot print_timing: id  0 | task 121153 |        eval time =  226315.74 ms /  1467 tokens (  154.38 ms per token,     6.48 tokens per second)
+434.59.034.282 I slot print_timing: id  0 | task 121153 |       total time =  291161.36 ms /  4988 tokens
+434.59.037.361 I slot      release: id  0 | task 121153 | stop processing: n_tokens = 16786, truncated = 0
+434.59.313.715 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.973 (> 0.100 thold), f_keep = 1.000
+434.59.314.194 I slot launch_slot_: id  0 | task 122624 | processing task, is_child = 0
+434.59.327.271 W slot create_check: id  0 | task 122624 | erasing old context checkpoint (pos_min = 8914, pos_max = 11217, n_tokens = 11218, size = 78.024 MiB)
+435.03.512.161 I slot print_timing: id  0 | task 122624 | prompt processing, n_tokens =    453, progress = 1.00, t =   4.20 s / 107.91 tokens per second
+435.03.513.948 W slot create_check: id  0 | task 122624 | erasing old context checkpoint (pos_min = 9170, pos_max = 11473, n_tokens = 11474, size = 78.024 MiB)
+437.52.007.719 I slot print_timing: id  0 | task 122624 | prompt eval time =    9294.90 ms /   457 tokens (   20.34 ms per token,    49.17 tokens per second)
+437.52.007.721 I slot print_timing: id  0 | task 122624 |        eval time =  163398.59 ms /  1055 tokens (  155.03 ms per token,     6.45 tokens per second)
+437.52.007.722 I slot print_timing: id  0 | task 122624 |       total time =  172693.50 ms /  1512 tokens
+437.52.009.271 I slot      release: id  0 | task 122624 | stop processing: n_tokens = 18297, truncated = 0
+437.52.193.982 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.988 (> 0.100 thold), f_keep = 1.000
+437.52.194.355 I slot launch_slot_: id  0 | task 123682 | processing task, is_child = 0
+437.52.194.392 W slot create_check: id  0 | task 123682 | erasing old context checkpoint (pos_min = 9279, pos_max = 11582, n_tokens = 11583, size = 78.024 MiB)
+437.52.223.005 W slot create_check: id  0 | task 123682 | erasing old context checkpoint (pos_min = 9327, pos_max = 11630, n_tokens = 11631, size = 78.024 MiB)
+449.37.637.179 I slot print_timing: id  0 | task 123682 | prompt eval time =    4595.25 ms /   218 tokens (   21.08 ms per token,    47.44 tokens per second)
+449.37.637.182 I slot print_timing: id  0 | task 123682 |        eval time =  700845.61 ms /  4490 tokens (  156.13 ms per token,     6.41 tokens per second)
+449.37.637.182 I slot print_timing: id  0 | task 123682 |       total time =  705440.86 ms /  4708 tokens
+449.37.647.056 I slot      release: id  0 | task 123682 | stop processing: n_tokens = 23004, truncated = 0
+449.37.784.172 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.999 (> 0.100 thold), f_keep = 1.000
+449.37.784.838 I slot launch_slot_: id  0 | task 128174 | processing task, is_child = 0
+449.37.785.058 W slot create_check: id  0 | task 128174 | erasing old context checkpoint (pos_min = 12756, pos_max = 15059, n_tokens = 15060, size = 78.024 MiB)
+449.37.808.439 W slot create_check: id  0 | task 128174 | erasing old context checkpoint (pos_min = 13012, pos_max = 15315, n_tokens = 15316, size = 78.024 MiB)
+449.47.004.798 I slot print_timing: id  0 | task 128174 | prompt eval time =    1051.90 ms /    29 tokens (   36.27 ms per token,    27.57 tokens per second)
+449.47.004.800 I slot print_timing: id  0 | task 128174 |        eval time =    8168.04 ms /    53 tokens (  157.08 ms per token,     6.37 tokens per second)
+449.47.004.800 I slot print_timing: id  0 | task 128174 |       total time =    9219.95 ms /    82 tokens
+449.47.005.415 I slot      release: id  0 | task 128174 | stop processing: n_tokens = 23085, truncated = 0
+449.47.361.653 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+449.47.361.944 I slot launch_slot_: id  0 | task 128229 | processing task, is_child = 0
+449.47.361.973 W slot create_check: id  0 | task 128229 | erasing old context checkpoint (pos_min = 14679, pos_max = 16982, n_tokens = 16983, size = 78.024 MiB)
+449.47.381.930 W slot create_check: id  0 | task 128229 | erasing old context checkpoint (pos_min = 14935, pos_max = 17238, n_tokens = 17239, size = 78.024 MiB)
+450.11.927.941 I slot print_timing: id  0 | task 128229 | prompt eval time =    1587.54 ms /    50 tokens (   31.75 ms per token,    31.50 tokens per second)
+450.11.927.969 I slot print_timing: id  0 | task 128229 |        eval time =   22978.44 ms /   147 tokens (  157.39 ms per token,     6.35 tokens per second)
+450.11.927.970 I slot print_timing: id  0 | task 128229 |       total time =   24565.98 ms /   197 tokens
+450.11.928.518 I slot      release: id  0 | task 128229 | stop processing: n_tokens = 23281, truncated = 0
+450.12.105.688 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+450.12.105.991 I slot launch_slot_: id  0 | task 128378 | processing task, is_child = 0
+450.12.106.022 W slot create_check: id  0 | task 128378 | erasing old context checkpoint (pos_min = 15993, pos_max = 18296, n_tokens = 18297, size = 78.024 MiB)
+450.12.125.899 W slot create_check: id  0 | task 128378 | erasing old context checkpoint (pos_min = 16207, pos_max = 18510, n_tokens = 18511, size = 78.024 MiB)
+450.22.539.938 I slot print_timing: id  0 | task 128378 | prompt eval time =    1625.53 ms /    56 tokens (   29.03 ms per token,    34.45 tokens per second)
+450.22.539.940 I slot print_timing: id  0 | task 128378 |        eval time =    8808.41 ms /    57 tokens (  157.29 ms per token,     6.36 tokens per second)
+450.22.539.941 I slot print_timing: id  0 | task 128378 |       total time =   10433.93 ms /   113 tokens
+450.22.540.495 I slot      release: id  0 | task 128378 | stop processing: n_tokens = 23393, truncated = 0
+450.23.318.286 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.985 (> 0.100 thold), f_keep = 0.181
+450.23.318.585 I slot launch_slot_: id  0 | task 128437 | processing task, is_child = 0
+450.53.171.781 I slot print_timing: id  0 | task 128437 | prompt processing, n_tokens =   2048, progress = 0.48, t =  29.85 s / 68.60 tokens per second
+451.28.373.871 I slot print_timing: id  0 | task 128437 | prompt processing, n_tokens =   4031, progress = 0.94, t =  65.06 s / 61.96 tokens per second
+451.31.765.828 I slot print_timing: id  0 | task 128437 | prompt processing, n_tokens =   4208, progress = 0.98, t =  68.45 s / 61.48 tokens per second
+451.35.146.778 I slot print_timing: id  0 | task 128437 | prompt processing, n_tokens =   4287, progress = 1.00, t =  71.83 s / 59.68 tokens per second
+452.03.731.578 I slot print_timing: id  0 | task 128437 | prompt eval time =   73830.23 ms /  4291 tokens (   17.21 ms per token,    58.12 tokens per second)
+452.03.731.581 I slot print_timing: id  0 | task 128437 |        eval time =   26582.75 ms /   178 tokens (  150.19 ms per token,     6.66 tokens per second)
+452.03.731.582 I slot print_timing: id  0 | task 128437 |       total time =  100412.98 ms /  4469 tokens
+452.03.732.713 I slot      release: id  0 | task 128437 | stop processing: n_tokens = 4468, truncated = 0
+452.03.817.410 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.414 (> 0.100 thold), f_keep = 1.000
+452.03.817.754 I slot launch_slot_: id  0 | task 128620 | processing task, is_child = 0
+452.35.125.000 I slot print_timing: id  0 | task 128620 | prompt processing, n_tokens =   2048, progress = 0.60, t =  31.31 s / 65.42 tokens per second
+453.11.284.600 I slot print_timing: id  0 | task 128620 | prompt processing, n_tokens =   4096, progress = 0.79, t =  67.47 s / 60.71 tokens per second
+453.47.881.629 I slot print_timing: id  0 | task 128620 | prompt processing, n_tokens =   6064, progress = 0.98, t = 104.06 s / 58.27 tokens per second
+453.51.373.704 I slot print_timing: id  0 | task 128620 | prompt processing, n_tokens =   6320, progress = 1.00, t = 107.56 s / 58.76 tokens per second
+454.26.501.273 I slot print_timing: id  0 | task 128620 | prompt eval time =  112481.97 ms /  6324 tokens (   17.79 ms per token,    56.22 tokens per second)
+454.26.501.275 I slot print_timing: id  0 | task 128620 |        eval time =   30201.54 ms /   199 tokens (  152.53 ms per token,     6.56 tokens per second)
+454.26.501.276 I slot print_timing: id  0 | task 128620 |       total time =  142683.51 ms /  6523 tokens
+454.26.516.752 I slot      release: id  0 | task 128620 | stop processing: n_tokens = 10990, truncated = 0
+454.26.696.528 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.813 (> 0.100 thold), f_keep = 1.000
+454.26.696.867 I slot launch_slot_: id  0 | task 128824 | processing task, is_child = 0
+454.59.207.063 I slot print_timing: id  0 | task 128824 | prompt processing, n_tokens =   2048, progress = 0.96, t =  32.51 s / 63.00 tokens per second
+455.03.875.777 I slot print_timing: id  0 | task 128824 | prompt processing, n_tokens =   2275, progress = 0.98, t =  37.18 s / 61.19 tokens per second
+455.08.539.912 I slot print_timing: id  0 | task 128824 | prompt processing, n_tokens =   2531, progress = 1.00, t =  41.84 s / 60.49 tokens per second
+457.38.639.319 I slot print_timing: id  0 | task 128824 | prompt eval time =   46853.83 ms /  2535 tokens (   18.48 ms per token,    54.10 tokens per second)
+457.38.639.321 I slot print_timing: id  0 | task 128824 |        eval time =  145088.60 ms /   945 tokens (  153.70 ms per token,     6.51 tokens per second)
+457.38.639.322 I slot print_timing: id  0 | task 128824 |       total time =  191942.43 ms /  3480 tokens
+457.38.641.434 I slot      release: id  0 | task 128824 | stop processing: n_tokens = 14469, truncated = 0
+457.38.744.232 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.845 (> 0.100 thold), f_keep = 1.000
+457.38.744.557 I slot launch_slot_: id  0 | task 129773 | processing task, is_child = 0
+458.11.901.289 I slot print_timing: id  0 | task 129773 | prompt processing, n_tokens =   2048, progress = 0.96, t =  33.16 s / 61.77 tokens per second
+458.21.447.859 I slot print_timing: id  0 | task 129773 | prompt processing, n_tokens =   2392, progress = 0.98, t =  42.70 s / 56.01 tokens per second
+458.23.311.336 I slot print_timing: id  0 | task 129773 | prompt processing, n_tokens =   2648, progress = 1.00, t =  44.57 s / 59.42 tokens per second
+458.23.313.371 W slot create_check: id  0 | task 129773 | erasing old context checkpoint (pos_min = 1727, pos_max = 4030, n_tokens = 4031, size = 78.024 MiB)
+463.03.661.624 I slot print_timing: id  0 | task 129773 | prompt eval time =   49662.95 ms /  2652 tokens (   18.73 ms per token,    53.40 tokens per second)
+463.03.661.630 I slot print_timing: id  0 | task 129773 |        eval time =  275252.14 ms /  1775 tokens (  155.16 ms per token,     6.44 tokens per second)
+463.03.661.630 I slot print_timing: id  0 | task 129773 |       total time =  324915.09 ms /  4427 tokens
+463.03.666.617 I slot      release: id  0 | task 129773 | stop processing: n_tokens = 18895, truncated = 0
+463.03.919.923 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.982 (> 0.100 thold), f_keep = 1.000
+463.03.920.416 I slot launch_slot_: id  0 | task 131552 | processing task, is_child = 0
+463.05.840.746 W slot create_check: id  0 | task 131552 | erasing old context checkpoint (pos_min = 8228, pos_max = 10531, n_tokens = 10532, size = 78.024 MiB)
+463.58.997.459 I slot print_timing: id  0 | task 131552 | prompt eval time =    7079.65 ms /   355 tokens (   19.94 ms per token,    50.14 tokens per second)
+463.58.997.462 I slot print_timing: id  0 | task 131552 |        eval time =   47996.04 ms /   309 tokens (  155.83 ms per token,     6.42 tokens per second)
+463.58.997.462 I slot print_timing: id  0 | task 131552 |       total time =   55075.69 ms /   664 tokens
+463.59.001.299 I slot      release: id  0 | task 131552 | stop processing: n_tokens = 19558, truncated = 0
+463.59.147.801 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.878 (> 0.100 thold), f_keep = 1.000
+463.59.148.406 I slot launch_slot_: id  0 | task 131864 | processing task, is_child = 0
+464.33.253.523 I slot print_timing: id  0 | task 131864 | prompt processing, n_tokens =   2048, progress = 0.97, t =  34.11 s / 60.05 tokens per second
+464.43.050.690 I slot print_timing: id  0 | task 131864 | prompt processing, n_tokens =   2456, progress = 0.99, t =  43.90 s / 55.94 tokens per second
+464.46.165.086 I slot print_timing: id  0 | task 131864 | prompt processing, n_tokens =   2712, progress = 1.00, t =  47.02 s / 57.68 tokens per second
+464.46.167.380 W slot create_check: id  0 | task 131864 | erasing old context checkpoint (pos_min = 10961, pos_max = 13264, n_tokens = 13265, size = 78.024 MiB)
+468.31.530.715 I slot print_timing: id  0 | task 131864 | prompt eval time =   52251.92 ms /  2716 tokens (   19.24 ms per token,    51.98 tokens per second)
+468.31.530.719 I slot print_timing: id  0 | task 131864 |        eval time =  220129.39 ms /  1403 tokens (  157.01 ms per token,     6.37 tokens per second)
+468.31.530.719 I slot print_timing: id  0 | task 131864 |       total time =  272381.31 ms /  4119 tokens
+468.31.534.973 I slot      release: id  0 | task 131864 | stop processing: n_tokens = 23676, truncated = 0
+468.31.797.850 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.993 (> 0.100 thold), f_keep = 1.000
+468.31.798.495 I slot launch_slot_: id  0 | task 133271 | processing task, is_child = 0
+468.31.798.668 W slot create_check: id  0 | task 133271 | erasing old context checkpoint (pos_min = 14557, pos_max = 16860, n_tokens = 16861, size = 78.024 MiB)
+468.31.828.227 W slot create_check: id  0 | task 133271 | erasing old context checkpoint (pos_min = 14813, pos_max = 17116, n_tokens = 17117, size = 78.024 MiB)
+474.44.409.459 I slot print_timing: id  0 | task 133271 | prompt eval time =    4071.59 ms /   177 tokens (   23.00 ms per token,    43.47 tokens per second)
+474.44.409.463 I slot print_timing: id  0 | task 133271 |        eval time =  368537.35 ms /  2336 tokens (  157.83 ms per token,     6.34 tokens per second)
+474.44.409.463 I slot print_timing: id  0 | task 133271 |       total time =  372608.94 ms /  2513 tokens
+474.44.414.203 I slot      release: id  0 | task 133271 | stop processing: n_tokens = 26188, truncated = 0
+474.44.544.807 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.999 (> 0.100 thold), f_keep = 1.000
+474.44.545.470 I slot launch_slot_: id  0 | task 135609 | processing task, is_child = 0
+474.44.545.740 W slot create_check: id  0 | task 135609 | erasing old context checkpoint (pos_min = 16686, pos_max = 18989, n_tokens = 18990, size = 78.024 MiB)
+474.44.567.958 W slot create_check: id  0 | task 135609 | erasing old context checkpoint (pos_min = 16942, pos_max = 19245, n_tokens = 19246, size = 78.024 MiB)
+475.09.684.586 I slot print_timing: id  0 | task 135609 | prompt eval time =    1061.54 ms /    29 tokens (   36.60 ms per token,    27.32 tokens per second)
+475.09.684.588 I slot print_timing: id  0 | task 135609 |        eval time =   24077.57 ms /   153 tokens (  158.41 ms per token,     6.31 tokens per second)
+475.09.684.589 I slot print_timing: id  0 | task 135609 |       total time =   25139.10 ms /   182 tokens
+475.09.685.285 I slot      release: id  0 | task 135609 | stop processing: n_tokens = 26369, truncated = 0
+475.09.763.607 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.999 (> 0.100 thold), f_keep = 1.000
+475.09.763.905 I slot launch_slot_: id  0 | task 135764 | processing task, is_child = 0
+475.09.763.932 W slot create_check: id  0 | task 135764 | erasing old context checkpoint (pos_min = 19710, pos_max = 22013, n_tokens = 22014, size = 78.024 MiB)
+475.09.783.010 W slot create_check: id  0 | task 135764 | erasing old context checkpoint (pos_min = 19966, pos_max = 22269, n_tokens = 22270, size = 78.024 MiB)
+475.21.444.078 I slot print_timing: id  0 | task 135764 | prompt eval time =    1061.29 ms /    34 tokens (   31.21 ms per token,    32.04 tokens per second)
+475.21.444.085 I slot print_timing: id  0 | task 135764 |        eval time =   10618.87 ms /    68 tokens (  158.49 ms per token,     6.31 tokens per second)
+475.21.444.086 I slot print_timing: id  0 | task 135764 |       total time =   11680.16 ms /   102 tokens
+475.21.444.780 I slot      release: id  0 | task 135764 | stop processing: n_tokens = 26470, truncated = 0
+475.22.097.870 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.978 (> 0.100 thold), f_keep = 1.000
+475.22.098.370 I slot launch_slot_: id  0 | task 135834 | processing task, is_child = 0
+475.27.169.446 I slot print_timing: id  0 | task 135834 | prompt processing, n_tokens =    335, progress = 0.99, t =   5.07 s / 66.06 tokens per second
+475.27.169.476 W slot create_check: id  0 | task 135834 | erasing old context checkpoint (pos_min = 21372, pos_max = 23675, n_tokens = 23676, size = 78.024 MiB)
+475.29.080.296 I slot print_timing: id  0 | task 135834 | prompt processing, n_tokens =    591, progress = 1.00, t =   6.98 s / 84.65 tokens per second
+475.29.083.129 W slot create_check: id  0 | task 135834 | erasing old context checkpoint (pos_min = 21545, pos_max = 23848, n_tokens = 23849, size = 78.024 MiB)
+476.10.312.625 I slot print_timing: id  0 | task 135834 | prompt eval time =   12355.86 ms /   595 tokens (   20.77 ms per token,    48.16 tokens per second)
+476.10.312.628 I slot print_timing: id  0 | task 135834 |        eval time =   35858.09 ms /   227 tokens (  158.66 ms per token,     6.30 tokens per second)
+476.10.312.628 I slot print_timing: id  0 | task 135834 |       total time =   48213.96 ms /   822 tokens
+476.10.316.326 I slot      release: id  0 | task 135834 | stop processing: n_tokens = 27291, truncated = 0
+476.10.681.290 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.999 (> 0.100 thold), f_keep = 1.000
+476.10.681.874 I slot launch_slot_: id  0 | task 136064 | processing task, is_child = 0
+476.10.682.068 W slot create_check: id  0 | task 136064 | erasing old context checkpoint (pos_min = 23884, pos_max = 26187, n_tokens = 26188, size = 78.024 MiB)
+476.10.706.533 W slot create_check: id  0 | task 136064 | erasing old context checkpoint (pos_min = 23909, pos_max = 26212, n_tokens = 26213, size = 78.024 MiB)
+476.41.032.453 I slot print_timing: id  0 | task 136064 | prompt eval time =    1160.99 ms /    23 tokens (   50.48 ms per token,    19.81 tokens per second)
+476.41.032.467 I slot print_timing: id  0 | task 136064 |        eval time =   29189.58 ms /   185 tokens (  158.64 ms per token,     6.30 tokens per second)
+476.41.032.468 I slot print_timing: id  0 | task 136064 |       total time =   30350.56 ms /   208 tokens
+476.41.034.621 I slot      release: id  0 | task 136064 | stop processing: n_tokens = 27498, truncated = 0
+476.41.491.718 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+476.41.492.708 I slot launch_slot_: id  0 | task 136251 | processing task, is_child = 0
+476.41.492.874 W slot create_check: id  0 | task 136251 | erasing old context checkpoint (pos_min = 24065, pos_max = 26368, n_tokens = 26369, size = 78.024 MiB)
+476.41.515.851 W slot create_check: id  0 | task 136251 | erasing old context checkpoint (pos_min = 24095, pos_max = 26398, n_tokens = 26399, size = 78.024 MiB)
+477.10.919.053 I slot print_timing: id  0 | task 136251 | prompt eval time =    1652.92 ms /    55 tokens (   30.05 ms per token,    33.27 tokens per second)
+477.10.919.059 I slot print_timing: id  0 | task 136251 |        eval time =   27773.41 ms /   176 tokens (  158.71 ms per token,     6.30 tokens per second)
+477.10.919.059 I slot print_timing: id  0 | task 136251 |       total time =   29426.32 ms /   231 tokens
+477.10.921.333 I slot      release: id  0 | task 136251 | stop processing: n_tokens = 27728, truncated = 0
+477.11.149.617 I slot       select: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.998 (> 0.100 thold), f_keep = 1.000
+477.11.149.950 I slot launch_slot_: id  0 | task 136429 | processing task, is_child = 0
+477.11.149.983 W slot create_check: id  0 | task 136429 | erasing old context checkpoint (pos_min = 24501, pos_max = 26804, n_tokens = 26805, size = 78.024 MiB)
+477.11.172.943 W slot create_check: id  0 | task 136429 | erasing old context checkpoint (pos_min = 24757, pos_max = 27060, n_tokens = 27061, size = 78.024 MiB)
+477.29.781.081 I slot print_timing: id  0 | task 136429 | prompt eval time =    1621.80 ms /    51 tokens (   31.80 ms per token,    31.45 tokens per second)
+477.29.781.083 I slot print_timing: id  0 | task 136429 |        eval time =   17009.32 ms /   108 tokens (  158.97 ms per token,     6.29 tokens per second)
+477.29.781.084 I slot print_timing: id  0 | task 136429 |       total time =   18631.12 ms /   159 tokens
+477.29.781.849 I slot      release: id  0 | task 136429 | stop processing: n_tokens = 27886, truncated = 0

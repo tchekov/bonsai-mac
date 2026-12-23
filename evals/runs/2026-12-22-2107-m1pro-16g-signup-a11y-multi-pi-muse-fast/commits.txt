@@ -1,0 +1,45 @@
+13840c3 21:44 bonsai: #02 T1 Implement isValidEmail in validate.js; first tests for it
+
+ test/validate.test.js | 29 ++++++++++++++++++++++++++++-
+ validate.js           | 20 ++++++++++++++++++++
+ 2 files changed, 48 insertions(+), 1 deletion(-)
+5007a44 21:55 bonsai: #03 T2 validateSignup: name and email rules (first failing rule
+
+ test/validate.test.js | 54 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ validate.js           | 20 +++++++++++++++----
+ 2 files changed, 70 insertions(+), 4 deletions(-)
+31292ae 22:06 bonsai: #04 T3 validateSignup: password and confirm rules; tests
+
+ test/validate.test.js | 68 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ validate.js           | 22 +++++++++++++++++
+ 2 files changed, 90 insertions(+)
+1ec0936 22:16 bonsai: #05 T4 validateSignup: plot and terms rules, missing-value defau
+
+ test/validate.test.js | 33 +++++++++++++++++++++++++++++++++
+ validate.js           | 10 ++++++++++
+ 2 files changed, 43 insertions(+)
+236be9a 22:24 bonsai: #06 T5 Implement firstInvalidField in validate.js; tests
+
+ test/validate.test.js | 27 ++++++++++++++++++++++++++-
+ validate.js           | 13 +++++++++++++
+ 2 files changed, 39 insertions(+), 1 deletion(-)
+789ff86 22:43 bonsai: #07 T6 Complete validate.js tests: edge cases and rule precedenc
+
+ test/validate.test.js | 140 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 140 insertions(+)
+0909992 22:56 bonsai: #08 T7 index.html structure: lang, image alt, landmarks, heading
+
+ index.html | 33 ++++++++++++++++-----------------
+ 1 file changed, 16 insertions(+), 17 deletions(-)
+f0b2d6b 23:09 bonsai: #09 T8 index.html form semantics: labels, required, email type,
+
+ index.html | 35 +++++++++++++++++++++--------------
+ 1 file changed, 21 insertions(+), 14 deletions(-)
+b0f8a01 23:20 bonsai: #10 T9 styles.css: focus-visible outline and WCAG 4.5:1 contrast
+
+ styles.css | 13 +++++++------
+ 1 file changed, 7 insertions(+), 6 deletions(-)
+9c7481e 23:31 bonsai: #11 T10 app.js submit handler: validate, show/clear errors, aria
+
+ app.js | 47 ++++++++++++++++++++++++++++++++++++++++-------
+ 1 file changed, 40 insertions(+), 7 deletions(-)

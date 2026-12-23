@@ -1,0 +1,48 @@
+7942dff 00:14 bonsai: #02 T1 test_version_parse.py: valid parsing, str/repr round-trip
+
+ tests/test_version_parse.py | 204 ++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 204 insertions(+)
+3b08d4a 00:41 bonsai: #03 T2 test_version_parse_reject.py: parse and constructor rejec
+
+ tests/test_version_parse_reject.py | 272 +++++++++++++++++++++++++++++++++++++
+ 1 file changed, 272 insertions(+)
+0f20b42 01:11 bonsai: #04 T3 test_version_compare.py: precedence, compare(), string/ot
+
+ tests/test_version_compare.py | 358 ++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 358 insertions(+)
+0e2cf54 01:28 bonsai: #05 T4 test_version_bump.py: all five bump parts, prerelease spe
+
+ tests/test_version_bump.py | 214 +++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 214 insertions(+)
+11fcf34 01:52 bonsai: #06 T5 test_range_basic.py: = > >= < <= bare comparators, `in` a
+
+ tests/test_range_basic.py | 205 ++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 205 insertions(+)
+a27deec 02:18 bonsai: #07 T6 test_range_partial.py: partials and wildcards for every o
+
+ tests/test_range_partial.py | 216 ++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 216 insertions(+)
+133b123 02:50 bonsai: #08 T7 test_range_tilde_caret.py: ~ and ^ expansions incl. 0.x a
+
+ tests/test_range_tilde_caret.py | 314 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 314 insertions(+)
+035878f 03:19 bonsai: #09 T8 test_range_hyphen.py: hyphen ranges, partial upper bound,
+
+ tests/test_range_hyphen.py | 269 +++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 269 insertions(+)
+fd5d6df 03:40 bonsai: #10 T9 test_range_malformed.py: malformed ranges raise ValueErro
+
+ tests/test_range_malformed.py | 146 ++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 146 insertions(+)
+19d2975 04:13 bonsai: #11 T10 test_range_prerelease.py: prerelease rule - same major.m
+
+ tests/test_range_prerelease.py | 290 +++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 290 insertions(+)
+136d4b6 04:38 bonsai: #12 T11 test_satisfying.py: max_satisfying/min_satisfying - pick
+
+ tests/test_satisfying.py | 255 +++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 255 insertions(+)
+2aa4950 05:05 bonsai: #13 T12 Final sweep: cross-cutting README examples and interacti
+
+ tests/test_readme_examples.py | 166 ++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 166 insertions(+)

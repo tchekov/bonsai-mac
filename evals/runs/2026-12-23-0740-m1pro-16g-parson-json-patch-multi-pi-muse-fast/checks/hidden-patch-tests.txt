@@ -1,0 +1,27 @@
+$ sh "$PROBLEM_DIR/check/run.sh"
+(exit 1)
+
+ok: parson.c compiles with -std=c89 -pedantic-errors
+FAIL: patch tests do not link (missing or misdeclared API?)
+Undefined symbols for architecture arm64:
+  "_json_value_get_pointer", referenced from:
+      _test_pointer in patch_test-255030.o
+      _test_pointer in patch_test-255030.o
+      _test_pointer in patch_test-255030.o
+      _test_pointer in patch_test-255030.o
+      _test_pointer in patch_test-255030.o
+      _test_pointer in patch_test-255030.o
+      _test_pointer in patch_test-255030.o
+      _test_pointer in patch_test-255030.o
+      _test_pointer in patch_test-255030.o
+      _test_pointer in patch_test-255030.o
+      _test_pointer in patch_test-255030.o
+      ...
+  "_json_value_patch", referenced from:
+      _test_invalid in patch_test-255030.o
+      _test_invalid in patch_test-255030.o
+      _test_invalid in patch_test-255030.o
+      _test_invalid in patch_test-255030.o
+      _expect in patch_test-255030.o
+ld: symbol(s) not found for architecture arm64
+clang: error: linker command failed with exit code 1 (use -v to see invocation)

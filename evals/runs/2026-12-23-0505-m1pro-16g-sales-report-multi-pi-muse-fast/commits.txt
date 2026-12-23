@@ -1,0 +1,41 @@
+c600dd6 05:41 bonsai: #02 T1 Cleaning helpers: dedup identical lines, normalise region
+
+ analysis/analyze.py      | 112 ++++++++++++++++++++++++++++++++++++
+ analysis/test_analyze.py | 146 +++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 258 insertions(+)
+a78be0a 05:59 bonsai: #03 T2 Revenue aggregations: count_orders, total_revenue, revenu
+
+ analysis/analyze.py      |  67 +++++++++++++++++++++++++++++
+ analysis/test_analyze.py | 109 +++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 176 insertions(+)
+9db5e67 06:14 bonsai: #04 T3 Returns and discounts: return_rate_pct, highest_return_ca
+
+ analysis/analyze.py      | 59 +++++++++++++++++++++++++++++
+ analysis/test_analyze.py | 99 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 158 insertions(+)
+a12f909 06:28 bonsai: #05 T4 Order-level values: order_values helper, average_order_va
+
+ analysis/analyze.py      |  42 +++++++++++++++++++
+ analysis/test_analyze.py | 106 +++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 148 insertions(+)
+10f6e56 06:43 bonsai: #06 T5 Customers and weekday: customers, repeat_customers, repea
+
+ analysis/analyze.py      | 53 ++++++++++++++++++++++++++++++
+ analysis/test_analyze.py | 84 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 137 insertions(+)
+6b66d59 07:04 bonsai: #07 T6 Assemble answers.json: build_answers with exactly the 17
+
+ analysis/analyze.py      |  59 +++++++++++++++++++
+ analysis/test_analyze.py | 149 +++++++++++++++++++++++++++++++++++++++++++++++
+ answers.json             |  61 +++++++++++++++++++
+ 3 files changed, 269 insertions(+)
+3c5aa32 07:24 bonsai: #08 T7 Generate report.md: render_report(answers) with headings
+
+ analysis/analyze.py      | 79 +++++++++++++++++++++++++++++++++++++-
+ analysis/test_analyze.py | 98 ++++++++++++++++++++++++++++++++++++++++++++++++
+ report.md                | 60 +++++++++++++++++++++++++++++
+ 3 files changed, 235 insertions(+), 2 deletions(-)
+29bae19 07:40 bonsai: #09 T8 Final end-to-end check: full test suite on real data, run
+
+ analysis/test_analyze.py | 74 +++++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 73 insertions(+), 1 deletion(-)
