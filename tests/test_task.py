@@ -623,6 +623,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertNotIn("without finishing", prompts[1])
         records = self.records()
         self.assertIn("without finishing", records[1]["ended_early"])
+        self.assertIn("1 session hung on `sqlite3 velo.db < reports/03_revenue_by_month.sql`", " ".join(out.split()))
         self.assertEqual(records[1]["tool_errors"], 0)                    # the runner's abort is no failure
         log = [json.loads(l) for l in (self.project / ".bonsai/logs/iter-02.jsonl").read_text().splitlines()]
         self.assertIn("tool_start", [e["type"] for e in log])            # the log shows what was running
@@ -751,7 +752,8 @@ class TaskLoopTests(IsolatedTest):
                      min_available_gb=0.7, swap_growth_gb=3.3, memory_pressure="warn", task_status="in_progress",
                      rc=-15, ended_early="context full", context_full=True)]
         rows = {k: ui.strip_ansi(v) for k, v in summary.run_summary(recs, 98304, 2200)}
-        self.assertEqual(rows["this run"], "2 sessions in 36m40s · 1 done, 1 context full")
+        self.assertEqual(rows["this run"], "2 sessions in 36m40s · 1 done, 1 ended early")
+        self.assertEqual(rows["ended early"], "1 session filled its context")
         self.assertEqual(rows["work"], "18 steps · 14 tool calls, 1 failed · start-up 44s–53s")
         self.assertEqual(rows["tokens"], "context peak 60.0K of 96K (61%) · 1.2M in (1.2M from cache) · 8.0K out")
         self.assertEqual(rows["speed"], "5.7 t/s average · 5.4–6.0 per session")
@@ -763,6 +765,26 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(dict(summary.run_summary(paid[:1], 98304))["cost"], "$0.0246")
         # recorded by an earlier version, which ended long cloud sessions at midnight
         self.assertEqual(summary.session_result({"rc": -15, "date_changed": True, "ended_early": "x"}), "midnight")
+
+    def test_the_summary_says_why_sessions_ended_early(self):
+        from bonsai import ui
+        done, going = dict(seconds=60, task_status="done"), dict(seconds=60, task_status="in_progress")
+        full, hung = dict(going, context_full=True), dict(going, hung_tool="bash `node test.js`")
+        self.assertNotIn("ended early", dict(summary.run_summary([done, dict(done, task_status="split")], 0)))
+        recs = [done, full, full, hung, hung, dict(hung, hung_tool="bash `make test`"), dict(going, memory_full=True),
+                dict(going, nudged=True), going, dict(going, failed=True), dict(going, timed_out=True)]
+        rows = {k: ui.strip_ansi(v) for k, v in summary.run_summary(recs, 0)}
+        self.assertEqual(rows["this run"], "11 sessions in 11m00s · 1 done, 10 ended early")
+        self.assertEqual(rows["ended early"], (
+            "2 sessions filled their context, 1 wrapped up with its context nearly full, 3 hung on `node test.js` and "
+            "`make test`, 1 ended because the Mac ran out of memory, 1 stopped before its task was done, 1 failed, "
+            "1 reached the time limit"))
+        for columns in (60, 80):
+            with mock.patch.dict(os.environ, {"COLUMNS": str(columns)}):
+                _, out = self.capture(ui.kv, summary.run_summary(recs, 0))
+            self.assertLessEqual(max(map(len, ui.strip_ansi(out).splitlines())), columns, out)
+        self.assertEqual([row[3] for row in summary.session_table([hung, dict(going, memory_full=True)], 0)[1]],
+                         ["hung", "memory full"])
 
     def test_our_own_abort_is_not_an_error(self):
         st = events.Stats()

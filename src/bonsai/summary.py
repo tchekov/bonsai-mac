@@ -3,6 +3,7 @@ and the table and trend lines over all sessions of a run (also used in eval repo
 from __future__ import annotations
 
 import json
+from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -119,15 +120,38 @@ def run_summary(records: list[dict], window: int, seconds: float | None = None) 
         return []
     n = len(records)
     took = seconds if seconds is not None else sum(float(r.get("seconds") or 0) for r in records)
-    results: dict[str, int] = {}
-    for r in records:
-        res = session_result(r)
-        results[res] = results.get(res, 0) + 1
-    order = ["done", "context full", "midnight", "time limit", "blocked", "interrupted", "failed"]
-    res = ", ".join(f"{results[k]} {k}" for k in sorted(results, key=lambda k: order.index(k) if k in order else 99))
-    rows = [("this run", ui.muted(f"{n} session{'s' if n != 1 else ''} in {ui.duration(took)} · {res}"))]
-
+    results = Counter(session_result(r) for r in records)
+    early = early_endings(records)
+    counts = [f"{results[k]} {k}" for k in ("done", "split", "blocked") if k in results]
+    if early:
+        counts.append(f"{sum(k for k, _ in early)} ended early")
+    rows = [("this run", ui.muted(f"{n} session{'s' if n != 1 else ''} in {ui.duration(took)} · {', '.join(counts)}"))]
+    if early:
+        (first, why), *others = early
+        rows.append(("ended early", ui.muted(", ".join(
+            [f"{first} session{'s' if first != 1 else ''} {why}", *(f"{k} {w}" for k, w in others)]))))
     return rows + _numbers(records, window)
+
+
+def early_endings(records: list[dict]) -> list[tuple[int, str]]:
+    """Why sessions ended before their task was done, and how many each time:
+    [(2, 'filled their context'), (1, 'hung on `node test.js`')]."""
+    ends = [(session_result(r), r) for r in records]
+    nudged = [bool(r.get("nudged")) for res, r in ends if res == "continues"]
+    commands = dict.fromkeys(ui.safe(str(r["hung_tool"])).removeprefix("bash ") for res, r in ends if res == "hung")
+    count = Counter(res for res, _ in ends)
+
+    def their(n: int) -> str:
+        return "its" if n == 1 else "their"
+    rows = [(count["context full"], f"filled {their(count['context full'])} context"),
+            (sum(nudged), f"wrapped up with {their(sum(nudged))} context nearly full"),
+            (count["hung"], f"hung on {' and '.join(commands)}"),
+            (count["memory full"], "ended because the Mac ran out of memory"),
+            (len(nudged) - sum(nudged), f"stopped before {their(len(nudged) - sum(nudged))} task was done"),
+            (count["failed"], "failed"),
+            (count["interrupted"], f"{'was' if count['interrupted'] == 1 else 'were'} interrupted"),
+            (count["time limit"], "reached the time limit")]
+    return [(n, why) for n, why in rows if n]
 
 
 def _numbers(records: list[dict], window: int) -> list[tuple[str, str]]:
@@ -201,6 +225,10 @@ def session_result(rec: dict) -> str:
         return "failed"
     if rec.get("context_full"):
         return "context full"
+    if rec.get("memory_full"):
+        return "memory full"
+    if rec.get("hung_tool"):
+        return "hung"
     if rec.get("date_changed"):     # Kilo runs, up to 0.7: its prompt carried the date
         return "midnight"
     return {"done": "done", "blocked": "blocked", "split": "split"}.get(rec.get("task_status"), "continues")
@@ -282,6 +310,7 @@ def print_run_report(records: list[dict], window: int, columns: int | None = Non
     shown = records[-REPORT_MAX_ROWS:]
     head, rows = session_table(shown, window)
     colour = {"done": ui.leaf, "failed": ui.error_text, "context full": ui.warn_text, "midnight": ui.warn_text,
+              "memory full": ui.warn_text, "hung": ui.warn_text,
               "time limit": ui.warn_text, "blocked": ui.warn_text, "interrupted": ui.warn_text}
     for row in rows:
         row[1] = ui.muted(row[1])

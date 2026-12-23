@@ -23,7 +23,8 @@ changed, so read "What to do" if you used 0.7.1.
   cost. `bonsai cloud --url` switches to another service that is compatible with OpenAI's.
 - **Clearer output.** `bonsai status` shows how far the running task is, and with `--live` it stays on
   the screen and keeps itself up to date. `bonsai watch` shows the whole run, not only its end. Each
-  session of a task ends with one line instead of five, and `--verbose` shows the rest. Tables name the
+  session of a task ends with one line instead of five, and `--verbose` shows the rest. The summary of a
+  run says why sessions ended early, such as "2 sessions filled their context". Tables name the
   model next to the profile. Colours follow your terminal's theme. A mistyped command gets a suggestion,
   every `--help` page is rewritten in plain words, and its examples can be copied as they are.
 - **New docs.** The [user guide](https://tchekov.github.io/bonsai-mac/guide.html) is shorter, and
