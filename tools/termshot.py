@@ -27,7 +27,10 @@ CW = SIZE * 0.6      # cell width
 LH = 17              # line height (cell height)
 PAD = 16
 BAR = 30             # title bar
-BG, FG, BAR_BG = "#1e1f22", "#d4d4d4", "#2b2d31"
+# A terminal in Catppuccin Mocha, like the docs
+BG, FG, BAR_BG, DIM = "#1e1e2e", "#cdd6f4", "#313244", "#8a90a8"   # DIM: FG at about 60%
+ANSI = ["#45475a", "#f38ba8", "#a6e3a1", "#f9e2af", "#89b4fa", "#f5c2e7", "#94e2d5", "#bac2de",
+        "#585b70", "#f38ba8", "#a6e3a1", "#f9e2af", "#89b4fa", "#f5c2e7", "#94e2d5", "#a6adc8"]
 BLOCKS = {"█": (0.0, 1.0), "▀": (0.0, 0.5), "▄": (0.5, 1.0)}
 # Sparklines (▁ … █ in a row): eighths of a cell, with room above and below so rows stay apart
 SPARK = {ch: (0.95 - (i + 1) / 8 * 0.85, 0.95) for i, ch in enumerate("▁▂▃▄▅▆▇█")}
@@ -36,10 +39,8 @@ OTHER_ESC = re.compile(r"\x1b\[[0-9;?]*[A-Za-ln-z]|\x1b\][^\x07]*\x07")
 
 
 def xterm(n: int) -> str:
-    base = ["#000000", "#cd3131", "#0dbc79", "#e5e510", "#2472c8", "#bc3fbc", "#11a8cd", "#e5e5e5",
-            "#666666", "#f14c4c", "#23d18b", "#f5f543", "#3b8eea", "#d670d6", "#29b8db", "#ffffff"]
     if n < 16:
-        return base[n]
+        return ANSI[n]
     if n < 232:
         n -= 16
         lv = [0, 95, 135, 175, 215, 255]
@@ -57,21 +58,23 @@ def parse_line(line: str) -> list[tuple[str, str | None, bool]]:
     line = OTHER_ESC.sub("", line).replace("\t", "    ")
     if "\r" in line:
         line = line.split("\r")[-1]
-    runs, fg, bold, pos = [], None, False, 0
+    runs, fg, bold, dim, pos = [], None, False, False, 0
     for m in SGR.finditer(line + "\x1b[0m"):
         if m.start() > pos:
-            runs.append((line[pos:m.start()], fg, bold))
+            runs.append((line[pos:m.start()], fg or (DIM if dim else None), bold))
         pos = m.end()
         codes = [int(c) if c else 0 for c in m.group(1).split(";")]
         i = 0
         while i < len(codes):
             c = codes[i]
             if c == 0:
-                fg, bold = None, False
+                fg, bold, dim = None, False, False
             elif c == 1:
                 bold = True
+            elif c == 2:
+                dim = True
             elif c == 22:
-                bold = False
+                bold = dim = False
             elif c == 39:
                 fg = None
             elif c == 38 and i + 2 < len(codes) and codes[i + 1] == 5:
@@ -144,7 +147,7 @@ def animated_svg(lines: list[str], title: str, cols: int, typed: str = "", delay
     while lines and not lines[-1].strip():
         lines.pop()
     top = BAR + PAD / 2
-    rows = ([f"\x1b[38;5;110m$\x1b[0m {typed}", ""] if typed else []) + lines
+    rows = ([f"\x1b[38;5;68m$\x1b[0m {typed}", ""] if typed else []) + lines
     type_time = 0.07 * len(typed) if typed else 0.0
     start = type_time + (0.6 if typed else 0.3)
     total = start + delay * len(lines) + hold
@@ -154,6 +157,8 @@ def animated_svg(lines: list[str], title: str, cols: int, typed: str = "", delay
 
     anim = f"animation-duration:{total:.2f}s;animation-iteration-count:infinite"
     css = [f".l{{opacity:0;{anim};animation-timing-function:step-end;animation-fill-mode:both}}"]
+    # printed, or for readers who asked for less motion: the finished picture
+    still = [".l{animation:none;opacity:1}"]
     parts, used = [], 0
     for i, line in enumerate(rows):
         markup, c = line_svg(parse_line(line), top + i * LH)
@@ -171,7 +176,9 @@ def animated_svg(lines: list[str], title: str, cols: int, typed: str = "", delay
         css.append(f"#cover{{{anim};animation-name:typing;animation-timing-function:steps({len(typed)},end)}}"
                    f"@keyframes typing{{0%{{transform:translateX(0)}}{pct(type_time)}{{transform:translateX({span:.1f}px)}}"
                    f"100%{{transform:translateX({span:.1f}px)}}}}")
+        still.append("#cover{display:none}")
         parts.append(f'<rect id="cover" x="{x0:.1f}" y="{top:.1f}" width="{w - x0:.1f}" height="{LH}" fill="{BG}"/>')
+    css.append(f"@media print,(prefers-reduced-motion:reduce){{{''.join(still)}}}")
     h = BAR + PAD + len(rows) * LH
     return frame(w, h, title, "".join(parts), f"<style>{''.join(css)}</style>")
 

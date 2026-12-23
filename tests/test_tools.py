@@ -34,6 +34,7 @@ class TermshotTests(IsolatedTest):
         self.assertIn("@keyframes typing", svg)
         self.assertIn("steps(6,end)", svg)                      # one step per character
         self.assertEqual(svg.count('class="l"'), 2)             # the output lines fade in
+        self.assertIn("prefers-reduced-motion:reduce", svg)     # then, and in print, the finished picture
         self.assertIn("animation-duration:4.02s", svg)          # 0.42 typing + 0.6 + 2 × 0.5 + 2 hold
 
     def test_example_task_renders(self):
