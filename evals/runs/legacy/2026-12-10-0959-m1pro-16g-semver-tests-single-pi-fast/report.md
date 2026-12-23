@@ -1,31 +1,35 @@
-# 2026-12-10-0959-m1pro-16g-semver-tests-single-pi-fast
+# semver-tests · bonsai Q2_0 · fast
 
-- problem: `semver-tests` (single-session), model `bonsai/bonsai-fast` (48K, f16 KV, variant high)
-- harness: pi
-- source: source @ `523c9df`
-- status: **interrupted**, 39m24s wall clock
-- bonsai 0.5.1, pi 1.8.0, Apple M1 Pro · 16 GB
+**19 of 50 hidden tests passed, but make test failed after 39 min.** It was interrupted.
+
+- run: `2026-12-10-0959-m1pro-16g-semver-tests-single-pi-fast`, from suite `16g-breadth`
+- model: Ternary Bonsai 2.5 27B · Q2_0, profile `fast` (48K window, f16 KV cache, effort high)
+- mode: one session (`single`), ends at a full context
+- problem: `semver-tests` v1.0, from source @ `523c9df`
+- versions: bonsai 0.5.1, pi 1.8.0, Apple M1 Pro · 16 GB, macOS 26.7.3
 
 ## Checks
 
 | check | result | summary |
-|---|---|---|
-| make test | FAIL (exit 2) | Ran 44 tests in 0.002s |
-| hidden bugs caught | FAIL (exit 1) | semver checks: 19 passed, 31 failed |
+| --- | --- | --- |
+| make test | **fail** (exit 2) | Ran 44 tests in 0.002s |
+| hidden bugs caught | **fail** (exit 1) | semver checks: 19 passed, 31 failed |
 
 ## Numbers
 
-- sessions: 1 (0 failed); tasks done: n/a
-- tool calls: 13 (4 errors)
-- tokens processed: 19,107 in (+116,344 from cache), 15,868 out; peak context 24,848
-- compactions: 0
-- session start-up (until the first answer, mostly prefill of the agent's prompt): 51s in total, 51s per session
-- generation speed: 8.3 tokens/s on average
-- model time: 32 min generating (15,868 tokens at 8.2 t/s), 6 min reading prompts (19,107 tokens) over 10 requests; tools ran 0 min
-- generation speed by context (t/s): 0–16K 8.5, 16–24K 8.1, 24–32K 7.9
-- thinking: 98% of the generated text was reasoning; 3 of 10 steps hit the reasoning budget, 0 stopped at the output limit
-- memory: wired peak 12.8 GB, available at least 0.6 GB, swap +0.2 GB (peak 0.7 GB in use), model server footprint 4.3 GB, worst pressure warn
-- files changed: tests/test_version_parse.py, tests/test_version_precedence.py
+| what | numbers |
+| --- | --- |
+| sessions | 1 |
+| time | 32 min writing, 6 min reading prompts, 0 min running tools |
+| start-up | 51s per session until the first answer |
+| speed | 8.2 tokens/s while writing; by context: 8.5 at 0–16K, 8.1 at 16–24K, 7.9 at 24–32K |
+| tokens | 15.9K written, 19.1K read and 116.3K from the cache |
+| context | at most 24.8K of 48K |
+| thinking | 98% of the text; the reasoning budget cut off 3 of 10 steps, the output limit 0 |
+| tool calls | 13, 4 failed |
+| memory | wired at most 12.8 GB, available at least 0.6 GB, swap +0.2 GB (at most 0.7 GB), model server 4.3 GB, worst pressure warn |
 
-Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.
-Interpretation: `bonsai eval analyze` writes `analysis.md`.
+## Files
+
+- changed by the agent: tests/test_version_parse.py, tests/test_version_precedence.py
+- kept from the run: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`

@@ -1,31 +1,35 @@
-# 2026-12-07-1711-m1pro-16g-parson-array-find-single-pi-long
+# parson-array-find · bonsai Q2_0 · long
 
-- problem: `parson-array-find` (single-session), model `bonsai/bonsai-long` (96K, q4_0 KV, variant high)
-- harness: pi
-- source: https://github.com/kgabis/parson.git @ `ec53fb6`
-- status: **complete**, 49m22s wall clock
-- bonsai 0.4.0, pi 1.8.0, Apple M1 Pro · 16 GB
+**15 of 15 hidden tests passed after 49 min.** The agent said it was finished.
+
+- run: `2026-12-07-1711-m1pro-16g-parson-array-find-single-pi-long`, from suite `harness-16g`
+- model: Ternary Bonsai 2.5 27B · Q2_0, profile `long` (96K window, q4_0 KV cache, effort high)
+- mode: one session (`single`)
+- problem: `parson-array-find` v1.0, from https://github.com/kgabis/parson.git @ `ec53fb6`
+- versions: bonsai 0.4.0, pi 1.8.0, Apple M1 Pro · 16 GB, macOS 26.7.3
 
 ## Checks
 
 | check | result | summary |
-|---|---|---|
+| --- | --- | --- |
 | make test | pass | Tests passed: 386 |
 | hidden find tests | pass | find tests: 15 passed, 0 failed |
 
 ## Numbers
 
-- sessions: 1 (0 failed); tasks done: n/a
-- tool calls: 25 (2 errors)
-- tokens processed: 24,161 in (+509,615 from cache), 13,911 out; peak context 37,708
-- compactions: 0
-- session start-up (until the first answer, mostly prefill of the agent's prompt): 52s in total, 52s per session
-- generation speed: 5.8 tokens/s on average
-- model time: 42 min generating (13,911 tokens at 5.6 t/s), 8 min reading prompts (24,161 tokens) over 22 requests; tools ran 0 min
-- generation speed by context (t/s): 0–16K 7.5, 16–24K 6.0, 24–32K 5.6, 32–40K 5.1
-- thinking: 86% of the generated text was reasoning; 1 of 22 steps hit the reasoning budget, 0 stopped at the output limit
-- memory: wired peak 12.4 GB, available at least 0.7 GB, swap +2.2 GB (peak 3.0 GB in use), model server footprint 2.9 GB, worst pressure warn
-- files changed: parson.c, parson.h, tests.c
+| what | numbers |
+| --- | --- |
+| sessions | 1 |
+| time | 42 min writing, 8 min reading prompts, 0 min running tools |
+| start-up | 52s per session until the first answer |
+| speed | 5.6 tokens/s while writing; by context: 7.5 at 0–16K, 6.0 at 16–24K, 5.6 at 24–32K, 5.1 at 32–40K |
+| tokens | 13.9K written, 24.2K read and 509.6K from the cache |
+| context | at most 37.7K of 96K |
+| thinking | 86% of the text; the reasoning budget cut off 1 of 22 steps, the output limit 0 |
+| tool calls | 25, 2 failed |
+| memory | wired at most 12.4 GB, available at least 0.7 GB, swap +2.2 GB (at most 3.0 GB), model server 2.9 GB, worst pressure warn |
 
-Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.
-Interpretation: `bonsai eval analyze` writes `analysis.md`.
+## Files
+
+- changed by the agent: parson.c, parson.h, tests.c
+- kept from the run: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`

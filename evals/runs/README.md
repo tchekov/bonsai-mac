@@ -6,25 +6,24 @@
 
 Older results, on earlier versions of the problems: [runs/legacy/README.md](legacy/README.md).
 
-*all checks*: runs that passed every check, of the finished ones (complete, timeout or stopped). *hidden tests*: the median count of the problem's hidden tests passed. *setup*: model and profile (bonsai · fast) or a cloud model, harness, and the reasoning effort when it isn't high. Times, sessions, speed (output tokens per second over the whole run) and wired memory are medians, except the peak. *unfinished*: failed or interrupted runs, left out of the other columns.
+## Results
 
-## By machine
+The score and the time of each model; a score links to its run. *Scored by* says what it counts, for example milestones. Several runs show the lowest and highest. *How*: the mode (multi: the task loop, single: one session) and the profile. A run that ended before the agent was finished says why. Runs without a result only show up when there is no other.
+
+Version 2.0 of the problems. One run is one sample: identical runs have differed by two hours.
 
 ### Apple M1 Pro · 16 GB (`m1pro-16g`)
 
 1 runs, 0 benchmarks · macOS 26.7.3 · bonsai 0.7.1.
 
-**Agent runs** by problem, mode and setup
-
-| problem | mode | setup | runs | all checks | hidden tests | time | sessions | tok/s | peak wired GB | unfinished |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| parson-array-find | single | qwen-35b UD-IQ2_XXS · lite · pi · no compaction · problems v2.0 | 0 | – | – | – | – | – | – | 1 |
-
+| problem | how | scored by | qwen-35b UD-IQ2_XXS |
+| --- | --- | --- | --- |
+| parson-array-find | single · lite · no compaction | – | interrupted |
 
 ## All runs
 
-Newest first; the run links to its report.md.
+Newest first; each links to its report.
 
-| run | machine | problem | mode | setup | suite | status | checks | hidden tests | time | sessions |
+| run | problem | how | model | suite | score | ended | time | sessions | tokens/s | wired GB |
 | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
-| [2026-12-23-1535](2026-12-23-1535-m1pro-16g-parson-array-find-single-pi-qwen-35b-lite/report.md) | m1pro-16g | parson-array-find | single | qwen-35b UD-IQ2_XXS · lite · pi · no compaction · problems v2.0 | 16g-probes | interrupted | – | – | 2 min | 1 |
+| [2026-12-23-1535](2026-12-23-1535-m1pro-16g-parson-array-find-single-pi-qwen-35b-lite/report.md) | parson-array-find | single · lite · no compaction | qwen-35b UD-IQ2_XXS | 16g-probes | – | interrupted | 2 min | 1 | 16.1 | 10.8 |

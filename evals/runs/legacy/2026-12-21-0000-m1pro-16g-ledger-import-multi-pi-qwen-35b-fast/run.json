@@ -1,6 +1,6 @@
 {
-  "id": "2026-12-21-0000-m1pro-16g-ledger-import-vague-multi-pi-qwen-35b-fast",
-  "problem": "ledger-import-vague",
+  "id": "2026-12-21-0000-m1pro-16g-ledger-import-multi-pi-qwen-35b-fast",
+  "problem": "ledger-import",
   "mode": "multi",
   "harness": "pi",
   "model": "qwen-35b",
@@ -28,7 +28,7 @@
   "llama_server": "13368 (7b923e60a)",
   "cpu_moe": 10,
   "suite": "16g-repeats",
-  "suite_entry": "ledger-import-vague --mode multi -m qwen-35b -p fast --max-minutes 240",
+  "suite_entry": "ledger-import --mode multi -m qwen-35b -p fast --max-minutes 240",
   "suite_run": "2026-12-19-2350-m1pro-16g",
   "finished": "2026-12-21T00:34:14",
   "seconds": 2053,

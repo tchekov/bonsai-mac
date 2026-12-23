@@ -1,41 +1,54 @@
-# 2026-12-08-1421-m1pro-16g-parson-array-find-multi-pi-fast
+# parson-array-find · bonsai Q2_0 · fast
 
-- problem: `parson-array-find` (multi-session), model `bonsai/bonsai-fast` (48K, f16 KV, variant high)
-- harness: pi
-- source: https://github.com/kgabis/parson.git @ `ec53fb6`
-- status: **complete**, 39m43s wall clock
-- bonsai 0.5.0, pi 1.8.0, Apple M1 Pro · 16 GB
+**15 of 15 hidden tests passed after 40 min.** The agent said it was finished.
+
+- run: `2026-12-08-1421-m1pro-16g-parson-array-find-multi-pi-fast`, from suite `local-16g`
+- model: Ternary Bonsai 2.5 27B · Q2_0, profile `fast` (48K window, f16 KV cache, effort high)
+- mode: task loop (`multi`)
+- problem: `parson-array-find` v1.0, from https://github.com/kgabis/parson.git @ `ec53fb6`
+- versions: bonsai 0.5.0, pi 1.8.0, Apple M1 Pro · 16 GB, macOS 26.7.3
 
 ## Checks
 
 | check | result | summary |
-|---|---|---|
+| --- | --- | --- |
 | make test | pass | Tests passed: 378 |
 | hidden find tests | pass | find tests: 15 passed, 0 failed |
 
-## Numbers
-
-- sessions: 4 (0 failed); tasks done: 4/4
-- tool calls: 54 (0 errors)
-- tokens processed: 31,221 in (+339,298 from cache), 15,503 out; peak context 16,102
-- compactions: 0
-- sessions ended at full context: 0
-- session start-up (until the first answer, mostly prefill of the agent's prompt): 2m23s in total, 35s per session
-- generation speed: 8.6 tokens/s on average
-- model time: 30 min generating (15,503 tokens at 8.5 t/s), 9 min reading prompts (31,221 tokens) over 38 requests; tools ran 0 min
-- generation speed by context (t/s): 0–16K 8.5
-- thinking: 84% of the generated text was reasoning; 1 of 38 steps hit the reasoning budget, 0 stopped at the output limit
-- memory: wired peak 12.5 GB, available at least 0.8 GB, swap +0.0 GB (peak 0.2 GB in use), model server footprint 4.1 GB, worst pressure warn
-- files changed: parson.c, parson.h, tests.c
-
 ## Sessions
 
-| # | started | task | result | time | tools | peak ctx | t/s | wired | swap | start-up |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 01 | 14:22 | T0 | done | 14m41s | 16 | 15.8K  32% | 8.6 | 12.4 GB |  | 1m18s |
-| 02 | 14:36 | T1 | done | 8m06s | 13 | 11.7K  23% | 8.7 | 12.3 GB |  | 21s |
-| 03 | 14:44 | T2 | done | 12m48s | 16 | 16.1K  32% | 8.5 | 12.5 GB |  | 21s |
-| 04 | 14:57 | T3 | done | 3m43s | 9 | 9.1K  18% | 8.7 | 12.2 GB |  | 21s |
+One bar per session, oldest first. Each line has its own scale.
 
-Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.
-Interpretation: `bonsai eval analyze` writes `analysis.md`.
+|  | over the run | min | avg | max |
+| --- | --- | ---: | ---: | ---: |
+| time | `█▅▇▃` | 3m43s | 9m49s | 14m41s |
+| peak ctx | `█▄█▁` | 9.1K | 13.2K | 16.1K |
+| speed | `▃▅▁█` | 8.5 t/s | 8.6 t/s | 8.7 t/s |
+| wired | `▅▂█▁` | 12.2 GB | 12.3 GB | 12.5 GB |
+| swap | `▁█▁▁` | +0.0 GB | +0.0 GB | +0.0 GB |
+
+| # | started | task | result | time | tools | peak ctx | t/s | wired |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 01 | 14:22 | T0 | done | 14m41s | 16 | 15.8K  32% | 8.6 | 12.4 GB |
+| 02 | 14:36 | T1 | done | 8m06s | 13 | 11.7K  23% | 8.7 | 12.3 GB |
+| 03 | 14:44 | T2 | done | 12m48s | 16 | 16.1K  32% | 8.5 | 12.5 GB |
+| 04 | 14:57 | T3 | done | 3m43s | 9 | 9.1K  18% | 8.7 | 12.2 GB |
+
+## Numbers
+
+| what | numbers |
+| --- | --- |
+| sessions | 4; 4/4 tasks done |
+| time | 30 min writing, 9 min reading prompts, 0 min running tools |
+| start-up | 35s per session until the first answer |
+| speed | 8.5 tokens/s while writing |
+| tokens | 15.5K written, 31.2K read and 339.3K from the cache |
+| context | at most 16.1K of 48K; full in 0 sessions |
+| thinking | 84% of the text; the reasoning budget cut off 1 of 38 steps, the output limit 0 |
+| tool calls | 54, 0 failed |
+| memory | wired at most 12.5 GB, available at least 0.8 GB, swap +0.0 GB (at most 0.2 GB), model server 4.1 GB, worst pressure warn |
+
+## Files
+
+- changed by the agent: parson.c, parson.h, tests.c
+- kept from the run: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`

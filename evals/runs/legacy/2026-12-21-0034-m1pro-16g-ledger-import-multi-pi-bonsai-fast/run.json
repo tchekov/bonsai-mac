@@ -1,6 +1,6 @@
 {
-  "id": "2026-12-21-0034-m1pro-16g-ledger-import-vague-multi-pi-bonsai-fast",
-  "problem": "ledger-import-vague",
+  "id": "2026-12-21-0034-m1pro-16g-ledger-import-multi-pi-bonsai-fast",
+  "problem": "ledger-import",
   "mode": "multi",
   "harness": "pi",
   "model": "bonsai",
@@ -27,7 +27,7 @@
   "macos": "26.7.3",
   "llama_server": "prismml 12368 (cefef7c9d)",
   "suite": "16g-repeats",
-  "suite_entry": "ledger-import-vague --mode multi -m bonsai -p fast --max-minutes 240",
+  "suite_entry": "ledger-import --mode multi -m bonsai -p fast --max-minutes 240",
   "suite_run": "2026-12-19-2350-m1pro-16g",
   "finished": "2026-12-21T01:32:43",
   "seconds": 3505,

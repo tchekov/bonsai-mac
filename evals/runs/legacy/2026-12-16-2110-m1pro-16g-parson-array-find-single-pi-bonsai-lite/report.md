@@ -1,32 +1,35 @@
-# 2026-12-16-2110-m1pro-16g-parson-array-find-single-pi-bonsai-lite
+# parson-array-find · bonsai PTQ1_0 · lite
 
-- problem: `parson-array-find` (single-session)
-- model: Ternary Bonsai 2.5 27B · PTQ1_0 (`bonsai`), profile `lite` (48K, q4_0 KV, variant high)
-- harness: pi
-- source: https://github.com/kgabis/parson.git @ `ec53fb6`
-- status: **complete**, 15m36s wall clock
-- bonsai 0.6.0, pi 1.8.0, Apple M1 Pro · 16 GB
+**15 of 15 hidden tests passed after 16 min.** The agent said it was finished.
+
+- run: `2026-12-16-2110-m1pro-16g-parson-array-find-single-pi-bonsai-lite`, from suite `16g-defaults`
+- model: Ternary Bonsai 2.5 27B · PTQ1_0, profile `lite` (48K window, q4_0 KV cache, effort high)
+- mode: one session (`single`), ends at a full context
+- problem: `parson-array-find` v1.0, from https://github.com/kgabis/parson.git @ `ec53fb6`
+- versions: bonsai 0.6.0, pi 1.8.0, llama-server prismml 12368 (cefef7c9d), Apple M1 Pro · 16 GB, macOS 26.7.3
 
 ## Checks
 
 | check | result | summary |
-|---|---|---|
+| --- | --- | --- |
 | make test | pass | Tests passed: 390 |
 | hidden find tests | pass | find tests: 15 passed, 0 failed |
 
 ## Numbers
 
-- sessions: 1 (0 failed); tasks done: n/a
-- tool calls: 19 (0 errors)
-- tokens processed: 14,602 in (+203,836 from cache), 5,868 out; peak context 19,934
-- compactions: 0
-- session start-up (until the first answer, mostly prefill of the agent's prompt): 54s in total, 54s per session
-- generation speed: 10.1 tokens/s on average
-- model time: 11 min generating (5,868 tokens at 9.3 t/s), 5 min reading prompts (14,602 tokens) over 17 requests; tools ran 0 min
-- generation speed by context (t/s): 0–16K 10.9, 16–24K 9.0
-- thinking: 82% of the generated text was reasoning; 0 of 17 steps hit the reasoning budget, 0 stopped at the output limit
-- memory: wired peak 9.0 GB, available at least 2.9 GB, swap +0.0 GB (peak 0.2 GB in use), model server footprint 2.0 GB, worst pressure normal
-- files changed: parson.c, parson.h, tests.c
+| what | numbers |
+| --- | --- |
+| sessions | 1 |
+| time | 11 min writing, 5 min reading prompts, 0 min running tools |
+| start-up | 54s per session until the first answer |
+| speed | 9.3 tokens/s while writing; by context: 10.9 at 0–16K, 9.0 at 16–24K |
+| tokens | 5.9K written, 14.6K read and 203.8K from the cache |
+| context | at most 19.9K of 48K |
+| thinking | 82% of the text; the reasoning budget cut off 0 of 17 steps, the output limit 0 |
+| tool calls | 19, 0 failed |
+| memory | wired at most 9.0 GB, available at least 2.9 GB, swap +0.0 GB (at most 0.2 GB), model server 2.0 GB, worst pressure normal |
 
-Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.
-Interpretation: `bonsai eval analyze` writes `analysis.md`.
+## Files
+
+- changed by the agent: parson.c, parson.h, tests.c
+- kept from the run: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`

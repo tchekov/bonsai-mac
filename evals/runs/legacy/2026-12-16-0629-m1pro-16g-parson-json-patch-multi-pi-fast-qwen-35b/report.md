@@ -1,39 +1,42 @@
-# 2026-12-16-0629-m1pro-16g-parson-json-patch-multi-pi-fast-qwen-35b
+# parson-json-patch · qwen-35b UD-IQ2_XXS · fast-qwen-35b
 
-- problem: `parson-json-patch` (multi-session), model `bonsai/bonsai-fast-qwen-35b` (48K, f16 KV, variant high)
-- harness: pi
-- source: https://github.com/kgabis/parson.git @ `ec53fb6`
-- status: **interrupted**, 15m50s wall clock
-- bonsai 0.6.0, pi 1.8.0, Apple M1 Pro · 16 GB
+**Failed: hidden patch tests after 16 min.** It was interrupted.
+
+- run: `2026-12-16-0629-m1pro-16g-parson-json-patch-multi-pi-fast-qwen-35b`, from suite `16g-profile-design`
+- model: Qwen4 35B-A3B · UD-IQ2_XXS, profile `fast-qwen-35b` (48K window, f16 KV cache, effort high)
+- mode: task loop (`multi`)
+- problem: `parson-json-patch` v1.0, from https://github.com/kgabis/parson.git @ `ec53fb6`
+- versions: bonsai 0.6.0, pi 1.8.0, llama-server 12977 (1579b0254), Apple M1 Pro · 16 GB, macOS 26.7.3
 
 ## Checks
 
 | check | result | summary |
-|---|---|---|
+| --- | --- | --- |
 | make test | pass | Tests passed: 362 |
-| hidden patch tests | FAIL (exit 1) | FAIL: patch tests do not link (missing or misdeclared API?) |
-
-## Numbers
-
-- sessions: 2 (0 failed); tasks done: 1/11
-- tool calls: 28 (0 errors)
-- tokens processed: 27,921 in (+277,903 from cache), 11,192 out; peak context 27,915
-- compactions: 0
-- sessions ended at full context: 0
-- session start-up (until the first answer, mostly prefill of the agent's prompt): 1m00s in total, 30s per session
-- generation speed: 18.4 tokens/s on average
-- model time: 10 min generating (11,192 tokens at 19.5 t/s), 5 min reading prompts (27,921 tokens) over 22 requests; tools ran 0 min
-- generation speed by context (t/s): 0–16K 18.2, 16–24K 19.3, 24–32K 20.3
-- thinking: 92% of the generated text was reasoning; 2 of 22 steps hit the reasoning budget, 0 stopped at the output limit
-- memory: wired peak 12.6 GB, available at least 0.7 GB, swap +0.0 GB (peak 0.9 GB in use), model server footprint 1.8 GB, worst pressure warn
-- files changed: none
+| hidden patch tests | **fail** (exit 1) | FAIL: patch tests do not link (missing or misdeclared API?) |
 
 ## Sessions
 
-| # | started | task | result | time | tools | peak ctx | t/s | wired | swap | start-up |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 01 | 06:29 | T0 | done | 11m46s | 20 | 27.9K  56% | 19.7 | 12.4 GB |  | 47s |
-| 02 | 06:41 | T1 | interrupted | 3m52s | 8 | 14.6K  29% | 17.1 | 12.6 GB |  | 13s |
+| # | started | task | result | time | tools | peak ctx | t/s | wired |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 01 | 06:29 | T0 | done | 11m46s | 20 | 27.9K  56% | 19.7 | 12.4 GB |
+| 02 | 06:41 | T1 | interrupted | 3m52s | 8 | 14.6K  29% | 17.1 | 12.6 GB |
 
-Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.
-Interpretation: `bonsai eval analyze` writes `analysis.md`.
+## Numbers
+
+| what | numbers |
+| --- | --- |
+| sessions | 2; 1/11 tasks done |
+| time | 10 min writing, 5 min reading prompts, 0 min running tools |
+| start-up | 30s per session until the first answer |
+| speed | 19.5 tokens/s while writing; by context: 18.2 at 0–16K, 19.3 at 16–24K, 20.3 at 24–32K |
+| tokens | 11.2K written, 27.9K read and 277.9K from the cache |
+| context | at most 27.9K of 48K; full in 0 sessions |
+| thinking | 92% of the text; the reasoning budget cut off 2 of 22 steps, the output limit 0 |
+| tool calls | 28, 0 failed |
+| memory | wired at most 12.6 GB, available at least 0.7 GB, swap +0.0 GB (at most 0.9 GB), model server 1.8 GB, worst pressure warn |
+
+## Files
+
+- changed by the agent: none
+- kept from the run: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`

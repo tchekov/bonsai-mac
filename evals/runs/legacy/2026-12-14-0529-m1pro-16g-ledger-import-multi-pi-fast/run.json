@@ -1,6 +1,6 @@
 {
-  "id": "2026-12-14-0529-m1pro-16g-ledger-import-vague-multi-pi-fast",
-  "problem": "ledger-import-vague",
+  "id": "2026-12-14-0529-m1pro-16g-ledger-import-multi-pi-fast",
+  "problem": "ledger-import",
   "mode": "multi",
   "harness": "pi",
   "profile": "fast",

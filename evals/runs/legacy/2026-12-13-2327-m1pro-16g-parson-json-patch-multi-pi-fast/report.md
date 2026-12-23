@@ -1,44 +1,57 @@
-# 2026-12-13-2327-m1pro-16g-parson-json-patch-multi-pi-fast
+# parson-json-patch · bonsai Q2_0 · fast
 
-- problem: `parson-json-patch` (multi-session), model `bonsai/bonsai-fast` (48K, f16 KV, variant high)
-- harness: pi
-- source: https://github.com/kgabis/parson.git @ `ec53fb6`
-- status: **failed** (no progress in the plan, journal or files for two sessions), 6h01m wall clock
-- bonsai 0.6.0, pi 1.8.0, Apple M1 Pro · 16 GB
+**Failed: make test, hidden patch tests after 6.0 h.** It failed: no progress in the plan, journal or files for two sessions.
+
+- run: `2026-12-13-2327-m1pro-16g-parson-json-patch-multi-pi-fast`
+- model: Ternary Bonsai 2.5 27B · Q2_0, profile `fast` (48K window, f16 KV cache, effort high)
+- mode: task loop (`multi`)
+- problem: `parson-json-patch` v1.0, from https://github.com/kgabis/parson.git @ `ec53fb6`
+- versions: bonsai 0.6.0, pi 1.8.0, Apple M1 Pro · 16 GB, macOS 26.7.3
 
 ## Checks
 
 | check | result | summary |
-|---|---|---|
-| make test | FAIL (exit 1) | make: *** [test] Error 1 |
-| hidden patch tests | FAIL (exit 134) | FAIL: add: whole document |
-
-## Numbers
-
-- sessions: 7 (0 failed); tasks done: 3/8
-- tool calls: 215 (8 errors)
-- tokens processed: 241,239 in (+4,039,905 from cache), 131,744 out; peak context 43,566
-- compactions: 0
-- sessions ended at full context: 4
-- session start-up (until the first answer, mostly prefill of the agent's prompt): 4m04s in total, 34s per session
-- generation speed: 8.0 tokens/s on average
-- model time: 4.8 h generating (131,744 tokens at 7.7 t/s), 1.2 h reading prompts (241,239 tokens) over 170 requests; tools ran 0 min
-- generation speed by context (t/s): 0–16K 8.5, 16–24K 8.1, 24–32K 7.7, 32–40K 7.4, 40–48K 7.2
-- thinking: 96% of the generated text was reasoning; 23 of 170 steps hit the reasoning budget, 0 stopped at the output limit
-- memory: wired peak 12.8 GB, available at least 0.6 GB, swap +0.1 GB (peak 0.8 GB in use), model server footprint 4.3 GB, worst pressure warn
-- files changed: parson.c, parson.h, tests.c
+| --- | --- | --- |
+| make test | **fail** (exit 1) | make: *** [test] Error 1 |
+| hidden patch tests | **fail** (exit 134) | FAIL: add: whole document |
 
 ## Sessions
 
-| # | started | task | result | time | tools | peak ctx | t/s | wired | swap | start-up |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 01 | Sun 23:27 | T0 | done | 25m50s | 16 | 26.2K  53% | 8.2 | 12.8 GB |  | 1m32s |
-| 02 | Sun 23:53 | T1 | context full | 1h22m | 51 (3✗) | 43.1K  87% | 7.7 | 12.7 GB | +0.1 | 37s |
-| 03 | Mon 01:15 | T1 | done | 11m30s | 12 | 27.7K  56% | 8.0 | 12.6 GB |  | 23s |
-| 04 | Mon 01:27 | T2 | done | 11m37s | 13 | 16.9K  34% | 8.5 | 12.7 GB |  | 21s |
-| 05 | Mon 01:39 | T3 | context full | 1h17m | 32 | 43.2K  87% | 7.8 | 12.7 GB |  | 21s |
-| 06 | Mon 02:56 | T3 | context full | 1h17m | 43 (2✗) | 43.6K  88% | 7.7 | 12.7 GB |  | 23s |
-| 07 | Mon 04:14 | T3 | context full | 1h14m | 48 (3✗) | 43.5K  88% | 7.7 | 12.7 GB |  | 24s |
+One bar per session, oldest first. Each line has its own scale.
 
-Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.
-Interpretation: `bonsai eval analyze` writes `analysis.md`.
+|  | over the run | min | avg | max |
+| --- | --- | ---: | ---: | ---: |
+| time | `▃█▂▂██▇` | 11m30s | 51m40s | 1h22m |
+| peak ctx | `▃█▄▁███` | 16.9K | 34.9K | 43.6K |
+| speed | `▆▁▄█▂▁▁` | 7.7 t/s | 8.0 t/s | 8.5 t/s |
+| wired | `█▅▁▁▆▂▆` | 12.6 GB | 12.7 GB | 12.8 GB |
+| swap | `▃█▁▁▁▁▅` | +0.0 GB | +0.0 GB | +0.1 GB |
+
+| # | started | task | result | time | tools | peak ctx | t/s | wired | swap |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 01 | Sun 23:27 | T0 | done | 25m50s | 16 | 26.2K  53% | 8.2 | 12.8 GB |  |
+| 02 | Sun 23:53 | T1 | context full | 1h22m | 51 (3✗) | 43.1K  87% | 7.7 | 12.7 GB | +0.1 |
+| 03 | Mon 01:15 | T1 | done | 11m30s | 12 | 27.7K  56% | 8.0 | 12.6 GB |  |
+| 04 | Mon 01:27 | T2 | done | 11m37s | 13 | 16.9K  34% | 8.5 | 12.7 GB |  |
+| 05 | Mon 01:39 | T3 | context full | 1h17m | 32 | 43.2K  87% | 7.8 | 12.7 GB |  |
+| 06 | Mon 02:56 | T3 | context full | 1h17m | 43 (2✗) | 43.6K  88% | 7.7 | 12.7 GB |  |
+| 07 | Mon 04:14 | T3 | context full | 1h14m | 48 (3✗) | 43.5K  88% | 7.7 | 12.7 GB |  |
+
+## Numbers
+
+| what | numbers |
+| --- | --- |
+| sessions | 7; 3/8 tasks done |
+| time | 4.8 h writing, 1.2 h reading prompts, 0 min running tools |
+| start-up | 34s per session until the first answer |
+| speed | 7.7 tokens/s while writing; by context: 8.5 at 0–16K, 8.1 at 16–24K, 7.7 at 24–32K, 7.4 at 32–40K, 7.2 at 40–48K |
+| tokens | 131.7K written, 241.2K read and 4.0M from the cache |
+| context | at most 43.6K of 48K; full in 4 sessions |
+| thinking | 96% of the text; the reasoning budget cut off 23 of 170 steps, the output limit 0 |
+| tool calls | 215, 8 failed |
+| memory | wired at most 12.8 GB, available at least 0.6 GB, swap +0.1 GB (at most 0.8 GB), model server 4.3 GB, worst pressure warn |
+
+## Files
+
+- changed by the agent: parson.c, parson.h, tests.c
+- kept from the run: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`

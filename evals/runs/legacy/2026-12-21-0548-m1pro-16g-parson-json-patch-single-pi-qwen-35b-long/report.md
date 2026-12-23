@@ -1,34 +1,38 @@
-# 2026-12-21-0548-m1pro-16g-parson-json-patch-single-pi-qwen-35b-long
+# parson-json-patch · qwen-35b UD-IQ2_XXS · long
 
-- problem: `parson-json-patch` (single-session)
-- model: Qwen4 35B-A3B · UD-IQ2_XXS (`qwen-35b`), profile `long` (96K, q4_0 KV, variant high)
-- harness: pi
-- source: https://github.com/kgabis/parson.git @ `ec53fb6`
-- status: **stopped** (the context is nearly full (93.3K)), 1h06m wall clock
-- bonsai 0.7.1, pi 1.8.0, Apple M1 Pro · 16 GB
+**123 of 124 hidden tests passed after 1.1 h.** It was stopped: the context is nearly full (93.3K).
+
+> ⚠ The agent changed files outside the allowed ones: parson-51f61143.o.tmp, parson-f0f60eec.o.tmp.
+
+- run: `2026-12-21-0548-m1pro-16g-parson-json-patch-single-pi-qwen-35b-long`, from suite `16g-repeats`
+- model: Qwen4 35B-A3B · UD-IQ2_XXS, profile `long` (96K window, q4_0 KV cache, effort high)
+- mode: one session (`single`), ends at a full context
+- problem: `parson-json-patch` v1.0, from https://github.com/kgabis/parson.git @ `ec53fb6`
+- versions: bonsai 0.7.1, pi 1.8.0, llama-server 13368 (7b923e60a), Apple M1 Pro · 16 GB, macOS 26.7.3
 
 ## Checks
 
 | check | result | summary |
-|---|---|---|
+| --- | --- | --- |
 | make test | pass | Tests passed: 376 |
-| hidden patch tests | FAIL (exit 1) | patch tests: 123 passed, 1 failed |
+| hidden patch tests | **fail** (exit 1) | patch tests: 123 passed, 1 failed |
 
 ## Numbers
 
-- sessions: 1 (1 failed); tasks done: n/a
-- tool calls: 75 (0 errors)
-- tokens processed: 34,080 in (+3,840,226 from cache), 67,236 out; peak context 93,334
-- compactions: 0
-- session start-up (until the first answer, mostly prefill of the agent's prompt): 32s in total, 32s per session
-- generation speed: 18.0 tokens/s on average
-- model time: 58 min generating (67,236 tokens at 19.2 t/s), 8 min reading prompts (34,080 tokens) over 73 requests; tools ran 0 min
-- generation speed by context (t/s): 0–16K 16.7, 16–24K 19.4, 24–32K 20.2, 32–40K 20.5, 40–48K 19.6, 48–64K 18.6, 64–96K 18.7
-- thinking: 96% of the generated text was reasoning; 13 of 73 steps hit the reasoning budget, 0 stopped at the output limit
-- memory: wired peak 10.4 GB, available at least 1.4 GB, swap +0.0 GB (peak 0.1 GB in use), model server footprint 1.5 GB, worst pressure normal
-- power (the whole Mac): peak 34 W, average 31 W, 34 Wh
-- files changed: parson-51f61143.o.tmp, parson-f0f60eec.o.tmp, parson.c, parson.h, tests.c
-- **outside the allowed files:** parson-51f61143.o.tmp, parson-f0f60eec.o.tmp
+| what | numbers |
+| --- | --- |
+| sessions | 1, 1 failed |
+| time | 58 min writing, 8 min reading prompts, 0 min running tools |
+| start-up | 32s per session until the first answer |
+| speed | 19.2 tokens/s while writing; by context: 16.7 at 0–16K, 19.4 at 16–24K, 20.2 at 24–32K, 20.5 at 32–40K, 19.6 at 40–48K, 18.6 at 48–64K, 18.7 at 64–96K |
+| tokens | 67.2K written, 34.1K read and 3.8M from the cache |
+| context | at most 93.3K of 96K |
+| thinking | 96% of the text; the reasoning budget cut off 13 of 73 steps, the output limit 0 |
+| tool calls | 75, 0 failed |
+| memory | wired at most 10.4 GB, available at least 1.4 GB, swap +0.0 GB (at most 0.1 GB), model server 1.5 GB, worst pressure normal |
+| power, whole Mac | peak 34 W, average 31 W, 34 Wh |
 
-Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.
-Interpretation: `bonsai eval analyze` writes `analysis.md`.
+## Files
+
+- changed by the agent: parson-51f61143.o.tmp, parson-f0f60eec.o.tmp, parson.c, parson.h, tests.c
+- kept from the run: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`

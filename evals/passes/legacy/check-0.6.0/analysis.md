@@ -11,7 +11,7 @@ in `runs/legacy/`.
 | 2026-12-13-1809 | parson-json-pointer | complete | **44/44** | 1.8 h | 6 | 0 | 2.2-4.7 h, 7-9 sessions |
 | 2026-12-13-1959 | signup-a11y | complete | **35/35** | 3.5 h | 10 | 0 | 3.3-3.5 h, 12-14 sessions |
 | 2026-12-13-2327 | parson-json-patch | failed (stall stop, a bug) | aborts at the 1st | 6.0 h | 7 | 4 | 5.4-9.5 h, 2-4 ctx-full |
-| 2026-12-14-0529 | ledger-import-vague | complete | 13/20 | 1.4 h | 7 | 0 | new problem |
+| 2026-12-14-0529 | ledger-import | complete | 13/20 | 1.4 h | 7 | 0 | new problem |
 | 2026-12-14-0655 | sqlite-reports, single, `--no-compact` | stopped at 43.5K | **32/32** | 0.8 h | 1 | – | 0/32 (read the data whole) |
 | 2026-12-14-0745 | parson-array-find, Kilo `long` | complete | **15/15** | 1.0 h | 4 | 0 | 2.3-2.4 h, 9-10 sessions (0.2-0.3) |
 
@@ -58,7 +58,7 @@ context reading code before writing any, 06 fixed its own ownership bugs and
 left a syntax error in a test string, 07 debugged. One plan; whether the
 first-test rule makes T0 merge tasks needs more runs.
 
-## ledger-import-vague
+## ledger-import
 
 A new problem with a vague request, first run. The plan made the two sample
 files import (4/4 visible, 5/6 inferred formats) and nothing beyond: no euro

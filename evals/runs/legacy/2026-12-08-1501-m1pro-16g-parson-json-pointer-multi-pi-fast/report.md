@@ -1,32 +1,35 @@
-# 2026-12-08-1501-m1pro-16g-parson-json-pointer-multi-pi-fast
+# parson-json-pointer · bonsai Q2_0 · fast
 
-- problem: `parson-json-pointer` (multi-session), model `bonsai/bonsai-fast` (48K, f16 KV, variant high)
-- harness: pi
-- source: https://github.com/kgabis/parson.git @ `ec53fb6`
-- status: **interrupted**, 11m50s wall clock
-- bonsai 0.5.0, pi 1.8.0, Apple M1 Pro · 16 GB
+**Failed: hidden pointer tests after 12 min.** It was interrupted.
+
+- run: `2026-12-08-1501-m1pro-16g-parson-json-pointer-multi-pi-fast`, from suite `local-16g`
+- model: Ternary Bonsai 2.5 27B · Q2_0, profile `fast` (48K window, f16 KV cache, effort high)
+- mode: task loop (`multi`)
+- problem: `parson-json-pointer` v1.0, from https://github.com/kgabis/parson.git @ `ec53fb6`
+- versions: bonsai 0.5.0, pi 1.8.0, Apple M1 Pro · 16 GB, macOS 26.7.3
 
 ## Checks
 
 | check | result | summary |
-|---|---|---|
+| --- | --- | --- |
 | make test | pass | Tests passed: 362 |
-| hidden pointer tests | FAIL (exit 1) | FAIL: pointer tests do not link (missing or misdeclared API?) |
+| hidden pointer tests | **fail** (exit 1) | FAIL: pointer tests do not link (missing or misdeclared API?) |
 
 ## Numbers
 
-- sessions: 1 (0 failed); tasks done: 0/1
-- tool calls: 11 (0 errors)
-- tokens processed: 7,387 in (+33,093 from cache), 3,287 out; peak context 14,284
-- compactions: 0
-- sessions ended at full context: 0
-- session start-up (until the first answer, mostly prefill of the agent's prompt): 23s in total, 23s per session
-- generation speed: 8.7 tokens/s on average
-- model time: 6 min generating (3,287 tokens at 8.5 t/s), 2 min reading prompts (7,387 tokens) over 5 requests; tools ran 0 min
-- generation speed by context (t/s): 0–16K 8.5
-- thinking: 98% of the generated text was reasoning; 0 of 5 steps hit the reasoning budget, 0 stopped at the output limit
-- memory: wired peak 12.3 GB, available at least 1.0 GB, swap +0.0 GB (peak 0.2 GB in use), model server footprint 4.1 GB, worst pressure normal
-- files changed: none
+| what | numbers |
+| --- | --- |
+| sessions | 1; 0/1 tasks done |
+| time | 6 min writing, 2 min reading prompts, 0 min running tools |
+| start-up | 23s per session until the first answer |
+| speed | 8.5 tokens/s while writing |
+| tokens | 3.3K written, 7.4K read and 33.1K from the cache |
+| context | at most 14.3K of 48K; full in 0 sessions |
+| thinking | 98% of the text; the reasoning budget cut off 0 of 5 steps, the output limit 0 |
+| tool calls | 11, 0 failed |
+| memory | wired at most 12.3 GB, available at least 1.0 GB, swap +0.0 GB (at most 0.2 GB), model server 4.1 GB, worst pressure normal |
 
-Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.
-Interpretation: `bonsai eval analyze` writes `analysis.md`.
+## Files
+
+- changed by the agent: none
+- kept from the run: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`

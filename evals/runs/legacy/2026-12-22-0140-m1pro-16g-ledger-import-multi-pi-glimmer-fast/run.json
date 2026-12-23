@@ -1,6 +1,6 @@
 {
-  "id": "2026-12-22-0140-m1pro-16g-ledger-import-vague-multi-pi-glimmer-fast",
-  "problem": "ledger-import-vague",
+  "id": "2026-12-22-0140-m1pro-16g-ledger-import-multi-pi-glimmer-fast",
+  "problem": "ledger-import",
   "mode": "multi",
   "harness": "pi",
   "model": "glimmer",
@@ -27,7 +27,7 @@
   "macos": "26.7.3",
   "llama_server": "13368 (7b923e60a)",
   "suite": "16g-vague-prompt",
-  "suite_entry": "ledger-import-vague --mode multi -p fast --max-minutes 240",
+  "suite_entry": "ledger-import --mode multi -p fast --max-minutes 240",
   "suite_run": "2026-12-22-0140-m1pro-16g-glimmer",
   "finished": "2026-12-22T03:35:10",
   "seconds": 6901,

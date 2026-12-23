@@ -1,41 +1,52 @@
-# 2026-12-17-1703-m1pro-16g-sqlite-reports-multi-pi-qwen-35b-fast
+# sqlite-reports · qwen-35b UD-IQ2_XXS · fast
 
-- problem: `sqlite-reports` (multi-session)
-- model: Qwen4 35B-A3B · UD-IQ2_XXS (`qwen-35b`), profile `fast` (48K, f16 KV, variant high)
-- harness: pi
-- source: source @ `3f23894`
-- status: **interrupted**, 16m58s wall clock
-- bonsai 0.6.0, pi 1.8.0, Apple M1 Pro · 16 GB
+**10 of 32 hidden tests passed after 17 min.** It was interrupted.
+
+- run: `2026-12-17-1703-m1pro-16g-sqlite-reports-multi-pi-qwen-35b-fast`, from suite `16g-variety`
+- model: Qwen4 35B-A3B · UD-IQ2_XXS, profile `fast` (48K window, f16 KV cache, effort high)
+- mode: task loop (`multi`)
+- problem: `sqlite-reports` v1.0, from source @ `3f23894`
+- versions: bonsai 0.6.0, pi 1.8.0, llama-server 13368 (7b923e60a), Apple M1 Pro · 16 GB, macOS 26.7.3
 
 ## Checks
 
 | check | result | summary |
-|---|---|---|
-| hidden report tests | FAIL (exit 1) | report tests: 10 passed, 22 failed |
-
-## Numbers
-
-- sessions: 4 (0 failed); tasks done: 3/15
-- tool calls: 33 (2 errors)
-- tokens processed: 35,281 in (+279,941 from cache), 8,649 out; peak context 15,542
-- compactions: 0
-- sessions ended at full context: 0
-- session start-up (until the first answer, mostly prefill of the agent's prompt): 3m34s in total, 53s per session
-- generation speed: 16.4 tokens/s on average
-- model time: 9 min generating (8,649 tokens at 16.2 t/s), 8 min reading prompts (35,281 tokens) over 30 requests; tools ran 0 min
-- generation speed by context (t/s): 0–16K 16.2
-- thinking: 82% of the generated text was reasoning; 0 of 30 steps hit the reasoning budget, 0 stopped at the output limit
-- memory: wired peak 12.4 GB, available at least 0.7 GB, swap +0.0 GB (peak 0.2 GB in use), model server footprint 1.9 GB, worst pressure warn
-- files changed: migrations/002_member_names.sql, reports/01_stations_by_district.sql
+| --- | --- | --- |
+| hidden report tests | **fail** (exit 1) | report tests: 10 passed, 22 failed |
 
 ## Sessions
 
-| # | started | task | result | time | tools | peak ctx | t/s | wired | swap | start-up |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 01 | 17:03 | T0 | done | 8m26s | 13 (2✗) | 15.5K  31% | 16.6 | 12.0 GB |  | 56s |
-| 02 | 17:12 | T1 | done | 4m09s | 12 | 12.7K  25% | 15.8 | 12.0 GB |  | 55s |
-| 03 | 17:16 | T2 | done | 3m08s | 7 | 11.7K  23% | 15.3 | 12.4 GB |  | 53s |
-| 04 | 17:19 | T3 | interrupted | 1m03s | 1 | 4.0K   8% | 18.0 | 12.1 GB |  | 48s |
+One bar per session, oldest first. Each line has its own scale.
 
-Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.
-Interpretation: `bonsai eval analyze` writes `analysis.md`.
+|  | over the run | min | avg | max |
+| --- | --- | ---: | ---: | ---: |
+| time | `█▄▄▂` | 1m03s | 4m11s | 8m26s |
+| peak ctx | `█▆▆▁` | 4.0K | 11.0K | 15.5K |
+| speed | `▄▂▁█` | 15.3 t/s | 16.4 t/s | 18.0 t/s |
+| wired | `▁▁█▃` | 12.0 GB | 12.1 GB | 12.4 GB |
+
+| # | started | task | result | time | tools | peak ctx | t/s | wired |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 01 | 17:03 | T0 | done | 8m26s | 13 (2✗) | 15.5K  31% | 16.6 | 12.0 GB |
+| 02 | 17:12 | T1 | done | 4m09s | 12 | 12.7K  25% | 15.8 | 12.0 GB |
+| 03 | 17:16 | T2 | done | 3m08s | 7 | 11.7K  23% | 15.3 | 12.4 GB |
+| 04 | 17:19 | T3 | interrupted | 1m03s | 1 | 4.0K   8% | 18.0 | 12.1 GB |
+
+## Numbers
+
+| what | numbers |
+| --- | --- |
+| sessions | 4; 3/15 tasks done |
+| time | 9 min writing, 8 min reading prompts, 0 min running tools |
+| start-up | 53s per session until the first answer |
+| speed | 16.2 tokens/s while writing |
+| tokens | 8.6K written, 35.3K read and 279.9K from the cache |
+| context | at most 15.5K of 48K; full in 0 sessions |
+| thinking | 82% of the text; the reasoning budget cut off 0 of 30 steps, the output limit 0 |
+| tool calls | 33, 2 failed |
+| memory | wired at most 12.4 GB, available at least 0.7 GB, swap +0.0 GB (at most 0.2 GB), model server 1.9 GB, worst pressure warn |
+
+## Files
+
+- changed by the agent: migrations/002_member_names.sql, reports/01_stations_by_district.sql
+- kept from the run: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`

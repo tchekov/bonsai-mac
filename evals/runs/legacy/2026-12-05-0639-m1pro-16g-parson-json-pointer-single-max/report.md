@@ -1,27 +1,33 @@
-# 2026-12-05-0639-m1pro-16g-parson-json-pointer-single-max
+# parson-json-pointer · bonsai Q2_0 · max
 
-- problem: `parson-json-pointer` (single-session), model `bonsai/bonsai-max` (128K, q4_0 KV, variant high)
-- source: https://github.com/kgabis/parson.git @ `ec53fb6`
-- status: **complete**, 6h55m wall clock
-- bonsai 0.3.0, kilo 7.8.40, Apple M1 Pro · 16 GB
+**44 of 44 hidden tests passed after 6.9 h.** The agent said it was finished.
+
+- run: `2026-12-05-0639-m1pro-16g-parson-json-pointer-single-max`, from suite `debug-16g`
+- model: Ternary Bonsai 2.5 27B · Q2_0, profile `max` (128K window, q4_0 KV cache, effort high)
+- mode: one session (`single`)
+- problem: `parson-json-pointer` v1.0, from https://github.com/kgabis/parson.git @ `ec53fb6`
+- versions: bonsai 0.3.0, kilo 7.8.40, Apple M1 Pro · 16 GB, macOS 26.7.3
 
 ## Checks
 
 | check | result | summary |
-|---|---|---|
+| --- | --- | --- |
 | make test | pass | Tests passed: 410 |
 | hidden pointer tests | pass | pointer tests: 44 passed, 0 failed |
 
 ## Numbers
 
-- sessions: 1 (0 failed); tasks done: n/a
-- tool calls: 90 (8 errors)
-- tokens processed: 166,399 in (+6,552,126 from cache), 67,332 out; peak context 122,994
-- compactions: 1 (first in session 1 after 398.1 min, 81 steps and 86 tool calls, at 122,994 tokens of context)
-- session start-up (until the first answer, mostly prefill of Kilo's prompt): 4m44s in total, 4m44s per session
-- generation speed: 3.5 tokens/s on average
-- memory: wired peak 13.5 GB, available at least 0.4 GB, swap +2.4 GB (peak 3.2 GB in use), model server footprint 3.7 GB, worst pressure warn
-- files changed: parson.c, parson.h, tests.c
+| what | numbers |
+| --- | --- |
+| sessions | 1 |
+| start-up | 4m44s per session until the first answer |
+| speed | 3.5 tokens/s on average |
+| tokens | 67.3K written, 166.4K read and 6.6M from the cache |
+| context | at most 123.0K of 128K; compacted 1×, the first in session 1 after 398.1 min, 81 steps and 86 tool calls, at 123.0K |
+| tool calls | 90, 8 failed |
+| memory | wired at most 13.5 GB, available at least 0.4 GB, swap +2.4 GB (at most 3.2 GB), model server 3.7 GB, worst pressure warn |
 
-Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.
-Interpretation: `bonsai eval analyze` writes `analysis.md`.
+## Files
+
+- changed by the agent: parson.c, parson.h, tests.c
+- kept from the run: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`

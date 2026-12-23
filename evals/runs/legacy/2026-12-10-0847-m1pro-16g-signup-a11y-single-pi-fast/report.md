@@ -1,31 +1,35 @@
-# 2026-12-10-0847-m1pro-16g-signup-a11y-single-pi-fast
+# signup-a11y · bonsai Q2_0 · fast
 
-- problem: `signup-a11y` (single-session), model `bonsai/bonsai-fast` (48K, f16 KV, variant high)
-- harness: pi
-- source: source @ `5c4869a`
-- status: **complete**, 1h12m wall clock
-- bonsai 0.5.1, pi 1.8.0, Apple M1 Pro · 16 GB
+**35 of 35 hidden tests passed after 1.2 h.** The agent said it was finished.
+
+- run: `2026-12-10-0847-m1pro-16g-signup-a11y-single-pi-fast`, from suite `16g-breadth`
+- model: Ternary Bonsai 2.5 27B · Q2_0, profile `fast` (48K window, f16 KV cache, effort high)
+- mode: one session (`single`), ends at a full context
+- problem: `signup-a11y` v1.0, from source @ `5c4869a`
+- versions: bonsai 0.5.1, pi 1.8.0, Apple M1 Pro · 16 GB, macOS 26.7.3
 
 ## Checks
 
 | check | result | summary |
-|---|---|---|
+| --- | --- | --- |
 | node tests | pass | ℹ tests 25 |
 | hidden signup checks | pass | signup checks: 35 passed, 0 failed |
 
 ## Numbers
 
-- sessions: 1 (0 failed); tasks done: n/a
-- tool calls: 40 (5 errors)
-- tokens processed: 16,747 in (+832,554 from cache), 31,656 out; peak context 42,711
-- compactions: 0
-- session start-up (until the first answer, mostly prefill of the agent's prompt): 1m12s in total, 1m12s per session
-- generation speed: 7.8 tokens/s on average
-- model time: 1.1 h generating (31,656 tokens at 7.9 t/s), 6 min reading prompts (16,747 tokens) over 32 requests; tools ran 0 min
-- generation speed by context (t/s): 0–16K 8.5, 16–24K 8.1, 24–32K 7.7, 32–40K 7.4, 40–48K 7.2
-- thinking: 92% of the generated text was reasoning; 3 of 32 steps hit the reasoning budget, 0 stopped at the output limit
-- memory: wired peak 12.6 GB, available at least 0.6 GB, swap +0.2 GB (peak 0.6 GB in use), model server footprint 4.3 GB, worst pressure warn
-- files changed: app.js, index.html, styles.css, test/validate.test.js, validate.js
+| what | numbers |
+| --- | --- |
+| sessions | 1 |
+| time | 1.1 h writing, 6 min reading prompts, 0 min running tools |
+| start-up | 1m12s per session until the first answer |
+| speed | 7.9 tokens/s while writing; by context: 8.5 at 0–16K, 8.1 at 16–24K, 7.7 at 24–32K, 7.4 at 32–40K, 7.2 at 40–48K |
+| tokens | 31.7K written, 16.7K read and 832.6K from the cache |
+| context | at most 42.7K of 48K |
+| thinking | 92% of the text; the reasoning budget cut off 3 of 32 steps, the output limit 0 |
+| tool calls | 40, 5 failed |
+| memory | wired at most 12.6 GB, available at least 0.6 GB, swap +0.2 GB (at most 0.6 GB), model server 4.3 GB, worst pressure warn |
 
-Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.
-Interpretation: `bonsai eval analyze` writes `analysis.md`.
+## Files
+
+- changed by the agent: app.js, index.html, styles.css, test/validate.test.js, validate.js
+- kept from the run: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`

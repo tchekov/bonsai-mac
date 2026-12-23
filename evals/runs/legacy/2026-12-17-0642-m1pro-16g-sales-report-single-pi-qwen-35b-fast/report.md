@@ -1,31 +1,34 @@
-# 2026-12-17-0642-m1pro-16g-sales-report-single-pi-qwen-35b-fast
+# sales-report · qwen-35b UD-IQ2_XXS · fast
 
-- problem: `sales-report` (single-session)
-- model: Qwen4 35B-A3B · UD-IQ2_XXS (`qwen-35b`), profile `fast` (48K, f16 KV, variant high)
-- harness: pi
-- source: source @ `b0abe71`
-- status: **complete**, 20m51s wall clock
-- bonsai 0.6.0, pi 1.8.0, Apple M1 Pro · 16 GB
+**14 of 25 hidden tests passed after 21 min.** The agent said it was finished.
+
+- run: `2026-12-17-0642-m1pro-16g-sales-report-single-pi-qwen-35b-fast`, from suite `16g-single-session`
+- model: Qwen4 35B-A3B · UD-IQ2_XXS, profile `fast` (48K window, f16 KV cache, effort high)
+- mode: one session (`single`), ends at a full context
+- problem: `sales-report` v1.0, from source @ `b0abe71`
+- versions: bonsai 0.6.0, pi 1.8.0, llama-server 13368 (7b923e60a), Apple M1 Pro · 16 GB, macOS 26.7.3
 
 ## Checks
 
 | check | result | summary |
-|---|---|---|
-| hidden report checks | FAIL (exit 1) | report checks: 14 passed, 11 failed |
+| --- | --- | --- |
+| hidden report checks | **fail** (exit 1) | report checks: 14 passed, 11 failed |
 
 ## Numbers
 
-- sessions: 1 (0 failed); tasks done: n/a
-- tool calls: 22 (1 errors)
-- tokens processed: 15,093 in (+325,517 from cache), 18,021 out; peak context 30,621
-- compactions: 0
-- session start-up (until the first answer, mostly prefill of the agent's prompt): 45s in total, 45s per session
-- generation speed: 17.1 tokens/s on average
-- model time: 17 min generating (18,021 tokens at 17.3 t/s), 3 min reading prompts (15,093 tokens) over 22 requests; tools ran 0 min
-- generation speed by context (t/s): 0–16K 18.1, 16–24K 17.5, 24–32K 15.8
-- thinking: 91% of the generated text was reasoning; 1 of 22 steps hit the reasoning budget, 0 stopped at the output limit
-- memory: wired peak 12.1 GB, available at least 0.7 GB, swap +0.0 GB (peak 0.2 GB in use), model server footprint 1.9 GB, worst pressure warn
-- files changed: analysis/analyze.py, analysis/make_report.py, answers.json, report.md
+| what | numbers |
+| --- | --- |
+| sessions | 1 |
+| time | 17 min writing, 3 min reading prompts, 0 min running tools |
+| start-up | 45s per session until the first answer |
+| speed | 17.3 tokens/s while writing; by context: 18.1 at 0–16K, 17.5 at 16–24K, 15.8 at 24–32K |
+| tokens | 18.0K written, 15.1K read and 325.5K from the cache |
+| context | at most 30.6K of 48K |
+| thinking | 91% of the text; the reasoning budget cut off 1 of 22 steps, the output limit 0 |
+| tool calls | 22, 1 failed |
+| memory | wired at most 12.1 GB, available at least 0.7 GB, swap +0.0 GB (at most 0.2 GB), model server 1.9 GB, worst pressure warn |
 
-Artifacts: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`.
-Interpretation: `bonsai eval analyze` writes `analysis.md`.
+## Files
+
+- changed by the agent: analysis/analyze.py, analysis/make_report.py, answers.json, report.md
+- kept from the run: `changes.patch`, `commits.txt`, `logs/`, `plan/`, `checks/`
