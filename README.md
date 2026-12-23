@@ -172,7 +172,7 @@ has the details.
 | `bonsai model [name]` | list the models or pick the one bonsai uses; `-m` for a single command |
 | `bonsai cloud [model]` | save the key for cloud models, or show what one costs |
 | `bonsai profile` · `bench` | list the profiles with their memory and speed (`profile add` for your own) · measure them on your Mac |
-| `bonsai eval list` · `run` · `report` · `share` | list problems and suites · run them unattended · write a report · share results as a pull request ([evals/](evals/README.md)) |
+| `bonsai eval list` · `run` · `share` | list problems, suites and results · run them unattended, each with a report · share your results as a pull request ([evals/](evals/README.md)) |
 | `bonsai start` · `stop` | start the model server (`code` and `task` do this themselves) · free its memory |
 
 Every command has `--help`, and `bonsai --help` also lists the ones not shown here.
