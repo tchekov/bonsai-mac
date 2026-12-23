@@ -6,6 +6,7 @@ import signal
 import subprocess
 import sys
 import unittest
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -175,7 +176,7 @@ class LoopTests(_Base):
         (logs / "iterations.jsonl").write_text("".join(records[:-1]))
         for log in logs.glob("*.jsonl"):
             os.utime(log, (1_767_225_600 - 9e4, 1_767_225_600 - 9e4))
-        began = __import__("datetime").datetime(2026, 1, 1).timestamp()
+        began = datetime(2026, 1, 1).timestamp()
         os.utime(logs / "iter-03.jsonl", (began + 600, began + 600))
         self.assertEqual(collection.effective_info(rdir)["status"], "interrupted")
         self.assertEqual(interrupted.time_used(rdir), 600)
@@ -189,26 +190,17 @@ class LoopTests(_Base):
         third = report.session_records(rdir)[2]
         self.assertEqual((third["n"], third["task"], third["interrupted"]), (3, "T2", True))
 
-    def test_interrupted_twice(self):
-        rdir = self.interrupt_loop()
-        self.script({"cut": os.getpid()})
-        self.assertEqual(self.start("loop")[0], 130)
-        rc, out = self.finish_loop()
-        self.assertEqual(rc, 0, out)
-        self.assertEqual(self.runs(), [rdir])
-        self.assertEqual(len(self.info()["continued"]), 2)
-        self.assertEqual(self.info()["metrics"]["sessions"], 5)
-
-    def test_interrupted_before_there_was_a_plan(self):
+    def test_interrupted_before_there_was_a_plan_and_again_after(self):
         with mock.patch.object(task.preflight, "ensure_target", side_effect=KeyboardInterrupt):
             rc, out = self.start("loop")
         self.assertEqual(rc, 130, out)
         rdir = self.runs()[0]
-        self.script({"shell": [self.state(T0="done", T1="pending")]},
-                    {"shell": ["echo hello > hello.txt", self.state(T0="done", T1="done")]})
-        rc, out = self.start("loop")
+        self.assertEqual(self.interrupt_loop(), rdir)
+        rc, out = self.finish_loop()
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.runs(), [rdir])
+        self.assertEqual(len(self.info()["continued"]), 2)
+        self.assertEqual(self.info()["metrics"]["sessions"], 4)
 
     def test_the_time_limit_counts_what_was_used(self):
         rdir = self.interrupt_loop()
@@ -219,8 +211,6 @@ class LoopTests(_Base):
         self.assertEqual(len(self.sessions()), 3)
 
     def test_changed_local_ports_are_a_changed_setup(self):
-        from types import SimpleNamespace
-        from bonsai_evals import interrupted
         target = SimpleNamespace(profile=None, name="some/model")
         plain = interrupted.setup("p", {"commit": "abc"}, target)
         some, more = (interrupted.setup("p", {"commit": "abc", "local_ports": ports}, target)
@@ -242,11 +232,11 @@ class LoopTests(_Base):
 
     def test_checks_that_were_interrupted_run_at_the_next_start(self):
         self.script({"shell": ["echo hello > hello.txt"]})
-        plain, stops = Sandbox.run, [KeyboardInterrupt]
+        plain = Sandbox.run
 
         def stopped(sb, command, cwd, timeout, env=None):       # Ctrl-C once the check has written a file
             plain(sb, command, cwd, timeout, env)
-            raise stops[0]
+            raise KeyboardInterrupt
         with mock.patch.object(Sandbox, "run", stopped):
             self.assertEqual(self.start("one")[0], 130)
         rdir, = self.runs()

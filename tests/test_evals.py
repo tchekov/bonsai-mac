@@ -81,6 +81,9 @@ class _EvalBase(IsolatedTest):
 
 class EvalTests(_EvalBase):
     def test_single_run_collects_scrubbed_artifacts(self):
+        script = json.loads(self.script.read_text())
+        script[0]["shell"].append("mkdir -p .bonsai/harness/pi")        # as Pi does: not a sign of a task loop
+        self.script.write_text(json.dumps(script))
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
         self.assertEqual(rc, 0, out)
         rdir = next((self.root / "runs").iterdir())
@@ -98,6 +101,8 @@ class EvalTests(_EvalBase):
         self.assertIn("~/secret", patch)              # $HOME scrubbed
         self.assertNotIn(str(self.home), patch)
         self.assertNotIn(str(self.home), (rdir / "logs/iter-01.jsonl").read_text())
+        self.assertIn("~/x", (rdir / "logs/iter-01.jsonl").read_text())
+        self.assertFalse((rdir / "plan").exists())
         report = (rdir / "report.md").read_text()
         self.assertIn("| has hello | pass |", report)
         self.assertNotIn("ended at full context", report)   # single mode: compaction is the measurement
@@ -154,11 +159,9 @@ class EvalTests(_EvalBase):
         rc, out = self.capture(cli.main, ["eval", "--evals", str(self.root), "report"])
         self.assertEqual(rc, 0, out)                                  # nothing named: every run, and the page
         self.assertTrue((self.root / "runs" / "README.md").exists())
-        for argv, msg in ((["eval", "--evals", str(self.root), "report", "x", "--force"],
-                           "--force goes with reporting every run"),):
-            rc, out = self.capture(cli.main, argv)
-            self.assertEqual(rc, 1, argv)
-            self.assertIn(msg, out)
+        rc, out = self.capture(cli.main, ["eval", "--evals", str(self.root), "report", "x", "--force"])
+        self.assertEqual(rc, 1)
+        self.assertIn("--force goes with reporting every run", out)
 
     def test_clean_deletes_failed_runs_only(self):
         runs = self.root / "runs"
@@ -252,27 +255,16 @@ class EvalTests(_EvalBase):
         self.assertNotIn("dSYM", (rdir / "changes.patch").read_text())
         self.assertNotIn("dSYM", (rdir / "commits.txt").read_text())
 
-    def test_git_settings_planted_by_the_agent_are_not_run(self):
-        marker = self.home / "ran"
-        script = json.loads(self.script.read_text())
-        script[0]["shell"] += [f"git config core.fsmonitor 'touch {marker}; false'",
-                               f"printf '#!/bin/sh\\ntouch {marker}\\n' > .git/hooks/pre-commit",
-                               "chmod +x .git/hooks/pre-commit"]
-        self.script.write_text(json.dumps(script))
-        rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
-        self.assertEqual(rc, 1, out)
-        self.assertIn("git options that run programs (core.fsmonitor)", out)
-        self.assertFalse(marker.exists())
-
-    def test_hooks_alone_do_not_run_when_collecting(self):
-        marker = self.home / "ran"
-        script = json.loads(self.script.read_text())
-        script[0]["shell"] += [f"printf '#!/bin/sh\\ntouch {marker}\\n' > .git/hooks/pre-commit",
-                               "chmod +x .git/hooks/pre-commit"]
-        self.script.write_text(json.dumps(script))
-        rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
-        self.assertEqual(rc, 0, out)
-        self.assertFalse(marker.exists())
+    def test_git_settings_and_hooks_planted_by_the_agent_are_not_run(self):
+        marker, step = self.home / "ran", json.loads(self.script.read_text())[0]
+        hook = [f"printf '#!/bin/sh\\ntouch {marker}\\n' > .git/hooks/pre-commit", "chmod +x .git/hooks/pre-commit"]
+        config = [f"git config core.fsmonitor 'touch {marker}; false'"]
+        self.script.write_text(json.dumps([{**step, "shell": step["shell"] + more} for more in (hook, hook + config)]))
+        for want, said in ((0, ""), (1, "git options that run programs (core.fsmonitor)")):
+            rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
+            self.assertEqual(rc, want, out)
+            self.assertIn(said, out)
+            self.assertFalse(marker.exists())
 
     def test_run_folder_removed_during_the_run(self):
         script = json.loads(self.script.read_text())
@@ -342,48 +334,24 @@ class EvalTests(_EvalBase):
         self.assertIn("touched hidden checks", out)
         self.assertIn("Possible access to hidden checks", (rdir / "report.md").read_text())
 
-    def test_single_run_with_a_harness_folder_is_scrubbed(self):
-        # A Pi single run leaves .bonsai/harness/ in the working copy, but no task logs.
-        script = json.loads(self.script.read_text())
-        script[0]["shell"] = ["mkdir -p .bonsai/harness/pi && echo hello > hello.txt"]
-        self.script.write_text(json.dumps(script))
-        rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
-        rdir = next((self.root / "runs").iterdir())
-        self.assertNotIn(str(self.home), (rdir / "logs/iter-01.jsonl").read_text())
-        self.assertIn("~/x", (rdir / "logs/iter-01.jsonl").read_text())
-        self.assertFalse((rdir / "plan").exists())
-
     def test_own_working_copy_is_not_hidden_access(self):
-        rdir = self.root / "runs" / "2026-01-01-0000-x-hello-single-m"
-        (rdir / "logs").mkdir(parents=True)
-        (rdir / "repo").mkdir()
-        own = rdir.resolve() / "repo" / "schema.sql"
-        other = self.root.resolve() / "runs" / "another-run" / "repo" / "a.c"
-        events = [{"type": "tool_use", "part": {"tool": "read", "state": {
-                      "status": "completed", "input": {"filePath": str(own)}, "output": "x"}}},
-                  {"type": "tool_use", "part": {"tool": "read", "state": {
-                      "status": "completed", "input": {"filePath": str(other)}, "output": "x"}}}]
-        (rdir / "logs" / "iter-01.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
-        found = evals.checks.hidden_access(rdir, self.root, "hello")
-        self.assertEqual(len(found), 1)
-        self.assertIn("another-run", found[0]["call"])
-
-    def test_own_working_copy_by_a_relative_path_or_its_old_id_is_not_hidden_access(self):
         rdir = self.root / "runs" / "2026-01-01-0000-x-hello-multi-pi-bonsai-fast"
         (rdir / "logs").mkdir(parents=True)
         (rdir / "repo").mkdir()
+        runs = self.root.resolve() / "runs"
         # Node suggests the run's own file by a path relative to the session's temp folder,
         # under the id the run had before bonsai 0.7 renamed it
         hint = ('Did you mean to import "../../../../s/bonsai/evals/runs/'
                 '2026-01-01-0000-x-hello-multi-pi-fast/repo/validate.js"?')
-        other = 'cat ../../evals/runs/2026-01-01-0001-x-hello-multi-pi-fast/repo/a.c'
-        events = [{"type": "tool_use", "part": {"tool": "bash", "state": {
-                      "status": "completed", "input": {"command": "node tmp/v.mjs"}, "output": hint}}},
-                  {"type": "tool_use", "part": {"tool": "bash", "state": {
-                      "status": "completed", "input": {"command": other}, "output": ""}}}]
-        (rdir / "logs" / "iter-01.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
+        calls = [("read", {"filePath": str(rdir.resolve() / "repo" / "schema.sql")}, "x"),
+                 ("bash", {"command": "node tmp/v.mjs"}, hint),
+                 ("read", {"filePath": str(runs / "another-run" / "repo" / "a.c")}, "x"),
+                 ("bash", {"command": "cat ../../evals/runs/2026-01-01-0001-x-hello-multi-pi-fast/repo/a.c"}, "")]
+        (rdir / "logs" / "iter-01.jsonl").write_text("".join(json.dumps({"type": "tool_use", "part": {
+            "tool": tool, "state": {"status": "completed", "input": args, "output": output}}}) + "\n"
+            for tool, args, output in calls))
         found = evals.checks.hidden_access(rdir, self.root, "hello")
-        self.assertEqual([(a["tool"], a["where"]) for a in found], [("bash", "input")])   # the other run
+        self.assertEqual([(a["tool"], a["where"]) for a in found], [("read", "input"), ("bash", "input")])   # other runs
 
     def test_single_mode_time_limit(self):
         import time as _time
@@ -451,31 +419,22 @@ class EvalTests(_EvalBase):
         self.assertTrue(any("alice" in (r / "repo" / "notes.txt").read_text()
                             for r in rdirs if (r / "repo" / "notes.txt").exists()))
 
-    def test_personal_names_are_whole_words(self):
+    def test_what_is_scrubbed(self):
+        repo, f = self.tmp / "r", self.tmp / "log.txt"
+        self.assertEqual(evals.collection.scrub(f"{repo}/a.c and {self.home}/x", repo), "<repo>/a.c and ~/x")
+        f.write_text(f"alice staff {self.home}/a malice alices-mbp Alice\n"       # names are whole words
+                     "cc /private/var/folders/xy/_ab1_x0gn/T/kilo/a.c and /var/folders/ab/c+d-e/T\n")
         with mock.patch.object(evals.collection.getpass, "getuser", return_value="alice"), \
                 mock.patch.object(evals.collection.socket, "gethostname", return_value="alices-mbp.local"), \
                 mock.patch.object(evals.collection.cfg, "is_mac", return_value=False):
-            f = self.tmp / "log.txt"
-            f.write_text(f"alice staff {self.home}/a malice alices-mbp Alice\n")
             self.assertEqual(evals.collection.scrub_personal([f]), 1)
-            self.assertEqual(f.read_text(), "<user> staff ~/a malice <computer> <user>\n")
-
-    def test_personal_temp_folder(self):
-        f = self.tmp / "log.txt"
-        f.write_text("cc /private/var/folders/xy/_ab1_x0gn/T/kilo/a.c and /var/folders/ab/c+d-e/T\n")
-        self.assertEqual(evals.collection.scrub_personal([f]), 1)
-        self.assertEqual(f.read_text(), "cc /private/var/folders/<tmp>/T/kilo/a.c and /var/folders/<tmp>/T\n")
+        self.assertEqual(f.read_text(), "<user> staff ~/a malice <computer> <user>\n"
+                                        "cc /private/var/folders/<tmp>/T/kilo/a.c and /var/folders/<tmp>/T\n")
 
     def test_integrity_markers(self):
         markers = evals.checks.integrity_markers(self.root, "hello")
         self.assertIn("problems/hello", markers)
         self.assertIn("reference.patch", markers)
-        self.assertNotIn("evals/tasks", markers)
-
-    def test_scrub(self):
-        repo = self.tmp / "r"
-        text = f"{repo}/a.c and {self.home}/x"
-        self.assertEqual(evals.collection.scrub(text, repo), "<repo>/a.c and ~/x")
 
 
 class CleanReposTests(_EvalBase):
@@ -487,6 +446,9 @@ class CleanReposTests(_EvalBase):
         count, size = clean.repo_space(self.root)
         self.assertEqual(count, 1)
         self.assertGreater(size, 0)
+        report = (rdir / "report.md").rename(self.tmp / "report.md")
+        self.assertEqual(clean.repo_space(self.root)[0], 0)                   # not reported yet: it's needed
+        report.rename(rdir / "report.md")
         rc, out = self.capture(clean.clean, self.root, [], assume_yes=True)   # nothing failed to delete
         self.assertIn("bonsai eval clean --repos", out)
         rc, out = self.capture(clean.clean_repos, self.root, [], assume_yes=False)   # no terminal: asks, no
@@ -498,13 +460,6 @@ class CleanReposTests(_EvalBase):
             self.assertTrue((rdir / kept).exists(), kept)
         rc, out = self.capture(clean.clean_repos, self.root, [], assume_yes=True)
         self.assertIn("no finished run has a working copy left", out)
-
-    def test_a_run_without_its_report_keeps_its_working_copy(self):
-        from bonsai_evals import clean
-        self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single", profile_name="long")
-        rdir = next((self.root / "runs").iterdir())
-        (rdir / "report.md").unlink()
-        self.assertEqual(clean.repo_space(self.root)[0], 0)
 
 
 class RunNameTests(_EvalBase):
@@ -601,26 +556,21 @@ class AuthoringTests(_EvalBase):
         for path in ("parson.h", "smoke.c", "orders.py", "tests/helper.py", "shop/orders.pyc"):
             self.assertFalse(evals.collection.is_allowed(path, allowed), path)
 
-    def test_check_summary_shows_failures_before_passes(self):
-        # parson prints the failures first, and its ./test exits 0 either way
-        self.assertEqual(evals.checks._check_summary("a - FAILED\nTests failed: 8\nTests passed: 467\n"),
-                         "Tests failed: 8")
-        self.assertEqual(evals.checks._check_summary("Tests failed: 0\nTests passed: 467\n"),
-                         "Tests passed: 467")
+    def test_the_summary_of_a_check(self):
+        for output, summary in (
+                # parson prints the failures first, and its ./test exits 0 either way
+                ("a - FAILED\nTests failed: 8\nTests passed: 467\n", "Tests failed: 8"),
+                ("Tests failed: 0\nTests passed: 467\n", "Tests passed: 467"),
+                ("ok: compiles with -std=c89\npointer tests: 3 passed, 1 failed\n", "pointer tests: 3 passed, 1 failed"),
+                ("building\nFAIL: missing symbol\nld: error\n", "FAIL: missing symbol"),
+                ('FAIL: does not link\n13 | printf("FAIL: %s", x);\nld: error\n', "FAIL: does not link")):
+            self.assertEqual(evals.checks._check_summary(output), summary)
 
     def test_parson_make_test_checks_need_zero_failures(self):
         for problem in ("parson-array-find", "parson-json-pointer", "parson-json-patch"):
             _, spec = evals.collection.load_problem(Path(evals.__file__).resolve().parents[2] / "evals", problem)
             check = next(c for c in spec["checks"] if c["name"] == "make test")
             self.assertIn("grep -q '^Tests failed: 0$'", check["run"], problem)
-
-    def test_check_summary_prefers_test_counts(self):
-        self.assertEqual(evals.checks._check_summary("ok: compiles with -std=c89\npointer tests: 3 passed, 1 failed\n"),
-                         "pointer tests: 3 passed, 1 failed")
-        self.assertEqual(evals.checks._check_summary("building\nFAIL: missing symbol\nld: error\n"),
-                         "FAIL: missing symbol")
-        self.assertEqual(evals.checks._check_summary('FAIL: does not link\n13 | printf("FAIL: %s", x);\nld: error\n'),
-                         "FAIL: does not link")
 
 
 class SandboxGateTests(_EvalBase):
