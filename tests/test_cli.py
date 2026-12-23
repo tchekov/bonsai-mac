@@ -1,8 +1,11 @@
 import io
+import json
 import os
+import re
 import signal
 import subprocess
 import sys
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -310,7 +313,7 @@ class CliTests(IsolatedTest):
         with mock.patch.object(server, "is_up", return_value=False), \
                 mock.patch.object(machine, "memory", return_value=mem), \
                 mock.patch.object(Plan, "lock_owner", return_value=5123), \
-                mock.patch.object(runners, "active_project", return_value=proj):
+                mock.patch.object(runners, "running_tasks", return_value=[{"project": str(proj), "pid": 5123}]):
             for cols in (120, 100, 80, 60):
                 with terminal(cols):
                     rc, out = self.capture(cli.main, ["status"])
@@ -320,6 +323,49 @@ class CliTests(IsolatedTest):
                 for text in ("memory pressure (warn)", "2026-12-04-11", "running", "0 of 1 tasks done", "T0 ",
                              "bonsai watch"):
                     self.assertIn(text, flat(out))              # nothing is cut off
+
+    def test_status_of_a_run_without_a_plan(self):
+        """A single session or a benchmark goes on elsewhere, and a plan waits in this folder."""
+        from bonsai import runners, server
+        here = Plan(self.home / "proj")
+        here.create("goal")
+        run = self.home / "evals/runs/2026-12-23-1535-m1pro-16g-parson-array-find-single-pi-qwen-35b-lite"
+        (run / "logs").mkdir(parents=True)
+        (run / "run.json").write_text("{}")
+        started = int((time.time() - 493) * 1000)
+        log = [{"type": "session_meta", "timestamp": started, "label": "single session", "context_limit": 49152},
+               {"type": "step_finish", "timestamp": started + 9000,
+                "part": {"tokens": {"total": 15300}, "metrics": {"generation": 19.4}}}]
+        mem = machine.Memory(wired=int(9.9 * 2**30), free=2 * 2**30, swap_used=0, total=2**34)
+        live = [{"project": str(run / "repo"), "pid": 1, "kind": "single", "started": "2026-12-23T15:35:00"}]
+
+        def status(cols=120):
+            with terminal(cols):
+                rc, out = self.capture(cli.main, ["status"])
+            self.assertEqual((rc, too_wide(out, cols)), (0, []), out)
+            return out
+        with mock.patch.object(server, "is_up", return_value=False), \
+                mock.patch.object(machine, "memory", return_value=mem), \
+                mock.patch.object(Path, "cwd", return_value=here.project), \
+                mock.patch.object(runners, "running_tasks", return_value=live):
+            self.assertIn("● running  single session\n", status())        # no log yet: the model is loading
+            (run / "logs/iter-01.jsonl").write_text("".join(json.dumps(e) + "\n" for e in log))
+            for cols in (120, 80, 60):
+                out = status(cols)
+                for text in ("● running single session · 8m1", "step 2 · ctx 15.3K/48K (31%)", "○ paused T0 ",
+                             "bonsai watch"):
+                    self.assertIn(text, flat(out))
+                self.assertLess(out.index("● running"), out.index("○ paused"))
+                self.assertRegex(out, r"here +─")
+                self.assertNotIn("go on with it", out)              # it would be refused while this runs
+                bars = [re.search("[━─]{10}", line) for line in out.splitlines()]
+                self.assertEqual(len({m.start() for m in bars if m}), 1, out)      # memory and plan, aligned
+            live[0].update(project=str(self.home / "evals/benches/16g-probes"), kind="bench")
+            out = status()
+            self.assertIn("● running  benchmark", out)
+            self.assertNotIn("bonsai watch", out)
+            live[0].update(project=str(here.project), kind="single")
+            self.assertNotIn("paused", status())                    # it runs in this very folder
 
     def test_live_status_is_redrawn_until_ctrl_c(self):
         from bonsai import server

@@ -7,6 +7,7 @@ import importlib.util
 import itertools
 import os
 import sys
+import time
 from pathlib import Path
 
 from . import __version__, machine, server, ui
@@ -244,17 +245,33 @@ def _plan_rows(directory: Path) -> tuple[list[str], str]:
         return [ui.error_text(f"{ui.FAIL} {exc}")], "blocked"
     done, total = Plan.counts(state)
     status = Plan.overall_status(state)
+    task = None if status == "done" else Plan.next_task(state)
     if plan.lock_owner():
         status, shown = "running", ui.leaf("● running")
     elif status in PLAN_STATUS:
         shown = (ui.leaf if status == "done" else ui.warn_text)(PLAN_STATUS[status])
     else:
         status, shown = "paused", ui.muted("○ paused")
-    lines = [f"{shown}  {ui.progress_bar(done / total if total else 0, 10)}  {done} of {total} tasks done"]
-    task = Plan.next_task(state)
-    if task and status != "done":
-        lines.append(f"{task.id} {ui.shorten(ui.safe(task.title), 60)}")
-    return lines, status
+    # The bar comes first, so that it starts where the memory bar does
+    return [f"{ui.progress_bar(done / total if total else 0, 10)}  {done} of {total} tasks done",
+            shown + (f"  {task.id} {ui.shorten(ui.safe(task.title), 60)}" if task else "")], status
+
+
+def _run_rows(run: dict) -> tuple[list[str], str]:
+    """The same about a run that is going on (runners.py), which may have no plan."""
+    from . import events, watch
+    project, kind = Path(run["project"]), run.get("kind", "task")
+    if kind == "task":
+        return _plan_rows(project)
+    if kind == "bench":
+        return [f"{ui.leaf('● running')}  benchmark"], ""
+    logs = watch.session_logs(project)
+    if not logs:                        # the model is still loading
+        return [f"{ui.leaf('● running')}  single session"], "running"
+    stats = events.read_log(logs[-1])[1]
+    took = ui.duration(max(0.0, time.time() - stats.started_ms / 1000)) if stats.started_ms else ""
+    return [f"{ui.leaf('● running')}  single session" + (f" {ui.DOT} {took}" if took else ""),
+            events.live_detail(stats)], "running"
 
 
 def _server_rows(s: Settings) -> list[tuple[str, str]]:
@@ -284,7 +301,7 @@ def _agent_text() -> str:
 
 
 def status_lines(s: Settings, agent: str) -> list[str]:
-    from .runners import active_project
+    from .runners import running_tasks
     tree = ui.width() >= STATUS_WITH_TREE
     room = ui.logo_room() if tree else ui.width()
     missing = ui.marked("`bonsai setup` gets it", ui.muted)
@@ -299,13 +316,19 @@ def status_lines(s: Settings, agent: str) -> list[str]:
         if mem.pressure in ("warn", "critical"):
             rows.append(("", (ui.warn_text if mem.pressure == "warn" else ui.error_text)(
                 f"! memory pressure ({mem.pressure}): close other apps")))
-    running = active_project()
-    lines, status = _plan_rows(Path.cwd())
-    rows += [("task" if i == 0 else "", line) for i, line in enumerate(lines)]
-    if running and running.resolve() != Path.cwd().resolve():
-        others, status = _plan_rows(running)
-        rows.append(("task", ui.short_path(running, room - 15)))
-        rows += [("", line) for line in others]
+    here = Path.cwd().resolve()
+    runs = sorted(running_tasks(), key=lambda r: str(r.get("started", "")), reverse=True)
+    mine = next((r for r in runs if Path(r["project"]).resolve() == here), None)
+    lines, status = _run_rows(mine) if mine else _plan_rows(here)
+    others = []
+    for run in runs:
+        if run is not mine:
+            state, its_status = _run_rows(run)
+            others += [("task", ui.short_path(Path(run["project"]), room - 15)), *(("", line) for line in state)]
+            if status != "running":     # what runs decides the hint, not a plan that waits here
+                status = its_status
+    shown = [("" if i else "here" if others and not mine else "task", line) for i, line in enumerate(lines)]
+    rows += shown + others if mine else others + shown
     head = ui.style(f"bonsai {__version__}", "leaf", "bold")
     out = ["", *(ui.beside_tree([head, *ui.kv_lines(rows, 2, room)]) if tree
                  else [f"  {head}", *ui.kv_lines(rows, 4)])]
@@ -636,7 +659,7 @@ def build_parser() -> argparse.ArgumentParser:
                     "OPENROUTER_API_KEY or BONSAI_CLOUD_KEY in the environment work too")
     sp.add_argument("--forget-key", action="store_true", help="delete the saved key")
     sp.add_argument("--url", help=f"the service's address (default {cfg.DEFAULT_CLOUD_URL})")
-    sp = add("status", cmd_status, "Show how far the task in this folder is, what the server has loaded and how much "
+    sp = add("status", cmd_status, "Show what is running and how far it is, what the server has loaded and how much "
              "memory is left.")
     sp.add_argument("--live", action="store_true", help="stay on the screen and keep up to date, until Ctrl-C")
     sp = add("profile", cmd_profile, "Show the model's profiles: how much context each has, how fast it is and "

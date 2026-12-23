@@ -228,7 +228,7 @@ def run_bench(suite: Suite, e: Entry) -> int:
     t0 = time.monotonic()
     out = suites.results_dir(suite.root, "benches", suite.name)
     out.mkdir(parents=True, exist_ok=True)
-    runners.register(out, local=True, profile=profile.tag, kind="single")   # no other run may load its model now
+    runners.register(out, local=True, profile=profile.tag, kind="bench")   # no other run may load its model now
     try:
         results = bench.bench_profile(suite.settings, profile, e.sizes, e.max_tokens)
         server.unload_all(suite.settings)

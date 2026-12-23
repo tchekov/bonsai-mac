@@ -27,6 +27,10 @@
 - **Plans lost to one long call.** An agent that runs out of context while planning is told to write a few tasks at a
   time. One that starts to plan again is told so at the start.
 - **Eval reports count steps that the output limit cut off.** They always said 0 for sessions with Pi.
+- **`bonsai status` shows single eval sessions and benchmarks.** While one was running, it could say "paused" and
+  "go on with it: `bonsai task`", because it only looked for task loops and then showed an unfinished plan in the
+  current folder. Now every run comes first, and such a plan is listed below it as "here". The bars for memory and
+  tasks start in the same column.
 
 ### Evals
 

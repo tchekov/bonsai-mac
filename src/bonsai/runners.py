@@ -28,7 +28,8 @@ def register(project: Path, local: bool, profile: str = "", kind: str = "task") 
     """Note this process as running sessions in `project`.
 
     kind "task": a `bonsai task` loop, which holds the plan lock; "single": a single-session
-    eval run, which has no plan. `local`: it uses the local model server."""
+    eval run, which has no plan; "bench": a benchmark in a suite, which has no
+    session. `local`: it uses the local model server."""
     info = {"project": str(project), "pid": os.getpid(), "local": local, "profile": profile,
             "kind": kind, "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
     runners_dir().mkdir(parents=True, exist_ok=True)
