@@ -132,10 +132,11 @@ def _subparsers(parser: argparse.ArgumentParser):
 
 def _profiles(words):
     """The profiles of the model -m names on the line, else of the chosen one."""
-    from .config import FAMILIES, Settings
+    from .config import Settings
+    from .models import MODELS
     done = words[:-1]
     model = next((done[i + 1] for i in range(len(done) - 1)
-                  if done[i] in ("-m", "--model") and done[i + 1] in FAMILIES), "")
+                  if done[i] in ("-m", "--model") and done[i + 1] in MODELS), "")
     return [(p.name, f"{p.context // 1024}K, {p.kv} KV") for p in Settings.load().profiles_of(model).values()]
 
 

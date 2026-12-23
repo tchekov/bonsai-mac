@@ -9,10 +9,11 @@ import os
 import sys
 from pathlib import Path
 
-from . import __version__, server, ui
+from . import __version__, machine, server, ui
 from . import config as cfg
 from .clihelp import ARGV, example_lines, help_lines, incomplete_lines, name_rows
 from .config import Settings
+from .models import FILES, MODELS
 from .plan import Plan, PlanError
 
 COMMANDS = [
@@ -25,7 +26,7 @@ COMMANDS = [
         ("status", "server, loaded model, memory, the task here"),
     ]),
     ("Model", [
-        ("model [name]", "the models (Bonsai, Qwen 35B, Glimmer), or choose the one to use"),
+        ("model [name]", "the local models, or choose the one to use"),
         ("profile [add|edit|…]", "its profiles: lite, fast, long, max; your own"),
         ("bench [profile…]", "speed and memory of each profile on this Mac"),
         ("start [profile]", "start the server (code and task start it themselves)"),
@@ -84,13 +85,13 @@ def print_help() -> None:
 
 def cmd_setup(a, s: Settings) -> int:
     from .install import setup
-    return setup(assume_yes=a.yes, model_dir=a.model_dir or "", skip_model=a.skip_model,
-                 model=a.model or "", download=tuple(a.download or ()))
+    return setup(s, assume_yes=a.yes, model_dir=a.model_dir or "", skip_model=a.skip_model,
+                 download=tuple(a.download or ()))
 
 
 def cmd_uninstall(a, s: Settings) -> int:
     from .install import uninstall
-    return uninstall(assume_yes=a.yes, keep_model=a.keep_model)
+    return uninstall(s, assume_yes=a.yes, keep_model=a.keep_model)
 
 
 def _model_id_text(s: Settings, model_id: str) -> str:
@@ -160,8 +161,7 @@ def cmd_cloud(a, s: Settings) -> int:
     from . import cloud
     try:
         if a.url:
-            s.cloud_url = cloud.check_url(a.url)
-            s.save()
+            s.change(cloud_url=cloud.check_url(a.url))
             ui.ok(f"cloud models run on {cloud.host(s)} from now on")
             if os.environ.get("BONSAI_CLOUD_URL"):
                 ui.warn("BONSAI_CLOUD_URL is set here and wins over it")
@@ -271,15 +271,14 @@ def _agent_text() -> str:
 
 
 def status_lines(s: Settings, agent: str) -> list[str]:
-    from .install import needed_models
     from .runners import active_project
     tree = ui.width() >= STATUS_WITH_TREE
     room = ui.logo_room() if tree else ui.width()
     missing = f"{ui.accent('bonsai setup')} {ui.muted('gets it')}"
-    here = all(cfg.find_model(s, k) for k in needed_models(s))
-    rows = [("model", s.family.name + ("" if here else f"  {ui.warn_text('! not downloaded')}  {missing}")),
+    here = all(cfg.find_model(s, k) for k in s.model_files())
+    rows = [("model", s.model_name + ("" if here else f"  {ui.warn_text('! not downloaded')}  {missing}")),
             ("agent", agent), *_server_rows(s)]
-    mem = server.memory()
+    mem = machine.memory()
     if mem:
         bar = ui.progress_bar(mem.wired / mem.total, 10) + "  " if mem.total else ""
         rows.append(("memory", f"{bar}{ui.gib(mem.wired)} wired {ui.DOT} {ui.gib(mem.free)} free {ui.DOT} "
@@ -316,11 +315,11 @@ def cmd_status(a, s: Settings) -> int:
 
 def cmd_profiles(a, s: Settings) -> int:
     from . import harness
-    ui.title(f"Profiles of {s.family.name}")
+    ui.title(f"Profiles of {s.model_name}")
     rows = []
     for p in s.profiles_of().values():
         default = [cmd for cmd, name in (("code", s.default_profile), ("task", s.default_task_profile())) if name == p.name]
-        use = (ui.warn_text("experimental") + ": " if p.experimental else "") + (p.runs_on + "; " if p.runs_on else "") + p.use
+        use = (ui.warn_text("experimental") + ": " if p.experimental else "") + (p.setup + "; " if p.setup else "") + p.use
         rows.append([ui.accent(p.name), ui.ctx(p.context), p.kv, f"{p.wired_gb:.1f} GB", p.decode.replace(" tok/s", ""),
                      ui.tokens(harness.room(p)), ", ".join(default), use])
     ui.table(["name", "context", "KV", "wired", "t/s", "room", "used by", "use"], rows, align="lrlrlrll",
@@ -330,30 +329,27 @@ def cmd_profiles(a, s: Settings) -> int:
            ("t/s", ui.muted("tokens a second, with an empty and a full context, on an M1 Pro")),
            ("room", ui.muted("tokens a task session has for its work, next to Pi's prompt"))])
     ui.say("")
-    others = ", ".join(f"`-m {key}`" for key in cfg.FAMILIES if key != s.model)
+    others = ", ".join(f"`-m {key}`" for key, m in MODELS.items() if key != s.model and m.profiles)
     ui.hint(f"measure them here: `bonsai bench` · make your own: `bonsai profile add` · other models: {others}")
     ui.say("")
     return 0
 
 
 def cmd_model(a, s: Settings) -> int:
-    from .install import needed_models
-    if a.name and a.name != s.model:
-        s.model = a.name
-        s.save()
-        ui.ok(f"model {ui.accent(s.family.name)}: -p names its profiles now "
+    if a.name:
+        ui.ok(f"model {ui.accent(s.model_name)}: -p names its profiles now "
               + ui.muted(f"({ui.home_path(Settings.path())})"))
     ui.title("Models")
     rows = []
-    for key, fam in cfg.FAMILIES.items():
-        files = list(dict.fromkeys(p.model for p in s.model_profiles(key)))
+    for key, m in MODELS.items():
+        files = s.model_files(key)
         here = all(cfg.find_model(s, k) for k in files)
-        size = ui.size(sum(cfg.MODELS[k].total_size for k in files))
-        rows.append([f"{ui.leaf('●') if key == s.model else ' '} {ui.accent(key)}", fam.name,
-                     "yes" if here else ui.muted(f"no, {size}"), fam.about])
+        size = ui.size(sum(FILES[k].total_size for k in files))
+        rows.append([f"{ui.leaf('●') if key == s.model else ' '} {ui.accent(key)}", m.name,
+                     "yes" if here else ui.muted(f"no, {size}"), m.about])
     ui.table(["  model", "name", "downloaded", "about"], rows, indent=2, wrap_last=True)
     ui.say("")
-    if not all(cfg.find_model(s, k) for k in needed_models(s)):
+    if not all(cfg.find_model(s, k) for k in s.model_files()):
         ui.hint("download the chosen one (●): `bonsai setup`")
     ui.hint("choose another: `bonsai model <name>` · for one command: `-m <name>` · profiles: `bonsai profile`")
     ui.say("")
@@ -415,7 +411,7 @@ def _local_model(a) -> None:
     it (never saved; runs it starts inherit it), so -p names its profiles, and eval list and
     report show a suite's passes on it. On code, task and eval run -m also takes a cloud model,
     under the service's id (qwen/qwen3.8-27b)."""
-    if getattr(a, "local_model_ok", False) and a.model in cfg.FAMILIES:
+    if getattr(a, "local_model_ok", False) and a.model in MODELS:
         os.environ["BONSAI_MODEL"] = a.local_model = a.model
         a.model = None
 
@@ -549,7 +545,7 @@ def _closest(word: str, names) -> str:
 
 
 # Options several commands share, described the same way everywhere
-_MODELS = ", ".join(cfg.FAMILIES)
+_MODELS = ", ".join(MODELS)
 PROFILE_HELP = ("lite, fast, long, max or one of your own, see `bonsai profile` (default {default}, or "
                 "\"{key}\" in config.json)")
 LOCAL_MODEL_HELP = f"of this model: {_MODELS} (default: the one chosen with `bonsai model`)"
@@ -574,16 +570,16 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--model-dir", help="the folder to look for models in and download them to; remembered "
                     "(default ~/.local/share/bonsai/models)")
     sp.add_argument("--skip-model", action="store_true", help="do not download the model")
-    sp.add_argument("--model", choices=list(cfg.FAMILIES),
+    sp.add_argument("--model", choices=list(MODELS),
                     help="the model to set up and use from now on (as `bonsai model NAME`): "
-                         + ", ".join(f"{k} ({f.about})" for k, f in cfg.FAMILIES.items()))
-    sp.add_argument("--download", choices=list(cfg.MODELS), metavar="FILE", action="append",
+                         + ", ".join(f"{k} ({m.about})" for k, m in MODELS.items()))
+    sp.add_argument("--download", choices=list(FILES), metavar="FILE", action="append",
                     help="also download this file (and what it runs on) for profiles and suites that name "
                          "it, such as bonsai (Q2_0) or bonsai-pq2; repeatable")
 
     sp = add("model", cmd_model, "Show the models, or choose the one bonsai runs (and whose profiles -p "
              "names) from now on.")
-    sp.add_argument("name", nargs="?", choices=list(cfg.FAMILIES), help="the model to use")
+    sp.add_argument("name", nargs="?", choices=list(MODELS), help="the model to use")
 
     sp = add("uninstall", cmd_uninstall, "Remove bonsai's server, config and (if you agree) the model.")
     sp.add_argument("-y", "--yes", action="store_true", help="answer yes to every question")
@@ -594,7 +590,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("profile", nargs="?", help="profile to load right away (see `bonsai profile`)")
     sp.add_argument("--pin", dest="only", metavar="PROFILE",
                     help="serve only this profile, so no other request can swap it out (good for long runs)")
-    sp.add_argument("-m", "--model", choices=list(cfg.FAMILIES), help=LOCAL_MODEL_HELP)
+    sp.add_argument("-m", "--model", choices=list(MODELS), help=LOCAL_MODEL_HELP)
     sp.add_argument("--restart", action="store_true", help="restart if already running")
     sp.add_argument("-y", "--yes", action="store_true", help="restart even if a running task uses the server")
 
@@ -612,11 +608,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("profile", cmd_profile, "List the profiles (context size, KV cache, memory, speed), or add, change "
              "or remove your own in config.json, one value at a time.")
     sp.set_defaults(local_model_ok=True)
-    sp.add_argument("-m", "--model", choices=list(cfg.FAMILIES), help=LOCAL_MODEL_HELP)
+    sp.add_argument("-m", "--model", choices=list(MODELS), help=LOCAL_MODEL_HELP)
     psub = sp.add_subparsers(dest="profile_cmd", parser_class=_Parser)
 
     def model_option(e) -> None:   # after the subcommand too; SUPPRESS keeps one given before it
-        e.add_argument("-m", "--model", choices=list(cfg.FAMILIES), default=argparse.SUPPRESS, help=LOCAL_MODEL_HELP)
+        e.add_argument("-m", "--model", choices=list(MODELS), default=argparse.SUPPRESS, help=LOCAL_MODEL_HELP)
     e = psub.add_parser("add", help="a new profile, starting from another one's values",
                         epilog=[
                             ("bonsai profile add fast36", "ask for each value, with lite's as the default"),
@@ -707,7 +703,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("bench", cmd_bench, "Measure load time, prefill/decode speed and memory per profile.")
     sp.set_defaults(local_model_ok=True)
     sp.add_argument("profiles", nargs="*", help="profiles to test (default: all of the model's)")
-    sp.add_argument("-m", "--model", choices=list(cfg.FAMILIES), help=LOCAL_MODEL_HELP)
+    sp.add_argument("-m", "--model", choices=list(MODELS), help=LOCAL_MODEL_HELP)
     sp.add_argument("--sizes", default="4000,24000", help="prompt sizes in tokens (default 4000,24000)")
     sp.add_argument("--max-tokens", type=int, default=64, help="tokens to generate per request (default 64)")
     sp.add_argument("-y", "--yes", action="store_true", help="run even if a task uses the model server")
@@ -823,20 +819,8 @@ def _all_parsers(parser: argparse.ArgumentParser):
                 yield from _all_parsers(sub)
 
 
-def _retire_login_item() -> int:
-    """What the login item of `bonsai autostart on` (before 0.6.0) runs at every login. That
-    option is gone: launchd would restart the failing command every 10 seconds, so the item
-    removes itself instead, and exits 0 so launchd lets it be."""
-    print("bonsai: `bonsai autostart` is gone (code, task and eval start the server); "
-          f"removing its login item {server.launch_agent_path()}", file=sys.stderr)
-    server.autostart_off()
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv == ["start", "--foreground"]:
-        return _retire_login_item()
     if argv[:1] == ["__complete"]:          # what the shell's tab completion asks
         from .completion import complete
         return complete(argv[1:])
@@ -886,12 +870,25 @@ def main(argv: list[str] | None = None) -> int:
             ui.warn(f"the bonsai you are running is not the code in {ui.home_path(checkout)}")
             ui.hint(f"to run that code: `uv tool install --editable {ui.home_path(checkout)} --force`")
     install_signal_handlers()
+    choice = getattr(args, "name", "") if args.func is cmd_model else args.model if args.func is cmd_setup else ""
     try:
-        settings = Settings.load()
+        if choice:      # before config.json is read: this repairs a "model" that load refuses
+            Settings().change(model=choice)
+            if os.environ.pop("BONSAI_MODEL", choice) != choice:
+                ui.warn("BONSAI_MODEL is set in this shell and wins over your choice in later commands")
+        try:
+            settings = Settings.load()
+        except cfg.ConfigError as exc:
+            # The agent's checkpoint needs none of them, and what ends or removes bonsai must work
+            if args.func not in (cmd_checkpoint, cmd_version, cmd_completion, cmd_stop, cmd_uninstall):
+                raise
+            settings = Settings()
+            if args.func in (cmd_stop, cmd_uninstall):
+                ui.warn(f"{exc}; going on with the default settings")
         return int(args.func(args, settings) or 0)
     except cfg.ConfigError as exc:
         ui.fail(str(exc))
-        if "profile" in str(exc):
+        if "has no profile" in str(exc):
             ui.hint("see them: `bonsai profile`")
         return 2
     except KeyboardInterrupt:

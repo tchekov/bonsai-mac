@@ -396,7 +396,7 @@ class FitTests(unittest.TestCase):
     def test_log_lines_fit(self):
         from types import SimpleNamespace as N
         from bonsai import events, session
-        from bonsai.config import REASONING_BUDGET_MESSAGE
+        from bonsai.server import REASONING_BUDGET_MESSAGE
         st = N(steps=8, context=33000, peak_context=50000, tok_per_s=5.1, avg_tok_per_s=5.6, compactions=1)
         mem = N(wired=int(11.9 * 2**30), free=int(0.8 * 2**30), swap_used=2**30, pressure="warn")
         line = session.status_line(1200, st, 98304, mem, 0)

@@ -10,6 +10,7 @@ from pathlib import Path
 from bonsai import bench, ui
 from bonsai import config as cfg
 from bonsai.config import Settings
+from bonsai.models import MODELS
 from . import costs, interrupted, scoring, suites
 from .collection import (LEGACY_DIR, EvalError, effective_info, load_problem, problem_names, run_dirs, seconds,
                          short_ref)
@@ -247,8 +248,8 @@ def show(suite: Suite, about: bool = False, est: dict | None = None) -> None:
     """A suite's lines in one pass: the comment above each group of lines as its heading,
     each line's state, time and result, and for a line still to run its time limit."""
     bits = [f"{suite.done}/{len(suite.entries)} done"]
-    if suite.follows_model and suite.settings.model in cfg.FAMILIES:    # its lines without -m run on this model
-        bits.insert(0, cfg.FAMILIES[suite.settings.model].name)
+    if suite.follows_model and suite.settings.model in MODELS:    # its lines without -m run on this model
+        bits.insert(0, MODELS[suite.settings.model].name)
     if suite.failed:
         bits.append(f"{suite.failed} failed")
     if suite.pass_.id:
@@ -351,7 +352,7 @@ def _about(suite: Suite, passes: list[Pass]) -> None:
                       "together (their time limits)"))
     for name, p in suite.profiles.items():
         facts.append((f"profile {name}", f"{ui.ctx(p.context)} · {p.kv} KV · ~{p.wired_gb:g} GB wired"
-                      + (f" · -ub {p.ubatch}" if p.ubatch else "") + (f" · {p.runs_on}" if p.runs_on else "")))
+                      + (f" · -ub {p.ubatch}" if p.ubatch else "") + (f" · {p.setup}" if p.setup else "")))
     for model, price in suite.prices.items():
         cache = f", cached ${price.cache_read:g}" if price.cache_read is not None else ""
         facts.append(("price", f"{model}: ${price.input:g} in, ${price.output:g} out{cache} per million tokens"))

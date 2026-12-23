@@ -160,7 +160,7 @@ Eval reports get the same sessions table.</p>
   <li>Once the runner has ended a session, the agent may report the abort as an error, and a tool call it cut off as
     failed. [[events.Stats.add]] gets <code>after_end</code> then, so neither counts as a failure, and the abort
     message isn't printed ([[events.is_abort]]).</li>
-  <li>Every [[session.MEMORY_SAMPLE_SECS]] seconds it reads memory ([[server.memory]], macOS) into the statistics
+  <li>Every [[session.MEMORY_SAMPLE_SECS]] seconds it reads memory ([[machine.memory]], macOS) into the statistics
     ([[events.Stats.add_memory]]: peak wired, lowest available, swap growth and peak, worst pressure, memory held
     compressed, and the model server's footprint, [[server.model_footprint]]: RSS would leave
     out what is compressed or swapped). Every

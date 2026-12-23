@@ -572,7 +572,7 @@ def cli_page(targets) -> Page:
 def config_page(mods, targets) -> Page:
     from dataclasses import fields as dc_fields
 
-    from bonsai import config as cfg, harness
+    from bonsai import config as cfg, harness, models
     s = cfg.Settings()
     rows = []
     comments = {f[0]: f[3] for c in mods["config"].classes if c.name == "Settings" for f in c.fields}
@@ -582,14 +582,14 @@ def config_page(mods, targets) -> Page:
         rows.append(f"<tr><td><code>{f.name}</code></td><td><code>{esc(repr(getattr(s, f.name)))}</code></td>"
                     f"<td>{esc(comments.get(f.name, ''))}</td></tr>")
     profile_rows = []
-    for p in (p for table in cfg.PROFILES.values() for p in table.values()):
+    for p in (p for table in models.PROFILES.values() for p in table.values()):
         profile_rows.append(
-            f"<tr><td><code>{p.family}</code></td><td><code>{p.name}</code></td><td>{p.context:,}</td><td>{p.kv}</td><td>{p.output:,}</td>"
+            f"<tr><td><code>{p.model}</code></td><td><code>{p.name}</code></td><td>{p.context:,}</td><td>{p.kv}</td><td>{p.output:,}</td>"
             f"<td>{p.reasoning_budget:,}</td><td>~{p.wired_gb:.1f} GB</td><td>{esc(p.decode)}</td>"
             f"<td>{harness.room(p):,}</td>"
             f"<td>{'<em>experimental</em>; ' if p.experimental else ''}"
             f"{esc(p.use)}</td></tr>")
-    pfields = [f for c in mods["config"].classes if c.name == "Profile" for f in c.fields]
+    pfields = [f for c in mods["models"].classes if c.name == "Profile" for f in c.fields]
     pfield_rows = "".join(f"<tr><td><code>{n}</code></td><td><code>{esc(a)}</code></td>"
                           f"<td>{'<code>' + esc(d) + '</code>' if d else 'required'}</td><td>{esc(c)}</td></tr>"
                           for n, a, d, c in pfields)
@@ -605,7 +605,7 @@ def config_page(mods, targets) -> Page:
         "BONSAI_STATE_DIR": "use this folder instead of ~/.local/state/bonsai (also moves the logs on macOS)",
         "BONSAI_PORT": "llama-swap's port (default 1235)",
         "BONSAI_MODEL_DIR": "folder to look for models in and download them to (setting model_dir)",
-        "BONSAI_MODEL": "the model for this shell: " + " or ".join(cfg.FAMILIES) + " (setting model, `bonsai model`)",
+        "BONSAI_MODEL": "the model for this shell: " + " or ".join(models.MODELS) + " (setting model, `bonsai model`)",
         "BONSAI_LLAMA_SERVER": "llama-server binary to use",
         "BONSAI_LLAMA_SWAP": "llama-swap binary to use",
         "BONSAI_PRISMML_SERVER": "PrismML's llama-server binary to use (setting prismml_server)",
@@ -626,22 +626,23 @@ def config_page(mods, targets) -> Page:
         f"<tr><td><code>{v}</code></td><td>{esc(env_meaning[v])}</td><td>"
         + ", ".join(f'<a href="{REPO_URL}/{mods[mod].source}#L{line}">{mods[mod].file}:{line}</a>' for mod, line in locs)
         + "</td></tr>" for v, locs in sorted(env.items()))
-    consts = "".join(f"<tr><td>{link(targets, 'config.' + n, n)}</td><td><code>{esc(v)}</code></td><td>{esc(c)}</td></tr>"
-                     for n, v, _, c in mods["config"].constants)
+    consts = "".join(f"<tr><td>{link(targets, f'{mod}.{n}', n)}</td><td><code>{esc(v)}</code></td><td>{esc(c)}</td></tr>"
+                     for mod in ("config", "models") for n, v, _, c in mods[mod].constants)
     body = f"""<h1>Configuration</h1>
 <p class="lede">Settings, profiles, environment variables and every file bonsai-mac reads or writes. Tables are
-generated from {link(targets, 'config.py')}, so they match the code.</p>
+generated from {link(targets, 'config.py')} and {link(targets, 'models.py')}, so they match the code.</p>
 
 <h2 id="settings">~/.config/bonsai/config.json</h2>
 <p>All keys are optional. {link(targets, 'config.Settings.load')} reads the file, then lets environment variables
-override some of them (<a href="#env">below</a>).
-{link(targets, 'config.Settings.save')} (run by <code>bonsai setup</code>) writes the scalar settings back but never
-the values that came from the environment, and keeps keys it doesn't know, such as <code>profiles</code>.</p>
+override some of them (<a href="#env">below</a>). A key or value that doesn't fit stops every command with a message
+that names it; only <code>bonsai stop</code>, <code>uninstall</code> and <code>--version</code> go on.
+<code>bonsai setup</code> and <code>bonsai model</code> write only the setting you chose
+({link(targets, 'config.Settings.change')}).</p>
 <table><thead><tr><th>key</th><th>default</th><th>note</th></tr></thead><tbody>{''.join(rows)}
 <tr><td><code>sampling</code></td><td><code>{{}}</code></td><td>sampling values applied to every profile
-(<code>{', '.join(cfg.SAMPLING_KEYS)}</code>)</td></tr>
+(<code>{', '.join(models.SAMPLING_KEYS)}</code>)</td></tr>
 <tr><td><code>profiles</code></td><td><code>{{}}</code></td><td>each model's profile overrides, under its name
-(<code>{', '.join(cfg.FAMILIES)}</code>); a new name adds a profile of that model (48K on an f16 cache, then the
+(<code>{', '.join(models.MODELS)}</code>); a new name adds a profile of that model (48K on an f16 cache, then the
 values given)</td></tr></tbody></table>
 <pre><code>{{
   "default_profile": "fast",
@@ -650,16 +651,16 @@ values given)</td></tr></tbody></table>
   "status_minutes": 10,
   "sampling": {{ "temp": 1.0, "top_p": 0.95 }},
   "profiles": {{
-    "bonsai": {{ "lite": {{ "context": 65536 }}, "fast36": {{ "context": 36864, "kv": "f16", "wired_gb": 12.5 }} }},
+    "bonsai": {{ "lite": {{ "context": 65536 }}, "fast36": {{ "context": 36864, "wired_gb": 11.0 }} }},
     "qwen-35b": {{ "fast": {{ "cpu_moe": 12 }} }}
   }}
 }}</code></pre>
-<p>Profile names must match <code>[a-z0-9][a-z0-9-]*</code>; others are ignored. A name is a profile of one model:
+<p>Profile names are lower-case letters, digits and dashes. A name is a profile of one model:
 <code>default_profile</code> and <code>task_profile</code> name one of the chosen model's (<code>model</code>, or
 <code>-m</code> for one command). Changes reach the server at the next <code>bonsai start --restart</code>.</p>
 
 <h2 id="profiles">Built-in profiles</h2>
-<p>From {link(targets, 'config.PROFILES')}, each model's apart: <code>-m qwen-35b -p fast</code> is Qwen4's fast,
+<p>From {link(targets, 'models.PROFILES')}, each model's apart: <code>-m qwen-35b -p fast</code> is Qwen4's fast,
 <code>-p fast</code> the chosen model's. <em>room</em> is {link(targets, 'harness.room')}: where a
 task session ends ({link(targets, 'harness.context_limit')}) minus Pi's own prompt, ~{harness.PI_PROMPT_TOKENS:,}
 tokens.</p>
@@ -667,6 +668,8 @@ tokens.</p>
 <th>decode</th><th>room</th><th>use</th></tr></thead><tbody>{''.join(profile_rows)}</tbody></table>
 <h3>Profile fields</h3>
 <table><thead><tr><th>field</th><th>type</th><th>default</th><th>note</th></tr></thead><tbody>{pfield_rows}</tbody></table>
+<p><code>server_args</code> takes the flags that tune speed, memory and sampling, and no others: a suite from someone
+else can't open the server to the network or read files ({link(targets, 'models.split_args')}).</p>
 
 <h2 id="env">Environment variables</h2>
 <p>Every variable the code reads, found by scanning for <code>os.environ</code> lookups.</p>
@@ -684,14 +687,13 @@ tokens.</p>
 <tr><td><code>~/.local/state/bonsai/bench/</code></td><td><code>bonsai bench</code> results</td><td>{link(targets, 'bench.run')}</td></tr>
 <tr><td><code>~/Library/Logs/bonsai/</code> (macOS) or <code>~/.local/state/bonsai/logs/</code></td><td><code>server.log</code>, <code>cloud.log</code>, <code>setup.log</code></td><td>{link(targets, 'config.log_dir')}</td></tr>
 <tr><td><code>~/.local/share/bonsai/models/</code></td><td>the downloaded GGUF</td><td><code>bonsai setup</code></td></tr>
-<tr><td><code>~/Library/LaunchAgents/dev.bonsai.server.plist</code></td><td>login item (before 0.6.0)</td><td>{link(targets, 'server.autostart_off')}</td></tr>
 <tr><td><code>~/.local/state/bonsai/pi/</code></td><td>Pi's settings, one folder per project, written again before every session; <code>bonsai code</code>'s sessions</td><td>{link(targets, 'harness.ensure_pi_config')}</td></tr>
 <tr><td><code>~/.local/state/bonsai/cloud-key.json</code></td><td>the key for cloud models, readable only by you</td><td>{link(targets, 'cloud.save_key')}</td></tr>
 <tr><td><code>~/.local/state/bonsai/cloud-models.json</code></td><td>window and price of the cloud models asked about last</td><td>{link(targets, 'cloud.look_up')}</td></tr>
 <tr><td><code>&lt;project&gt;/.bonsai/</code></td><td>a task plan, its logs and lock</td><td>see <a href="plan-files.html">The plan in .bonsai/</a></td></tr>
 </tbody></table>
 
-<h2 id="constants">Constants in config.py</h2>
+<h2 id="constants">Constants in config.py and models.py</h2>
 <table><thead><tr><th>name</th><th>value</th><th>note</th></tr></thead><tbody>{consts}</tbody></table>
 """
     return Page("configuration.html", "Configuration", "Reference", 20, body)

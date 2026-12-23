@@ -10,14 +10,14 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-from . import config as cfg
+from .machine import is_mac
 
 
 @lru_cache(maxsize=1)
 def booted_at() -> float:
     """When this machine started (seconds since the epoch), 0 if unknown."""
     try:
-        if cfg.is_mac():        # { sec = 1797900000, usec = 123456 } Tue Dec 22 …
+        if is_mac():        # { sec = 1797900000, usec = 123456 } Tue Dec 22 …
             out = subprocess.run(["sysctl", "-n", "kern.boottime"], capture_output=True, text=True, timeout=5).stdout
             return float(re.search(r"sec = (\d+)", out)[1])
         return float(re.search(r"^btime (\d+)", Path("/proc/stat").read_text(), re.M)[1])
@@ -56,16 +56,19 @@ def _lsof(*args: str) -> list[tuple[int, str]]:
     return found
 
 
+def listening(*ports: int) -> list[int]:
+    """The pids of processes that listen on one of these TCP ports."""
+    return sorted({pid for pid, _ in _lsof(f"-iTCP:{','.join(map(str, ports))}", "-sTCP:LISTEN")}) if ports else []
+
+
 def listeners(ports: tuple[int, ...], folders: list[Path]) -> list[int]:
     """The pids of processes that listen on one of these ports and work in one of the folders
     (their current directory). Another program on such a port isn't listed."""
-    if not ports:
-        return []
-    pids = {pid for pid, _ in _lsof(f"-iTCP:{','.join(map(str, ports))}", "-sTCP:LISTEN")}
+    pids = listening(*ports)
     if not pids:
         return []
     inside = [Path(os.path.realpath(f)) for f in folders]
-    found = {pid for pid, cwd in _lsof("-p", ",".join(map(str, sorted(pids))), "-d", "cwd")
+    found = {pid for pid, cwd in _lsof("-p", ",".join(map(str, pids)), "-d", "cwd")
              if any(f == Path(cwd) or f in Path(cwd).parents for f in inside)}
     return sorted(found - {os.getpid()})
 
@@ -91,7 +94,7 @@ def stop_listeners(ports: tuple[int, ...], folders: list[Path], wait: float = 3)
 
 def keep_awake() -> subprocess.Popen | None:
     """Prevent idle sleep while this process runs (macOS). Terminate the result when done."""
-    if not cfg.is_mac():
+    if not is_mac():
         return None
     try:
         return subprocess.Popen(["caffeinate", "-i", "-m", "-w", str(os.getpid())],

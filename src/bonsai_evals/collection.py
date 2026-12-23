@@ -19,8 +19,7 @@ import socket
 import subprocess
 from pathlib import Path, PurePosixPath
 
-from bonsai import config as cfg
-from bonsai import gitsafe, runners, ui
+from bonsai import gitsafe, machine, runners, ui
 from bonsai.proc import pid_alive
 from . import scoring
 
@@ -305,7 +304,7 @@ def personal() -> list[tuple[str, re.Pattern, str]]:
            ("temp folder", re.compile(r"/var/folders/[\w+-]{2}/[\w+-]+"), "/var/folders/<tmp>")]
     host = socket.gethostname()
     hosts = {host, host.split(".")[0]}
-    if cfg.is_mac():
+    if machine.is_mac():
         for key in ("ComputerName", "LocalHostName"):
             try:
                 hosts.add(subprocess.run(["scutil", "--get", key], capture_output=True, text=True,

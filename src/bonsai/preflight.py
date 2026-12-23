@@ -10,9 +10,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import config as cfg
-from . import cloud, runners, server, ui
-from .config import Profile, Settings
+from . import cloud, machine, runners, server, ui
+from .config import Settings
+from .models import PROVIDER, Profile
 
 
 @dataclass
@@ -28,12 +28,12 @@ class Target:
 
     @classmethod
     def local(cls, p: Profile) -> "Target":
-        return cls(p.model_ref, p.tag, f"{p.family_name} {cfg.DOT} {p.quant}", p.context, p)
+        return cls(p.model_ref, p.tag, f"{p.model_name} {ui.DOT} {p.quant}", p.context, p)
 
     @classmethod
     def of_cloud(cls, m: cloud.CloudModel, settings: Settings) -> "Target":
         # Pi takes OpenRouter's billed cost and its reasoning setting from this provider name
-        provider = "openrouter" if cloud.is_openrouter(settings) else cfg.PROVIDER
+        provider = "openrouter" if cloud.is_openrouter(settings) else PROVIDER
         return cls(f"{provider}/{m.id}", m.name, f"{m.name} on {cloud.host(settings)}", m.context, cloud=m)
 
     @property
@@ -52,7 +52,7 @@ class Target:
     @property
     def model(self) -> str:
         """The model, short: "bonsai", "qwen-35b", or a cloud model's id."""
-        return self.profile.family if self.profile else self.name
+        return self.profile.model if self.profile else self.name
 
     @property
     def profile_label(self) -> str:
@@ -67,7 +67,7 @@ class Target:
         elif self.cloud:
             price = self.cloud.price
             rows.append(("window", ui.ctx(self.context) + (
-                f" {cfg.DOT} ${price.input:g} in, ${price.output:g} out per million tokens" if price else "")))
+                f" {ui.DOT} ${price.input:g} in, ${price.output:g} out per million tokens" if price else "")))
         return rows
 
 
@@ -130,11 +130,11 @@ VIDEO_WARN_GB = 0.5   # the wallpaper's video decoding holds this much or more: 
 def memory_notes(profile: Profile | None) -> None:
     """Before a local run: what could push wired memory over the cliff. A profile that wires
     13 GB or more needs an otherwise idle Mac, and a moving wallpaper's video buffers alone
-    took two runs past 14 GB on a 16 GB Mac (server.VIDEO_PROGRAMS). `lite` is
+    took two runs past 14 GB on a 16 GB Mac (machine.VIDEO_PROGRAMS). `lite` is
     the profile to use while working."""
     if profile is None:
         return
-    video = server.video_memory()
+    video = machine.video_memory()
     if video >= VIDEO_WARN_GB:
         ui.warn(f"macOS's moving wallpaper or screen saver holds {video:.1f} GB for decoding video")
         ui.hint("choose a still wallpaper (System Settings → Wallpaper) and no Aerial screen saver, or keep "
@@ -216,7 +216,7 @@ def explain_server_failure() -> None:
             ui.hint("  " + ui.shorten(line, ui.width() - 6))
     else:
         ui.hint(f"server log: {ui.home_path(server.log_file())}")
-    users = server.memory_hogs(4)
+    users = machine.memory_hogs(4)
     if users:
         ui.hint("most memory now: " + ", ".join(f"{name} {gb:.1f} GB" for name, gb in users))
     ui.hint("free memory (close browsers), or try a smaller profile: --profile lite")

@@ -10,8 +10,7 @@ from unittest import mock
 
 from helpers import FAKE_PI, IsolatedTest, flat, terminal, too_wide
 
-from bonsai import cloud, events, harness, preflight, proc, rules, runners, session, summary, task
-from bonsai import config as cfg
+from bonsai import cloud, events, harness, machine, models, preflight, proc, rules, runners, session, summary, task
 from bonsai.config import Settings
 from bonsai.plan import Plan
 
@@ -172,23 +171,23 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual([t.split(":")[0] for t in self.titles()], ["proj #01 T0", "proj #02 T1", "proj #03 T2"])
 
     def test_memory_notes_name_the_wallpaper_and_the_profile_to_use_meanwhile(self):
-        big = cfg.profile_override({}, "big", {"wired_gb": 13.3})     # at the cliff
-        with mock.patch.object(task.server, "video_memory", return_value=3.9):
+        big = models.make_profile("big", {"wired_gb": 13.3})     # at the cliff
+        with mock.patch.object(machine, "video_memory", return_value=3.9):
             _, out = self.capture(preflight.memory_notes, big)
         self.assertIn("moving wallpaper or screen saver holds 3.9 GB", out)
         self.assertIn("still wallpaper", out)
         self.assertIn("use `-p lite` while you work", out)
-        with mock.patch.object(task.server, "video_memory", return_value=0.1):
+        with mock.patch.object(machine, "video_memory", return_value=0.1):
             _, out = self.capture(preflight.memory_notes, big)
         self.assertNotIn("wallpaper", out)
         self.assertIn("close browsers", out)
-        with mock.patch.object(task.server, "video_memory", return_value=0.0):
+        with mock.patch.object(machine, "video_memory", return_value=0.0):
             _, out = self.capture(preflight.memory_notes, self.settings.profile("lite"))
         self.assertEqual(out.strip(), "")
 
     def test_running_out_of_memory_pauses_the_server_and_resumes_the_task(self):
         from bonsai import server, session
-        from bonsai.server import Memory
+        from bonsai.machine import Memory
         gb = 2 ** 30
         flag = self.tmp / "tight"
         self.script(step("add T1", "bonsai checkpoint --task T0 --status done"),
@@ -199,7 +198,7 @@ class TaskLoopTests(IsolatedTest):
             wired = 15.5 if flag.exists() else 12.5
             return Memory(wired=int(wired * gb), free=gb, total=16 * gb, pressure="warn")
         stops = []
-        with mock.patch.object(server, "memory", side_effect=reading), \
+        with mock.patch.object(machine, "memory", side_effect=reading), \
                 mock.patch.object(server, "stop", side_effect=lambda s: (stops.append(1), flag.unlink())), \
                 mock.patch.object(session, "MEMORY_SAMPLE_SECS", 0), \
                 mock.patch.object(task, "MEMORY_PAUSE_SECS", 0):
@@ -650,20 +649,18 @@ class TaskLoopTests(IsolatedTest):
     # -- status lines during sessions, stats after them --
 
     def fake_memory(self):
-        from bonsai import server
         gb = 2**30
-        readings = iter([server.Memory(wired=11 * gb, free=3 * gb, swap_used=1 * gb, pressure="normal")]
-                        + [server.Memory(wired=int(12.6 * gb), free=int(0.8 * gb), swap_used=int(1.5 * gb),
+        readings = iter([machine.Memory(wired=11 * gb, free=3 * gb, swap_used=1 * gb, pressure="normal")]
+                        + [machine.Memory(wired=int(12.6 * gb), free=int(0.8 * gb), swap_used=int(1.5 * gb),
                                          pressure="warn")] * 1000)
-        return mock.patch.object(server, "memory", side_effect=lambda: next(readings))
+        return mock.patch.object(machine, "memory", side_effect=lambda: next(readings))
 
     def test_status_lines_and_session_stats(self):
         self.script(step("bonsai checkpoint --task T0 --status done", sleep=0.8, turns=[
             {"total": 30000, "input": 29000, "output": 900}, {"total": 41000, "input": 40000, "output": 1000}]))
-        from bonsai import server
         with self.fake_memory(), mock.patch.object(session, "MEMORY_SAMPLE_SECS", 0.1), \
                 mock.patch.object(session, "status_interval", return_value=0.3), \
-                mock.patch.object(server, "power", return_value=server.Power(31.5, "adapter")):
+                mock.patch.object(machine, "power", return_value=machine.Power(31.5, "adapter")):
             rc, out = self.run_task("Build it", profile="long")
         self.assertEqual(rc, 0, out)
         self.assertIn("⏱", out)                                       # periodic line, also without a TTY
@@ -946,7 +943,7 @@ class RunnerRegisterTests(IsolatedTest):
                                      "[llama-swap] upstream command exited prematurely\n")
         other = [{"project": str(self.tmp / "a"), "pid": 4242, "local": True, "profile": "max"}]
         with mock.patch.object(runners, "running_tasks", return_value=other), \
-                mock.patch.object(server, "memory_hogs", return_value=[("Safari", 3.2), ("node", 1.1)]):
+                mock.patch.object(machine, "memory_hogs", return_value=[("Safari", 3.2), ("node", 1.1)]):
             rc, out = self.capture(preflight.explain_server_failure)
         self.assertIn("another run uses the model server", out)
         self.assertIn("failed to allocate buffer", out)

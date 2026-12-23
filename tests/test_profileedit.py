@@ -8,7 +8,7 @@ from unittest import mock
 
 from helpers import IsolatedTest
 
-from bonsai import config as cfg
+from bonsai import config as cfg, models
 from bonsai import profileedit as pe
 from bonsai.cli import main
 
@@ -20,7 +20,7 @@ def answers(*lines):
 
 
 # The 48K f16 profile these checks were written for, whatever the built-in fast is now.
-FAST48 = replace(cfg.PROFILES["bonsai"]["fast"], context=49152, ubatch=0)
+FAST48 = replace(models.PROFILES["bonsai"]["fast"], context=49152, ubatch=0)
 
 
 class ParseTests(unittest.TestCase):
@@ -80,8 +80,8 @@ class ParseTests(unittest.TestCase):
     def test_warnings(self):
         p = FAST48
         self.assertEqual(pe.check(p), [])
-        self.assertTrue(pe.check(cfg.profile_override({}, "x", {"context": 16384})))
-        self.assertTrue(pe.check(cfg.profile_override({}, "x", {"wired_gb": 14.0})))
+        self.assertTrue(pe.check(models.make_profile("x", {"context": 16384})))
+        self.assertTrue(pe.check(models.make_profile("x", {"wired_gb": 14.0})))
 
 
 class CommandTests(IsolatedTest):
@@ -116,7 +116,7 @@ class CommandTests(IsolatedTest):
         self.assertEqual(raw["profiles"]["qwen-35b"], {"fast": {"cpu_moe": 12}})
         self.assertEqual(raw["profiles"]["bonsai"]["fast36"], {
             "context": 36864, "kv": "f16", "output": 8192, "reasoning_budget": 2048, "wired_gb": 12.5,
-            "ubatch": cfg.PROFILES["bonsai"]["fast"].ubatch, "experimental": False, "use": "fast at 36K"})
+            "ubatch": models.PROFILES["bonsai"]["fast"].ubatch, "experimental": False, "use": "fast at 36K"})
         p = cfg.Settings.load().profile("fast36")
         self.assertEqual((p.context, p.kv, p.wired_gb), (36864, "f16", 12.5))
 

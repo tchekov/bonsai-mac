@@ -17,7 +17,7 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from bonsai import __version__, cloud, runners, server, ui
+from bonsai import __version__, cloud, machine, runners, server, ui
 from bonsai import config as cfg
 from bonsai import harness
 from bonsai.config import Settings
@@ -64,7 +64,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
     # A local run: model and profile ("qwen-35b-fast", "bonsai-fast"); else the cloud model's id.
     slug = target.profile.slug if target.profile else cloud.slug(target.name)
     slug = slug[:MODEL_SLUG_MAX].rstrip("-.")
-    tag = cfg.machine_tag()
+    tag = machine.machine_tag()
     run_id = f"{datetime.now():%Y-%m-%d-%H%M}-{tag}-{problem}-{mode}-{harness.NAME}-{slug}"
     rdir = root / "runs" / run_id
     n = 2
@@ -109,26 +109,21 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         "id": run_id, "problem": problem, "mode": mode, "harness": harness.NAME,
         # model: short ("bonsai", "qwen-35b"; a cloud model's id), model_name in full,
         # quant the file's quantization ("PTQ1_0"), profile without the model ("fast")
-        "model": target.model, "model_name": target.profile.family_name if target.profile else None,
+        "model": target.model, "model_name": target.profile.model_name if target.profile else None,
         "quant": target.profile.quant if target.profile else None,
         "profile": target.profile.name if target.profile else None, "local": target.profile is not None,
         "context": target.context or None, "kv": target.profile.kv if target.profile else None,
-        "kv_v": (target.profile.kv_v or None) if target.profile else None,
         "ubatch": target.profile.ubatch if target.profile else None,
         "variant": variant, "max_minutes": limit,
         "repo": spec["repo"], "commit": spec["commit"], "baseline": baseline,
         "started": datetime.now().isoformat(timespec="seconds"), "status": "running",
         "pid": os.getpid(), "bonsai": __version__,
         harness.NAME: harness.version(),
-        "machine": _machine(), "machine_tag": tag, "macos": cfg.macos_version() or None,
+        "machine": _machine(), "machine_tag": tag, "macos": machine.macos_version() or None,
         "llama_server": llama_version(settings, target.profile) if target.profile else None,
     }
-    if target.profile and target.profile.runs_on:
-        info.update(weights=target.profile.model, spec=target.profile.spec or None)
-        if target.profile.spec_draft:
-            info["spec_draft"] = target.profile.spec_draft
-        if not target.profile.attn_rot:
-            info["attn_rot"] = False
+    if target.profile:
+        info.update(weights=target.profile.file, server_args=target.profile.server_args or None)
     if target.profile and target.profile.cpu_moe:
         info["cpu_moe"] = target.profile.cpu_moe
     if target.cloud:
@@ -337,23 +332,18 @@ def save_server_log(dest: Path, mark: tuple[int, int]) -> None:
 
 
 def _machine() -> str:
-    chip, mem = cfg.machine_summary()
+    chip, mem = machine.machine_summary()
     return f"{chip} · {mem:.0f} GB" if mem else str(chip)
 
 
 def llama_version(settings: Settings, profile=None) -> str:
     """'12720 (33aeb17)': the build number and commit of the llama-server that runs
     `profile` (the default one without), 'prismml 12368 (cefef7c9d)' for PrismML's."""
-    from bonsai.install import parse_llama_version
-    runtime = profile.server_runtime if profile else "upstream"
+    runtime = profile.gguf.runtime if profile else "upstream"
     path = cfg.find_llama_server(settings, runtime)
     if path is None:
         return ""
-    try:
-        res = subprocess.run([str(path), "--version"], capture_output=True, text=True, timeout=20)
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    build, commit = parse_llama_version(res.stdout + res.stderr)
+    build, commit = server.llama_build(path)
     text = f"{build or '?'} ({commit})" if commit else (str(build) if build else "")
     return f"{runtime} {text}".strip() if runtime != "upstream" else text
 

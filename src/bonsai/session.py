@@ -20,7 +20,7 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import events, harness, server, steer, ui
+from . import events, harness, machine, server, steer, ui
 from .config import Settings
 from .plan import PlanError, ensure_dir, open_for_write, read_text_safe, whole_characters
 from .proc import stop_listeners
@@ -157,13 +157,13 @@ class _Meter:
     """The session's memory and power (macOS): each reading goes into its statistics, and one a
     minute into `log`, to see memory grow over a session, not just its peak."""
 
-    def __init__(self, stats: events.Stats, log, first: server.Memory):
+    def __init__(self, stats: events.Stats, log, first: machine.Memory):
         self._stats, self._log, self.memory = stats, log, first
         self.swap_before = first.swap_used
         self._start = self._last = time.monotonic()
         self._readings = 0
-        for name, gb in server.memory_hogs(6):      # records get shared: no names of your other apps
-            name = name if name in ("llama-server", "WindowServer", *server.VIDEO_PROGRAMS) else "other programs"
+        for name, gb in machine.memory_hogs(6):      # records get shared: no names of your other apps
+            name = name if name in ("llama-server", "WindowServer", *machine.VIDEO_PROGRAMS) else "other programs"
             stats.memory_users[name] = round(stats.memory_users.get(name, 0) + gb, 2)
         self._add()
 
@@ -172,13 +172,13 @@ class _Meter:
         if time.monotonic() - self._last < MEMORY_SAMPLE_SECS:
             return False
         self._last = time.monotonic()
-        self.memory = server.memory() or self.memory
+        self.memory = machine.memory() or self.memory
         self._add()
         return True
 
     def _add(self) -> None:
         m, stats, seconds = self.memory, self._stats, time.monotonic() - self._start
-        footprint, power = server.model_footprint(), server.power()
+        footprint, power = server.model_footprint(), machine.power()
         stats.add_memory(m.wired, m.free, m.swap_used, m.pressure, self.swap_before, m.stored, footprint)
         if power is not None:
             stats.add_power(seconds, power.watts, power.accumulated, power.count)
@@ -269,7 +269,7 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
     _stop_servers(launch)       # of a session that a crash cut off
     stats = events.Stats()
     start = time.monotonic()
-    memory = server.memory()
+    memory = machine.memory()
     window = ends_at or context_limit
     interrupted, ended, hung = False, "", ""
     with ExitStack() as files:

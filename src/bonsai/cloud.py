@@ -32,6 +32,7 @@ from pathlib import Path
 
 from . import config as cfg
 from .config import Settings
+from .models import MODELS
 
 OPENROUTER = "openrouter.ai"
 OUTPUT_MAX = 32_000       # tokens one answer may take, or less where the model allows less
@@ -112,7 +113,7 @@ def find_key(settings: Settings) -> tuple[str, str]:
 def require_key(settings: Settings) -> str:
     key, _ = find_key(settings)
     if not key:
-        raise CloudError(f"no key for {host(settings)}", "save one with: bonsai cloud --key")
+        raise CloudError(f"no key for {host(settings)}", "save one with `bonsai cloud --key`")
     return key
 
 
@@ -178,11 +179,11 @@ def split_name(settings: Settings, name: str) -> tuple[str, str]:
 
 def _get(settings: Settings, path: str):
     """The service's answer to GET <cloud_url><path>. Raises CloudError; None for a 404."""
-    headers = {"Accept": "application/json", "User-Agent": "bonsai"}
+    req = urllib.request.Request(check_url(settings.cloud_url) + path,
+                                 headers={"Accept": "application/json", "User-Agent": "bonsai"})
     key, _ = find_key(settings)
     if key:
-        headers["Authorization"] = f"Bearer {key}"
-    req = urllib.request.Request(check_url(settings.cloud_url) + path, headers=headers)
+        req.add_unredirected_header("Authorization", f"Bearer {key}")    # not to wherever it redirects
     try:
         with urllib.request.urlopen(req, timeout=LOOKUP_TIMEOUT) as resp:
             return json.loads(resp.read() or b"null")
@@ -192,7 +193,7 @@ def _get(settings: Settings, path: str):
         if exc.code in (401, 403):
             raise CloudError(f"{host(settings)} refused the key (HTTP {exc.code})" if key else
                              f"{host(settings)} wants a key (HTTP {exc.code})",
-                             "save one with: bonsai cloud --key") from None
+                             "save one with `bonsai cloud --key`") from None
         raise CloudError(f"{host(settings)} answered HTTP {exc.code}") from None
     except (OSError, ValueError) as exc:
         raise CloudError(f"can't ask {host(settings)} about its models: {getattr(exc, 'reason', exc)}") from None
@@ -246,7 +247,7 @@ def look_up(settings: Settings, name: str) -> CloudModel:
         close = [m for m in sorted(listed) if tail and tail in m.lower()][:5]
         raise CloudError(f"{host(settings)} has no model `{model}`",
                          "did you mean: " + ", ".join(close) if close else
-                         "local models: " + ", ".join(cfg.FAMILIES))
+                         "local models: " + ", ".join(MODELS))
     entry = dict(entry or {})
     top = entry.get("top_provider") if isinstance(entry.get("top_provider"), dict) else {}
     # OpenRouter: the model's own window, and the one its main provider serves

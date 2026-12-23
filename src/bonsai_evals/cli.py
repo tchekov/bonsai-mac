@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from bonsai import config as cfg
-from bonsai import ui
+from bonsai import models, ui
 from bonsai.clihelp import ARGV, name_rows
 from bonsai.config import Settings
 
@@ -221,7 +221,7 @@ UNSAFE = "run without the harness's sandbox and the check sandbox (only in a VM 
 def add_commands(add) -> None:
     """Add `eval` and its subcommands; `add` is build_parser's helper for a command."""
     from bonsai import cli
-    pass_model = ("with suites: the latest pass on this model, " + " or ".join(cfg.FAMILIES)
+    pass_model = ("with suites: the latest pass on this model, " + " or ".join(models.MODELS)
                   + " (default: `bonsai model`)")
     sp = add("eval", cmd_eval, "Repeatable agent runs collected in evals/runs/ for later analysis.")
     sp.add_argument("--evals", metavar="DIR", help="evals directory (default: ./evals or the nearest parent)")
@@ -237,7 +237,7 @@ def add_commands(add) -> None:
     e.add_argument("name", nargs="?", metavar="problem|suite",
                    help="a problem or suite (see `bonsai eval list`)").complete = _suites_or_problems
     e.add_argument("--pass", dest="pass_ref", metavar="PASS", help="with a suite: this pass (an id or unique part)")
-    e.add_argument("-m", "--model", choices=list(cfg.FAMILIES), help=pass_model)
+    e.add_argument("-m", "--model", choices=list(models.MODELS), help=pass_model)
     e = esub.add_parser("new", help="scaffold a new problem in evals/problems/",
                         epilog=[
                             ("bonsai eval new my-feature --repo https://github.com/owner/project.git",
@@ -273,7 +273,7 @@ def add_commands(add) -> None:
     e.add_argument("--mode", choices=("multi", "single"), default=None,
                    help="problem: multi is the bonsai task loop (default), single one agent session")
     e.add_argument("-p", "--profile", help="problem: local profile (default: problem.json's, else the task default)")
-    e.add_argument("-m", "--model", help=cli.MODEL_HELP + "; a suite takes " + " or ".join(cfg.FAMILIES)
+    e.add_argument("-m", "--model", help=cli.MODEL_HELP + "; a suite takes " + " or ".join(models.MODELS)
                    + ", for its lines that name no model (each model has passes of its own)")
     e.add_argument("--effort", dest="variant", metavar="LEVEL", default=None, help="problem: " + cli.EFFORT_HELP)
     e.add_argument("--max-minutes", type=float,
@@ -307,7 +307,7 @@ def add_commands(add) -> None:
                    help="run id (or a unique part of it), or a suite: its latest pass (or --pass)"
                    ).complete = lambda words: _suites(words) + _runs(words)
     e.add_argument("--pass", dest="pass_ref", metavar="PASS", help="with a suite: this pass (an id or unique part)")
-    e.add_argument("-m", "--model", choices=list(cfg.FAMILIES), help=pass_model)
+    e.add_argument("-m", "--model", choices=list(models.MODELS), help=pass_model)
     e.add_argument("--force", action="store_true", help="without a name: also rewrite reports that exist")
     e.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE)
     e = esub.add_parser("clean", help="delete failed and interrupted runs, or finished runs' working copies (asks first)",

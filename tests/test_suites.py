@@ -259,7 +259,7 @@ class LineTests(_SuiteBase):
                 ("hello -p lite --no-compact", "--no-compact is for --mode single"),
                 ("hello -m cloud/x -p fast", "-m cloud/x is a cloud model"),
                 ("hello -p qwen-35b-fast", "the model goes in -m: -m qwen-35b -p fast"),
-                ('profile q32 {"model": "qwen-35b", "context": 32768}\nhello -m bonsai -p q32',
+                ('profile q32 {"file": "qwen-35b", "context": 32768}\nhello -m bonsai -p q32',
                  "-m bonsai: `q32` is a profile of qwen-35b, defined in this suite"),
                 ('profile long {"context": 32768}\nhello', "`long` is a built-in profile"),
                 ('profile typo {"contxt": 1}\nhello', "unknown key `contxt`"),
@@ -270,7 +270,7 @@ class LineTests(_SuiteBase):
             self.assertIn(why, " ".join([*suite.errors, *(e.error for e in suite.entries)]), text)
 
     def test_a_line_names_its_model_with_dash_m(self):
-        self.write("fixed", 'profile q32 {"model": "qwen-35b", "context": 32768}\n'
+        self.write("fixed", 'profile q32 {"file": "qwen-35b", "context": 32768}\n'
                             "hello --mode single -m qwen-35b -p fast\nhello --mode single -p q32\n"
                             "bench -m qwen-35b -p long --sizes 4000\n")
         suite = self.parse("fixed")

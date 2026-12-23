@@ -42,8 +42,8 @@ bench -m glimmer -p max --sizes 4000,240000
 #    slowest cache), and llama-server's own GPU batch of 512 instead of 256
 #    (~0.8 GB more compute buffers; does it read prompts faster than 60 tok/s?
 #    Every session starts by reading Pi's prompt).
-profile m48-q8 {"context": 49152, "kv": "q8_0", "wired_gb": 12.3, "ubatch": 256, "model": "glimmer", "top_k": 64, "min_p": 0.01, "experimental": true, "use": "48K q8_0, GPU batch 256"}
-profile m48-f16-ub512 {"context": 49152, "kv": "f16", "wired_gb": 13.3, "model": "glimmer", "top_k": 64, "min_p": 0.01, "experimental": true, "use": "48K f16, llama-server's GPU batch (512)"}
+profile m48-q8 {"context": 49152, "kv": "q8_0", "wired_gb": 12.3, "ubatch": 256, "file": "glimmer", "top_k": 64, "min_p": 0.01, "experimental": true, "use": "48K q8_0, GPU batch 256"}
+profile m48-f16-ub512 {"context": 49152, "kv": "f16", "wired_gb": 13.3, "file": "glimmer", "top_k": 64, "min_p": 0.01, "experimental": true, "use": "48K f16, llama-server's GPU batch (512)"}
 bench -p m48-q8 --sizes 4000,46000
 bench -p m48-f16-ub512 --sizes 4000,24000
 

@@ -29,7 +29,7 @@ from datetime import datetime
 from pathlib import Path
 
 from bonsai import config as cfg
-from bonsai import server, ui
+from bonsai import machine, server, ui
 from bonsai.secretscan import scan_text
 from . import names, scoring, suites
 from .collection import (DONE, LEGACY_DIR, WORK_FOLDERS, EvalError, effective_info, resolve_run, run_files,
@@ -201,7 +201,7 @@ def _row(path: Path) -> list[str]:
 def pr_text(paths: list[Path]) -> tuple[str, str]:
     infos = [_info(p) for p in paths]
     machines = sorted({i.get("machine") or "" for i in infos} - {""})
-    tags = sorted({i.get("machine_tag") or cfg.machine_tag_of(i.get("machine", "")) for i in infos})
+    tags = sorted({i.get("machine_tag") or machine.machine_tag_of(i.get("machine", "")) for i in infos})
     runs = sum(1 for p in paths if p.is_dir())
     benches = len(paths) - runs
     what = ", ".join(x for x in (f"{runs} run{'s' if runs != 1 else ''}" if runs else "",
@@ -317,7 +317,7 @@ def share(root: Path, refs: list[str], dry_run: bool = False, assume_yes: bool =
                   else repo.get("nameWithOwner") or UPSTREAM)
     else:
         parent, target = {}, UPSTREAM
-    branch = f"results/{cfg.machine_tag()}-{datetime.now():%Y-%m-%d-%H%M}"
+    branch = f"results/{machine.machine_tag()}-{datetime.now():%Y-%m-%d-%H%M}"
     if not ui.confirm(f"open a pull request on {target} with these {len(paths)} item(s)?", default=True,
                       assume_yes=assume_yes):
         return 1

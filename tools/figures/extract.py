@@ -188,6 +188,7 @@ def run_row(rdir: Path, info: dict) -> dict:
                 "variant", "spec", "cpu_moe", "bonsai", "llama_server", "status", "stop_reason"):
         row[key] = info.get(key)
     row["model_name"] = info.get("model_name") or info.get("model")     # a cloud model has only its id
+    row["spec"] = row["spec"] or info.get("server_args")     # since 0.8, flags of any kind
     metrics = info.get("metrics") or {}
     for key in METRICS:
         row[key] = metrics.get(key)
@@ -582,7 +583,7 @@ def bench_rows():
                         "model": info.get("model"), "quant": info.get("quant"),
                         "profile": info.get("profile"), "setup": names.setup(info),
                         "llama_server": info.get("llama_server"), "idle_wired_gb": info.get("idle_wired_gb"),
-                        "spec": r.get("spec") or info.get("spec"),
+                        "spec": r.get("spec") or info.get("spec") or info.get("server_args"),
                         "cpu_moe": r.get("cpu_moe") if r.get("cpu_moe") is not None else info.get("cpu_moe")})
             yield row
 

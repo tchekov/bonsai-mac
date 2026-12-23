@@ -6,7 +6,7 @@ wrote in other ways are brought into this form once, by tools/migrate_evals.py.
 """
 from __future__ import annotations
 
-from bonsai.config import DOT
+from bonsai.ui import DOT
 
 
 def port_list(ports) -> str:

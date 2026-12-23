@@ -13,7 +13,7 @@ from pathlib import Path
 os.environ.setdefault("FORCE_COLOR", "1")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from bonsai import events, server, ui  # noqa: E402
+from bonsai import events, machine, ui  # noqa: E402
 from bonsai.plan import Task  # noqa: E402
 from bonsai.session import status_line  # noqa: E402
 from bonsai.summary import session_details, session_summary  # noqa: E402
@@ -69,7 +69,7 @@ def main() -> None:
     view = events.View(ROOT)
     for i, ev in enumerate(SESSION):
         if i == 3:   # the periodic status line (every 10 minutes by default)
-            mem = server.Memory(wired=int(11.6 * GB), free=int(2.4 * GB), swap_used=0, pressure="normal")
+            mem = machine.Memory(wired=int(11.6 * GB), free=int(2.4 * GB), swap_used=0, pressure="normal")
             print(status_line(600, stats(4, 2, 29_800, 29_800, [6.1, 6.0, 5.9, 5.8]), WINDOW, mem))
         for line in view.lines(ev):
             print(line)

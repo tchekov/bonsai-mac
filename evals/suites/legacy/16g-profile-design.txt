@@ -24,20 +24,20 @@
 # fast-pq2 and fast64-ptq1 are defined as in 16g-prismml, so their numbers
 # compare.
 
-profile lite-pq2 {"context": 49152, "kv": "q4_0", "wired_gb": 10.2, "model": "bonsai-pq2", "use": "lite on PQ2_0"}
-profile fast-pq2 {"context": 49152, "kv": "f16", "wired_gb": 12.9, "model": "bonsai-pq2", "use": "fast on PQ2_0"}
-profile long-pq2 {"context": 98304, "kv": "q4_0", "wired_gb": 11.8, "model": "bonsai-pq2", "use": "long on PQ2_0"}
-profile max-pq2 {"context": 131072, "kv": "q4_0", "wired_gb": 13.0, "model": "bonsai-pq2", "experimental": true, "use": "max on PQ2_0"}
-profile q8-pq2 {"context": 65536, "kv": "q8_0", "wired_gb": 11.2, "model": "bonsai-pq2", "experimental": true, "use": "PQ2_0 with a q8_0 cache, a benchmark"}
+profile lite-pq2 {"context": 49152, "kv": "q4_0", "wired_gb": 10.2, "file": "bonsai-pq2", "use": "lite on PQ2_0"}
+profile fast-pq2 {"context": 49152, "kv": "f16", "wired_gb": 12.9, "file": "bonsai-pq2", "use": "fast on PQ2_0"}
+profile long-pq2 {"context": 98304, "kv": "q4_0", "wired_gb": 11.8, "file": "bonsai-pq2", "use": "long on PQ2_0"}
+profile max-pq2 {"context": 131072, "kv": "q4_0", "wired_gb": 13.0, "file": "bonsai-pq2", "experimental": true, "use": "max on PQ2_0"}
+profile q8-pq2 {"context": 65536, "kv": "q8_0", "wired_gb": 11.2, "file": "bonsai-pq2", "experimental": true, "use": "PQ2_0 with a q8_0 cache, a benchmark"}
 
-profile lite-ptq1 {"context": 65536, "kv": "q4_0", "wired_gb": 9.9, "model": "bonsai-ptq1", "use": "lite on PTQ1_0, 64K"}
-profile fast64-ptq1 {"context": 65536, "kv": "f16", "wired_gb": 11.9, "ubatch": 256, "model": "bonsai-ptq1", "use": "fast64 on PTQ1_0"}
-profile long-ptq1 {"context": 131072, "kv": "q4_0", "wired_gb": 11.8, "model": "bonsai-ptq1", "use": "long on PTQ1_0, 128K"}
-profile max-ptq1 {"context": 196608, "kv": "q4_0", "wired_gb": 13.0, "model": "bonsai-ptq1", "experimental": true, "use": "max on PTQ1_0, 192K"}
+profile lite-ptq1 {"context": 65536, "kv": "q4_0", "wired_gb": 9.9, "file": "bonsai-ptq1", "use": "lite on PTQ1_0, 64K"}
+profile fast64-ptq1 {"context": 65536, "kv": "f16", "wired_gb": 11.9, "ubatch": 256, "file": "bonsai-ptq1", "use": "fast64 on PTQ1_0"}
+profile long-ptq1 {"context": 131072, "kv": "q4_0", "wired_gb": 11.8, "file": "bonsai-ptq1", "use": "long on PTQ1_0, 128K"}
+profile max-ptq1 {"context": 196608, "kv": "q4_0", "wired_gb": 13.0, "file": "bonsai-ptq1", "experimental": true, "use": "max on PTQ1_0, 192K"}
 
-profile fast-qwen-35b {"context": 49152, "kv": "f16", "wired_gb": 12.7, "model": "qwen-35b", "cpu_moe": 8, "min_p": 0.01, "experimental": true, "use": "Qwen4, experts of 8 layers on the CPU"}
-profile long-qwen-35b {"context": 131072, "kv": "f16", "wired_gb": 12.8, "model": "qwen-35b", "cpu_moe": 14, "min_p": 0.01, "experimental": true, "use": "Qwen4 at 128K, 14 layers on the CPU"}
-profile max-qwen-35b {"context": 262144, "kv": "q8_0", "wired_gb": 13.2, "model": "qwen-35b", "cpu_moe": 14, "min_p": 0.01, "experimental": true, "use": "Qwen4 at 256K, q8_0 cache"}
+profile fast-qwen-35b {"context": 49152, "kv": "f16", "wired_gb": 12.7, "file": "qwen-35b", "cpu_moe": 8, "min_p": 0.01, "experimental": true, "use": "Qwen4, experts of 8 layers on the CPU"}
+profile long-qwen-35b {"context": 131072, "kv": "f16", "wired_gb": 12.8, "file": "qwen-35b", "cpu_moe": 14, "min_p": 0.01, "experimental": true, "use": "Qwen4 at 128K, 14 layers on the CPU"}
+profile max-qwen-35b {"context": 262144, "kv": "q8_0", "wired_gb": 13.2, "file": "qwen-35b", "cpu_moe": 14, "min_p": 0.01, "experimental": true, "use": "Qwen4 at 256K, q8_0 cache"}
 
 # 1. Speed and memory of every new cell (7.7 h on an M1 Pro). The deep sizes only where a
 #    profile is meant to be used that deep; max is mostly about whether it fits.
@@ -70,9 +70,9 @@ parson-json-pointer -p fast-pq2 --max-minutes 420
 #    10.9-11.8), and Qwen4's long and max on a q4_0 cache with more layers on
 #    the CPU, after 128K at f16 read 115 GB from the SSD and 256K at q8_0 didn't
 #    load.
-profile lite48-ptq1 {"context": 49152, "kv": "f16", "wired_gb": 11.0, "ubatch": 256, "model": "bonsai-ptq1", "use": "lite candidate: 48K f16, GPU batch 256"}
-profile long96-qwen-35b {"context": 98304, "kv": "q4_0", "wired_gb": 11.6, "model": "qwen-35b", "cpu_moe": 14, "min_p": 0.01, "experimental": true, "use": "Qwen4 long candidate: 96K q4_0"}
-profile max192-qwen-35b {"context": 196608, "kv": "q4_0", "wired_gb": 12.0, "model": "qwen-35b", "cpu_moe": 18, "min_p": 0.01, "experimental": true, "use": "Qwen4 max candidate: 192K q4_0"}
+profile lite48-ptq1 {"context": 49152, "kv": "f16", "wired_gb": 11.0, "ubatch": 256, "file": "bonsai-ptq1", "use": "lite candidate: 48K f16, GPU batch 256"}
+profile long96-qwen-35b {"context": 98304, "kv": "q4_0", "wired_gb": 11.6, "file": "qwen-35b", "cpu_moe": 14, "min_p": 0.01, "experimental": true, "use": "Qwen4 long candidate: 96K q4_0"}
+profile max192-qwen-35b {"context": 196608, "kv": "q4_0", "wired_gb": 12.0, "file": "qwen-35b", "cpu_moe": 18, "min_p": 0.01, "experimental": true, "use": "Qwen4 max candidate: 192K q4_0"}
 bench -p lite48-ptq1 --sizes 4000,16000,32000,46000
 bench -p long96-qwen-35b --sizes 4000,64000,94000
 bench -p max192-qwen-35b --sizes 4000,128000,190000

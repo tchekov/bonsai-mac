@@ -6,7 +6,7 @@
 <tr><td>checkpoint</td><td>A progress record the agent writes with <code>bonsai checkpoint</code> ([[plan.Plan.checkpoint]]): one journal line plus an update of its task.</td></tr>
 <tr><td>check sandbox</td><td>bonsai-mac's own OS sandbox for eval checks, stricter than the agent's ([[sandbox.Sandbox]]).</td></tr>
 <tr><td>compaction</td><td>The harness summarising a full session to continue. <code>bonsai task</code> ends the session instead ([[rules.ContextGuard]]).</td></tr>
-<tr><td>context checkpoint</td><td>llama-server's copy of the model's linear-attention state (150 MiB), so it can step back in a conversation; kept to 6 ([[config.CTX_CHECKPOINTS]]).</td></tr>
+<tr><td>context checkpoint</td><td>llama-server's copy of the model's linear-attention state (150 MiB), so it can step back in a conversation; kept to 6 ([[server.CTX_CHECKPOINTS]]).</td></tr>
 <tr><td>context guard</td><td>Ends a session a little before its window is full ([[rules.ContextGuard]]).</td></tr>
 <tr><td>context nudge</td><td>The one message bonsai sends a Pi session at 80% of its limit: finish or checkpoint ([[rules.ContextNudge]]).</td></tr>
 <tr><td>room</td><td>Where a task session ends, minus Pi's own prompt (~4K): what a task really has for its work ([[harness.room]]).</td></tr>
@@ -20,18 +20,18 @@
 <tr><td>journal</td><td><code>.bonsai/JOURNAL.jsonl</code>, append-only history of checkpoints.</td></tr>
 <tr><td>KV cache</td><td>The server's per-token memory of the conversation; its format (<code>f16</code>/<code>q4_0</code>) sets memory per token.</td></tr>
 <tr><td>llama-swap</td><td>The proxy on port 1235 that starts the llama-server for the requested profile ([[server.swap_config]]).</td></tr>
-<tr><td>model</td><td>One of the local models bonsai runs (<code>bonsai</code>, <code>qwen-35b</code>, <code>glimmer</code>), each with its own profiles; <code>-m</code> picks one ([[config.FAMILIES]]). In config code, a model's <em>file</em> is a key of [[config.MODELS]].</td></tr>
+<tr><td>model</td><td>One of the local models bonsai runs (<code>bonsai</code>, <code>qwen-35b</code>, <code>glimmer</code>), each with its own profiles; <code>-m</code> picks one ([[models.MODELS]]). A model has one or more <em>files</em>, its weights packed differently ([[models.FILES]]).</td></tr>
 <tr><td>multi / single mode</td><td>Eval modes: the task loop with many short sessions vs one long session.</td></tr>
 <tr><td>pass</td><td>One time through an eval suite, with its own id; another pass is the repeat ([[evals.suites.Pass]]).</td></tr>
 <tr><td>plan</td><td>Everything <code>bonsai task</code> keeps for one goal in <code>.bonsai/</code>: the task list, <code>PLAN.md</code>, the journal and the logs. It can take several runs to finish.</td></tr>
 <tr><td>normalise</td><td>The runner recomputing plan status and next task from the task list ([[plan.Plan.normalize]]).</td></tr>
 <tr><td>one-task guard</td><td>Ends a session shortly after its task is done or blocked ([[rules.OneTaskGuard]]).</td></tr>
-<tr><td>pin</td><td>The exact model file bonsai-mac expects: commit, SHA-256 and size ([[config.MODELS]]).</td></tr>
+<tr><td>pin</td><td>The exact model file bonsai-mac expects: commit, SHA-256 and size ([[models.File]]).</td></tr>
 <tr><td>problem</td><td>What an eval asks the agent to solve: a repository at a pinned commit, a prompt and hidden checks, in <code>evals/problems/&lt;name&gt;/</code> ([[evals.collection.load_problem]]). Called an eval task before; renamed so that <em>task</em> means only the plan's <code>T0</code> … <code>TN</code>.</td></tr>
-<tr><td>profile</td><td>A server configuration of one model: context size, KV format, output limit, reasoning budget ([[config.Profile]]); <code>-p</code> picks one. The harness sees it as model <code>bonsai/bonsai-&lt;name&gt;</code> (Qwen 35B's: <code>bonsai/bonsai-qwen-35b-&lt;name&gt;</code>).</td></tr>
+<tr><td>profile</td><td>A server configuration of one model: context size, KV format, output limit, reasoning budget ([[models.Profile]]); <code>-p</code> picks one. The harness sees it as model <code>bonsai/bonsai-&lt;name&gt;</code> (Qwen 35B's: <code>bonsai/bonsai-qwen-35b-&lt;name&gt;</code>).</td></tr>
 <tr><td>program-running git setting</td><td>A repository config key that makes git execute something: fsmonitor, filter or diff drivers, hooks path, includes… ([[gitsafe.RISKY_KEYS]]).</td></tr>
 <tr><td>prompt injection</td><td>Text the model reads (code, docs, output) that steers what it does.</td></tr>
-<tr><td>reasoning budget</td><td>Server-side cap on thinking tokens per answer ([[config.Profile]] <code>reasoning_budget</code>).</td></tr>
+<tr><td>reasoning budget</td><td>Server-side cap on thinking tokens per answer ([[models.Profile]] <code>reasoning_budget</code>).</td></tr>
 <tr><td>run</td><td>One call of <code>bonsai task</code>, from start until the plan is complete or the runner stops. A run has one or more sessions.</td></tr>
 <tr><td>runner</td><td>The <code>bonsai task</code> process: unsandboxed, trusted, supervises the sessions ([[task.run_task]]).</td></tr>
 <tr><td>session</td><td>One agent conversation (one <code>pi</code> process), always working on one task. A task gets a fresh session; one that fills the context or hits the time limit continues in another.</td></tr>

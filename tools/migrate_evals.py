@@ -32,15 +32,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from bonsai import config as cfg  # noqa: E402
 from bonsai import runners  # noqa: E402
-from bonsai.server import VIDEO_PROGRAMS  # noqa: E402
+from bonsai.machine import VIDEO_PROGRAMS, machine_tag_of  # noqa: E402
+from bonsai.models import CATEGORIES, MODELS, RENAMED_MODELS  # noqa: E402
 from bonsai_evals import collection, summary  # noqa: E402
 
 LEGACY = collection.LEGACY_DIR
 # An old id as a word of an id or text: qwen4, qwen4-fast, -p qwen4:fast, 16g-muse; not Qwen4
 # (the model's name), nor llama.cpp's architecture muse-glimmer.
-OLD_ID = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(cfg.RENAMED_MODELS) + r")(?![A-Za-z0-9_])(?!-glimmer)")
+OLD_ID = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(RENAMED_MODELS) + r")(?![A-Za-z0-9_])(?!-glimmer)")
 MEMORY_USERS = re.compile(r'(?<="memory_users_gb": )\{[^{}]*\}')
 KNOWN_PROGRAMS = {"llama-server", "WindowServer", *VIDEO_PROGRAMS}
 NOT_IDS = {"model_name", "error", "summary", "title", "message", "output", "prompt"}   # keys whose text stays
@@ -56,7 +56,7 @@ def major(version: str) -> int:
 
 
 def renamed(text: str) -> str:
-    return OLD_ID.sub(lambda m: cfg.RENAMED_MODELS[m.group(1)], text)
+    return OLD_ID.sub(lambda m: RENAMED_MODELS[m.group(1)], text)
 
 
 def renamed_ids(value):
@@ -87,13 +87,13 @@ def model_fields(info: dict) -> dict:
     model = "bonsai" if file.startswith("bonsai") else file
     short = profile[len(model) + 1:] if profile.startswith(model + "-") else ""
     return {"model": model, "model_name": NAMES.get(model, model), "quant": QUANTS.get(file),
-            "profile": short if short in cfg.CATEGORIES else profile}
+            "profile": short if short in CATEGORIES else profile}
 
 
 def line(text: str, harness: str) -> str:
     """The suite line a record belongs to, as suites.Entry.key writes it now."""
     text = re.sub(r" --harness \w+", "", text)
-    text = re.sub(rf" -p ({'|'.join(cfg.FAMILIES)})-({'|'.join(cfg.CATEGORIES)})\b", r" -p \1:\2", text)
+    text = re.sub(rf" -p ({'|'.join(MODELS)})-({'|'.join(CATEGORIES)})\b", r" -p \1:\2", text)
     text = re.sub(r" -p ([\w.-]+):", r" -m \1 -p ", text).replace(" -p (default)", "").replace("--variant", "--effort")
     return text + (" --harness kilo" if harness == "kilo" else "")
 
@@ -204,7 +204,7 @@ class Plan:
             if path.name == "run.json":
                 info.setdefault("local", bool(info.get("profile")))
             if info.get("machine"):
-                info.setdefault("machine_tag", cfg.machine_tag_of(info["machine"]))
+                info.setdefault("machine_tag", machine_tag_of(info["machine"]))
             if info.get("suite"):
                 info["suite_entry"] = line(info.get("suite_entry", ""), info.get("harness", ""))
                 self.note_pass(info)
@@ -254,7 +254,7 @@ class Plan:
         own = {t.split()[1] for t in lines if t.startswith("profile ")}
         profiles = [(t.split(" -p ")[1:] or ["?"])[0].split(" ")[0] for t in lines
                     if " -m " not in t and not t.startswith(("profile ", "price "))]
-        return {"model": next((m for m in cfg.FAMILIES if pid.endswith("-" + m)), "bonsai")} if set(profiles) - own else {}
+        return {"model": next((m for m in MODELS if pid.endswith("-" + m)), "bonsai")} if set(profiles) - own else {}
 
     def leftovers(self) -> None:
         """Folders with only a working copy: git moved or renamed the run and left it behind."""

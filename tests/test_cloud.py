@@ -46,6 +46,11 @@ class CloudTest(IsolatedTest):
 
             def do_GET(self):
                 seen.append((self.path, self.headers.get("Authorization")))
+                if self.path == "/api/v1/moved":
+                    self.send_response(302)
+                    self.send_header("Location", "/elsewhere")
+                    self.end_headers()
+                    return
                 answer = (ENDPOINTS if self.path == "/api/v1/models/qwen/qwen3.8-27b/endpoints" else
                           MODELS if self.path == "/api/v1/models" else None)
                 body = json.dumps(answer).encode()
@@ -68,6 +73,13 @@ class CloudTest(IsolatedTest):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data))
         self.settings = Settings.load()
+
+
+class RedirectTests(CloudTest):
+    def test_the_key_does_not_follow_a_redirect(self):
+        os.environ["BONSAI_CLOUD_KEY"] = "sk-test"
+        self.assertIsNone(cloud._get(self.settings, "/moved"))
+        self.assertEqual(self.seen, [("/api/v1/moved", "Bearer sk-test"), ("/elsewhere", None)])
 
 
 class KeyTests(IsolatedTest):

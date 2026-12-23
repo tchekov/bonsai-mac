@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 import helpers  # noqa: F401  (puts src/ on the path)
-from bonsai import config as cfg
+from bonsai import machine
 from bonsai_evals import collection, share, suites
 
 
@@ -17,11 +17,11 @@ def git(repo, *args):
 
 class MachineTagTests(unittest.TestCase):
     def test_tags(self):
-        self.assertEqual(cfg.machine_tag("Apple M1 Pro", 16.0), "m1pro-16g")
-        self.assertEqual(cfg.machine_tag("Apple M4", 24.0), "m4-24g")
-        self.assertEqual(cfg.machine_tag("Apple M3 Max", 63.9), "m3max-64g")
-        self.assertEqual(cfg.machine_tag_of("Apple M1 Pro · 16 GB"), "m1pro-16g")
-        self.assertEqual(cfg.machine_tag("", None), "unknown")
+        self.assertEqual(machine.machine_tag("Apple M1 Pro", 16.0), "m1pro-16g")
+        self.assertEqual(machine.machine_tag("Apple M4", 24.0), "m4-24g")
+        self.assertEqual(machine.machine_tag("Apple M3 Max", 63.9), "m3max-64g")
+        self.assertEqual(machine.machine_tag_of("Apple M1 Pro · 16 GB"), "m1pro-16g")
+        self.assertEqual(machine.machine_tag("", None), "unknown")
 
 
 class ShareTests(unittest.TestCase):
@@ -60,7 +60,7 @@ class ShareTests(unittest.TestCase):
              "results": [{"decode_tps": 8.4, "peak_wired_gb": 10.6}, {"decode_tps": 4.5, "peak_wired_gb": 10.5}]}))
         self.patches = [mock.patch.object(collection.getpass, "getuser", return_value="alice"),
                         mock.patch.object(collection.socket, "gethostname", return_value="alice-mbp.local"),
-                        mock.patch.object(collection.cfg, "is_mac", return_value=False),
+                        mock.patch.object(collection.machine, "is_mac", return_value=False),
                         mock.patch.object(share.server, "api_key", return_value=""),
                         mock.patch.object(share, "_url", return_value=str(self.upstream)),
                         mock.patch.object(share.shutil, "which", return_value=None)]

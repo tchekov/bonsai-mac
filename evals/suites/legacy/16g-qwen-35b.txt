@@ -23,8 +23,8 @@
 # instead of 10, with a 16K window, ~13.0 GB by the estimate. Against `qwen-35b` it
 # shows what the four layers on the CPU cost.
 # The built-in `qwen-35b` profile as it was when these lines ran (now qwen-35b-fast):
-profile qwen-35b {"model": "qwen-35b", "context": 49152, "kv": "f16", "cpu_moe": 10, "min_p": 0.01, "wired_gb": 12.7, "experimental": true, "use": "for tasks; experts of 10 layers on the CPU"}
-profile qwen-35b-cpu6 {"model": "qwen-35b", "context": 16384, "kv": "f16", "cpu_moe": 6, "min_p": 0.01, "wired_gb": 13.0, "experimental": true, "use": "fewer layers on the CPU, for a benchmark"}
+profile qwen-35b {"file": "qwen-35b", "context": 49152, "kv": "f16", "cpu_moe": 10, "min_p": 0.01, "wired_gb": 12.7, "experimental": true, "use": "for tasks; experts of 10 layers on the CPU"}
+profile qwen-35b-cpu6 {"file": "qwen-35b", "context": 16384, "kv": "f16", "cpu_moe": 6, "min_p": 0.01, "wired_gb": 13.0, "experimental": true, "use": "fewer layers on the CPU, for a benchmark"}
 
 # 1. Speed and memory (about 1.5 h): experts of 10, 18 and 6 layers on the CPU.
 #    Look at peak wired against the estimates, and at "read back from disk":

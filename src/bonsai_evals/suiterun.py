@@ -15,9 +15,10 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from bonsai import __version__, bench, cloud, harness, runners, server, ui
+from bonsai import __version__, bench, cloud, harness, machine, runners, server, ui
 from bonsai import config as cfg
 from bonsai.config import Settings
+from bonsai.models import MODELS
 from bonsai.preflight import ensure_server
 from bonsai.proc import keep_awake
 from . import costs, interrupted, listing, suites
@@ -94,8 +95,8 @@ def run(root: Path, name: str, settings: Settings, assume_yes: bool = False, uns
         ui.hint(f"wait for it to end, or stop it (Ctrl-C in its terminal, or: kill {other['pid']})")
         return 1
     if follows:
-        others = " or ".join(k for k in cfg.FAMILIES if k != suite.settings.model)
-        ui.info(f"lines without -m run on {cfg.FAMILIES[suite.settings.model].name} in this pass "
+        others = " or ".join(k for k in MODELS if k != suite.settings.model)
+        ui.info(f"lines without -m run on {MODELS[suite.settings.model].name} in this pass "
                 + ui.muted(f"(another model has passes of its own: bonsai eval run {name} -m {others})"))
     paid = any(e.cloud for e in suite.todo)
     question = f"Start suite {name}" + (" in a new pass" if is_new else "") + \
@@ -239,7 +240,7 @@ def run_bench(suite: Suite, e: Entry) -> int:
     """One `bench` line: measure the profile, write benches/<suite>/<date>-<model>-<profile>.json."""
     profile = suite.profile(e)
     ensure_server(suite.settings, profile, load=False)   # serves a profile defined in the suite too
-    idle = server.memory()
+    idle = machine.memory()
     started = datetime.now()
     t0 = time.monotonic()
     out = suites.results_dir(suite.root, "benches", suite.name)
@@ -250,33 +251,32 @@ def run_bench(suite: Suite, e: Entry) -> int:
         server.unload_all(suite.settings)
     finally:
         runners.unregister()
-    tag = cfg.machine_tag()
+    tag = machine.machine_tag()
     stem = f"{started:%Y-%m-%d-%H%M}-{tag}-{profile.slug}"
     path, n = out / f"{stem}.json", 2
     while path.exists():
         path, n = out / f"{stem}-{n}.json", n + 1
     ok = bool(results) and not all(r.error for r in results)
-    chip, mem = cfg.machine_summary()
+    chip, mem = machine.machine_summary()
     info = {
         "kind": "bench", "suite": suite.name, "suite_run": suite.pass_.id,
         "suite_entry": e.key, "status": "complete" if ok else "failed",
-        "model": profile.family, "model_name": profile.family_name, "quant": profile.quant,
+        "model": profile.model, "model_name": profile.model_name, "quant": profile.quant,
         "profile": profile.name,
-        "context": profile.context, "kv": bench.kv_text(profile), "ubatch": profile.ubatch,
+        "context": profile.context, "kv": profile.kv, "ubatch": profile.ubatch,
         "sizes": e.sizes, "max_tokens": e.max_tokens,
         "started": started.isoformat(timespec="seconds"), "seconds": round(time.monotonic() - t0),
         "bonsai": __version__, "machine": f"{chip} · {mem:.0f} GB" if mem else str(chip),
-        "machine_tag": tag, "macos": cfg.macos_version() or None,
+        "machine_tag": tag, "macos": machine.macos_version() or None,
         "llama_server": eval_run.llama_version(suite.settings, profile) or None,
-        "weights": profile.model, "spec": profile.spec or None, "cpu_moe": profile.cpu_moe or None,
-        "spec_draft": profile.spec_draft or None, "attn_rot": None if profile.attn_rot else False,
-        "server_flags": cfg.SERVER_FLAGS,
+        "weights": profile.file, "cpu_moe": profile.cpu_moe or None, "server_args": profile.server_args or None,
+        "server_flags": server.server_flags(profile),
         "idle_wired_gb": round(idle.wired / 2**30, 2) if idle else None,
         "idle_swap_gb": round(idle.swap_used / 2**30, 2) if idle else None,
         "results": [asdict(r) for r in results],
     }
     path.write_text(json.dumps(info, indent=2) + "\n")
-    drafts = bool(profile.spec)
+    drafts = any(r.draft_tokens for r in results)
     rows = [[ui.tokens(r.prompt_tokens or r.target_tokens), f"{r.prefill_tps:.0f}", f"{r.decode_tps:.1f}",
              *([bench.accepted(r)] if drafts else []),
              f"{r.peak_wired_gb:.1f} GB", f"{r.peak_server_footprint_gb:.1f} GB", f"{r.peak_swap_gb:.1f} GB",

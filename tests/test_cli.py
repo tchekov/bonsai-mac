@@ -10,7 +10,7 @@ from unittest import mock
 
 from helpers import IsolatedTest, flat, terminal, too_wide
 
-from bonsai import cli, clihelp, ui
+from bonsai import cli, clihelp, machine, ui
 from bonsai.plan import Plan
 
 
@@ -20,18 +20,6 @@ class CliTests(IsolatedTest):
         self.assertEqual(rc, 0)
         for word in ("setup", "code", "task", "start", "stop", "status", "watch", "bench", "eval"):
             self.assertIn(word, out)
-
-    def test_a_login_item_from_before_0_6_removes_itself(self):
-        # `bonsai autostart on` made a launchd item running `bonsai start --foreground`, an
-        # option that is gone; failing, launchd would restart it every 10 seconds.
-        from bonsai import server
-        item = server.launch_agent_path()
-        item.parent.mkdir(parents=True)
-        item.write_text("<plist/>")
-        with mock.patch.object(server, "_launchctl"):
-            rc, _ = self.capture(cli.main, ["start", "--foreground"])
-        self.assertEqual(rc, 0)
-        self.assertFalse(item.exists())
 
     def test_hints_and_docs_name_commands_that_exist(self):
         # 0.6.0 renamed and dropped commands; a hint naming an old one sends people nowhere.
@@ -302,8 +290,7 @@ class CliTests(IsolatedTest):
                 mock.patch.object(server, "missing_files", return_value=[]), \
                 mock.patch.object(server, "running_models", return_value=[
                     {"model": "bonsai-qwen-35b-fast", "state": "ready"}, {"model": "bonsai-lite", "state": "starting"}]), \
-                mock.patch.object(server, "memory", return_value=None), \
-                mock.patch.object(server, "autostart_enabled", return_value=False):
+                mock.patch.object(machine, "memory", return_value=None):
             rc, out = self.capture(cli.main, ["status"])
             self.assertEqual(rc, 0, out)
             self.assertIn("pinned to qwen-35b · fast", out)
@@ -318,9 +305,9 @@ class CliTests(IsolatedTest):
         from bonsai import runners, server
         proj = self.home / "s/bonsai/evals/runs/2026-12-04-1102-m1pro-16g-parson-json-pointer-multi-long/repo"
         Plan(proj).create("goal")
-        mem = server.Memory(wired=int(11.6 * 2**30), free=2**30, swap_used=3 * 2**30, total=2**34, pressure="warn")
+        mem = machine.Memory(wired=int(11.6 * 2**30), free=2**30, swap_used=3 * 2**30, total=2**34, pressure="warn")
         with mock.patch.object(server, "is_up", return_value=False), \
-                mock.patch.object(server, "memory", return_value=mem), \
+                mock.patch.object(machine, "memory", return_value=mem), \
                 mock.patch.object(Plan, "lock_owner", return_value=5123), \
                 mock.patch.object(runners, "active_project", return_value=proj):
             for cols in (120, 100, 80, 60):

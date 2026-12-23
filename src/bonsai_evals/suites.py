@@ -37,10 +37,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from bonsai import bench, cloud, runners, ui
+from bonsai import bench, cloud, machine, runners, ui
 from bonsai import config as cfg
 from bonsai.cloud import Price
 from bonsai.config import Settings
+from bonsai.models import MODELS, PROFILES, Profile, make_profile
 from .collection import DONE, LEGACY_DIR, EvalError, has_process, is_live, is_problem, load_problem, read_benches, read_runs
 
 FIRST = "16g-probes"        # the one to start with: a few hours, to share
@@ -138,7 +139,7 @@ def new_pass(root: Path, name: str, model: str = "") -> Pass:
     """A pass that hasn't started. Its id: the time, the machine, and the model its lines follow, if
     any (`2026-12-17-0256-m1pro-16g-bonsai`)."""
     now = datetime.now()
-    stem = f"{now:%Y-%m-%d-%H%M}-{cfg.machine_tag()}" + (f"-{model}" if model else "")
+    stem = f"{now:%Y-%m-%d-%H%M}-{machine.machine_tag()}" + (f"-{model}" if model else "")
     pid, n = stem, 2
     while (results_dir(root, "passes", name) / f"{pid}.json").exists():
         pid, n = f"{stem}-{n}", n + 1
@@ -202,7 +203,7 @@ class Entry:
 
     @property
     def cloud(self) -> bool:
-        return bool(self.model) and self.model not in cfg.FAMILIES
+        return bool(self.model) and self.model not in MODELS
 
     @property
     def key(self) -> str:
@@ -219,7 +220,7 @@ class Entry:
     @property
     def how(self) -> str:
         """How a run line runs: "multi", "single · no compaction · effort low"."""
-        return f" {cfg.DOT} ".join(filter(None, [
+        return f" {ui.DOT} ".join(filter(None, [
             self.mode, "no compaction" if self.no_compact else "",
             f"effort {self.effort}" if self.effort != "high" else "", self.harness]))
 
@@ -262,9 +263,9 @@ class Suite:
         """The model a line runs on: the one -m names, else that of the profile the suite
         defines for it, else the pass's."""
         own = self.profiles.get(e.profile)
-        return e.model or (own.family if own else self.settings.model)
+        return e.model or (own.model if own else self.settings.model)
 
-    def profile(self, e: Entry) -> cfg.Profile:
+    def profile(self, e: Entry) -> Profile:
         """The profile of a local line. Raises ConfigError if its model has none of that name."""
         return self.settings.profile(e.profile, self.model(e))
 
@@ -316,7 +317,7 @@ def _parsers() -> tuple[argparse.ArgumentParser, argparse.ArgumentParser]:
     run.add_argument("--no-compact", action="store_true")
     speed = _LineParser(prog="suite bench line", add_help=False)
     speed.add_argument("-p", "--profile", required=True)
-    speed.add_argument("-m", "--model", choices=list(cfg.FAMILIES), default="")
+    speed.add_argument("-m", "--model", choices=list(MODELS), default="")
     speed.add_argument("--sizes", type=_sizes, default="4000,16000,32000")
     speed.add_argument("--max-tokens", type=int, default=128)
     return run, speed
@@ -334,7 +335,7 @@ def parse(root: Path, name: str, settings: Settings, p: Pass | None = None) -> S
         p = next(iter([p for p in passes if p.model in ("", settings.model)] or passes), Pass("", name))
     suite = Suite(name, root, path, copy.copy(settings), p, about(path), retired=name in retired_names(root))
     suite.settings.profiles = {key: dict(table) for key, table in settings.profiles.items()}
-    if p.model in cfg.FAMILIES:
+    if p.model in MODELS:
         suite.settings.model = p.model      # `-p fast` means what it meant when the pass started
     lines = [(n, raw.split("#", 1)[0].strip()) for n, raw in enumerate(path.read_text().splitlines(), 1)]
     definitions = [(n, text) for n, text in lines if text.startswith(("profile ", "price "))]
@@ -364,14 +365,13 @@ def parse(root: Path, name: str, settings: Settings, p: Pass | None = None) -> S
 
 
 def _define_profile(suite: Suite, name: str, body: str) -> None:
-    if any(name in table for table in cfg.PROFILES.values()):
+    if any(name in table for table in PROFILES.values()):
         raise ValueError(f"`{name}` is a built-in profile; give the suite's variant its own name")
     if name in suite.profiles:
         raise ValueError(f"`{name}` is defined twice")
-    # a profile of the model whose file it loads ("model": "qwen-35b"; Bonsai without one)
-    profile = cfg.profile_override({}, name, json.loads(body or "null"), use=f"defined in suite {suite.name}",
-                                   strict=True)
-    suite.profiles[name] = suite.settings.profiles[profile.family][name] = profile
+    # of the model whose file it loads ("file": "qwen-35b"; Bonsai without one)
+    profile = make_profile(name, json.loads(body or "null"), use=f"defined in suite {suite.name}")
+    suite.profiles[name] = suite.settings.profiles[profile.model][name] = profile
 
 
 def _read_run(suite: Suite, e: Entry, parsers: tuple) -> None:
@@ -402,8 +402,8 @@ def _read_bench(suite: Suite, e: Entry, parsers: tuple) -> None:
 def _unknown_profile(suite: Suite, e: Entry) -> str:
     """Why a line's profile can't be used ('' if it can)."""
     own = suite.profiles.get(e.profile)
-    if own and e.model and own.family != e.model:
-        return f"-m {e.model}: `{e.profile}` is a profile of {own.family}, defined in this suite"
+    if own and e.model and own.model != e.model:
+        return f"-m {e.model}: `{e.profile}` is a profile of {own.model}, defined in this suite"
     try:
         suite.profile(e)
         return ""

@@ -22,14 +22,14 @@
 # Qwen4 drafting with its MTP head (the pinned file's head, 4 December):
 # Unsloth's 2 tokens a draft (the model's default here) and 1, as PrismML found
 # best for Bonsai on Metal. The head and its experts stay on the GPU: ~0.4 GB more.
-profile mtp-qwen-35b {"context": 49152, "kv": "f16", "wired_gb": 12.6, "model": "qwen-35b", "cpu_moe": 10, "min_p": 0.01, "spec": "draft-mtp", "experimental": true, "use": "qwen-35b-fast drafting 2 tokens with its MTP head"}
-profile mtp1-qwen-35b {"context": 49152, "kv": "f16", "wired_gb": 12.6, "model": "qwen-35b", "cpu_moe": 10, "min_p": 0.01, "spec": "draft-mtp", "spec_draft": 1, "experimental": true, "use": "qwen-35b-fast drafting 1 token with its MTP head"}
+profile mtp-qwen-35b {"context": 49152, "kv": "f16", "wired_gb": 12.6, "file": "qwen-35b", "cpu_moe": 10, "min_p": 0.01, "server_args": "--spec-type draft-mtp --spec-draft-n-max 2 --spec-draft-p-min 0", "experimental": true, "use": "qwen-35b-fast drafting 2 tokens with its MTP head"}
+profile mtp1-qwen-35b {"context": 49152, "kv": "f16", "wired_gb": 12.6, "file": "qwen-35b", "cpu_moe": 10, "min_p": 0.01, "server_args": "--spec-type draft-mtp --spec-draft-n-max 1 --spec-draft-p-min 0", "experimental": true, "use": "qwen-35b-fast drafting 1 token with its MTP head"}
 
 # Rotation: on by default for a quantized cache. lite as built in (PTQ1_0, 48K
 # q4_0, GPU batch 256), with and without; qwen-35b-long without (with: built in).
-profile rot-lite {"context": 49152, "kv": "q4_0", "wired_gb": 9.6, "ubatch": 256, "model": "bonsai-ptq1", "use": "lite as built in, for the rotation comparison"}
-profile norot-lite {"context": 49152, "kv": "q4_0", "wired_gb": 9.6, "ubatch": 256, "model": "bonsai-ptq1", "attn_rot": false, "use": "lite without KV rotation"}
-profile norot-qwen-35b-long {"context": 98304, "kv": "q4_0", "wired_gb": 10.9, "model": "qwen-35b", "cpu_moe": 14, "min_p": 0.01, "attn_rot": false, "experimental": true, "use": "qwen-35b-long without KV rotation"}
+profile rot-lite {"context": 49152, "kv": "q4_0", "wired_gb": 9.6, "ubatch": 256, "file": "bonsai-ptq1", "use": "lite as built in, for the rotation comparison"}
+profile norot-lite {"context": 49152, "kv": "q4_0", "wired_gb": 9.6, "ubatch": 256, "file": "bonsai-ptq1", "server_args": "LLAMA_ATTN_ROT_DISABLE=1", "use": "lite without KV rotation"}
+profile norot-qwen-35b-long {"context": 98304, "kv": "q4_0", "wired_gb": 10.9, "file": "qwen-35b", "cpu_moe": 14, "min_p": 0.01, "server_args": "LLAMA_ATTN_ROT_DISABLE=1", "experimental": true, "use": "qwen-35b-long without KV rotation"}
 
 # 2. MTP (~20 min): qwen-35b-fast again first, since the new llama.cpp build may
 #    change its numbers too; the same sizes with drafts of 2 and 1.

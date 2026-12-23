@@ -15,7 +15,7 @@ for each value and writes it to <code>~/.config/bonsai/config.json</code>, under
 <ol class="steps">
   <li>Measure it: <code>bonsai bench &lt;profile&gt;</code> after a fresh boot, with other apps closed, or as
     <code>bench</code> lines in a suite. Stay well below [[profileedit.WIRED_CLIFF_GB]] GB wired.</li>
-  <li>Add a [[config.Profile]] to its model's table in [[config.PROFILES]] with the measured <code>wired_gb</code> and
+  <li>Add it to its model's <code>profiles</code> in [[models.py]] with the measured <code>wired_gb</code> and
     <code>decode</code>.</li>
   <li>Add the numbers to <code>docs/measurements.md</code> and the profile tables in <code>docs/src/guide.html</code>.</li>
   <li>Nothing else: llama-swap's config ([[server.swap_config]]) and Pi's model list
@@ -84,12 +84,26 @@ repository itself doesn't contain anything that looks like a real key.</p>
     breaks the compiler shows up as "cannot run the C compiler" in the self-test.</li>
 </ol>
 
+<h2 id="model">Try a new model</h2>
+<ol class="steps">
+  <li>Add one [[models.Model]] at the end of the table in [[models.py]]: a key, a name, the Hugging Face repository and
+    commit, and one [[models.File]] with its SHA-256 and size. No profiles yet.</li>
+  <li><code>bonsai setup --download &lt;key&gt;</code> fetches it.</li>
+  <li>Write a suite whose <code>profile</code> lines name it (<code>profile big {"file": "&lt;key&gt;", "context": 65536}</code>)
+    and whose <code>bench</code> lines measure them. <code>server_args</code> tries llama-server flags without a code change.</li>
+  <li>Give the model the profiles that did well, all of <code>lite</code>, <code>fast</code>, <code>long</code> and
+    <code>max</code>. <code>-m</code>, <code>bonsai model</code>, setup, the help and tab completion know it from the
+    table.</li>
+</ol>
+<p>A model that needs another llama.cpp, or a second model to draft with, takes code: a runtime in
+[[config.find_llama_server]] and its download in [[install.setup]].</p>
+
 <h2 id="model-pin">Move to a newer model upload</h2>
 <ol class="steps">
   <li>Read the new commit, and the file's SHA-256 and size from the Hugging Face API, for Bonsai
     <code>https://huggingface.co/api/models/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/revision/main?blobs=true</code>
     (<code>sha</code>, and <code>lfs.sha256</code>/<code>lfs.size</code> of the GGUF).</li>
-  <li>Update the file's entry in [[config.MODELS]] (commit, SHA-256 and size together).</li>
+  <li>Update the model's entry in [[models.py]] (commit, SHA-256 and size together).</li>
   <li>Check whether the model repository's chat template changed; if so, refresh
     <code>src/bonsai/data/chat_template.jinja</code> and keep the <code>high</code> → <code>xhigh</code> mapping.</li>
   <li>Re-measure the profiles (<code>bonsai bench</code>) and update <code>docs/measurements.md</code>.</li>

@@ -17,11 +17,11 @@
 # the benches measure them. Background in docs/measurements.md ("PrismML's
 # llama.cpp, other packings, speculative decoding").
 
-profile fast-prism {"context": 49152, "kv": "f16", "wired_gb": 13.3, "runtime": "prismml", "use": "fast: Q2_0 on PrismML's llama.cpp"}
-profile fast-pq2 {"context": 49152, "kv": "f16", "wired_gb": 12.9, "model": "bonsai-pq2", "use": "fast on PQ2_0"}
-profile fast-ptq1 {"context": 49152, "kv": "f16", "wired_gb": 11.7, "model": "bonsai-ptq1", "use": "fast on PTQ1_0"}
-profile fast-ngram {"context": 49152, "kv": "f16", "wired_gb": 11.7, "model": "bonsai-ptq1", "spec": "ngram-mod", "use": "fast on PTQ1_0, n-gram drafts"}
-profile fast-mtp {"context": 49152, "kv": "f16", "wired_gb": 12.3, "model": "bonsai-ptq1-mtp", "spec": "draft-mtp", "use": "fast on PTQ1_0, MTP drafts"}
+profile fast-prism {"context": 49152, "kv": "f16", "wired_gb": 13.3, "use": "fast: Q2_0 on PrismML's llama.cpp"}
+profile fast-pq2 {"context": 49152, "kv": "f16", "wired_gb": 12.9, "file": "bonsai-pq2", "use": "fast on PQ2_0"}
+profile fast-ptq1 {"context": 49152, "kv": "f16", "wired_gb": 11.7, "file": "bonsai-ptq1", "use": "fast on PTQ1_0"}
+profile fast-ngram {"context": 49152, "kv": "f16", "wired_gb": 11.7, "file": "bonsai-ptq1", "server_args": "--spec-type ngram-mod", "use": "fast on PTQ1_0, n-gram drafts"}
+profile fast-mtp {"context": 49152, "kv": "f16", "wired_gb": 12.3, "file": "bonsai-ptq1-mtp", "server_args": "--spec-type draft-mtp --spec-draft-n-max 1 --spec-draft-p-min 0.6", "use": "fast on PTQ1_0, MTP drafts"}
 
 # 1. Which build and packing decodes fastest on this Mac (~20 min each). The
 #    baseline first; Q2_0 on PrismML's build separates its kernels from the file.

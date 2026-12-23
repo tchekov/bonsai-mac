@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from bonsai import config as cfg
+from bonsai import server
 
 _PROMPT = re.compile(r"task (\d+) \|\s+prompt eval time =\s+([\d.]+) ms /\s+(\d+) tokens")
 _EVAL = re.compile(r"task (\d+) \|\s+eval time =\s+([\d.]+) ms /\s+(\d+) tokens")
@@ -120,7 +120,7 @@ def steps(rdir: Path) -> list[dict]:
             if kind == "reasoning":
                 text = str(part.get("text") or "")
                 cur["reasoning"] += len(text)
-                cur["budget"] = cur["budget"] or cfg.REASONING_BUDGET_MESSAGE in text
+                cur["budget"] = cur["budget"] or server.REASONING_BUDGET_MESSAGE in text
             elif kind == "text":
                 cur["text"] += len(str(part.get("text") or ""))
             elif kind == "tool_use":

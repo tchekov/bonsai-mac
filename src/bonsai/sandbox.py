@@ -31,7 +31,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import config as cfg
+from .machine import is_mac
 
 SEATBELT = "/usr/bin/sandbox-exec"
 USER_TEMP = '(subpath "/private/var/folders")'
@@ -177,7 +177,7 @@ class Sandbox:
 
     @property
     def kind(self) -> str:
-        if cfg.is_mac() and os.access(SEATBELT, os.X_OK):
+        if is_mac() and os.access(SEATBELT, os.X_OK):
             return "seatbelt"
         if sys.platform.startswith("linux") and shutil.which("bwrap"):
             return "bwrap"

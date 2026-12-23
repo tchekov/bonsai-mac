@@ -15,70 +15,84 @@ from __future__ import annotations
 
 import json
 import os
-import plistlib
 import re
 import shlex
+import shutil
 import signal
 import subprocess
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from . import config as cfg
-from .config import Profile, Settings
+from . import proc
+from .config import Settings
+from .machine import process_footprint
+from .models import MODELS, Profile
 
 CHILD_PORT_START = 10001
-CHILD_PORT_END = 10099
-LAUNCH_LABEL = "dev.bonsai.server"
 
 
 class ServerError(RuntimeError):
     pass
 
 
+# Host-RAM caches of llama-server, which are not wired and so end up in swap. Bonsai is
+# a hybrid: its 48 linear-attention layers keep a fixed state that cannot be rolled back,
+# so llama-server copies it into a "context checkpoint" (150 MiB each) 1-3 times a request.
+# Defaults: up to 32 checkpoints a slot (4.7 GiB) plus a prompt cache of 8 GiB, which keeps
+# each finished session (KV + its checkpoints, 4.4-6.3 GiB). With the model wired, a 16 GB
+# Mac has about 3 GB left for everything else, so that ran 7-11 GB into swap overnight.
+CTX_CHECKPOINTS = 6   # 0.9 GiB; enough to step back one turn
+SERVER_FLAGS = [
+    "-ngl", "99", "-fa", "on", "-np", "1",
+    "--jinja",
+    "--reasoning-format", "auto",
+    "--no-reasoning-preserve",
+    "--no-mmproj",
+    # A new session shares only the agent's prompt with the last one, and the live slot already
+    # holds that: the prompt cache was written ~once a session and never read back.
+    "--cache-ram", "0",
+    "--ctx-checkpoints", str(CTX_CHECKPOINTS),
+]
+REASONING_BUDGET_MESSAGE = "Enough planning. Produce the final answer now."
+
+
 # --------------------------------------------------------------------------
 # Config generation
 
-def server_command(settings: Settings, profile: Profile, llama_server: Path, model: Path,
-                   port: str = "${PORT}", template: Path | None = None) -> list[str]:
+def server_flags(profile: Profile) -> list[str]:
+    """What a benchmark records: the flags of every profile, and those its model needs."""
+    m = MODELS[profile.model]
+    return [*SERVER_FLAGS, "--reasoning-effort", m.effort, *shlex.split(m.server_args)]
+
+
+def server_command(profile: Profile, llama_server: Path, model: Path, port: str = "${PORT}",
+                   template: Path | None = None) -> list[str]:
     args = [
         str(llama_server), "-m", str(model),
         "--host", "127.0.0.1", "--port", port, "--alias", profile.model_id,
         # llama-swap passes the client's key on; without this, the model process's own
         # port (10001 and up) answered anyone on 127.0.0.1 and allowed every origin
         "--api-key-file", str(api_key_file()),
-        "-c", str(profile.context), "-ctk", profile.kv, "-ctv", profile.kv_v or profile.kv,
+        "-c", str(profile.context), "-ctk", profile.kv, "-ctv", profile.kv,
+        "--temp", f"{profile.temp:g}", "--top-p", f"{profile.top_p:g}", "--top-k", str(profile.top_k),
+        "--min-p", f"{profile.min_p:g}", "--presence-penalty", f"{profile.presence_penalty:g}",
+        "--repeat-penalty", f"{profile.repeat_penalty:g}",
         *server_flags(profile),
-        *profile.sampling_args,
-        *profile.spec_args,
     ]
-    bundled = cfg.chat_template_path(profile.model)     # None: the GGUF's own template
-    if bundled:
-        args += ["--chat-template-file", str(template or bundled)]
-    if profile.cpu_moe > 0:
+    if template:                        # None: the GGUF's own
+        args += ["--chat-template-file", str(template)]
+    if profile.cpu_moe:
         args += ["--n-cpu-moe", str(profile.cpu_moe)]
-    args += list(profile.weights.server_args)
-    if profile.ubatch > 0:
+    if profile.ubatch:
         args += ["-ub", str(profile.ubatch)]
-    if profile.reasoning_budget > 0:
+    if profile.reasoning_budget:
         args += ["--reasoning-budget", str(profile.reasoning_budget),
-                 "--reasoning-budget-message", cfg.REASONING_BUDGET_MESSAGE]
-    return args
-
-
-# llama.cpp rotates Q, K and V before a quantized KV cache unless this is set (src/llama-kv-cache.cpp);
-# llama-swap puts it in the environment of a profile whose attn_rot is off.
-ATTN_ROT_OFF = "LLAMA_ATTN_ROT_DISABLE=1"
-
-
-def server_flags(profile: Profile) -> list[str]:
-    """cfg.SERVER_FLAGS with the reasoning effort the profile's model knows."""
-    flags = list(cfg.SERVER_FLAGS)
-    if "--reasoning-effort" in flags:
-        flags[flags.index("--reasoning-effort") + 1] = profile.weights.effort
-    return flags
+                 "--reasoning-budget-message", REASONING_BUDGET_MESSAGE]
+    return args + profile.extra[1]      # last, so that they win
 
 
 def api_key_file() -> Path:
@@ -110,15 +124,9 @@ def _yaml_str(value: str) -> str:
     return json.dumps(value, ensure_ascii=False)  # JSON strings are valid YAML scalars
 
 
-def swap_config(settings: Settings, llama_server, model, only: Profile | None = None,
-                template=None) -> str:
-    """Render llama-swap's YAML: every model's profiles, or `only` that one (no swapping).
-
-    `llama_server` is a path, or {runtime: path}; `model` a path, or {model key: path}. A
-    profile whose runtime or file is missing from the mapping is left out. `template`: the
-    chat template to use instead of the bundled one, or a function from model key to it."""
-    profiles = [only] if only else settings.every_profile()
-    ttl = max(0, settings.idle_unload_minutes) * 60
+def swap_config(settings: Settings, profiles: list[Profile]) -> str:
+    """llama-swap's YAML for these profiles, whose server and file must be here (`unavailable`)."""
+    ttl = settings.idle_unload_minutes * 60
     lines = [
         "# Generated by `bonsai start`; edits are overwritten. Change profiles in",
         f"# {cfg.Settings.path()} instead.",
@@ -135,23 +143,18 @@ def swap_config(settings: Settings, llama_server, model, only: Profile | None = 
         "models:",
     ]
     for p in profiles:
-        binary = llama_server.get(p.server_runtime) if isinstance(llama_server, dict) else llama_server
-        gguf = model.get(p.model) if isinstance(model, dict) else model
-        if binary is None or gguf is None:
-            continue
-        cmd = " ".join(shlex.quote(a) if a != "${PORT}" else a
-                       for a in server_command(settings, p, binary, gguf,
-                                               template=template(p.model) if callable(template) else template))
+        command = server_command(p, cfg.find_llama_server(settings, p.gguf.runtime),
+                                 cfg.find_model(settings, p.file), template=template_copy(p.model))
         lines += [
             f"  {p.model_id}:",
-            f"    name: {_yaml_str(f'{p.weights.name} ({p.name}: {p.label})')}",
+            f"    name: {_yaml_str(f'{p.model_name} ({p.name}: {p.label})')}",
             "    cmd: |",
-            f"      {cmd}",
+            "      " + " ".join(shlex.quote(a) if a != "${PORT}" else a for a in command),
             "    proxy: http://127.0.0.1:${PORT}",
             f"    ttl: {ttl}",
         ]
-        if not p.attn_rot:
-            lines += ["    env:", f"      - {_yaml_str(ATTN_ROT_OFF)}"]
+        if p.extra[0]:
+            lines += ["    env:", *(f"      - {_yaml_str(e)}" for e in p.extra[0])]
     return "\n".join(lines) + "\n"
 
 
@@ -181,10 +184,11 @@ def call(settings: Settings, path: str, body: dict | None = None, method: str = 
 
 
 def is_up(settings: Settings, timeout: float = 2.0) -> bool:
+    """Does bonsai's model server answer? Another program on its port may answer too, but not
+    with a list of models."""
     try:
-        call(settings, "/v1/models", timeout=timeout)
-        return True
-    except (OSError, urllib.error.URLError, ValueError):
+        return "data" in (call(settings, "/v1/models", timeout=timeout) or {})
+    except (OSError, urllib.error.URLError, ValueError, TypeError):
         return False
 
 
@@ -259,7 +263,6 @@ def trim_log(path: Path, limit: int = LOG_LIMIT) -> bool:
     the one before) and the log starts empty, so at most about twice `limit` is kept. In
     place (copy, then truncate), so a server still appending to it carries on in the fresh
     file. Returns True if it trimmed."""
-    import shutil
     try:
         if path.stat().st_size <= limit:
             return False
@@ -295,9 +298,10 @@ def log_tail(lines: int = 10) -> list[str]:
 
 def model_processes() -> list[tuple[int, float, str]]:
     """llama-server processes bonsai started, found by the `--alias bonsai-…` on their command
-    line (also one stuck while loading, which listens on no port): (pid, GB resident, model)."""
+    line (also one stuck while loading, which listens on no port): (pid, GB resident, model).
+    -ww: macOS's ps cuts lines at the terminal's width otherwise, and the alias with them."""
     try:
-        out = subprocess.run(["ps", "-axo", "pid=,rss=,command="], capture_output=True, text=True,
+        out = subprocess.run(["ps", "-axwwo", "pid=,rss=,command="], capture_output=True, text=True,
                              timeout=10).stdout
     except (OSError, subprocess.SubprocessError):
         return []
@@ -311,36 +315,11 @@ def model_processes() -> list[tuple[int, float, str]]:
     return found
 
 
-def memory_hogs(count: int = 4) -> list[tuple[str, float]]:
-    """The processes using the most memory (GB), largest first, by program name. On macOS
-    by footprint, which counts compressed and swapped pages (a video decoder or browser
-    whose memory went to the compressor looks small by RSS); otherwise by RSS."""
-    try:
-        out = subprocess.run(["ps", "-axo", "pid=,rss=,comm="], capture_output=True, text=True,
-                             timeout=10).stdout
-    except (OSError, subprocess.SubprocessError):
-        return []
-    totals: dict = {}
-    for line in out.splitlines():
-        parts = line.strip().split(None, 2)
-        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
-            name = os.path.basename(parts[2].strip())
-            size = process_footprint(int(parts[0])) or int(parts[1]) * 1024
-            totals[name] = totals.get(name, 0) + size / 2**30
-    return [(n, gb) for n, gb in sorted(totals.items(), key=lambda x: -x[1])[:count] if gb >= 0.1]
-
-
-# macOS's moving ("Aerial") wallpaper and screen saver decode video on the GPU. Before two task
-# runs on a 16 GB Mac they held 3.7-3.9 GB (VTDecoderXPCService) and ~0.9 GB
-# (WallpaperAerialsExtension), and with the model loaded wired memory reached 14.4-15.1 GB.
-VIDEO_PROGRAMS = ("VTDecoderXPCService", "WallpaperAerialsExtension")
-
-
-def video_memory() -> float:
-    """GB that the video decoder and the moving wallpaper hold now (0 if none, or not macOS)."""
-    if not cfg.is_mac():
-        return 0.0
-    return sum(gb for name, gb in memory_hogs(40) if name in VIDEO_PROGRAMS)
+def model_footprint() -> int:
+    """The footprint of the model processes bonsai started, in bytes. Their caches in
+    ordinary memory count; whether the GPU buffers (KV cache, compute) do as well is
+    for the debug-16g suite's benchmarks to show. The mapped weights don't."""
+    return sum(process_footprint(pid) for pid, _, _ in model_processes())
 
 
 def swap_config_file() -> Path:
@@ -354,76 +333,63 @@ def _read_pidinfo() -> dict:
         return {}
 
 
-def _alive(pid: int) -> bool:
-    if pid <= 0:
-        return False
-    try:
-        os.kill(pid, 0)
-        return True
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
+def _own_pid() -> int:
+    """The llama-swap bonsai started, if it still runs; else 0."""
+    info = _read_pidinfo()
+    pid = int(info.get("pid") or 0)
+    return pid if proc.pid_alive(pid, info.get("started") or 0) and is_own_process(pid) else 0
 
 
-def listening_pids(port_range: str) -> list[int]:
-    """PIDs listening on a TCP port or range ('1235' or '10001-10099'); needs lsof."""
+def parse_llama_version(text: str) -> tuple[int | None, str]:
+    """('version: 12720 (33aeb17)') -> (12720, '33aeb17').
+
+    Builds made outside llama.cpp's release pipeline (local builds, some
+    bundled ones) report a placeholder number such as 0 or 1; those count as unknown.
+    """
+    # newer builds name the build: 'version: b12368 (build 12368, commit cefef7c9d)',
+    # Homebrew's 'version: 1.1.1 (build 12977, commit 1579b0254)'
+    m = re.search(r"version:.*?\(build\s+(\d+),\s*commit\s+([0-9a-f]{6,})", text)
+    if not m:
+        m = re.search(r"version:\s*(\d+)(?:\s*\(([0-9a-f]{6,})\))?", text)
+    if not m:
+        return None, ""
+    build = int(m.group(1))
+    return (build if build >= 1000 else None), (m.group(2) or "")
+
+
+@lru_cache(maxsize=None)
+def llama_build(path: Path) -> tuple[int | None, str]:
+    """(build number, commit) of a llama-server; None and "" where it doesn't say."""
     try:
-        out = subprocess.run(["lsof", "-nP", f"-tiTCP:{port_range}", "-sTCP:LISTEN"],
-                             capture_output=True, text=True, timeout=5).stdout
+        res = subprocess.run([str(path), "--version"], capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.SubprocessError):
-        return []
-    return sorted({int(x) for x in out.split() if x.isdigit()})
-
-
-@dataclass
-class Prepared:
-    llama_swap: Path
-    config: Path
-    only: str | None        # the model id of the one profile it serves; None: all
+        return None, ""
+    return parse_llama_version(res.stdout + res.stderr)
 
 
 def unavailable(settings: Settings, profile: Profile) -> str:
     """Why the model server can't run `profile` here, with the fix ('' if it can)."""
-    if profile.problem():
-        return profile.problem()
-    from .install import needed_models
-    family = profile.weights.family
-    fix = ("bonsai setup" if profile.model in needed_models(settings)
-           else f"bonsai setup --model {family}" if any(p.model == profile.model for p in settings.model_profiles(family))
-           else f"bonsai setup --download {profile.model}")
-    if not cfg.find_llama_server(settings, profile.server_runtime):
-        if profile.server_runtime == "prismml":
+    gguf, model = profile.gguf, MODELS[profile.model]
+    fix = ("bonsai setup" if profile.file in settings.model_files()
+           else f"bonsai setup --model {model.key}" if profile.file in settings.model_files(model.key)
+           else f"bonsai setup --download {profile.file}")
+    llama_server = cfg.find_llama_server(settings, gguf.runtime)
+    if not llama_server:
+        if gguf.runtime == "prismml":
             return f"profile {profile.tag} needs PrismML's llama.cpp; run `{fix}`"
         return "llama-server not found; run `bonsai setup` (or `brew install llama.cpp`)"
-    if not cfg.find_model(settings, profile.model):
-        return f"{profile.weights.file} not found; run `{fix}` to download it"
-    if profile.server_runtime == "upstream":
-        mtp = "draft-mtp" in profile.spec_types
-        need = max(profile.weights.min_build, profile.weights.mtp_min_build if mtp else 0)
-        build = _build(cfg.find_llama_server(settings, "upstream")) if need else None
-        if build and build < need:
-            what = (f"drafting with {profile.weights.name}'s MTP head" if mtp and need > profile.weights.min_build
-                    else profile.weights.name)
-            return (f"{what} needs llama.cpp build {need} or later, this llama-server is "
-                    f"{build}; run `brew upgrade llama.cpp`")
+    if not cfg.find_model(settings, profile.file):
+        return f"{gguf.name} not found; run `{fix}` to download it"
+    build = llama_build(llama_server)[0] if gguf.runtime == "upstream" and model.min_build else None
+    if build and build < model.min_build:
+        return (f"{model.name} needs llama.cpp build {model.min_build} or later, this llama-server is "
+                f"{build}; run `brew upgrade llama.cpp`")
     return ""
 
 
-_builds: dict = {}
-
-
-def _build(path) -> int | None:
-    """llama-server's build number (None if it doesn't say: some builds print 1), once a path."""
-    if path not in _builds:
-        from .install import llama_build
-        _builds[path] = llama_build(path)[0]
-    return _builds[path]
-
-
-def prepare(settings: Settings, only: Profile | None = None) -> Prepared:
-    """Resolve binaries and model files, write the llama-swap config. Raises ServerError.
-    Profiles whose runtime or file isn't here are left out; `only` must be servable."""
+def prepare(settings: Settings, only: Profile | None = None) -> list[str]:
+    """Write llama-swap's config for the profiles that can run here (`only`: for that one), and
+    return the command that starts it. Raises ServerError."""
     llama_swap = cfg.find_llama_swap(settings)
     if not llama_swap:
         raise ServerError("llama-swap not found; run `bonsai setup` "
@@ -431,27 +397,25 @@ def prepare(settings: Settings, only: Profile | None = None) -> Prepared:
     profiles = [only] if only else settings.every_profile()
     servable = [p for p in profiles if not unavailable(settings, p)]
     if not servable:
-        first = settings.profiles_of().get(settings.default_profile) or profiles[0]
-        raise ServerError(unavailable(settings, only or first))
-    servers = {r: cfg.find_llama_server(settings, r) for r in {p.server_runtime for p in servable}}
-    models = {k: cfg.find_model(settings, k) for k in {p.model for p in servable}}
+        first = only or settings.profiles_of().get(settings.default_profile) or profiles[0]
+        raise ServerError(unavailable(settings, first))
     path = swap_config_file()
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # it holds the API key
     with os.fdopen(fd, "w") as fh:
-        fh.write(swap_config(settings, servers, models, only, template=template_copy))
+        fh.write(swap_config(settings, servable))
     os.chmod(path, 0o600)
-    return Prepared(llama_swap, path, only.model_id if only else None)
+    return [str(llama_swap), "-config", str(path), "-listen", f"127.0.0.1:{settings.port}"]
 
 
-def template_copy(key: str = cfg.DEFAULT_MODEL) -> Path | None:
+def template_copy(model: str) -> Path | None:
     """The model's bundled chat template, copied next to the server config (None if it uses
     the GGUF's own). The server must not refer to a file inside the installed package:
     reinstalling or upgrading bonsai deletes that, and every model process the running server
     starts afterwards fails at once."""
-    src = cfg.chat_template_path(key)
-    if src is None:
+    if not MODELS[model].template:
         return None
+    src = cfg.package_data(MODELS[model].template)
     dest = cfg.state_dir() / src.name
     text = src.read_bytes()
     if not dest.exists() or dest.read_bytes() != text:
@@ -481,49 +445,42 @@ def missing_files() -> list[str]:
     return missing
 
 
-def swap_argv(prep: Prepared, settings: Settings) -> list[str]:
-    return [str(prep.llama_swap), "-config", str(prep.config), "-listen", f"127.0.0.1:{settings.port}"]
-
-
 def start_detached(settings: Settings, only: Profile | None = None, wait: float = 30) -> int:
     """Start llama-swap in its own session (survives Ctrl-C and closing the terminal)."""
-    prep = prepare(settings, only)
-    only = prep.only        # the profile's model id: what `bonsai status` shows it pinned to
+    command = prepare(settings, only)
     log = log_file()
     log.parent.mkdir(parents=True, exist_ok=True)
     trim_log(log)
+    pinned = only.model_id if only else None        # what `bonsai status` shows it pinned to
     with open(log, "ab") as out:
         out.write(f"\n=== bonsai start {time.strftime('%Y-%m-%d %H:%M:%S')} "
-                  f"(only={only or 'all'}) ===\n".encode())
-        proc = subprocess.Popen(swap_argv(prep, settings), stdin=subprocess.DEVNULL, stdout=out,
-                                stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
-    pid_file().write_text(json.dumps({"pid": proc.pid, "port": settings.port, "only": only,
+                  f"(only={pinned or 'all'}) ===\n".encode())
+        child = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out,
+                                 stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
+    pid_file().write_text(json.dumps({"pid": child.pid, "port": settings.port, "only": pinned,
                                       "started": time.time()}) + "\n")
     deadline = time.monotonic() + wait
     while time.monotonic() < deadline:
         if is_up(settings, 1):
-            return proc.pid
-        if proc.poll() is not None:
-            raise ServerError(f"llama-swap exited with code {proc.returncode}; see {log}")
+            return child.pid
+        if child.poll() is not None:
+            others = [pid for pid in proc.listening(settings.port) if pid != child.pid]
+            if others:
+                raise ServerError(f"port {settings.port} is taken by {process_name(others[0]) or 'another program'} "
+                                  f"(pid {others[0]}); end that, or set another \"port\" in {Settings.path()}")
+            raise ServerError(f"llama-swap exited with code {child.returncode}; see {log}")
         time.sleep(0.25)
+    child.terminate()       # or the next start would find its port taken
     raise ServerError(f"llama-swap did not answer on port {settings.port} within {wait:.0f}s; see {log}")
 
 
 def current_mode() -> str | None:
     """'all', the profile's model id when pinned (bonsai-qwen-35b-fast), or None if we did not start it."""
-    info = _read_pidinfo()
-    if not info or not _alive(int(info.get("pid", 0))):
-        return None
-    return info.get("only") or "all"
+    return (_read_pidinfo().get("only") or "all") if _own_pid() else None
 
 
 def server_pid(settings: Settings) -> int | None:
-    info = _read_pidinfo()
-    pid = int(info.get("pid", 0) or 0)
-    if pid and _alive(pid):
-        return pid
-    pids = listening_pids(str(settings.port))
-    return pids[0] if pids else None
+    return _own_pid() or next(iter(proc.listening(settings.port)), None)
 
 
 OWN_PROGRAMS = ("llama-swap", "llama-server")
@@ -550,197 +507,23 @@ def stop(settings: Settings, timeout: float = 15) -> bool:
     was_up = is_up(settings, 1)
     if was_up:
         unload_all(settings)
-    pids = set(listening_pids(str(settings.port)))
-    info = _read_pidinfo()
-    if info.get("pid") and _alive(int(info["pid"])):
-        pids.add(int(info["pid"]))
-    # A hard-killed llama-swap can leave its llama-server child behind, holding a port and
-    # memory, or still loading (no port yet): found by port and by bonsai's model alias.
-    children = set(listening_pids(f"{CHILD_PORT_START}-{CHILD_PORT_END}"))
-    children |= {pid for pid, _, _ in model_processes()}
-    targets = {p for p in pids | children if p != os.getpid() and is_own_process(p)}
+    # A hard-killed llama-swap can leave its llama-server behind, holding memory, perhaps still
+    # loading (no port yet): found by bonsai's model alias.
+    pids = {*proc.listening(settings.port), _own_pid(), *(pid for pid, _, _ in model_processes())} - {0, os.getpid()}
+    targets = {p for p in pids if is_own_process(p)}
     for pid in targets:
         try:
             os.kill(pid, signal.SIGTERM)
         except (ProcessLookupError, PermissionError):
             pass
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline and any(_alive(p) for p in targets):
+    while time.monotonic() < deadline and any(proc.pid_alive(p) for p in targets):
         time.sleep(0.25)
     for pid in targets:
-        if _alive(pid):
+        if proc.pid_alive(pid):
             try:
                 os.kill(pid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError):
                 pass
-    try:
-        pid_file().unlink()
-    except FileNotFoundError:
-        pass
+    pid_file().unlink(missing_ok=True)
     return bool(targets) or was_up
-
-
-# --------------------------------------------------------------------------
-# Memory (macOS)
-
-@dataclass
-class Memory:
-    wired: int = 0
-    free: int = 0          # free + inactive + speculative + purgeable: what apps can still get
-    compressed: int = 0    # RAM the compressor occupies
-    swap_used: int = 0
-    total: int = 0
-    pressure: str = ""     # "normal" | "warn" | "critical" | ""
-    stored: int = 0        # memory held compressed, in RAM or in swap, before compression
-    pageins: int = 0       # bytes read back from disk into memory since boot (vm_stat's Pageins): grows
-                           # when evicted file pages, such as model weights not wired (cpu_moe), are needed
-
-
-_libsystem = None
-
-
-def process_footprint(pid: int) -> int:
-    """A process's physical footprint in bytes, as Activity Monitor's Memory column and
-    `top`'s MEM show it: its own resident and compressed (or swapped) pages. RSS leaves the
-    compressed ones out, so a process whose memory went to swap looks small there.
-    0 if unknown (not macOS, another user's process, gone)."""
-    global _libsystem
-    if not cfg.is_mac() or pid <= 0:
-        return 0
-    import ctypes
-    try:
-        if _libsystem is None:
-            _libsystem = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
-        buf = ctypes.create_string_buffer(512)   # struct rusage_info_v0 and later
-        if _libsystem.proc_pid_rusage(ctypes.c_int(pid), ctypes.c_int(0), buf) != 0:
-            return 0
-    except (OSError, AttributeError):
-        return 0
-    # ri_uuid[16], then uint64: user_time, system_time, pkg_idle_wkups, interrupt_wkups,
-    # pageins, wired_size, resident_size, phys_footprint
-    return int.from_bytes(buf.raw[72:80], "little")
-
-
-def model_footprint() -> int:
-    """The footprint of the model processes bonsai started, in bytes. Their caches in
-    ordinary memory count; whether the GPU buffers (KV cache, compute) do as well is
-    for the debug-16g suite's benchmarks to show. The mapped weights don't."""
-    return sum(process_footprint(pid) for pid, _, _ in model_processes())
-
-
-def memory() -> Memory | None:
-    if not cfg.is_mac():
-        return None
-    try:
-        out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=3).stdout
-        swap = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True,
-                              timeout=3).stdout
-        total = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True,
-                                   timeout=3).stdout.strip() or 0)
-        level = subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"],
-                               capture_output=True, text=True, timeout=3).stdout.strip()
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return None
-    return parse_memory(out, swap, total, level)
-
-
-def parse_memory(vm_stat: str, swapusage: str, total: int = 0, level: str = "") -> Memory:
-    page = 16384
-    m = re.search(r"page size of (\d+) bytes", vm_stat)
-    if m:
-        page = int(m.group(1))
-    pages = {}
-    for line in vm_stat.splitlines():
-        mm = re.match(r"([^:]+):\s+([\d.]+)", line)
-        if mm:
-            pages[mm.group(1).strip()] = int(float(mm.group(2)))
-    sw = re.search(r"used = ([\d.,]+)([MG])", swapusage)
-    swap_used = 0
-    if sw:
-        swap_used = int(float(sw.group(1).replace(",", ".")) * (2**30 if sw.group(2) == "G" else 2**20))
-    free_pages = sum(pages.get(k, 0) for k in
-                     ("Pages free", "Pages inactive", "Pages speculative", "Pages purgeable"))
-    return Memory(
-        wired=pages.get("Pages wired down", 0) * page,
-        free=free_pages * page,
-        compressed=pages.get("Pages occupied by compressor", 0) * page,
-        stored=pages.get("Pages stored in compressor", 0) * page,
-        pageins=pages.get("Pageins", 0) * page,
-        swap_used=swap_used,
-        total=total,
-        pressure={"1": "normal", "2": "warn", "4": "critical"}.get(level, ""),
-    )
-
-
-@dataclass
-class Power:
-    """What the whole Mac draws, as its power manager reports it (no sudo needed). The
-    manager reads the draw about once a second, and publishes once a minute: its latest
-    reading (`watts`, one moment, often well off the minute's average) and a running sum
-    of all readings (`accumulated`, mW) with their number (`count`). The sums' differences
-    between two minutes give that minute's average: within 2 % of macmon's on an M1 Pro."""
-    watts: float = 0.0
-    source: str = ""       # "adapter" or "battery"
-    accumulated: int = 0
-    count: int = 0
-
-
-def power() -> Power | None:
-    """The Mac's power draw now, from the AppleSmartBattery entry in the I/O Registry
-    (`ioreg`, about 20 ms). None where there is none: not macOS, or a Mac without a battery."""
-    if not cfg.is_mac():
-        return None
-    try:
-        out = subprocess.run(["ioreg", "-a", "-r", "-c", "AppleSmartBattery"], capture_output=True,
-                             timeout=3).stdout
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return parse_power(out)
-
-
-def parse_power(plist: bytes) -> Power | None:
-    """`ioreg -a` output -> Power. Its PowerTelemetryData holds SystemLoad, the whole system's
-    draw in mW whether it runs on the adapter (then equal to SystemPowerIn) or the battery."""
-    try:
-        entries = plistlib.loads(plist) if plist.strip() else []
-    except Exception:   # plistlib raises several kinds (InvalidFileException, ExpatError, ValueError)
-        return None
-    for entry in entries if isinstance(entries, list) else [entries]:
-        tele = entry.get("PowerTelemetryData") if isinstance(entry, dict) else None
-        if not isinstance(tele, dict):
-            continue
-        key = "SystemLoad" if tele.get("SystemLoad") else "SystemPowerIn"
-        mw = tele.get(key)
-        if isinstance(mw, int) and mw > 0:
-            acc, n = tele.get("Accumulated" + key), tele.get(key + "AccumulatorCount")
-            return Power(watts=mw / 1000, source="adapter" if entry.get("ExternalConnected") else "battery",
-                         accumulated=acc if isinstance(acc, int) else 0, count=n if isinstance(n, int) else 0)
-    return None
-
-
-# --------------------------------------------------------------------------
-# Login item (launchd): `bonsai autostart on` made one before 0.6.0. It removes itself at the
-# next login (cli._retire_login_item); `bonsai uninstall` removes one that is left.
-
-def launch_agent_path() -> Path:
-    return Path.home() / "Library/LaunchAgents" / f"{LAUNCH_LABEL}.plist"
-
-
-def _launchctl(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["launchctl", *args], capture_output=True, text=True)
-
-
-def autostart_enabled() -> bool:
-    return launch_agent_path().exists()
-
-
-def autostart_off() -> bool:
-    """Remove the login item. The file goes first: run from the item itself, `bootout` ends
-    this process."""
-    path = launch_agent_path()
-    removed = path.exists()
-    if removed:
-        path.unlink()
-    if cfg.is_mac():
-        _launchctl("bootout", f"gui/{os.getuid()}/{LAUNCH_LABEL}")
-    return removed

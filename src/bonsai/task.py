@@ -19,7 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import config as cfg
-from . import gitsafe, harness, preflight, proc, rules, runners
+from . import gitsafe, harness, machine, preflight, proc, rules, runners
 from . import sandbox, server, session, steer, summary, ui
 from .brief import brief
 from .config import Settings
@@ -117,17 +117,17 @@ def _memory_pause(settings: Settings, pauses: int) -> None:
     """After MemoryGuard ended a session: who holds memory, then stop the model server, wait
     MEMORY_PAUSE_SECS and let the next session start it again. Freeing the model's memory and
     starting over usually brings a stalled Mac back."""
-    hogs = [(n, gb) for n, gb in server.memory_hogs(6) if gb >= 0.3]
+    hogs = [(n, gb) for n, gb in machine.memory_hogs(6) if gb >= 0.3]
     ui.warn(f"the Mac is running out of memory (pause {pauses} of {rules.MEMORY_PAUSES_MAX}); "
             f"stopping the model server for {MEMORY_PAUSE_SECS} s")
     if hogs:
         ui.hint("largest programs now: " + ", ".join(f"{n} {gb:.1f} GB" for n, gb in hogs))
-    if any(n in server.VIDEO_PROGRAMS for n, _ in hogs):
+    if any(n in machine.VIDEO_PROGRAMS for n, _ in hogs):
         ui.hint("the moving wallpaper or screen saver decodes video: choose a still wallpaper, or keep a "
                 "fullscreen app in front")
     server.stop(settings)
     time.sleep(MEMORY_PAUSE_SECS)
-    mem = server.memory()
+    mem = machine.memory()
     if mem is not None:
         ui.info(f"after the pause: {ui.gib(mem.wired)} wired, {ui.gib(mem.free)} available"
                 + (f", pressure {mem.pressure}" if mem.pressure else ""))

@@ -27,6 +27,7 @@ from pathlib import Path
 
 from . import config as cfg
 from . import cloud, gitsafe, sandbox, server, ui
+from .models import PROVIDER, Profile
 
 CONTEXT_MARGIN = 2048         # tokens: end a session this far before its limit
 
@@ -103,7 +104,7 @@ def require() -> Path:
     return exe
 
 
-def context_limit(window: cfg.Profile | cloud.CloudModel) -> int:
+def context_limit(window: Profile | cloud.CloudModel) -> int:
     """Tokens at which a task session ends and the next resumes from the checkpoint.
 
     bonsai turns Pi's compaction off for tasks, so only the next step has to fit: its reasoning
@@ -116,7 +117,7 @@ def context_limit(window: cfg.Profile | cloud.CloudModel) -> int:
     return window.context - step - CONTEXT_MARGIN
 
 
-def room(window: cfg.Profile | cloud.CloudModel) -> int:
+def room(window: Profile | cloud.CloudModel) -> int:
     """Tokens a session has for the conversation: its limit less Pi's own prompt."""
     return context_limit(window) - PI_PROMPT_TOKENS
 
@@ -265,7 +266,7 @@ def ensure_pi_config(project: Path, settings: cfg.Settings, target, worker_promp
                              "cacheWrite": price.input}
         if target.cloud.provider:
             model["compat"] = {"openRouterRouting": {"only": [target.cloud.provider], "allow_fallbacks": False}}
-        elif provider == cfg.PROVIDER:
+        elif provider == PROVIDER:
             # Pi sees a localhost address, not which service is behind it: the plainest dialect
             model["compat"] = {"supportsStore": False, "maxTokensField": "max_tokens"}
     reset_agent_dir(project, kind)

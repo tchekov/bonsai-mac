@@ -14,6 +14,7 @@ from unittest import mock
 from helpers import IsolatedTest
 
 from bonsai import events, harness, preflight, session
+from bonsai.models import make_profile
 
 
 class PiTests(unittest.TestCase):
@@ -25,9 +26,7 @@ class PiTests(unittest.TestCase):
 
     def test_a_session_ends_when_the_next_step_may_not_fit(self):
         """Pi's compaction is off for tasks: a step's reasoning and its answer have to fit."""
-        from bonsai import config as cfg
-        fast48b = cfg.profile_override({}, "fast48b", {"context": 49152, "kv": "f16", "output": 8192,
-                                                       "reasoning_budget": 2048})
+        fast48b = make_profile("fast48b", {"context": 49152, "output": 8192, "reasoning_budget": 2048})
         self.assertEqual(harness.context_limit(fast48b), 49152 - 4096 - 2048)
 
     def test_overflow_errors_are_recognised(self):

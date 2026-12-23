@@ -13,8 +13,7 @@ import re
 import statistics
 from pathlib import Path
 
-from bonsai import ui
-from bonsai import config as cfg
+from bonsai import models, ui
 from bonsai.config import Settings
 from . import report as run_report
 from . import names, scoring, suites
@@ -74,7 +73,7 @@ def _run_and_checks(info: dict) -> str:
 
 def _line(suite: Suite, e: Entry) -> str:
     """A line's model and profile as the suite names them: "qwen-35b · fast"."""
-    return f" {cfg.DOT} ".join(filter(None, suite.who(e)))
+    return f" {ui.DOT} ".join(filter(None, suite.who(e)))
 
 
 def _ran(info: dict) -> list[str]:
@@ -87,8 +86,8 @@ def build(root: Path, suite: Suite) -> str:
     p = suite.pass_
     lines = [f"# {suite.name}, pass `{p.id}`", "",
              f"- status: {p.status}; started {p.started or '?'}" + (f", finished {p.finished}" if p.finished else "")]
-    if p.model in cfg.FAMILIES:
-        lines.append(f"- model: {cfg.FAMILIES[p.model].name} (`{p.model}`): the lines without -m ran on it")
+    if p.model in models.MODELS:
+        lines.append(f"- model: {models.MODELS[p.model].name} (`{p.model}`): the lines without -m ran on it")
     rows, speed_rows, notes, versions, machines = [], [], [], set(), set()
     benches = []
     for i, e in enumerate(suite.entries, 1):

@@ -21,8 +21,8 @@
 #    from the SSD (0.6-2.2 GB) more than the layer count; a second sample each
 #    says how much of the order is real. A pass skips the entries it has done,
 #    so these run first when the pass carries on.
-profile experts6 {"model": "qwen-35b", "context": 16384, "kv": "f16", "cpu_moe": 6, "min_p": 0.01, "wired_gb": 13.0, "experimental": true, "use": "experts of 6 layers on the CPU, for a benchmark"}
-profile experts8 {"model": "qwen-35b", "context": 49152, "kv": "f16", "cpu_moe": 8, "min_p": 0.01, "wired_gb": 12.7, "experimental": true, "use": "experts of 8 layers on the CPU, for a benchmark"}
+profile experts6 {"file": "qwen-35b", "context": 16384, "kv": "f16", "cpu_moe": 6, "min_p": 0.01, "wired_gb": 13.0, "experimental": true, "use": "experts of 6 layers on the CPU, for a benchmark"}
+profile experts8 {"file": "qwen-35b", "context": 49152, "kv": "f16", "cpu_moe": 8, "min_p": 0.01, "wired_gb": 12.7, "experimental": true, "use": "experts of 8 layers on the CPU, for a benchmark"}
 bench -p experts6 --sizes 4000
 bench -p experts8 --sizes 4000
 bench -m qwen-35b -p fast --sizes 4000

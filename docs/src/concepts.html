@@ -33,20 +33,20 @@ token. For this model (only 16 of its 64 layers use full attention):</p>
 </tbody></table>
 <p>Add the 5.6 GiB of weights, compute buffers and what macOS itself pins, and you get the "wired" column of
 <code>bonsai profile</code>. <code>f16</code> decodes faster, <code>q4_0</code> fits bigger windows: that trade-off is
-the whole profile table ([[config.PROFILES]]). The measurements behind it are in <code>docs/measurements.md</code>.</p>
+the whole profile table ([[models.PROFILES]]). The measurements behind it are in <code>docs/measurements.md</code>.</p>
 
 <h2 id="wired">Wired memory on Apple Silicon</h2>
 <p>The Mac's CPU and GPU share one pool of memory. Model weights and the KV cache are <strong>wired</strong>: macOS
 can't compress or swap them. On a 16 GB machine, going past ~13.8 GB wired doesn't slow down gracefully; it stalls
 the machine. So every profile is chosen to stay under that line, <code>bonsai status</code> shows wired memory and
-the kernel's memory pressure ([[server.memory]]), and <code>bonsai bench</code> samples them while it measures
+the kernel's memory pressure ([[machine.memory]]), and <code>bonsai bench</code> samples them while it measures
 ([[bench.MemorySampler]]).</p>
 
 <h2 id="quant">GGUF and a 2-bit model</h2>
 <p>The model file is a <strong>GGUF</strong>, llama.cpp's format. "Ternary" means each weight is −1, 0 or +1,
 trained that way rather than rounded afterwards; PrismML's PTQ1_0 packing stores a 27-billion-parameter model in
-6.0 GB. It runs on PrismML's build of llama.cpp ([[config.PRISMML_RELEASE]]), which setup downloads. bonsai-mac
-pins every file by commit and SHA-256 ([[config.MODELS]]) because the profiles, measurements and chat template were
+6.0 GB. It runs on PrismML's build of llama.cpp ([[models.PRISMML_RELEASE]]), which setup downloads. bonsai-mac
+pins every file by commit and SHA-256 ([[models.MODELS]]) because the profiles, measurements and chat template were
 all made with those files.</p>
 
 <h2 id="servers">llama-server and llama-swap</h2>
@@ -87,7 +87,7 @@ JSON event per line. bonsai-mac translates them ([[harness.PiAdapter]]) into the
 <p>The model "thinks" before it answers, and those reasoning tokens count against the output limit. A
 4,096-token limit can be spent entirely on thinking, leaving no answer. llama-server's
 <code>--reasoning-budget</code> caps thinking on the server side and then injects a short message telling the model
-to answer ([[config.REASONING_BUDGET_MESSAGE]]). Each profile sets its own cap.</p>
+to answer ([[server.REASONING_BUDGET_MESSAGE]]). Each profile sets its own cap.</p>
 
 <h2 id="why-task">Why <code>bonsai task</code> exists</h2>
 <p>Put the pieces together: a big job needs more context than any profile has; compaction is slow and loses

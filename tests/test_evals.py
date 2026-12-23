@@ -438,7 +438,7 @@ class EvalTests(_EvalBase):
                      "cc /private/var/folders/xy/_ab1_x0gn/T/kilo/a.c and /var/folders/ab/c+d-e/T\n")
         with mock.patch.object(evals.collection.getpass, "getuser", return_value="alice"), \
                 mock.patch.object(evals.collection.socket, "gethostname", return_value="alices-mbp.local"), \
-                mock.patch.object(evals.collection.cfg, "is_mac", return_value=False):
+                mock.patch.object(evals.collection.machine, "is_mac", return_value=False):
             self.assertEqual(evals.collection.scrub_personal([f]), 1)
         self.assertEqual(f.read_text(), "<user> staff ~/a malice <computer> <user>\n"
                                         "cc /private/var/folders/<tmp>/T/kilo/a.c and /var/folders/<tmp>/T\n")

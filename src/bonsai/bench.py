@@ -16,18 +16,14 @@ import urllib.error
 from dataclasses import asdict, dataclass
 
 from . import config as cfg
-from . import server, ui
-from .config import Profile, Settings
+from . import machine, proc, server, ui
+from .config import Settings
+from .models import Profile
 
 PARAGRAPH = ("The engineer reviews the repository, reads the build logs, runs the unit tests, and "
              "writes a short summary of every change, noting risks and follow-up work. ")
 CHARS_PER_TOKEN = 4.6
 PAGED_IN_NOTE_GB = 0.5   # more read back from disk during one request: worth a warning
-
-
-def kv_text(profile) -> str:
-    """'q4_0', or 'f16/q4_0' when K and V differ."""
-    return profile.kv if not profile.kv_v or profile.kv_v == profile.kv else f"{profile.kv}/{profile.kv_v}"
 
 
 @dataclass
@@ -53,8 +49,8 @@ class Sample:
     cpu_moe: int = 0            # layers whose experts ran on the CPU
     ubatch: int = 0
     error: str = ""
-    weights: str = ""            # MODELS key, when not the default file
-    spec: str = ""               # speculative decoding, when on
+    weights: str = ""            # the file: a key of models.FILES
+    server_args: str = ""        # extra llama-server flags
     draft_tokens: int = 0        # drafted and accepted tokens (llama-server's timings)
     draft_accepted: int = 0
 
@@ -74,14 +70,14 @@ def slept_seconds(start_monotonic: float, start_wall: float) -> float:
 class MemorySampler:
     def __init__(self, interval: float = 1.0):
         self.interval = interval
-        self.samples: list[server.Memory] = []
+        self.samples: list[machine.Memory] = []
         self.footprints: list[int] = []
         self._stop = threading.Event()
         self._t = threading.Thread(target=self._run, daemon=True)
 
     def _run(self):
         while not self._stop.is_set():
-            m = server.memory()
+            m = machine.memory()
             if m:
                 self.samples.append(m)
                 self.footprints.append(server.model_footprint())
@@ -147,7 +143,7 @@ def bench_profile(settings: Settings, profile: Profile, sizes: list[int], max_to
     why = server.unavailable(settings, profile)    # the server leaves it out: say why, not "not found"
     if why:
         ui.fail(why)
-        return [Sample(profile.name, profile.context, kv_text(profile), 0, error=why.splitlines()[0])]
+        return [Sample(profile.name, profile.context, profile.kv, 0, error=why.splitlines()[0])]
     server.unload_all(settings)
     time.sleep(2)
     with ui.Spinner(f"{profile.tag}: loading") as sp:
@@ -155,15 +151,14 @@ def bench_profile(settings: Settings, profile: Profile, sizes: list[int], max_to
             load_s = server.load_model(settings, profile.model_id)
         except server.ServerError as exc:
             sp.failed(f"{profile.tag}: {exc}")
-            return [Sample(profile.name, profile.context, kv_text(profile), 0, error=str(exc))]
+            return [Sample(profile.name, profile.context, profile.kv, 0, error=str(exc))]
         sp.update(text=f"{profile.tag}: loaded in {load_s:.1f}s")
     for size in sizes:
         if size > usable(profile, max_tokens):
             continue
-        s = Sample(profile.name, profile.context, kv_text(profile), size, load_s=round(load_s, 1), ubatch=profile.ubatch,
-                   weights=profile.model if profile.model != cfg.DEFAULT_MODEL else "", spec=profile.spec,
-                   cpu_moe=profile.cpu_moe)
-        base = server.memory()
+        s = Sample(profile.name, profile.context, profile.kv, size, load_s=round(load_s, 1), ubatch=profile.ubatch,
+                   weights=profile.file, server_args=profile.server_args, cpu_moe=profile.cpu_moe)
+        base = machine.memory()
         with ui.Spinner(f"{profile.tag}: {ui.tokens(size)}-token prompt") as sp, MemorySampler() as mem:
             start, start_wall = time.monotonic(), time.time()
             try:
@@ -211,13 +206,13 @@ def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int 
             except server.ServerError as exc:
                 sp.failed(str(exc))
                 return 1
-    idle = server.memory()
+    idle = machine.memory()
     first = profiles[0]
     ui.title("bonsai bench")
-    chip, mem = cfg.machine_summary()
+    chip, mem = machine.machine_summary()
     ui.kv([
         ("machine", f"{chip}" + (f" · {mem:.0f} GB" if mem else "")),
-        ("model", f"{first.family_name} {cfg.DOT} {first.quant}"),   # -m picks it; -p its profiles
+        ("model", f"{first.model_name} {ui.DOT} {first.quant}"),   # -m picks it; -p its profiles
         ("profiles", ", ".join(p.name for p in profiles)),
         ("prompts", ", ".join(ui.tokens(s) for s in sizes) + " tokens"),
         ("idle wired", ui.gib(idle.wired) if idle else "n/a (macOS only)"),
@@ -225,16 +220,20 @@ def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int 
     ui.hint("close other apps for comparable numbers; each profile is loaded fresh")
     ui.say("")
     results: list[Sample] = []
+    awake = proc.keep_awake()
     try:
         for p in profiles:
             results += bench_profile(settings, p, sizes, max_tokens)
     except KeyboardInterrupt:
         ui.warn("interrupted; showing what was measured")
+    finally:
+        if awake:
+            awake.terminate()
     server.unload_all(settings)
 
     ui.say("")
     rows = []
-    drafts = any(p.spec for p in profiles)
+    drafts = any(s.draft_tokens for s in results)
     for s in results:
         if s.error:
             rows.append([s.profile, ui.ctx(s.context), s.kv, "", ui.error_text("failed: " + ui.shorten(s.error, 40))])
@@ -257,8 +256,8 @@ def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int 
     out_dir = cfg.state_dir() / "bench"
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / time.strftime("bench-%Y%m%d-%H%M%S.json")
-    path.write_text(json.dumps({"machine": chip, "memory_gb": mem, "model": first.family,
-                                "model_name": first.family_name, "quant": first.quant,
+    path.write_text(json.dumps({"machine": chip, "memory_gb": mem, "model": first.model,
+                                "model_name": first.model_name, "quant": first.quant,
                                 "idle_wired_gb": round(idle.wired / 2**30, 2) if idle else None,
                                 "results": [asdict(s) for s in results]}, indent=2) + "\n")
     ui.say("")

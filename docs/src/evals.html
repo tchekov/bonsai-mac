@@ -157,7 +157,7 @@ It picks the ones git doesn't have yet, checks them ([[evals.share.check]]: fini
 naming you or your Mac) and offers to replace home folder, user and computer names ([[evals.share.redact]]). The commit is
 built with a temporary index on top of the repository's default branch ([[evals.share._commit]]), so the working copy and
 the current branch stay untouched, and <code>gh</code> pushes it (to a fork if needed) and opens the pull request. Run
-names carry a machine tag ([[config.machine_tag]]) so runs from different Macs sort side by side.</p>
+names carry a machine tag ([[machine.machine_tag]]) so runs from different Macs sort side by side.</p>
 
 <h2 id="metrics">The numbers</h2>
 <p>[[evals.report.metrics]] sums the per-session records (or, for old runs, re-reads the event logs): sessions and failed
@@ -184,7 +184,7 @@ request would change it; it is rewritten after results are merged.</p>
     takes.</li>
   <li><strong>Profiles.</strong> A line <code>profile fast36 {"context": 36864, "kv": "f16", "wired_gb": 12.5}</code>
     defines a profile for this suite's runs, with the same keys as in <code>config.json</code>
-    ([[config.profile_override]] with <code>strict</code>, so a typo is an error rather than a silently different
+    ([[models.make_profile]]; a typo is an error rather than a silently different
     experiment). Built-in names can't be redefined. The suite's runs get a copy of the settings with these profiles
     added; your config is never changed.</li>
   <li><strong>Benchmarks.</strong> A line <code>bench -p long --sizes 4000,32000</code> runs [[bench.bench_profile]] for

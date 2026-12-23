@@ -12,7 +12,7 @@ import os
 from dataclasses import dataclass, field
 
 from . import ui
-from .config import REASONING_BUDGET_MESSAGE
+from .server import REASONING_BUDGET_MESSAGE
 
 ICONS = {"read": "→", "grep": "✱", "glob": "✱", "list": "✱", "bash": "$", "edit": "✎", "write": "✎"}
 
@@ -111,7 +111,7 @@ class Stats:
         """One power reading at `seconds` (any monotonic clock). `watts` is the power
         manager's latest reading, a single moment; `accumulated` and `count` are its running
         sum of readings (mW, about one a second) and how many it holds. Those advance once a
-        minute, and their differences give the true average in between (server.Power)."""
+        minute, and their differences give the true average in between (machine.Power)."""
         self._peak_reading = max(self._peak_reading, watts)
         if self._last_power:
             then, before, acc, n = self._last_power

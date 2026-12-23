@@ -25,7 +25,7 @@ stop.</p></details>
 
 <details><summary>5. How do <code>bonsai-long</code> in Pi and the <code>long</code> profile stay in sync?</summary>
 <p>Both are generated from the same table: [[harness.ensure_pi_config]] and [[server.swap_config]] read
-[[config.PROFILES]] plus your overrides, and Pi's settings are written again before every session.</p></details>
+[[models.PROFILES]] plus your overrides, and Pi's settings are written again before every session.</p></details>
 
 <details><summary>6. The sandbox stops the agent writing outside the project. So why does bonsai-mac need gitsafe?</summary>
 <p>Because bonsai-mac itself runs git in the project <em>outside</em> the sandbox, and git executes programs named in

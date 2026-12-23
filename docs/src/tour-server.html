@@ -1,21 +1,24 @@
 <!-- title: The model server | nav: Learn | order: 50 -->
 <h1>The model server</h1>
 <p class="lede">How a profile becomes a running llama-server, how bonsai-mac starts, stops and measures it, and how it
-survives logouts and crashes. The code is in [[server.py]], with the profile table in [[config.py]].</p>
+survives logouts and crashes. The code is in [[server.py]]; the models and their profiles are in [[models.py]].</p>
 
 <h2 id="profile-to-command">From a profile to a command line</h2>
-<p>A [[config.Profile]] is a frozen dataclass: the model file, context size, KV cache type, output limit, reasoning
+<p>A [[models.Profile]] is a frozen dataclass: the model file, context size, KV cache type, output limit, reasoning
 budget, sampling values, and the measured memory and speed shown by <code>bonsai profile</code>.
 [[server.server_command]] turns one into llama-server arguments, here Bonsai's <code>fast</code>:</p>
 <pre><code>llama-server -m &lt;Ternary-Bonsai-2.5-27B-PTQ1_0.gguf&gt; --host 127.0.0.1 --port ${PORT} --alias bonsai-fast \
   --api-key-file ~/.local/state/bonsai/server-key -c 49152 -ctk f16 -ctv f16 \
-  -ngl 99 -fa on -np 1 --jinja --reasoning-effort medium --reasoning-format auto \
-  --no-reasoning-preserve --no-mmproj --cache-ram 0 --ctx-checkpoints 6 \
   --temp 1 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1 \
+  -ngl 99 -fa on -np 1 --jinja --reasoning-format auto --no-reasoning-preserve --no-mmproj \
+  --cache-ram 0 --ctx-checkpoints 6 --reasoning-effort medium \
   --chat-template-file …/chat_template.jinja -ub 256 \
   --reasoning-budget 2048 --reasoning-budget-message "Enough planning. Produce the final answer now."</code></pre>
 <p>The binary is the one the model's file needs: PrismML's build for Bonsai, Homebrew's llama.cpp for Qwen 35B and Glimmer,
-whose profiles also add <code>--n-cpu-moe</code> (experts on the CPU) and their own file options.</p>
+whose
+entries in the table add their own flags (<code>server_args</code>; Qwen 35B's profiles also <code>--n-cpu-moe</code>,
+experts on the CPU). A profile's <code>server_args</code> come last, so they win ([[models.split_args]] says which are
+allowed).</p>
 <table><thead><tr><th>part</th><th>why</th></tr></thead><tbody>
 <tr><td><code>--host 127.0.0.1</code>, <code>--api-key-file</code></td><td>only local programs that hold the key can connect
   ([[server.api_key]]: made on first use, readable only by you)</td></tr>
@@ -24,8 +27,8 @@ whose profiles also add <code>--n-cpu-moe</code> (experts on the CPU) and their 
 <tr><td><code>-ctk/-ctv</code></td><td>the KV cache format, the profile's main memory lever</td></tr>
 <tr><td><code>--cache-ram 0 --ctx-checkpoints 6</code></td><td>llama-server's caches in ordinary memory, which swaps:
   no prompt cache (bonsai's sessions never reused it) and 6 instead of 32 copies of the model's 150 MiB
-  linear-attention state ([[config.CTX_CHECKPOINTS]]; <a href="https://github.com/tchekov/bonsai-mac/blob/main/docs/measurements.md#host-memory-prompt-cache-and-context-checkpoints">measurements</a>)</td></tr>
-<tr><td>sampling flags</td><td>Pi sends the same ones per request; for any other client the server's values are what the model uses ([[config.Profile.sampling_args]])</td></tr>
+  linear-attention state ([[server.CTX_CHECKPOINTS]]; <a href="https://github.com/tchekov/bonsai-mac/blob/main/docs/measurements.md#host-memory-prompt-cache-and-context-checkpoints">measurements</a>)</td></tr>
+<tr><td>sampling flags</td><td>Pi sends the same ones per request; for any other client the server's values are what the model uses</td></tr>
 <tr><td><code>--chat-template-file</code></td><td>Bonsai's own template with one change: <code>high</code> effort maps to the model's <code>xhigh</code> (the stock template rejects <code>high</code>); other models use their GGUF's template</td></tr>
 <tr><td><code>-ub 256</code></td><td>a smaller GPU batch for <code>lite</code> and <code>fast</code>: smaller compute buffers at no cost in prefill</td></tr>
 <tr><td><code>--reasoning-budget</code></td><td>caps thinking so it can't eat the whole output limit</td></tr>
@@ -50,8 +53,9 @@ so nothing can swap it out during a long run.</p>
   <li>[[server.load_model]] sends a one-token chat request for the profile: llama-swap starts that llama-server and
     the GPU buffers get wired. A cold load takes ~40 s, a swap between profiles ~6 s.</li>
   <li>[[server.stop]] asks llama-swap to unload, then sends SIGTERM (SIGKILL after 15 s) to llama-swap and any
-    orphaned llama-server: on the child ports, or found by bonsai's <code>--alias bonsai-…</code> on its command
-    line ([[server.model_processes]]), which also catches one stuck while loading. It only signals processes named <code>llama-swap</code> or
+    orphaned llama-server, found by bonsai's <code>--alias bonsai-…</code> on its command
+    line ([[server.model_processes]]), which also catches one stuck while
+    loading. It only signals processes named <code>llama-swap</code> or
     <code>llama-server</code> ([[server.is_own_process]]): a port or an old pid file can belong to something
     else.</li>
   <li>A profile added after the server started (in <code>config.json</code>, or defined by an eval suite) isn't
@@ -61,15 +65,9 @@ so nothing can swap it out during a long run.</p>
     <code>--restart</code> or a different <code>--pin</code> does ([[cli.cmd_start]]).</li>
 </ul>
 
-<h2 id="autostart">Login item</h2>
-<p>There is none: <code>code</code>, <code>task</code> and <code>eval</code> start the server when they need it.
-Before 0.6.0, <code>bonsai autostart on</code> wrote a launchd agent that runs
-<code>bonsai start --foreground</code>. That option is gone, so the agent removes itself at the next login
-([[cli._retire_login_item]]); <code>bonsai uninstall</code> removes one that is left ([[server.autostart_off]]).</p>
-
 <h2 id="memory">Reading memory</h2>
-<p>[[server.memory]] runs <code>vm_stat</code> and <code>sysctl</code>, and [[server.parse_memory]] turns the output
-into a [[server.Memory]]: wired bytes, "available" (free + inactive + speculative + purgeable, since macOS keeps
+<p>[[machine.memory]] runs <code>vm_stat</code> and <code>sysctl</code>, and [[machine.parse_memory]] turns the output
+into a [[machine.Memory]]: wired bytes, "available" (free + inactive + speculative + purgeable, since macOS keeps
 truly free pages near zero), compressed, swap used and the kernel's pressure level. It's macOS-only and returns
 <code>None</code> elsewhere.</p>
 
@@ -81,10 +79,11 @@ lowest available and swap growth. Results are printed and saved as JSON in the s
 
 <h2 id="setup">How the pieces get installed</h2>
 <p>[[install.setup]] checks, in order: the machine, the llama.cpp the model needs (PrismML's pinned release
-[[config.PRISMML_RELEASE]] for Bonsai; for Qwen 35B the setting, then <code>PATH</code>, else Homebrew), llama-swap, the
-harness, and the model. It asks before each install.</p>
-<p>Each model file is downloaded from a pinned Hugging Face commit ([[config.MODELS]]) by [[install.download]]: resumable
-<code>curl</code>, a progress line, then a SHA-256 check against [[config.MODEL_SHA256]]. A file that doesn't match is
+[[models.PRISMML_RELEASE]] for Bonsai; for Qwen 35B the setting, then <code>PATH</code>, else Homebrew), llama-swap, the
+harness, and the model. It asks before each install. A step that is already done is only checked, so setup can be run
+again after anything went wrong.</p>
+<p>Each model file is downloaded from a pinned Hugging Face commit ([[models.File]]) by [[install.download]]: resumable
+<code>curl</code> (after checking that the disk has room), a progress line, then a SHA-256 check. A file that doesn't match is
 deleted; a server that announces a different hash isn't downloaded from at all. Models are looked for in one folder only, [[config.models_dir]] (the
 <code>model_dir</code> setting, else the data folder), so a model you put there yourself is hashed once by
 [[install.verify_model]] and the result remembered.</p>

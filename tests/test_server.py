@@ -1,110 +1,155 @@
+"""llama-swap's config, the server's log, starting and stopping it."""
 import shlex
+import subprocess
+import sys
 import unittest
-from unittest import mock
 from pathlib import Path
+from unittest import mock
 
 from helpers import IsolatedTest
 
 from bonsai import config as cfg
-from bonsai import preflight, runners, server
+from bonsai import preflight, proc, runners, server
 from bonsai.config import Settings
-
-VM_STAT = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
-Pages free:                               12000.
-Pages active:                            300000.
-Pages inactive:                          100000.
-Pages speculative:                         3000.
-Pages wired down:                        700000.
-Pages purgeable:                           1000.
-Pages stored in compressor:              400000.
-Pages occupied by compressor:             50000.
-"""
+from bonsai.models import FILES, make_profile
 
 
 class SwapConfigTests(IsolatedTest):
-    def render(self, only=None):
-        s = Settings.load()
-        return s, server.swap_config(s, Path("/opt/My Tools/llama-server"), Path("/models/b.gguf"),
-                                     s.profile(only) if only else None)
+    def setUp(self):
+        super().setUp()
+        self.s = Settings.load()
+        self.s.llama_server, self.s.prismml_server = "/opt/My Tools/llama-server", "/p/llama-server"
+        for name, value in (("find_model", lambda s, key: Path("/models") / FILES[key].name),
+                            ("find_llama_server", lambda s, runtime="upstream": Path(
+                                s.prismml_server if runtime == "prismml" else s.llama_server))):
+            p = mock.patch.object(cfg, name, side_effect=value)
+            p.start()
+            self.addCleanup(p.stop)
 
-    def test_all_profiles_present(self):
-        s, text = self.render()
-        for p in s.every_profile():                 # every model's: bonsai-fast, bonsai-qwen-35b-fast, …
+    def argv(self, profile) -> list[str]:
+        """The command llama-swap runs for it."""
+        text = server.swap_config(self.s, [profile])
+        return shlex.split(text.split("cmd: |\n", 1)[1].splitlines()[0])
+
+    def value(self, argv, flag) -> str:
+        self.assertEqual(argv.count(flag), 1, flag)
+        return argv[argv.index(flag) + 1]
+
+    def test_every_models_profiles_with_their_file_and_server(self):
+        text = server.swap_config(self.s, self.s.every_profile())
+        for p in self.s.every_profile():
             self.assertIn(f"  {p.model_id}:\n", text)
-            self.assertIn(f"-c {p.context} -ctk {p.kv} -ctv {p.kv}", text)
         self.assertIn("ttl: 3600", text)
-        self.assertNotIn("routing:", text)  # llama-swap swaps by default; no group needed
+        self.assertIn("logToStdout: both", text)        # why a model process ended is only in its own output
+        for p, exe in ((self.s.profile("fast"), "/p/llama-server"),
+                       (self.s.profile("fast", "qwen-35b"), "/opt/My Tools/llama-server"),
+                       (make_profile("q2", {"file": "bonsai"}), "/opt/My Tools/llama-server")):
+            argv = self.argv(p)
+            self.assertEqual((argv[0], self.value(argv, "-m")), (exe, f"/models/{p.gguf.name}"))
+            self.assertEqual((self.value(argv, "--host"), self.value(argv, "--port")), ("127.0.0.1", "${PORT}"))
 
-    def test_v_cache_type_and_ubatch(self):
-        from dataclasses import replace
-        s = Settings.load()
-        s.profiles = {"bonsai": {"mixed": replace(s.profile("lite"), name="mixed", kv="f16", kv_v="q4_0", ubatch=256)}}
-        text = server.swap_config(s, Path("/opt/llama-server"), Path("/models/b.gguf"))
-        self.assertIn("-ctk f16 -ctv q4_0", text)
-        self.assertIn("-ub 256", text)
-        self.assertEqual(s.profile("mixed").label, "48K · K f16/V q4_0 KV")
+    def test_bonsais_flags(self):
+        argv = self.argv(self.s.profile("fast"))
+        for flag, want in (("-c", "49152"), ("-ctk", "f16"), ("-ctv", "f16"), ("-ub", "256"), ("--temp", "1"), ("--top-p", "0.95"),
+                           ("--top-k", "20"), ("--min-p", "0"), ("--reasoning-effort", "medium"), ("--reasoning-budget", "2048"),
+                           ("--reasoning-budget-message", "Enough planning. Produce the final answer now."),
+                           ("--chat-template-file", str(server.template_copy("bonsai"))),
+                           # the prompt cache and 32 context checkpoints took 7-11 GB of swap on a 16 GB Mac
+                           ("--cache-ram", "0"), ("--ctx-checkpoints", "6")):
+            self.assertEqual(self.value(argv, flag), want, flag)
+
+    def test_qwens_flags(self):
+        """Its n-gram table stays on the CPU, and it knows other effort levels than Bonsai."""
+        argv = self.argv(self.s.profile("fast", "qwen-35b"))
+        for flag, want in (("-ot", "per_layer_token_embd=CPU"), ("--load-mode", "mmap"), ("--lazy-mode", "on"),
+                           ("--reasoning-effort", "high"), ("--n-cpu-moe", "10"), ("--min-p", "0.01")):
+            self.assertEqual(self.value(argv, flag), want, flag)
+        self.assertNotIn("--chat-template-file", argv)
+
+    def test_server_args_come_last_and_switches_go_into_the_environment(self):
+        p = make_profile("x", {"kv": "q4_0", "server_args": "LLAMA_ATTN_ROT_DISABLE=1 -ctv f16"})
+        self.assertEqual(self.argv(p)[-2:], ["-ctv", "f16"])
+        text = server.swap_config(self.s, [self.s.profile("lite"), p, self.s.profile("long")])
+        self.assertEqual(text.count("env:"), 1)
+        self.assertIn('    env:\n      - "LLAMA_ATTN_ROT_DISABLE=1"', text.split("  bonsai-x:\n")[1].split("  bonsai-long:")[0])
 
     def test_requests_need_the_api_key(self):
-        _, text = self.render()
+        text = server.swap_config(self.s, self.s.every_profile())
         key = server.api_key()
         self.assertRegex(key, r"^sk-bonsai-[0-9a-f]{48}$")
         self.assertIn(f'apiKeys: ["{key}"]', text)
         self.assertEqual(server.api_key(), key)                     # made once, then kept
         self.assertEqual(server.api_key_file().stat().st_mode & 0o777, 0o600)
-        req = server._request(Settings.load(), "/running")
-        self.assertEqual(req.get_header("Authorization"), f"Bearer {key}")
+        self.assertEqual(server._request(self.s, "/running").get_header("Authorization"), f"Bearer {key}")
         # the model process's own port needs it too: it reads the same file
-        for line in text.split("cmd: |\n")[1:]:
-            argv = shlex.split(line.splitlines()[0].replace("${PORT}", "P"))
-            self.assertEqual(argv[argv.index("--api-key-file") + 1], str(server.api_key_file()))
-
-    def test_asking_the_server_makes_no_key(self):
-        self.assertFalse(server.is_up(Settings.load(), timeout=0.2))
-        self.assertFalse(server.api_key_file().exists())
-
-    def test_only_pins_one_profile(self):
-        s, text = self.render("long")
-        self.assertIn("bonsai-long:", text)
-        self.assertNotIn("bonsai-lite:", text)
-        self.assertNotIn("bonsai-qwen-35b-long:", text)
-
-    def test_command_is_shell_parsable_with_spaces(self):
-        _, text = self.render("lite")
-        cmd_line = text.split("cmd: |\n", 1)[1].splitlines()[0].strip()
-        argv = shlex.split(cmd_line)
-        self.assertEqual(argv[0], "/opt/My Tools/llama-server")
-        self.assertEqual(argv[argv.index("--port") + 1], "${PORT}")
-        self.assertEqual(argv[argv.index("--reasoning-budget-message") + 1],
-                         "Enough planning. Produce the final answer now.")
-        self.assertIn("--chat-template-file", argv)
-
-    def test_sampling_flags(self):
-        _, text = self.render("long")
-        cmd = text.split("cmd: |\n", 1)[1].splitlines()[0]
-        self.assertIn("--temp 1 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0 --repeat-penalty 1", cmd)
-        self.assertEqual(cmd.count("--temp"), 1)
-
-    def test_host_caches_are_off(self):
-        # The prompt cache and 32 context checkpoints took 7-11 GB of swap on a 16 GB Mac.
-        _, text = self.render("long")
-        argv = shlex.split(text.split("cmd: |\n", 1)[1].splitlines()[0].replace("${PORT}", "P"))
-        self.assertEqual(argv[argv.index("--cache-ram") + 1], "0")
-        self.assertEqual(argv[argv.index("--ctx-checkpoints") + 1], str(cfg.CTX_CHECKPOINTS))
-        self.assertLessEqual(cfg.CTX_CHECKPOINTS * 150, 1024)        # MiB at 150 MiB each
-
-    def test_ttl_follows_settings(self):
-        s = Settings.load()
-        s.idle_unload_minutes = 0
-        text = server.swap_config(s, Path("/x"), Path("/y"))
-        self.assertIn("ttl: 0", text)
+        self.assertEqual(text.count(f"--api-key-file {server.api_key_file()} "), len(self.s.every_profile()))
+        # and nobody with the key can read another project's requests afterwards
+        self.assertIn("captureBuffer: 0", text)
 
 
-class ServerLogTests(IsolatedTest):
-    def test_the_model_process_output_is_logged(self):
-        settings = Settings.load()
-        text = server.swap_config(settings, Path("/bin/llama-server"), Path("/m.gguf"))
-        self.assertIn("logToStdout: both", text)
+class AvailableTests(IsolatedTest):
+    """Which profiles can run here, and what to do about the others."""
 
+    def setUp(self):
+        super().setUp()
+        self.s = Settings.load()
+        self.exe = self.tmp / "llama-server"
+        self.version("12720 (33aeb17)")
+        self.addCleanup(server.llama_build.cache_clear)
+
+    def version(self, text: str):
+        self.exe.write_text(f"#!/bin/sh\necho 'version: {text}' >&2\n")
+        self.exe.chmod(0o755)
+        self.s.llama_server = self.s.llama_swap = str(self.exe)
+        server.llama_build.cache_clear()
+
+    def test_the_fix_is_named(self):
+        fast = self.s.profile("fast")
+        self.assertRegex(server.unavailable(self.s, fast), "PrismML's llama.cpp; run `bonsai setup`$")
+        self.assertIn("run `bonsai setup --download bonsai-pq2`",             # a file a suite names
+                      server.unavailable(self.s, make_profile("x", {"file": "bonsai-pq2"})))
+        self.assertIn("not found; run `bonsai setup --model qwen-35b`",
+                      server.unavailable(self.s, self.s.profile("fast", "qwen-35b")))
+
+    def test_an_old_llama_cpp_is_named(self):
+        qwen = self.s.profile("fast", "qwen-35b")
+        with mock.patch.object(cfg, "find_model", return_value=Path("/m.gguf")):
+            self.assertRegex(server.unavailable(self.s, qwen), "build 12969 or later, this .* 12720; run `brew upgrade llama.cpp`")
+            self.assertEqual(server.unavailable(self.s, self.s.profile("fast", "glimmer")), "")       # no minimum
+            self.version("1.1.1 (build 12977, commit 1579b0254)")
+            self.assertEqual(server.unavailable(self.s, qwen), "")
+
+    def test_the_others_are_served(self):
+        self.s.profiles["bonsai"]["q2"] = make_profile("q2", {"file": "bonsai"})
+        with mock.patch.object(cfg, "find_model", return_value=Path("/m.gguf")):
+            with self.assertRaisesRegex(server.ServerError, "PrismML"):
+                server.prepare(self.s, self.s.profile("fast"))              # pinned to one that can't run here
+            command = server.prepare(self.s)
+        self.assertEqual(command, [str(self.exe), "-config", str(server.swap_config_file()), "-listen", "127.0.0.1:1235"])
+        text = server.swap_config_file().read_text()
+        self.assertEqual(server.swap_config_file().stat().st_mode & 0o777, 0o600)
+        self.assertIn("bonsai-q2:", text)
+        self.assertNotIn("bonsai-fast:", text)
+
+    def test_a_run_stops_before_the_server_if_its_file_is_missing(self):
+        with mock.patch.object(server, "is_up", return_value=False), \
+                mock.patch.object(server, "start_detached", side_effect=AssertionError("started the server")), \
+                self.assertRaises(SystemExit) as stopped:
+            self.capture(preflight.ensure_server, self.s, self.s.profile("fast", "qwen-35b"))
+        self.assertEqual(stopped.exception.code, 1)
+
+
+class VersionTests(unittest.TestCase):
+    def test_every_form(self):
+        for text, want in (("version: 12720 (33aeb17)\nbuilt with clang", (12720, "33aeb17")),
+                           ("version: 1.1.1 (build 12977, commit 1579b0254)", (12977, "1579b0254")),      # Homebrew's
+                           ("version: b12368 (build 12368, commit cefef7c9d)", (12368, "cefef7c9d")),     # PrismML's
+                           ("version: 1 (33aeb17)", (None, "33aeb17")),       # a placeholder of some bundled builds
+                           ("version: 0 (unknown)", (None, "")), ("llama-server: unknown flag", (None, ""))):
+            self.assertEqual(server.parse_llama_version(text), want, text)
+
+
+class LogTests(IsolatedTest):
     def test_log_is_trimmed_not_endless(self):
         log = self.tmp / "server.log"
         log.write_bytes(b"x" * 100)
@@ -132,47 +177,79 @@ class ServerLogTests(IsolatedTest):
             "srv load_model: failed to allocate 11.2 GiB on Metal",
             "[WARN] group: starting bonsai-long failed: upstream command exited prematurely"])
 
-    def test_leftover_model_processes_are_found_and_stopped(self):
+
+class StartStopTests(IsolatedTest):
+    def setUp(self):
+        super().setUp()
+        self.s = Settings.load()
+
+    def test_asking_the_server_makes_no_key(self):
+        self.s.port = 1
+        self.assertFalse(server.is_up(self.s, timeout=0.2))
+        self.assertFalse(server.api_key_file().exists())
+
+    def test_another_program_on_the_port_is_not_the_server(self):
+        for answer, up in (({"data": []}, True), ({"error": "no"}, False), ("<html>", False), (None, False), ([1], False)):
+            with mock.patch.object(server, "call", return_value=answer):
+                self.assertIs(server.is_up(self.s), up, answer)
+
+    def start(self, code: str, listening=()):
+        with mock.patch.object(server, "prepare", return_value=[sys.executable, "-c", code]), \
+                mock.patch.object(server, "is_up", return_value=False), \
+                mock.patch.object(proc, "listening", return_value=list(listening)), \
+                mock.patch.object(server, "process_name", return_value="node"), \
+                self.assertRaises(server.ServerError) as caught:
+            server.start_detached(self.s, wait=0.5 if "sleep" in code else 20)
+        return str(caught.exception)
+
+    def test_a_taken_port_is_named_with_its_program(self):
+        self.assertIn("port 1235 is taken by node (pid 77)", self.start("raise SystemExit(1)", [77]))
+        self.assertIn("exited with code 1; see", self.start("raise SystemExit(1)"))
+
+    def test_a_server_that_never_answers_is_ended(self):
+        children, popen = [], subprocess.Popen
+        with mock.patch.object(server.subprocess, "Popen", side_effect=lambda *a, **kw: children.append(popen(*a, **kw)) or children[0]):
+            self.assertIn("did not answer", self.start("import time; time.sleep(60)"))
+        self.assertLess(children[0].wait(timeout=10), 0)            # or the next start would find its port taken
+
+    def test_model_processes_are_found_by_bonsais_alias(self):
         ps = ("  111  12000000 /opt/homebrew/bin/llama-server -m /m.gguf --port 10002 --alias bonsai-long -c 98304\n"
               "  222    500000 /usr/bin/python3 something --alias bonsai-long\n"
               "  333   9000000 /opt/homebrew/bin/llama-server -m other.gguf --alias someone-else\n")
-        with mock.patch.object(server.subprocess, "run",
-                               return_value=mock.Mock(stdout=ps, returncode=0)):
-            procs = server.model_processes()
-        self.assertEqual([(pid, name) for pid, _, name in procs], [(111, "bonsai-long")])
-        self.assertAlmostEqual(procs[0][1], 11.4, places=1)
+        with mock.patch.object(server.subprocess, "run", return_value=mock.Mock(stdout=ps, returncode=0)) as run:
+            found = server.model_processes()
+        self.assertEqual([(pid, round(gb, 1), name) for pid, gb, name in found], [(111, 11.4, "bonsai-long")])
+        self.assertIn("ww", run.call_args.args[0][1])       # else macOS cuts the line before the alias
+
+    def test_stop_signals_only_its_own_programs(self):
+        names = {101: "llama-swap", 102: "llama-server", 103: "node", 105: "bash"}
         killed = []
         with mock.patch.object(server, "is_up", return_value=False), \
-                mock.patch.object(server, "listening_pids", return_value=[]), \
-                mock.patch.object(server, "model_processes", return_value=procs), \
-                mock.patch.object(server, "is_own_process", return_value=True), \
-                mock.patch.object(server, "_alive", return_value=False), \
-                mock.patch.object(server.os, "kill", side_effect=lambda pid, sig: killed.append(pid)):
-            server.stop(Settings.load())
-        self.assertEqual(killed, [111])                       # also one that listens on no port
+                mock.patch.object(proc, "listening", return_value=[101, 103]), \
+                mock.patch.object(server, "model_processes", return_value=[(102, 11.4, "bonsai-long")]), \
+                mock.patch.object(server, "_read_pidinfo", return_value={"pid": 105}), \
+                mock.patch.object(proc, "pid_alive", side_effect=lambda pid, noted=0: not killed), \
+                mock.patch.object(server, "process_name", side_effect=lambda p: names.get(p, "")), \
+                mock.patch.object(server.os, "kill", side_effect=lambda p, sig: killed.append(p)):
+            self.assertTrue(server.stop(self.s, timeout=0))
+        self.assertEqual(sorted(set(killed)), [101, 102])   # not node on its port, nor the pid file's reused 105
 
 
 class ReinstallTests(IsolatedTest):
     """Reinstalling bonsai deleted the chat template the running server's config pointed at."""
 
     def test_the_server_uses_a_copy_of_the_template(self):
-        settings = Settings.load()
-        binaries = self.tmp / "bin"
-        binaries.mkdir()
-        for name in ("llama-server", "llama-swap"):
-            (binaries / name).write_text("#!/bin/sh\n")
-            (binaries / name).chmod(0o755)
-        model = self.tmp / "m.gguf"
-        model.write_text("")
-        settings.llama_server, settings.llama_swap = str(binaries / "llama-server"), str(binaries / "llama-swap")
-        settings.prismml_server = settings.llama_server       # Bonsai's PTQ1_0 runs on PrismML's build
+        s, model = Settings.load(), self.tmp / "m.gguf"
+        exe = self.tmp / "llama-server"
+        for f in (model, exe):
+            f.write_text("#!/bin/sh\n")
+            f.chmod(0o755)
+        s.llama_server = s.llama_swap = s.prismml_server = str(exe)
         with mock.patch.object(cfg, "find_model", return_value=model):
-            server.prepare(settings)
-        text = server.swap_config_file().read_text()
-        copy = server.template_copy()
-        self.assertIn(f"--chat-template-file {copy}", text)
-        self.assertNotIn("site-packages", text)
-        self.assertEqual(copy.read_bytes(), cfg.chat_template_path().read_bytes())
+            server.prepare(s)
+        copy = server.template_copy("bonsai")
+        self.assertIn(f"--chat-template-file {copy}", server.swap_config_file().read_text())
+        self.assertEqual(copy.read_bytes(), cfg.package_data("chat_template.jinja").read_bytes())
         self.assertEqual(server.missing_files(), [])
         copy.unlink()                                          # e.g. bonsai reinstalled the old way
         model.unlink()
@@ -200,49 +277,6 @@ class ReinstallTests(IsolatedTest):
             with self.assertRaises(SystemExit):
                 self.capture(preflight.ensure_server, s, s.profile("long"), load=False)
         stop.assert_not_called()                               # a run depends on it: only say so
-
-
-class MemoryTests(unittest.TestCase):
-    def test_parse_vm_stat(self):
-        m = server.parse_memory(VM_STAT, "total = 2048.00M  used = 1536.50M  free = 511.50M", 16 * 2**30, "1")
-        self.assertEqual(m.wired, 700000 * 16384)
-        self.assertEqual(m.free, (12000 + 100000 + 3000 + 1000) * 16384)
-        self.assertEqual(m.compressed, 50000 * 16384)
-        self.assertEqual(m.stored, 400000 * 16384)
-        self.assertEqual(m.swap_used, int(1536.5 * 2**20))
-        self.assertEqual(m.pressure, "normal")
-
-    def test_parse_vm_stat_comma_decimal_swap(self):
-        m = server.parse_memory(VM_STAT, "total = 2,00G  used = 1,25G  free = 0,75G")
-        self.assertEqual(m.swap_used, int(1.25 * 2**30))
-
-
-    def test_parse_power(self):
-        import plistlib
-        entry = {"ExternalConnected": True, "PowerTelemetryData": {
-            "SystemLoad": 32259, "SystemPowerIn": 32259, "SystemVoltageIn": 19922, "SystemCurrentIn": 1619,
-            "AccumulatedSystemLoad": 5626599737, "SystemLoadAccumulatorCount": 160692,
-            "AccumulatedSystemPowerIn": 5601593495, "SystemPowerInAccumulatorCount": 158430}}
-        p = server.parse_power(plistlib.dumps([entry]))
-        self.assertEqual((p.watts, p.source, p.accumulated, p.count), (32.259, "adapter", 5626599737, 160692))
-        battery = {"ExternalConnected": False, "PowerTelemetryData": {"SystemLoad": 9500, "SystemPowerIn": 0}}
-        self.assertEqual(server.parse_power(plistlib.dumps([battery])), server.Power(9.5, "battery"))   # no sums
-        self.assertIsNone(server.parse_power(plistlib.dumps([{"ExternalConnected": True}])))   # older macOS
-        self.assertIsNone(server.parse_power(b""))                                           # no battery
-        self.assertIsNone(server.parse_power(b"not a plist"))
-        with mock.patch.object(cfg, "is_mac", return_value=False):
-            self.assertIsNone(server.power())
-
-    def test_footprint_is_zero_where_unknown(self):
-        self.assertEqual(server.process_footprint(0), 0)
-        with mock.patch.object(cfg, "is_mac", return_value=False):
-            self.assertEqual(server.process_footprint(1), 0)
-        with mock.patch.object(server, "model_processes", return_value=[]):
-            self.assertEqual(server.model_footprint(), 0)
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class SecretScanTests(unittest.TestCase):

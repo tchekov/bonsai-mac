@@ -286,7 +286,7 @@ retrieval at 8/8 for both up to 128K. That run used Prism's llama.cpp fork, whic
 rotates the K cache and supports a mean-centring bias. Both llama.cpp builds
 bonsai uses now rotate Q, K and V (a Hadamard transform) before a quantized
 cache by default; `LLAMA_ATTN_ROT_DISABLE=1` turns that off, and a profile's
-`"attn_rot": false` sets it. In practice q4_0 works for agent runs; its main
+`"server_args": "LLAMA_ATTN_ROT_DISABLE=1"` sets it. In practice q4_0 works for agent runs; its main
 cost is decode speed at long context, and little of that is the rotation
 (`16g-showdown-candidates`, 16 December 2026, one benchmark each, decode tok/s):
 
@@ -532,8 +532,8 @@ kernels without leaving it.
 
 ## Speculative decoding and other packings
 
-How bonsai runs several files (`config.MODELS`, `server.swap_config`): each
-profile names a file (`model`) and may name a runtime; each llama-swap entry
+How bonsai runs several files (`models.MODELS`, `server.swap_config`): a
+profile may name another `file` of its model; each llama-swap entry
 gets the llama-server that file needs, so one server holds PTQ1_0 profiles on
 PrismML's build and Qwen 35B's on Homebrew's. PrismML's build is a pinned release
 archive, checked against its SHA-256 and unpacked into
@@ -541,13 +541,13 @@ archive, checked against its SHA-256 and unpacked into
 left out of llama-swap's config, and asking for one says which `bonsai setup
 --download` fetches it.
 
-A profile's `spec` key turns on speculative decoding:
+A profile's `server_args` turn on speculative decoding (`--spec-type …`):
 
 - `ngram-mod` drafts 48-64 tokens when the last 24 tokens already appeared in the
   context. On this hybrid model a rejected draft means copying and restoring the
   linear-attention state (~150 MiB).
 - `draft-mtp` drafts with the model's own head (an `-mtp` file for Bonsai, the
-  head in every Qwen 35B file; `spec_draft` sets the tokens a draft).
+  head in every Qwen 35B file; `--spec-draft-n-max` sets the tokens a draft).
 
 Neither is a default: on the M1 Pro both decoded slower than no drafts, for
 Bonsai ([Packings](#packings-and-windows)) and for Qwen 35B

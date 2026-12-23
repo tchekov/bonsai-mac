@@ -5,7 +5,7 @@ from pathlib import Path
 
 import helpers  # noqa: F401  (puts src/ on the path)
 
-from bonsai import config as cfg
+from bonsai import server
 from bonsai_evals import timing
 
 SERVER_LOG = """\
@@ -56,7 +56,7 @@ class TimingTests(unittest.TestCase):
     def test_old_kilo_logs_have_a_step_start(self):
         self.log("iter-01.jsonl", [
             {"type": "step_start"},
-            {"type": "reasoning", "part": {"text": "think " + cfg.REASONING_BUDGET_MESSAGE}},
+            {"type": "reasoning", "part": {"text": "think " + server.REASONING_BUDGET_MESSAGE}},
             tool(), finish(20_000),
             {"type": "step_start"},
             {"type": "reasoning", "part": {"text": "abc"}},

@@ -13,50 +13,24 @@ import time
 from pathlib import Path
 
 from . import config as cfg
-from . import harness
-from . import ui
+from . import harness, machine, models, runners, server, ui
 from .config import Settings
+from .models import FILES, MODELS
 
-MIN_LLAMA_BUILD = 11556   # first llama.cpp build that loads the ternary Q2_0 GGUF
 MIN_LLAMA_SWAP = 179      # first llama-swap release that checks API keys (apiKeys)
-BREW_PACKAGES = {
-    "llama-server": "llama.cpp",
-    "llama-swap": "mostlygeek/llama-swap/llama-swap",
+BREW_PACKAGES = {         # program -> (package, what it is for)
+    "llama-server": ("llama.cpp", "runs the model"),
+    "llama-swap": ("mostlygeek/llama-swap/llama-swap", "starts the model when it is needed"),
 }
-
-
-def _version(cmd: list[str]) -> str:
-    try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
-        return (res.stdout + res.stderr).strip()
-    except (OSError, subprocess.SubprocessError):
-        return ""
-
-
-def parse_llama_version(text: str) -> tuple[int | None, str]:
-    """('version: 12720 (33aeb17)') -> (12720, '33aeb17').
-
-    Builds made outside llama.cpp's release pipeline (local builds, some
-    bundled ones) report a placeholder number such as 0 or 1; those count as unknown.
-    """
-    # newer builds name the build: 'version: b12368 (build 12368, commit cefef7c9d)',
-    # Homebrew's 'version: 1.1.1 (build 12977, commit 1579b0254)'
-    m = re.search(r"version:.*?\(build\s+(\d+),\s*commit\s+([0-9a-f]{6,})", text)
-    if not m:
-        m = re.search(r"version:\s*(\d+)(?:\s*\(([0-9a-f]{6,})\))?", text)
-    if not m:
-        return None, ""
-    build = int(m.group(1))
-    return (build if build >= 1000 else None), (m.group(2) or "")
-
-
-def llama_build(path: Path) -> tuple[int | None, str]:
-    return parse_llama_version(_version([str(path), "--version"]))
 
 
 def llama_swap_release(path: Path) -> int | None:
     """`llama-swap -version` → 179 (None if it can't be read)."""
-    m = re.search(r"\d+", _version([str(path), "-version"]))
+    try:
+        res = subprocess.run([str(path), "-version"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"\d+", res.stdout + res.stderr)
     return (int(m.group(0)) or None) if m else None   # dev builds say 0
 
 
@@ -69,7 +43,7 @@ def model_dir_hint(folder: Path) -> None:
     """Before the first download: where models are looked for, and how to point at a copy
     another app already has."""
     ui.hint(f"bonsai looks for models in {ui.home_path(folder)} only; if you have them already, "
-            "run: bonsai setup --model-dir <their folder>")
+            "run `bonsai setup --model-dir <their folder>`")
     for app, rel in OTHER_MODEL_FOLDERS:
         if (Path.home() / rel).is_dir():
             ui.hint(f"{app} keeps its models in ~/{rel}")
@@ -86,8 +60,7 @@ def run_logged(cmd: list[str], label: str) -> bool:
     """Run a noisy command behind a spinner; show its tail only on failure."""
     log = cfg.log_dir() / "setup.log"
     log.parent.mkdir(parents=True, exist_ok=True)
-    from .server import trim_log
-    trim_log(log)
+    server.trim_log(log)
     with ui.Spinner(label) as sp, open(log, "a") as fh:
         fh.write(f"\n$ {' '.join(cmd)}\n")
         fh.flush()
@@ -106,32 +79,20 @@ def run_logged(cmd: list[str], label: str) -> bool:
 
 
 def brew_install(tool: str, assume_yes: bool) -> bool:
-    pkg = BREW_PACKAGES[tool]
+    pkg, purpose = BREW_PACKAGES[tool]
     if not shutil.which("brew"):
         ui.fail(f"{tool} not found and Homebrew is not installed")
-        ui.hint("install Homebrew from https://brew.sh, then rerun: bonsai setup")
+        ui.hint("install Homebrew from https://brew.sh, then rerun `bonsai setup`")
         return False
-    if not ui.confirm(f"{tool} is missing. Install it with `brew install {pkg}`?", default=True,
+    if not ui.confirm(f"{tool} ({purpose}) is missing. Install it with `brew install {pkg}`?", default=True,
                       assume_yes=assume_yes):
-        ui.hint(f"install it yourself: brew install {pkg}")
+        ui.hint(f"install it yourself: `brew install {pkg}`")
         return False
     return run_logged(["brew", "install", pkg], f"brew install {pkg}")
 
 
 # --------------------------------------------------------------------------
 # Model download with a progress line
-
-def remote_info(url: str) -> tuple[int, str]:
-    """(size, sha256) of a Hugging Face LFS file from its response headers."""
-    try:
-        out = subprocess.run(["curl", "-sIL", "--max-time", "30", url], capture_output=True, text=True,
-                             timeout=40).stdout
-    except (OSError, subprocess.SubprocessError):
-        return 0, ""
-    sizes = re.findall(r"(?im)^(?:content-length|x-linked-size):\s*(\d+)", out)
-    sha = re.search(r'(?im)^x-linked-etag:\s*"?([0-9a-f]{64})"?', out)
-    return max((int(s) for s in sizes), default=0), (sha.group(1) if sha else "")
-
 
 def sha256_file(path: Path, label: str) -> str:
     import hashlib
@@ -147,75 +108,82 @@ def sha256_file(path: Path, label: str) -> str:
     return h.hexdigest()
 
 
-def download_model(model: cfg.Model, dest: Path) -> bool:
-    """The model's file to `dest`, and the further parts of a split GGUF beside it. A part
-    already there at its full size is kept (setup verifies it)."""
-    for name, sha, size in ((model.file, model.sha256, model.size), *model.parts):
-        path = dest.parent / name
-        if path.is_file() and path.stat().st_size == size:
-            continue
-        if not download(model.url_of(name), path, sha, size):
+def download_model(gguf: models.File, dest: Path, assume_yes: bool = False) -> bool:
+    """The file to `dest`, and the further parts of a split GGUF beside it. A part already
+    there at its full size is kept (setup verifies it)."""
+    missing = [(dest.parent / name, name, sha, size) for name, sha, size in ((gguf.name, gguf.sha256, gguf.size), *gguf.parts)
+               if _size(dest.parent / name) != size]
+    try:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        free = shutil.disk_usage(dest.parent).free
+    except OSError as exc:
+        ui.fail(f"can't use {ui.home_path(dest.parent)}: {exc.strerror}")
+        return False
+    need = sum(size - _size(_part(path)) for path, _, _, size in missing)
+    if need + SPARE_DISK > free:
+        ui.warn(f"it needs {ui.size(need)}, and this disk has {ui.size(free)} free")
+        if not ui.confirm("Download it anyway? (macOS may free some space by itself)", default=False,
+                          assume_yes=assume_yes):
             return False
+    return all(download(gguf.url(name), path, sha, size) for path, name, sha, size in missing)
+
+
+SPARE_DISK = 2 * 2**30      # macOS needs room for swap once the model runs
+
+
+def _part(dest: Path) -> Path:
+    return dest.with_name(dest.name + ".part")
+
+
+def download(url: str, dest: Path, sha256: str, size: int, remember: bool = True) -> bool:
+    """Download with resume; the result must match the pinned size and SHA-256 or it is deleted."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = _part(dest)
+    if _size(part) > size:          # of another version of the file
+        part.unlink()
+    if _size(part) < size and not _fetch(url, part, dest.name, size):
+        return False
+    if _size(part) != size:
+        ui.fail(f"download incomplete ({ui.gib(_size(part))} of {ui.gib(size)}); rerun `bonsai setup` to resume")
+        return False
+    actual = sha256_file(part, "verifying the checksum")
+    if actual != sha256:
+        part.unlink()
+        ui.fail(f"checksum mismatch (expected {sha256[:12]}…, got {actual[:12]}…); "
+                "the download was deleted, rerun `bonsai setup`")
+        return False
+    ui.ok(f"SHA-256 matches the pinned build ({sha256[:12]}…)")
+    if remember:
+        remember_verified(dest, sha256, part.stat())
+    part.rename(dest)
     return True
 
 
-def download(url: str, dest: Path, expected_sha: str, expected_size: int, remember: bool = True) -> bool:
-    """Download with resume; the result must match the pinned size and SHA-256 or it is deleted."""
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    part = dest.with_name(dest.name + ".part")
-    total, served_sha = remote_info(url)
-    if served_sha and expected_sha and served_sha != expected_sha:
-        ui.fail(f"Hugging Face serves a different file than the pinned one "
-                f"(SHA-256 {served_sha[:12]}…, expected {expected_sha[:12]}…); not downloading it")
-        ui.hint("if the file was updated upstream, bonsai needs a new pin (config.MODELS)")
-        return False
-    total = expected_size or total
+def _fetch(url: str, part: Path, name: str, total: int) -> bool:
     cmd = ["curl", "-fL", "--retry", "5", "--retry-delay", "3", "-C", "-", "-sS", "-o", str(part), url]
-    sp = ui.Spinner(f"downloading {dest.name}").begin()
+    sp = ui.Spinner(f"downloading {name}").begin()
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-    last_size, last_t, rate = (part.stat().st_size if part.exists() else 0), time.monotonic(), 0.0
+    last_size, last_t, rate = _size(part), time.monotonic(), 0.0
     try:
         while proc.poll() is None:
-            time.sleep(0.5)
-            size = part.stat().st_size if part.exists() else 0
-            now = time.monotonic()
+            time.sleep(0.5 if total > 2**20 else 0.05)
+            size, now = _size(part), time.monotonic()
             if now - last_t >= 2:
                 inst = (size - last_size) / (now - last_t)
                 rate = inst if rate == 0 else 0.7 * rate + 0.3 * inst
                 last_size, last_t = size, now
-            if total:
-                left = (total - size) / rate if rate > 0 else 0
-                sp.update(detail=f"{ui.progress_bar(size / total)} {ui.gib(size)} / {ui.gib(total)}"
-                          + (f" · {rate / 2**20:.0f} MB/s · {ui.duration(left)} left" if rate > 0 else ""))
-            else:
-                sp.update(detail=ui.gib(size))
+            sp.update(detail=f"{ui.progress_bar(size / total)} {ui.gib(size)} / {ui.gib(total)}"
+                      + (f" · {rate / 2**20:.0f} MB/s · {ui.duration((total - size) / rate)} left" if rate > 0 else ""))
     except KeyboardInterrupt:
         proc.terminate()
         sp.failed("download interrupted; rerun `bonsai setup` to resume")
         raise SystemExit(130)
-    err = (proc.stderr.read() if proc.stderr else "").strip()
     if proc.returncode != 0:
+        err = (proc.stderr.read() if proc.stderr else "").strip()
         sp.failed(f"download failed: {err or f'curl exit {proc.returncode}'}")
         ui.hint("rerun `bonsai setup` to resume where it stopped")
         return False
-    size = part.stat().st_size if part.exists() else 0
-    if size < expected_size * 9 // 10 or (total and size != total):
-        sp.failed(f"download incomplete ({ui.gib(size)}); rerun `bonsai setup` to resume")
-        return False
-    sp.done(f"downloaded {dest.name} ({ui.gib(size)})")
-    if expected_sha:
-        actual = sha256_file(part, "verifying the checksum")
-        if actual != expected_sha:
-            part.unlink()
-            ui.fail(f"checksum mismatch (expected {expected_sha[:12]}…, got {actual[:12]}…); "
-                    "the download was deleted, rerun `bonsai setup`")
-            return False
-        ui.ok(f"SHA-256 matches the pinned build ({expected_sha[:12]}…)")
-        if remember:
-            remember_verified(dest, expected_sha, part.stat())
-    else:
-        ui.warn("no checksum to compare with; the file was only checked by size")
-    part.rename(dest)
+    sp.done(f"downloaded {name} ({ui.gib(_size(part))})")
     return True
 
 
@@ -238,13 +206,12 @@ def remember_verified(path: Path, sha256: str, st=None) -> None:
         pass
 
 
-def verify_model(path: Path, model: cfg.Model | None = None) -> bool | None:
-    """True if `path` is the pinned build of `model` (and the parts of a split GGUF beside it
+def verify_model(path: Path, gguf: models.File) -> bool | None:
+    """True if `path` is the pinned build of `gguf` (and the parts of a split GGUF beside it
     are too), False if not, None if it could not be read. Hashing 7-12 GB takes a while, so a
     match is remembered until the file changes."""
-    model = model or cfg.MODELS[cfg.DEFAULT_MODEL]
-    results = [_verify_file(path, model.sha256, model.size)]
-    results += [_verify_file(path.parent / name, sha, size) for name, sha, size in model.parts]
+    results = [_verify_file(path, gguf.sha256, gguf.size)]
+    results += [_verify_file(path.parent / name, sha, size) for name, sha, size in gguf.parts]
     return False if False in results else None if None in results else True
 
 
@@ -272,18 +239,18 @@ def _verify_file(path: Path, sha256: str, size: int) -> bool | None:
 
 def install_prismml(assume_yes: bool) -> Path | None:
     """Download, check and unpack PrismML's release; its llama-server, or None."""
-    if not (cfg.is_mac() and os.uname().machine == "arm64"):
+    if not (machine.is_mac() and os.uname().machine == "arm64"):
         ui.fail("bonsai downloads PrismML's llama.cpp for Apple Silicon Macs only")
         ui.hint('build it yourself (github.com/PrismML-Eng/llama.cpp) and set "prismml_server" in '
                 + ui.home_path(Settings.path()))
         return None
     dest = cfg.prismml_dir()
-    if not ui.confirm(f"Download PrismML's llama.cpp {cfg.PRISMML_RELEASE} ({ui.size(cfg.PRISMML_SIZE)}) "
-                      "from github.com/PrismML-Eng/llama.cpp?", default=True, assume_yes=assume_yes):
-        ui.hint(f"or unpack {cfg.PRISMML_URL} yourself into {ui.home_path(dest)}")
+    if not ui.confirm(f"Download PrismML's llama.cpp, which runs Bonsai ({models.PRISMML_RELEASE}, "
+                      f"{ui.size(models.PRISMML_SIZE)}, from github.com/PrismML-Eng/llama.cpp)?", default=True, assume_yes=assume_yes):
+        ui.hint(f"or unpack {models.PRISMML_URL} yourself into {ui.home_path(dest)}")
         return None
-    archive = dest.parent / cfg.PRISMML_ASSET
-    if not download(cfg.PRISMML_URL, archive, cfg.PRISMML_SHA256, cfg.PRISMML_SIZE, remember=False):
+    archive = dest.parent / models.PRISMML_ASSET
+    if not download(models.PRISMML_URL, archive, models.PRISMML_SHA256, models.PRISMML_SIZE, remember=False):
         return None
     staging = dest.with_name(dest.name + ".new")
     shutil.rmtree(staging, ignore_errors=True)
@@ -322,32 +289,10 @@ def _runs(path: Path) -> bool:
         return False
 
 
-def _chosen(settings: Settings) -> list[cfg.Profile]:
-    """The chosen model's four profiles, and the default and task profiles if they are others."""
-    found = settings.model_profiles()
-    for name in (settings.default_profile, settings.task_profile):
-        try:
-            if name and settings.profile(name) not in found:
-                found.append(settings.profile(name))
-        except cfg.ConfigError:
-            continue
-    return found
-
-
-def needed_models(settings: Settings) -> list[str]:
-    """The files the chosen model's profiles load (and the default and task profiles')."""
-    return list(dict.fromkeys(p.model for p in _chosen(settings)))
-
-
-def needed_runtimes(settings: Settings, wanted) -> set[str]:
-    """The llama-servers those profiles and the files in `wanted` need."""
-    return {p.server_runtime for p in _chosen(settings)} | {cfg.MODELS[k].runtime for k in wanted}
-
-
-def other_models(settings: Settings) -> list[cfg.Family]:
+def other_models(settings: Settings) -> list[models.Model]:
     """The models not chosen whose files aren't here."""
-    return [f for key, f in cfg.FAMILIES.items() if key != settings.model
-            and not all(cfg.find_model(settings, p.model) for p in settings.model_profiles(key))]
+    return [m for key, m in MODELS.items() if key != settings.model
+            and not all(cfg.find_model(settings, k) for k in settings.model_files(key))]
 
 
 # --------------------------------------------------------------------------
@@ -361,17 +306,17 @@ def install_pi(assume_yes: bool) -> bool:
         what = "is not installed" if node is None else f"is {'.'.join(map(str, node))}"
         ui.info(f"Pi needs Node.js {want} or newer, which {what}")
         if not shutil.which("brew"):
-            ui.hint(f"install Node.js {want}+ (https://nodejs.org), then rerun: bonsai setup")
+            ui.hint(f"install Node.js {want}+ (https://nodejs.org), then rerun `bonsai setup`")
             return False
         verb = "install" if node is None else "upgrade"
         if not ui.confirm(f"{verb.capitalize()} it with `brew {verb} node`?", default=True,
                           assume_yes=assume_yes):
-            ui.hint(f"do it yourself: brew {verb} node")
+            ui.hint(f"do it yourself: `brew {verb} node`")
             return False
         if not run_logged(["brew", verb, "node"], f"brew {verb} node"):
             return False
     if not ui.confirm(f"Install Pi with `{' '.join(command)}`?", default=True, assume_yes=assume_yes):
-        ui.hint(f"install it yourself: {' '.join(command)}")
+        ui.hint(f"install it yourself: `{' '.join(command)}`")
         return False
     return run_logged(command, " ".join(command)) and harness.executable() is not None
 
@@ -388,24 +333,16 @@ def check_pi_sandbox(settings: Settings) -> bool:
         return harness.check_sandbox(Path(d), settings)
 
 
-def setup(assume_yes: bool = False, model_dir: str = "", skip_model: bool = False, model: str = "",
+def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", skip_model: bool = False,
           download: tuple = ()) -> int:
-    settings = Settings.load()
+    """`model_dir`: the one folder models are looked for in and downloaded to, from now on."""
     problems = 0
-    if model:
-        # the model `-p lite` … `-p max` mean: saved first, so everything below sets it up
-        settings.model = model
-        settings.save()
-        settings = Settings.load()
     if model_dir:
-        # the one folder models are looked for in and downloaded to, from now on
-        settings.model_dir = str(Path(model_dir).expanduser().resolve())
-        settings.save()
-        settings = Settings.load()
+        settings.change(model_dir=str(Path(model_dir).expanduser().resolve()))
     ui.logo([
         ui.style("bonsai setup", "leaf", "bold"),
         "",
-        f"{settings.family.name} on this Mac,",
+        f"{settings.model_name} on this Mac,",
         "driven by the Pi coding agent.",
         "",
         ui.muted("Safe to rerun; only missing pieces are installed."),
@@ -413,9 +350,9 @@ def setup(assume_yes: bool = False, model_dir: str = "", skip_model: bool = Fals
 
     # -- system ------------------------------------------------------------
     ui.heading("System")
-    chip, mem = cfg.machine_summary()
+    chip, mem = machine.machine_summary()
     mem_txt = f" · {mem:.0f} GB" if mem else ""
-    if cfg.is_mac() and chip and ("Apple" in chip or chip == "arm64"):
+    if machine.is_mac() and chip and ("Apple" in chip or chip == "arm64"):
         ui.ok(f"{chip}{mem_txt}")
     else:
         ui.warn(f"{chip}{mem_txt}: bonsai is built for Apple Silicon Macs; other systems are untested")
@@ -424,35 +361,32 @@ def setup(assume_yes: bool = False, model_dir: str = "", skip_model: bool = Fals
 
     # -- runtime -----------------------------------------------------------
     ui.heading("Runtime")
-    wanted = needed_models(settings) + [k for k in download if k not in needed_models(settings)]
-    runtimes = needed_runtimes(settings, wanted)
+    wanted = list(dict.fromkeys([*settings.model_files(), *download]))
+    runtimes = {FILES[k].runtime for k in wanted}
     server_bin = cfg.find_llama_server(settings)
     if not server_bin and "upstream" in runtimes and brew_install("llama-server", assume_yes):
         server_bin = cfg.find_llama_server(settings)
     if server_bin:
-        build, commit = llama_build(server_bin)
+        build, commit = server.llama_build(server_bin)
         source = source_label(server_bin)
         extra = f" build {build}" if build else (f" {commit}" if commit else "")
         ui.ok(f"llama-server{extra} {ui.muted('(' + source + ')')}")
-        if build and build < MIN_LLAMA_BUILD:
-            fix = ("run `brew upgrade llama.cpp`" if source == "Homebrew"
-                   else "update it, or `brew install llama.cpp` (bonsai prefers Homebrew's)")
-            ui.warn(f"this llama.cpp is older than build {MIN_LLAMA_BUILD} and may not load the model; {fix}")
-        newest = max((cfg.MODELS[k].min_build for k in wanted if cfg.MODELS[k].runtime == "upstream"), default=0)
-        if build and build < newest:
-            ui.warn(f"{settings.family.name} needs llama.cpp build {newest} or later; run `brew upgrade llama.cpp`")
+        for m in {FILES[k].model: MODELS[FILES[k].model] for k in wanted if FILES[k].runtime == "upstream"}.values():
+            if build and build < m.min_build:
+                ui.warn(f"{m.name} needs llama.cpp build {m.min_build} or later; "
+                        + ("run `brew upgrade llama.cpp`" if source == "Homebrew" else
+                           "update this one, or `brew install llama.cpp` and take \"llama_server\" out of config.json"))
     elif "upstream" in runtimes:
         problems += 1
     else:
-        ui.info("llama.cpp from Homebrew: not needed for " + settings.family.name
+        ui.info("llama.cpp from Homebrew: not needed for " + settings.model_name
                 + ui.muted(" (other models: brew install llama.cpp)"))
 
     if "prismml" in runtimes:
-        prism = cfg.find_prismml_server(settings) or install_prismml(assume_yes)
+        prism = cfg.find_llama_server(settings, "prismml") or install_prismml(assume_yes)
         if prism:
-            where = cfg.PRISMML_RELEASE if prism.parent == cfg.prismml_dir() else ui.home_path(prism)
-            labels = ", ".join(dict.fromkeys(cfg.MODELS[k].label for k in wanted if cfg.MODELS[k].runtime == "prismml"))
-            ui.ok(f"PrismML's llama-server {where}" + (f" {ui.muted('(for ' + labels + ')')}" if labels else ""))
+            where = models.PRISMML_RELEASE if prism.parent == cfg.prismml_dir() else ui.home_path(prism)
+            ui.ok(f"PrismML's llama-server {where}")
         else:
             problems += 1
 
@@ -478,46 +412,44 @@ def setup(assume_yes: bool = False, model_dir: str = "", skip_model: bool = Fals
 
     # -- model -------------------------------------------------------------
     ui.heading("Model")
-    ui.info(f"{settings.family.name} " + ui.muted(f"(bonsai model: {', '.join(cfg.FAMILIES)})"))
+    ui.info(f"{settings.model_name} " + ui.muted(f"(bonsai model: {', '.join(MODELS)})"))
     hinted = False
     for key in wanted:
-        m = cfg.MODELS[key]
-        model = cfg.find_model(settings, key)
-        if model:
-            verified = verify_model(model, m)
+        m = FILES[key]
+        found = cfg.find_model(settings, key)
+        if found:
+            verified = verify_model(found, m)
             if verified is False:
-                ui.warn(f"{ui.home_path(model)} is not the pinned build of {m.file} "
+                ui.warn(f"{ui.home_path(found)} is not the pinned build of {m.name} "
                         f"(SHA-256 {m.sha256[:12]}…); the profiles and chat template were measured with that one")
                 ui.hint("delete it and rerun `bonsai setup` to download the pinned file, or keep it at your own risk")
             else:
-                ui.ok(f"{model.name} {ui.muted(ui.home_path(model.parent))}"
+                ui.ok(f"{found.name} {ui.muted(ui.home_path(found.parent))}"
                       + (f" {ui.muted('· SHA-256 matches the pin')}" if verified else ""))
         elif skip_model:
-            ui.warn(f"{m.file} not downloaded (--skip-model)")
+            ui.warn(f"{m.name} not downloaded (--skip-model)")
             problems += 1
         else:
             dest = cfg.model_path(settings, key)
             if not hinted:
                 hinted = True
                 model_dir_hint(dest.parent)
-            ui.info(f"{m.file} ({ui.size(m.size)}) from huggingface.co/{m.repo}"
+            ui.info(f"{m.name} ({ui.size(m.size)}) from huggingface.co/{m.repo}"
                     + (f", and {len(m.parts)} more file{'s' if len(m.parts) > 1 else ''} beside it "
                        f"({ui.size(m.total_size - m.size)})" if m.parts else ""))
-            if ui.confirm(f"Download it to {ui.home_path(dest.parent)}?", default=True, assume_yes=assume_yes):
-                if download_model(m, dest):
-                    model = dest
-            if not model:
+            if not (ui.confirm(f"Download it to {ui.home_path(dest.parent)}?", default=True, assume_yes=assume_yes)
+                    and download_model(m, dest, assume_yes)):
                 problems += 1
-                ui.hint(f"or put {m.file} in a folder yourself and run: bonsai setup --model-dir <folder>")
-    for fam in other_models(settings):
-        size = sum(cfg.MODELS[k].total_size for k in dict.fromkeys(p.model for p in settings.model_profiles(fam.key)))
-        ui.info(f"{fam.name} ({ui.size(size)}): not downloaded "
-                + ui.muted(f"(to try it: bonsai setup --model {fam.key})"))
+                ui.hint(f"or put {m.name} in a folder yourself and run `bonsai setup --model-dir <folder>`")
+    for other in other_models(settings):
+        size = sum(FILES[k].total_size for k in settings.model_files(other.key))
+        ui.info(f"{other.name} ({ui.size(size)}): not downloaded "
+                + ui.muted(f"(to try it: `bonsai setup --model {other.key}`)"))
 
     # -- configuration -------------------------------------------------------
     ui.heading("Configuration")
-    path = settings.save()
-    ui.ok(f"settings {ui.muted(ui.home_path(path))}")
+    ui.ok("settings " + ui.muted(ui.home_path(Settings.path())
+                                 + ("" if Settings.path().exists() else " (none yet: everything is at its default)")))
     if harness.executable():
         check_pi_sandbox(settings)
     shell = os.path.basename(os.environ.get("SHELL", ""))
@@ -537,7 +469,7 @@ def setup(assume_yes: bool = False, model_dir: str = "", skip_model: bool = Fals
     ui.say("")
     if problems:
         ui.say(ui.rule(ui.warn_text(f"{problems} thing{'s' if problems != 1 else ''} left to fix"), "", "warn"))
-        ui.hint("fix the items marked above, then rerun: bonsai setup")
+        ui.hint("fix the items marked above, then rerun `bonsai setup`")
         ui.say("")
         return 1
     ui.say(ui.rule(ui.style("ready", "leaf", "bold")))
@@ -570,93 +502,94 @@ def safe_to_delete(path: Path) -> bool:
 
 
 def _size(path: Path) -> int:
-    if path.is_file():
-        return path.stat().st_size
-    return sum(p.stat().st_size for p in path.rglob("*") if p.is_file())
+    """Of a file, or of all files in a folder; 0 where there is nothing."""
+    if path.is_dir():
+        return sum(p.lstat().st_size for p in path.rglob("*") if p.is_file())
+    return path.stat().st_size if path.is_file() else 0
 
 
-def uninstall(assume_yes: bool = False, keep_model: bool = False) -> int:
+def _delete(folder: Path) -> bool:
+    shutil.rmtree(folder, ignore_errors=True)
+    if folder.exists():
+        ui.fail(f"could not delete all of {ui.home_path(folder)}")
+        return False
+    ui.ok(f"deleted {ui.home_path(folder)}")
+    return True
+
+
+def uninstall(settings: Settings, assume_yes: bool = False, keep_model: bool = False) -> int:
     """Remove what `bonsai setup` and bonsai itself created. Asks before deleting."""
-    import shutil
-    from . import server
-    settings = Settings.load()
-
+    from . import completion
     ui.title("bonsai uninstall")
     # What bonsai owns. Folders shared with other tools (Homebrew,
     # projects' .bonsai/ folders, a model_dir outside bonsai's data folder) are never touched.
-    folders, skipped = [], []
-    for p in (cfg.config_dir(), cfg.state_dir(), cfg.log_dir()):
-        if p.exists():
-            (folders if safe_to_delete(p) else skipped).append(p)
-    for p in skipped:
-        ui.warn(f"not deleting {p}: it doesn't look like a bonsai folder (check BONSAI_* variables)")
+    models_dir = cfg.data_dir() / "models"
+    folders = []
+    for p in (cfg.config_dir(), cfg.state_dir(), cfg.log_dir(), cfg.data_dir() / "runtimes"):
+        if p.exists() and safe_to_delete(p):
+            folders.append(p)
+        elif p.exists():
+            ui.warn(f"not deleting {p}: it doesn't look like a bonsai folder (check BONSAI_* variables)")
     # A folder inside another listed folder goes with its parent.
-    folders = [p for p in folders if not any(q != p and q in p.parents for q in folders)]
-    models_dir = cfg.data_dir()
-    elsewhere = cfg.models_dir(settings)
-    elsewhere = None if models_dir.resolve() in (elsewhere.resolve(), *elsewhere.resolve().parents) else elsewhere
-    own_model = models_dir.exists() and safe_to_delete(models_dir) and any(models_dir.rglob("*"))
-    running = server.is_up(settings)
-    autostart = server.autostart_enabled()
-    from . import completion
+    folders = [p for p in folders if not any(q in p.parents for q in folders)]
+    own_model = _size(models_dir) if safe_to_delete(models_dir) else 0
+    elsewhere = [] if cfg.models_dir(settings).resolve() == models_dir.resolve() else [
+        p for p in (cfg.find_model(settings, key) for key in FILES) if p]
+    running = server.is_up(settings) or bool(server.server_pid(settings))
     shell_files = completion.installed_in()
 
-    if not (folders or own_model or running or autostart or shell_files):
+    if folders or running or shell_files:
+        for run in runners.running_tasks():
+            ui.warn(f"a run is going on in {ui.home_path(run['project'])}; this ends it")
+        ui.say("  This removes:")
+        if running:
+            ui.info(f"the running model server on {settings.base_url} (stopped)")
+        for p in shell_files:
+            ui.info(f"the tab-completion line in {ui.home_path(p)}")
+        for p in folders:
+            ui.info(f"{ui.home_path(p)} {ui.muted('(' + ui.size(_size(p)) + ')')}")
+        ui.say("")
+        if not ui.confirm("Remove these?", default=False, assume_yes=assume_yes):
+            ui.info("nothing removed")
+            return 1
+    elif not own_model:
         ui.ok("nothing of bonsai is left on this Mac")
         _final_hints()
         return 0
 
-    ui.say("  This removes:")
     if running:
-        ui.info(f"the running model server on {settings.base_url} (stopped)")
-    if autostart:
-        ui.info(f"the login item {ui.home_path(server.launch_agent_path())}")
-    for p in shell_files:
-        ui.info(f"the tab-completion line in {ui.home_path(p)}")
-    for p in folders:
-        ui.info(f"{ui.home_path(p)} {ui.muted('(' + ui.size(_size(p)) + ')')}")
-    ui.say("")
-    if not ui.confirm("Remove these?", default=False, assume_yes=assume_yes):
-        ui.info("nothing removed")
-        return 1
-
-    if running or server.server_pid(settings):
         with ui.Spinner("stopping the model server") as sp:
             server.stop(settings)
             sp.update(text="model server stopped")
-    if autostart:
-        server.autostart_off()
-        ui.ok("login item removed")
     for p in completion.uninstall():
         ui.ok(f"removed the tab-completion line from {ui.home_path(p)}")
-    for p in folders:
-        shutil.rmtree(p, ignore_errors=True)
-        ui.ok(f"deleted {ui.home_path(p)}")
+    done = all([_delete(p) for p in folders])
 
     if own_model:
-        model_size = _size(models_dir)
         ui.say("")
         if keep_model:
-            ui.info(f"kept the model in {ui.home_path(models_dir)} (--keep-model)")
-        elif ui.confirm(f"Also delete the downloaded model in {ui.home_path(models_dir)} ({ui.size(model_size)})? "
-                        "This cannot be undone; a new setup downloads it again.",
+            ui.info(f"kept the models in {ui.home_path(models_dir)} (--keep-model)")
+        elif ui.confirm(f"Also delete the downloaded models in {ui.home_path(models_dir)} ({ui.size(own_model)})? "
+                        "This cannot be undone; a new setup downloads them again.",
                         default=False, assume_yes=assume_yes):
-            shutil.rmtree(models_dir, ignore_errors=True)
-            ui.ok(f"deleted {ui.home_path(models_dir)}")
+            done = _delete(models_dir) and done
         else:
-            ui.info(f"kept the model in {ui.home_path(models_dir)}")
-    if elsewhere and elsewhere.exists():
-        ui.info(f"the models in {ui.home_path(elsewhere)} (your model_dir) were left alone")
+            ui.info(f"kept the models in {ui.home_path(models_dir)}")
+    if cfg.data_dir().is_dir() and safe_to_delete(cfg.data_dir()) and not any(cfg.data_dir().iterdir()):
+        cfg.data_dir().rmdir()
+    if elsewhere:
+        ui.info(f"your own model folder was left alone; bonsai used these files in {ui.home_path(elsewhere[0].parent)}: "
+                + ", ".join(p.name for p in elsewhere))
     _final_hints()
-    return 0
+    return 0 if done else 1
 
 
 def _final_hints() -> None:
     ui.say("")
     ui.heading("Left in place")
     ui.hint("other tools may use them")
-    ui.hint("Homebrew packages:  brew uninstall llama-swap llama.cpp")
-    ui.hint("Pi:                 npm uninstall -g @earendil-works/pi-coding-agent")
+    ui.hint("Homebrew packages:  `brew uninstall llama-swap llama.cpp`")
+    ui.hint("Pi:                 `npm uninstall -g @earendil-works/pi-coding-agent`")
     ui.hint("task plans in your projects:  the .bonsai/ folders")
     ui.say("")
     ui.say(f"  Last step, remove the command itself:  {ui.accent('uv tool uninstall bonsai-mac')}"

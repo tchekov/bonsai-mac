@@ -10,6 +10,7 @@ from unittest import mock
 from helpers import IsolatedTest
 
 from bonsai import cli, completion
+from bonsai.config import Settings
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 
@@ -91,9 +92,8 @@ class CompletionTests(IsolatedTest):
         rc.write_text(completion.rc_line("zsh") + "\n")
         completion.install("zsh")
         with mock.patch.object(server, "is_up", return_value=False), \
-                mock.patch.object(server, "autostart_enabled", return_value=False), \
                 mock.patch.object(server, "server_pid", return_value=None):
-            rc_code, out = self.capture(install.uninstall, assume_yes=True)
+            rc_code, out = self.capture(install.uninstall, Settings(), assume_yes=True)
         self.assertIn("the tab-completion line in ~/.zshrc", out)
         self.assertIn("removed the tab-completion line from ~/.zshrc", out)
         self.assertEqual(rc.read_text(), "")

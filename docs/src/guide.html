@@ -122,7 +122,7 @@ did 22. <code>bonsai profile</code> shows how much of each window a task session
 <pre><code>{
   "default_profile": "fast",
   "idle_unload_minutes": 30,
-  "profiles": { "fast36": { "context": 36864, "kv": "f16", "wired_gb": 12.5 } }
+  "profiles": { "bonsai": { "fast36": { "context": 36864, "wired_gb": 11.0 } } }
 }</code></pre>
 <p>You don't have to write the profiles by hand. <code>bonsai profile add fast36 --from fast</code> asks for each value
 in turn, with the starting profile's value in brackets (<code>[48K]</code>; Enter keeps it), checks every answer
@@ -141,17 +141,16 @@ slower than PQ2_0 but wires 1.2 GB less, which buys a larger window in every pro
 <a href="https://github.com/PrismML-Eng/llama.cpp">PrismML's build of llama.cpp</a>, which <code>bonsai setup</code>
 downloads as a pinned release into <code>~/.local/share/bonsai/runtimes/</code>.
 <code>bonsai setup --download bonsai-pq2</code> fetches another packing for a profile that names it, in
-<code>config.json</code> or a suite line, where a profile can also turn on speculative decoding
-([[config.Profile.spec_args]]):</p>
-<pre><code>"profiles": {
-  "fast-pq2": { "context": 49152, "kv": "f16", "model": "bonsai-pq2", "wired_gb": 12.1 },
-  "fast-mtp": { "context": 49152, "kv": "f16", "model": "bonsai-ptq1-mtp", "spec": "draft-mtp", "wired_gb": 11.8 }
-}</code></pre>
+<code>config.json</code> or a suite line. There, <code>server_args</code> adds llama-server flags of your own that tune
+speed, memory or sampling, for example to turn on speculative decoding:</p>
+<pre><code>"profiles": { "bonsai": {
+  "fast-pq2": { "file": "bonsai-pq2", "wired_gb": 12.1 },
+  "fast-mtp": { "file": "bonsai-ptq1-mtp", "server_args": "--spec-type draft-mtp --spec-draft-n-max 1", "wired_gb": 11.8 }
+} }</code></pre>
 <p><code>ngram-mod</code> drafts from text already in the context; <code>draft-mtp</code> drafts with the model's own
-head (Qwen 35B's file has one too; <code>"spec_draft"</code> sets the tokens a draft). Neither is a default: on a 16 GB
-M1 Pro both decoded slower than no drafts. <code>"attn_rot": false</code> turns off llama.cpp's rotation of a
-quantized cache, an experiment: Qwen 35B's q4_0 cache decoded 12–16% faster without it, with no task run yet to show
-the answers hold up.</p>
+head (Qwen 35B's file has one too). Neither is a default: on a 16 GB M1 Pro both decoded slower than no drafts.
+<code>"server_args": "LLAMA_ATTN_ROT_DISABLE=1"</code> turns off llama.cpp's rotation of a quantized cache, an experiment:
+Qwen 35B's q4_0 cache decoded 12–16% faster without it, with no task run yet to show the answers hold up.</p>
 
 <h2 id="agent">The agent</h2>
 <p>bonsai runs the model; <a href="https://pi.dev">Pi</a> gives it tools (read, edit, shell) and a loop. Its own prompt

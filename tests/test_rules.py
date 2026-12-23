@@ -6,10 +6,10 @@ import unittest
 from helpers import IsolatedTest
 
 from bonsai import cloud, events, harness
-from bonsai.config import profile_override
+from bonsai.machine import Memory
+from bonsai.models import make_profile
 from bonsai.plan import Plan
 from bonsai.rules import ContextGuard, ContextNudge, MemoryGuard, OneTaskGuard, Progress
-from bonsai.server import Memory
 
 
 def rec(tid, status="in_progress", **kw):
@@ -101,7 +101,7 @@ class GuardTests(IsolatedTest):
         self.assertIn("fresh session", guard(finish))
 
     def test_context_guard(self):
-        long = profile_override({}, "test", {"context": 98304})     # 2K reasoning and 2K answer reserved
+        long = make_profile("test", {"context": 98304})     # 2K reasoning and 2K answer reserved
         self.assertEqual(harness.context_limit(long), 98304 - (2048 + 2048) - 2048)
         # nothing caps a cloud model's reasoning: a whole answer has to fit
         self.assertEqual(harness.context_limit(cloud.CloudModel("a/b", context=128000, output=32000)),
