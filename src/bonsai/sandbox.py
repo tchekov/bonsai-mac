@@ -84,7 +84,8 @@ def _above(protected: list[Path], writable: list[Path]) -> list[Path]:
 
 
 def _if_known(name: str, *rules: str) -> str:
-    """The rules, for a macOS that has the operation `name`: another would refuse the whole profile."""
+    """The rules, for a macOS that knows `name` (an operation or a constant). Another one would refuse
+    the whole profile, and nothing would start."""
     return "\n".join(f"(if (defined? '{name}) {rule})" for rule in rules)
 
 
@@ -129,7 +130,6 @@ def seatbelt_profile(writable: list[Path], readable: list[Path], home: Path,
 ; Your other programs: `pkill node` would end them too
 (deny signal)
 (allow signal (target same-sandbox))
-(allow signal (signal-number 0))
 ; `defaults write` goes through a service outside the sandbox (Terminal's settings can name a command to run)
 {_if_known("user-preference-write", "(deny user-preference-write)")}
 ; Typing into the terminal, which your shell would read once `bonsai code` ends
@@ -196,6 +196,17 @@ class Sandbox:
             return [*bwrap_args(writable, self.readable, home, self.protected), *argv]
         raise SandboxError("no sandbox available (needs sandbox-exec on macOS or bwrap on Linux)")
 
+    def rules_refused(self) -> bool:
+        """After a start that failed: macOS doesn't take the rules, because a sandbox without any starts.
+        (Where none starts, bonsai itself runs in a sandbox: macOS doesn't put one in another.)"""
+        if self.kind != "seatbelt":
+            return False
+        try:
+            return subprocess.run([SEATBELT, "-p", "(version 1)(allow default)", "/usr/bin/true"],
+                                  capture_output=True, timeout=15).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+
     def env(self) -> dict:
         env = check_env()
         if self.tmp:
@@ -257,6 +268,8 @@ class Sandbox:
                 if (rc == 0) != should_work:
                     verb = "cannot" if should_work else "can"
                     problems.append(f"sandboxed commands {verb} {label}" + (f": {out.strip()[:120]}" if should_work else ""))
+                    if cmd == "true" and self.rules_refused():
+                        return [f"this macOS doesn't accept bonsai's sandbox rules: {out.strip()[:120]}"]
             if (Path(outside) / "escape.txt").exists():
                 problems.append("a sandboxed command wrote outside the working copy")
         return problems

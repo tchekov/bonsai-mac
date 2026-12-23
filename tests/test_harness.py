@@ -1,4 +1,6 @@
 """Pi: its settings, sandbox rules and event adapter (no model needed)."""
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -476,6 +478,29 @@ class PiSecurityTests(IsolatedTest):
         self.assertIn(self.project / ".git/hooks", sb.protected)
         self.assertIn(harness.agent_dir(self.project), sb.writable)
         self.assertEqual(sb.local_ports, ())            # only an eval problem that names some opens any
+
+    def test_a_sandbox_that_does_not_start_says_why(self):
+        """macOS refuses the rules, or it refuses any sandbox: only the first is bonsai's bug."""
+        for empty_one_starts, says in ((True, "doesn't accept bonsai's sandbox rules"),
+                                       (False, "run bonsai from a normal terminal")):
+            def run(argv, **kw):
+                ok = empty_one_starts and argv[2] == "(version 1)(allow default)"
+                return subprocess.CompletedProcess(argv, 0 if ok else 65, "", "" if ok else "sandbox-exec: no")
+            with self.subTest(says), mock.patch("bonsai.sandbox.Sandbox.kind", "seatbelt"), \
+                    mock.patch("subprocess.run", side_effect=run), \
+                    contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(out):
+                self.assertFalse(harness.require_pi_sandbox(self.project, self.settings))
+            text = " ".join(out.getvalue().split())
+            self.assertIn(says, text)
+            self.assertIn("sandbox-exec: no", text)
+            self.assertEqual("--unsafe-no-sandbox" in text, not empty_one_starts)
+
+    def test_a_sandbox_that_fails_without_a_word_is_not_on(self):
+        with mock.patch("bonsai.sandbox.Sandbox.kind", "seatbelt"), \
+                mock.patch("subprocess.run", return_value=subprocess.CompletedProcess([], 134, "", "")), \
+                contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(err):
+            self.assertFalse(harness.require_pi_sandbox(self.project, self.settings))
+        self.assertIn("exit code 134", err.getvalue())
 
     def test_folders_of_projects_that_are_gone_are_pruned(self):
         gone = self.tmp / "gone"

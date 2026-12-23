@@ -49,6 +49,16 @@ class ProfileTests(unittest.TestCase):
         for rule in rules:
             self.assertLess(prof.index("(allow file-write*"), prof.index(rule))      # later rules win
 
+    def test_refused_rules_are_one_problem_not_five(self):
+        """The rest of the attempts would fail for the same reason."""
+        sb = Sandbox(writable=[Path("/w/repo")])
+        with mock.patch.object(Sandbox, "run", return_value=(65, "sandbox-exec: unbound variable")), \
+                mock.patch.object(Sandbox, "kind", "seatbelt"), \
+                mock.patch.object(Sandbox, "rules_refused", return_value=True):
+            problems = sb.verify()
+        self.assertEqual(len(problems), 1)
+        self.assertIn("doesn't accept bonsai's sandbox rules: sandbox-exec: unbound variable", problems[0])
+
     def test_bwrap_hides_home_then_binds_back(self):
         args = bwrap_args([Path("/h/me/repo")], [Path("/h/me/task")], Path("/tmp"))
         self.assertIn("--unshare-net", args)

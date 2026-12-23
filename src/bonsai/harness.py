@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -498,13 +499,21 @@ def require_pi_sandbox(project: Path, settings: cfg.Settings, unsafe: bool = Fal
     if sb is not None:
         try:
             probe = subprocess.run(sb.wrap(["/usr/bin/true"]), capture_output=True, text=True, timeout=15)
-            error = "" if probe.returncode == 0 else (probe.stderr or probe.stdout).strip()
+            error = "" if probe.returncode == 0 else (probe.stderr.strip() or f"exit code {probe.returncode}")
+            refused = probe.returncode != 0 and sb.rules_refused()
         except (OSError, subprocess.SubprocessError) as exc:
-            error = str(exc)
+            error, refused = str(exc), False
         if not error:
             if not quiet:
                 ui.ok("Pi sandbox on: writes only inside the project, network only to the model")
             return True
+        if refused and not unsafe:
+            ui.fail(f"macOS {platform.mac_ver()[0]} doesn't accept bonsai's sandbox rules, so Pi can't start")
+            ui.hint(ui.shorten(error, 200))
+            ui.hint("this is a bug in bonsai, not in your setup. A newer version may have the fix: "
+                    "`uv tool upgrade bonsai-mac`")
+            ui.hint(f"if not, please report the two lines above: {cfg.REPO_URL}/issues")
+            return False
         if not unsafe:
             ui.fail(f"Pi's sandbox could not start: {ui.shorten(error, 100)}")
             ui.hint("run bonsai from a normal terminal (not inside another sandbox), in a VM, or "
