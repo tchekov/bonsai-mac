@@ -26,6 +26,7 @@ from .config import Settings
 from .plan import MAX_PCT, Plan, PlanError, Task, ensure_dir, open_for_write, write_text_safe
 from .rules import Progress
 
+
 @dataclass
 class TaskOptions:
     directory: Path
@@ -144,19 +145,15 @@ def next_iteration_number(plan: Plan) -> int:
 
 
 def preflight_notes(task: Task, plan: Plan, target: preflight.Target) -> list[str]:
-    notes = []
-    if task.id == "T0":
-        return notes
     big = []
     room = harness.room(target.window)
     for name, tok in planned_reads(task, plan.project):
         pct = tok * 100 // max(1, room)
         if pct >= MAX_PCT:
             big.append(f"{name} (≈{ui.tokens(tok)} tokens, {pct}% of the window)")
-    if big:
-        notes.append(f"{task.id} lists {', '.join(big)} without line ranges; "
-                     "the agent should read only the parts it needs")
-    return notes
+    if not big:
+        return []
+    return [f"{task.id} lists {', '.join(big)} without line ranges; the agent should read only the parts it needs"]
 
 
 _RANGE = re.compile(r"^(.+?):(\d+)(?:-(\d+))?$")
@@ -176,18 +173,6 @@ def planned_reads(task: Task, project: Path) -> list[tuple[str, int]]:
         except OSError:
             pass
     return out
-
-
-def plan_quality_notes(state: dict) -> list[str]:
-    """After T0: warn when the plan looks too coarse for a local model."""
-    tasks = [t for t in Plan.tasks(state) if t.id != "T0"]
-    notes = []
-    if 0 < len(tasks) < 6:
-        notes.append(f"T0 produced only {len(tasks)} task{'s' if len(tasks) != 1 else ''}; "
-                     "big tasks tend to overflow the context. "
-                     "If the goal is more than a small change, consider `bonsai task --new` "
-                     "with a more detailed goal.")
-    return notes
 
 
 def outcome_line(task_id: str, status: str, took: str, next_id: str | None, done: int, total: int) -> str:
@@ -562,9 +547,6 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
                        result, target.context, log_path, opts.verbose, lines=[commit] if commit else [])
         if commit:
             (ui.hint if committed == "ok" else ui.warn)(commit)
-        if task.id == "T0" and status == "done":
-            for note in plan_quality_notes(state):
-                ui.warn(note)
         if status == "blocked":
             plan.set_aside(task.id, str(after.progress.get("result") or ""))
         if record["memory_full"]:

@@ -28,6 +28,7 @@ from pathlib import Path
 from . import config as cfg
 from . import cloud, gitsafe, sandbox, server, ui
 from .models import PROVIDER, Profile
+from .plan import TARGET_PCT, PlanError, check_dirs, ensure_dir, open_for_write
 
 CONTEXT_MARGIN = 2048         # tokens: end a session this far before its limit
 
@@ -209,7 +210,6 @@ def tmp_dir(project: Path, kind: str = "task") -> Path:
 def _write(project: Path, path: Path, text: str) -> None:
     # Pi can write its agent directory: do not write through links planted there
     # (the same rule as plan.write_text_safe). The config root itself is not writable to it.
-    from .plan import ensure_dir, open_for_write
     root = config_root(project)
     ensure_dir(root, path.parent)
     with open_for_write(path, root) as fh:
@@ -219,11 +219,9 @@ def _write(project: Path, path: Path, text: str) -> None:
 def reset_agent_dir(project: Path, kind: str = "task") -> Path:
     """Empty Pi's agent directory except its sessions: whatever a session left there
     (an extension, a SYSTEM.md, a link) is gone before the next one starts."""
-    from .plan import ensure_dir
     root = config_root(project)
     cfg.state_dir().mkdir(parents=True, exist_ok=True)
     ensure_dir(cfg.state_dir(), root)
-    from .plan import open_for_write
     with open_for_write(root / PROJECT_FILE, cfg.state_dir()) as fh:
         fh.write(os.path.realpath(project) + "\n")
     directory = agent_dir(project, kind)
@@ -302,7 +300,6 @@ def ensure_pi_config(project: Path, settings: cfg.Settings, target, worker_promp
     scratch = str(tmp_dir(project, kind))
     _write(project, agent_dir(project, kind) / "APPEND_SYSTEM.md",
            worker_system_prompt(scratch) if worker_prompt else session_rules(target, scratch))
-    from .plan import ensure_dir
     ensure_dir(config_root(project), tmp_dir(project, kind))
     if kind == "task":
         ensure_dir(project, session_dir(project, kind))
@@ -334,7 +331,6 @@ def worker_system_prompt(scratch: str = "") -> str:
     `scratch`: the folder for throwaway files, the session's private $TMPDIR (tmp_dir).
     The sandbox refuses /tmp, and the agent's own write tool can't expand $TMPDIR, so
     the prompt names the folder itself."""
-    from .plan import TARGET_PCT
     return (cfg.package_data("worker.md").read_text().replace("{{TARGET_PCT}}", str(TARGET_PCT))
             .replace("{{SCRATCH_DIR}}", f"`{scratch}`" if scratch else SCRATCH_ANY))
 
@@ -510,7 +506,6 @@ def saved_session(project: Path) -> str:
 def delete_session(project: Path, sid: str) -> bool:
     """Remove a session's JSONL files. True if at least one was removed. The id comes
     from logs the agent can write, so it must look like one (no globs, no `..`)."""
-    from .plan import PlanError, check_dirs
     if not sid or not SESSION_ID.fullmatch(sid) or ".." in sid:
         return False
     root = session_dir(project)

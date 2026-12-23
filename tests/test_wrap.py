@@ -15,8 +15,8 @@ from bonsai import cli, ui
 from bonsai.config import Settings
 
 NARROW = (60, 80)
-WARNING = ("  ! T0 produced only 5 tasks; big tasks tend to overflow the context. If the goal is more "
-           "than a small change, consider `bonsai task --new` with a more detailed goal.")
+WARNING = ("  ! T3 lists parson.c (≈24K tokens, 55% of the window) without line ranges; the agent should "
+           "read only the parts it needs, or its session fills up and the next one starts again.")
 MEMORY = ("    memory  wired peak 12.7 GB · available ≥ 0.6 GB · swap +0.2 GB · model server 4.1 GB "
           "· pressure warn")
 

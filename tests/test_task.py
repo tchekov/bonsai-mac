@@ -123,7 +123,6 @@ class TaskLoopTests(IsolatedTest):
         self.assertNotIn(self.project.resolve(), agent.parents)          # Pi's config is outside the project
         self.assertIn("This session's task: T1", self.prompts()[1])
         self.assertIn("plan complete", out)
-        self.assertIn("T0 produced only 2 tasks", out)  # coarse plans are flagged
         records = self.records()
         self.assertEqual(len(records), 3)
         self.assertEqual([r["harness"] for r in records], ["pi"] * 3)
@@ -131,8 +130,8 @@ class TaskLoopTests(IsolatedTest):
         self.assertIsNone(Plan(self.project).lock_owner())
 
     def test_a_run_fits_a_narrow_terminal(self):
-        """The live view, each session's summary, T0's note on its plan, a failed session
-        and the end of the run, at the narrowest width bonsai lays out for."""
+        """The live view, each session's summary, a failed session and the end of the run, at the
+        narrowest width bonsai lays out for."""
         said = "a sentence the model wrote that goes on for longer than any terminal is wide " * 2
         talk = [{"thinking": said, "text": f"{said}\n- {said}", "command": "bonsai checkpoint"}]
         self.script(
@@ -144,7 +143,6 @@ class TaskLoopTests(IsolatedTest):
         with terminal(60):
             rc, out = self.run_task("Build it, " * 20)
         self.assertEqual(rc, 0, out)
-        self.assertIn("T0 produced only 2 tasks", out)
         self.assertIn("Connection refused", out)
         self.assertEqual(too_wide(out, 60), [], out)
 

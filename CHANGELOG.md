@@ -14,7 +14,8 @@ changed, so read "What to do" if you used 0.7.1.
     task ended the run.
   - The last task compares the result with your goal, sentence by sentence, and adds a task for
     everything that is missing.
-  - Tasks have no size label any more. The agent called every one of them "small".
+  - Tasks have no size label any more. The agent called every one of them "small". The warning about
+    plans with fewer than six tasks is gone too: those runs did better than the others.
   - No local model has finished a run with these changes yet, so they aren't measured.
 - **Cloud models run in the same sandbox as local ones.** `bonsai cloud --key` saves your OpenRouter key,
   `bonsai cloud qwen/qwen3.8-27b` shows a model's window and price, and `-m qwen/qwen3.8-27b` uses it
