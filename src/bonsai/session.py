@@ -16,11 +16,12 @@ import signal
 import subprocess
 import threading
 import time
+from collections.abc import Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import events, harness, machine, server, steer, ui
+from . import events, harness, machine, server, steer, summary, ui
 from .config import Settings
 from .plan import PlanError, ensure_dir, open_for_write, read_text_safe, whole_characters
 from .proc import stop_listeners
@@ -231,11 +232,23 @@ def log_event(log_path: Path, ev: dict, root: Path | None = None) -> None:
         pass
 
 
-def log_end(log_path: Path, outcome: str, details: list, result: RunResult, lines: list | tuple = ()) -> None:
-    """The last line of a session's log: its outcome and numbers, as `bonsai watch` shows them."""
+def report(outcome: str, result: RunResult, window: int, log_path: Path, verbose: bool = False,
+           lines: Sequence[str] = ()) -> None:
+    """A session's outcome and numbers, on the terminal and at the end of its log (for `bonsai watch`).
+    `lines`: what else there is to say, for the log only."""
+    details, line = summary.session_details(result.stats, window), summary.session_line(result.stats, window)
+    if result.failed:
+        ui.fail(outcome)
+    else:
+        ui.say(outcome)
+    if verbose:
+        ui.kv(details)
+    else:
+        ui.say(f"    {line}")
     log_event(log_path, {
         "type": "session_end", "timestamp": int(time.time() * 1000), "failed": result.failed,
-        "outcome": ui.strip_ansi(outcome).lstrip(), "rows": [[k, ui.strip_ansi(v)] for k, v in details],
+        "outcome": ui.strip_ansi(outcome).lstrip(),
+        "line": ui.strip_ansi(line), "rows": [[k, ui.strip_ansi(v)] for k, v in details],
         "lines": list(lines), "seconds": round(result.seconds, 1)})
 
 
@@ -414,8 +427,7 @@ def status_line(elapsed: float, stats: events.Stats, window: int, mem, baseline_
         if stats.compactions:
             bits.append(ui.warn_text(f"compacted ×{stats.compactions}"))
         if mem is not None:
-            bits.append(f"{ui.gib(mem.wired)} wired, {ui.gib(mem.free)} available" if full
-                        else f"wired {ui.gib(mem.wired)}, {ui.gib(mem.free)} free")
+            bits.append(f"{ui.gib(mem.wired)} wired, {ui.gib(mem.free)} free")
             if mem.swap_used - baseline_swap > 64 * 2**20:
                 bits.append(ui.warn_text(f"swap +{ui.gib(mem.swap_used - baseline_swap)}"))
             if mem.pressure and mem.pressure != "normal":
@@ -423,7 +435,7 @@ def status_line(elapsed: float, stats: events.Stats, window: int, mem, baseline_
         if running:     # second: a command that may never end matters more than the figures
             bits.insert(1, ui.warn_text(f"{running if full else ui.shorten(running, 40)} "
                                         f"running {ui.duration(running_s)}"))
-        return f"    {ui.faint('⏱ ' + ui.duration(elapsed))}  " + ui.muted(f" {ui.DOT} ").join(
+        return f"    {ui.muted('⏱ ' + ui.duration(elapsed))}  " + ui.muted(f" {ui.DOT} ").join(
             ui.muted(b) if "\x1b" not in b else b for b in bits)
     line = build(full=True)
     if ui.visible_len(line) > ui.width():

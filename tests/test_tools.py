@@ -46,7 +46,7 @@ class TermshotTests(IsolatedTest):
         out = out.stdout
         self.assertIn("#03  T2", out)
         self.assertIn("✓ T2 done", out)
-        self.assertIn("… 3 more lines", out)
+        self.assertIn("… 16 more lines", out)
 
     def test_command_capture(self):
         out = self.tmp / "o.svg"

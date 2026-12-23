@@ -365,7 +365,7 @@ def _thinking(text, verbose: bool) -> list[str]:
     first, hidden, last = head_tail(lines)
     out = [f"{PAD}{bar} {ui.muted(ui.shorten(l, room))}" for l in first]
     if hidden:
-        out.append(f"{PAD}{bar} {ui.faint(f'… {hidden} more line' + ('s' if hidden != 1 else ''))}")
+        out.append(f"{PAD}{bar} {ui.muted(f'… {hidden} more line' + ('s' if hidden != 1 else ''))}")
     out += [f"{PAD}{bar} {ui.muted(ui.shorten(l, room))}" for l in last]
     return out
 
@@ -446,7 +446,7 @@ def _diff_line(piece: str, line: str) -> str:
     return ui.muted(piece)
 
 
-def _session_end(ev: dict) -> list[str]:
+def _session_end(ev: dict, verbose: bool) -> list[str]:
     """The summary `bonsai task` prints under a session."""
     out = []
     outcome = ui.safe(ev.get("outcome") or "").strip()
@@ -454,8 +454,13 @@ def _session_end(ev: dict) -> list[str]:
         if ev.get("failed"):
             out += _wrapped(f"  {ui.error_text(ui.FAIL)} ", outcome)
         else:
-            out += ui.wrap(f"  {outcome}")
-    rows = ev.get("rows") or []
+            what, gap, took = outcome.partition("  ")
+            style = ui.leaf if what.startswith(ui.OK) else ui.warn_text if what.startswith(ui.WARN) else ui.bold
+            out += ui.wrap(f"  {style(what)}{gap}{ui.muted(took)}")
+    line = ui.safe(ev.get("line") or "").strip()        # since 0.8: the rows in one line
+    if line and not verbose:
+        out += ui.wrap(f"{PAD}{ui.muted(line)}")
+    rows = (ev.get("rows") or []) if verbose or not line else []
     rows = [r for r in rows if isinstance(r, (list, tuple)) and len(r) >= 2]
     if rows:
         rows = [(ui.safe(key), value) for key, value, *_ in rows]   # the log is in the project
@@ -494,7 +499,7 @@ def render(ev: dict, root: str = "", verbose: bool = False) -> list[str]:
             return []
         return ui.wrap(f"{PAD}{ui.muted(text)}")
     if kind == "session_end":
-        return _session_end(ev)
+        return _session_end(ev, verbose)
     if kind == "steer":     # a message from `bonsai steer` (or the runner's), as the agent received it
         text = ui.safe(part.get("text") or "").strip()
         who = "you:"
@@ -520,26 +525,20 @@ class View:
     them, with a faint rule where a new step starts so that a step's thinking and text read
     together with the tool calls they lead to.
 
-    A step's events come as: thinking and text, then its tool calls. Pi reports a step's
-    step_finish before its tool calls, Kilo after them and opens the next with step_start.
-    So a step starts at thinking or text after a tool call, or at any shown event after a
-    step boundary that followed a tool call (a step that only calls tools)."""
+    A step's events come as thinking and text, then its tool calls: so one starts at thinking
+    or text after a tool call. Steps that only call tools read as one list."""
 
     def __init__(self, root: str = "", verbose: bool = False):
         self.root, self.verbose = root, verbose
         self._after_tool = False      # the last shown agent event was a tool call
-        self._boundary = False        # and a step ended or began since
 
     def lines(self, ev: dict) -> list[str]:
         kind = ev.get("type")
-        if kind in ("step_start", "step_finish"):
-            self._boundary = self._boundary or self._after_tool
-            return []
         out = render(ev, self.root, self.verbose)
         if not out or kind not in ("reasoning", "text", "tool_use", "steer", "error"):
             return out
-        new_step = self._after_tool and (self._boundary or kind != "tool_use")
-        self._after_tool, self._boundary = kind == "tool_use", False
+        new_step = self._after_tool and kind != "tool_use"
+        self._after_tool = kind == "tool_use"
         return ([f"{PAD}{ui.faint(STEP_RULE)}"] if new_step else []) + out
 
 

@@ -446,7 +446,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(rc, 2, out)
         self.assertIn("ending the session: the time limit was reached", out)
         self.assertIn("reached --max-minutes 0.02 during T0", out)
-        self.assertIn("limit   1s, until", out)  # announced in the banner
+        self.assertIn("limit    1s, until", out)  # announced in the banner
         self.assertTrue(self.records()[-1]["timed_out"])
 
     def test_goal_with_existing_plan_is_refused(self):
@@ -663,12 +663,11 @@ class TaskLoopTests(IsolatedTest):
             rc, out = self.run_task("Build it", profile="long")
         self.assertEqual(rc, 0, out)
         self.assertIn("⏱", out)                                       # periodic line, also without a TTY
-        self.assertIn("wired 12.6 GB, 0.8 GB free", out)                # the short form fits 120 columns
+        self.assertIn("12.6 GB wired, 0.8 GB free", out)
         self.assertIn("ctx 41.0K/90K (44%)", out)    # against where the session ends (long: 96K less 6K)
         self.assertIn("pressure warn", out)
-        self.assertIn("t/s average", out)                              # after the session
-        self.assertIn("wired peak 12.6 GB", out)
-        self.assertIn("swap +0.5 GB", out)
+        self.assertRegex(flat(out), r"41\.0K of 96K context · 1\.9K written · .* t/s · 0 tool calls · 12\.6 GB wired · "
+                              r"swap \+0\.5 GB · pressure warn")         # after the session
         memlog = [json.loads(l) for l in (self.project / ".bonsai/logs/memory-01.jsonl").read_text().splitlines()]
         self.assertGreaterEqual(len(memlog), 1)                         # a reading a minute, the first at once
         self.assertEqual((memlog[0]["s"], memlog[0]["wired_gb"]), (0, 11.0))
@@ -717,11 +716,11 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(trends["swap"][1:], ["+0.0 GB", "+0.6 GB", "+2.0 GB"])
         rc, out = self.capture(summary.print_run_report, recs, 98304)
         lines = out.splitlines()
-        start = next(i for i, line in enumerate(lines) if "trends" in line)
+        start = next(i for i, line in enumerate(lines) if "Trends" in line)
         ends = {len(line.rstrip()) for line in lines[start + 1:] if line.strip()}
         self.assertEqual(len(ends), 1, out)                       # the right edge lines up
         rc, out = self.capture(summary.print_run_report, recs, 98304)
-        self.assertIn("trends, oldest first (one bar per session)", out)
+        self.assertIn("Trends  oldest first, one bar per session", out)
         rc, out = self.capture(summary.print_run_report, recs[:1], 98304)
         self.assertEqual(out.strip(), "")                     # one session: the totals say it all
 
@@ -731,7 +730,7 @@ class TaskLoopTests(IsolatedTest):
         for columns in (60, 80, 100, 120, 200):
             rc, out = self.capture(summary.print_run_report, recs, 98304, columns)
             lines = out.splitlines()
-            start = next(i for i, line in enumerate(lines) if "trends" in line)
+            start = next(i for i, line in enumerate(lines) if "Trends" in line)
             longest = max(len(line) for line in lines[start:])
             _, bars = summary.trend_rows(recs, columns=columns)
             self.assertLessEqual(bars, summary.TREND_MAX_BARS)
@@ -758,7 +757,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(rows["work"], "18 steps · 14 tool calls, 1 failed · start-up 44s–53s")
         self.assertEqual(rows["tokens"], "context peak 60.0K of 96K (61%) · 1.2M in (1.2M from cache) · 8.0K out")
         self.assertEqual(rows["speed"], "5.7 t/s average · 5.4–6.0 per session")
-        self.assertEqual(rows["memory"], "wired peak 12.2 GB · available ≥ 0.7 GB · swap +3.3 GB · pressure warn")
+        self.assertEqual(rows["memory"], "wired peak 12.2 GB · free ≥ 0.7 GB · swap +3.3 GB · pressure warn")
         self.assertNotIn("cost", rows)
         self.assertEqual(summary.run_summary([], 98304), [])
         paid = [dict(recs[0], cost=0.0246), dict(recs[1], cost=0.31)]

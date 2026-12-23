@@ -23,8 +23,8 @@ from bonsai import harness
 from bonsai.config import Settings
 from bonsai.preflight import ensure_target, memory_notes, require_cloud, resolve_target
 from bonsai.proc import keep_awake
-from bonsai.session import log_end, run_session, status_interval, tool_limit
-from bonsai.summary import session_details, session_summary
+from bonsai.session import report as report_session, run_session, status_interval, tool_limit
+from bonsai.summary import session_summary
 from bonsai.rules import ContextGuard, MemoryGuard
 from bonsai.task import TaskOptions, run_task
 from . import interrupted, names
@@ -79,7 +79,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
     ports = tuple(spec.get("local_ports") or ())
     limit = float(max_minutes or spec.get("max_minutes") or cfg.EVAL_MAX_MINUTES)
     ui.title(f"eval {problem}")
-    ui.kv([("run", run_id), ("mode", mode), ("harness", harness.NAME), *target.banner_rows(),
+    ui.kv([("run", run_id), ("mode", mode), ("agent", harness.NAME), *target.banner_rows(),
            ("time limit", ui.time_limit(limit) + " for the whole run (--max-minutes)"),
            ("source", f"{spec['repo']} @ {spec['commit']}"),
            *([("local ports", f"{names.port_list(ports)}, open for the agent's own server")] if ports else []),
@@ -195,12 +195,8 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
             if mguard and mguard.fired:     # one session: nothing to resume, so the run ends there
                 status, info["stop_reason"] = "stopped", result.ended_early.split(";")[0]
                 server.stop(settings)       # give the memory back before the next run loads a model
-            st = result.stats
-            summary_text = session_summary(result.seconds, st.compactions, ended=datetime.now())
-            ui.say(f"  {ui.muted('session ended')}  " + summary_text)
-            details = session_details(st, target.context)
-            ui.kv(details)
-            log_end(log, f"session ended  {summary_text}", details, result)
+            took = session_summary(result.seconds, result.stats.compactions, ended=datetime.now())
+            report_session(("" if result.failed else "  ") + f"session ended  {took}", result, target.context, log, verbose)
             _append_iteration(rdir, 1, result, target)
     except KeyboardInterrupt:
         status = "interrupted"
@@ -224,10 +220,10 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         finalize(rdir, root, unsafe)
     except (OSError, EvalError) as exc:
         ui.fail(f"collecting the results failed: {exc}")
-        ui.hint(f"retry with: bonsai eval report {rdir.name}")
+        ui.hint(f"try again: `bonsai eval report {rdir.name}`")
         return 1
     if status in ("complete", "timeout", "stopped") and not suite:
-        ui.hint(f"to add it to the shared results (a pull request): bonsai eval share {rdir.name}")
+        ui.hint(f"add it to the shared results, as a pull request: `bonsai eval share {rdir.name}`")
     return {"complete": 0, "interrupted": 130, "failed": 1}.get(status, 2)      # 2: cut short, with a result
 
 

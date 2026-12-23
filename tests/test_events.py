@@ -198,12 +198,12 @@ class EventTests(unittest.TestCase):
         def shown(evs):
             view = events.View()
             return ["RULE" if rule in l else l.split()[0] for ev in evs for l in view.lines(ev)]
-        # Pi: thinking, step_finish, then the step's tool calls; a step may only call tools
+        # Pi: thinking, step_finish, then the step's tool calls; steps that only call tools read as one list
         self.assertEqual(shown([think, fin, tool(), tool(), think, fin, tool(), fin, tool()]),
-                         ["∴", "→", "→", "RULE", "∴", "→", "RULE", "→"])
+                         ["∴", "→", "→", "RULE", "∴", "→", "→"])
         # Kilo: step_start, thinking, tool calls, step_finish
         self.assertEqual(shown([start, think, tool(), fin, start, think, tool(), fin, start, tool(), fin]),
-                         ["∴", "→", "RULE", "∴", "→", "RULE", "→"])
+                         ["∴", "→", "RULE", "∴", "→", "→"])
         # heartbeat lines and session summaries don't start a step
         status = {"type": "status", "text": "⏱ 10m"}
         view = events.View(verbose=True)
@@ -218,7 +218,11 @@ class EventTests(unittest.TestCase):
                "rows": [["work", "8 steps · 10 tool calls"], ["speed", "5.7 t/s average"]],
                "lines": ["committed"]}
         self.assertEqual(events.render(status), events.render(status, verbose=True))
-        self.assertEqual(events.render(end), events.render(end, verbose=True))   # in both views
+        self.assertEqual(events.render(end), events.render(end, verbose=True))   # a log from before 0.8
+        end["line"] = "18.8K of 48K context · 13.2 t/s"
+        brief = "\n".join(events.render(end))
+        self.assertIn("18.8K of 48K context", brief)
+        self.assertNotIn("8 steps", brief)
         status_out = "\n".join(events.render(status, verbose=True))
         end_out = "\n".join(events.render(end, verbose=True))
         self.assertIn("10m00s", status_out)

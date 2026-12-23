@@ -1,88 +1,51 @@
 #!/usr/bin/env python3
-"""Print a short example of `bonsai task` output for the README animation.
+"""Print an example of `bonsai task` output for the README animation: a recorded
+session (recorded.py) from ten minutes in, without its closing message, and the start of the next."""
+from datetime import datetime, timedelta
 
-The session is made up (it mirrors a typical one from the parson-json-pointer
-eval), but every line is rendered by bonsai's own code, so it looks exactly like
-the real thing.
-"""
-import os
-import sys
-from datetime import datetime
-from pathlib import Path
+from recorded import RECORDS, RUN, WINDOW
 
-os.environ.setdefault("FORCE_COLOR", "1")
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
-from bonsai import events, machine, ui  # noqa: E402
-from bonsai.plan import Task  # noqa: E402
-from bonsai.session import status_line  # noqa: E402
-from bonsai.summary import session_details, session_summary  # noqa: E402
-from bonsai.task import outcome_line, task_header  # noqa: E402
+from bonsai import events, machine
+from bonsai.plan import Task
+from bonsai.session import status_line
+from bonsai.summary import session_line, session_summary
+from bonsai.task import outcome_line, task_header
 
 GB = 2**30
-WINDOW = 98_304   # the `long` profile; memory and speed below are its measured values
-
-ROOT = "/project"
+N = 3                      # the session: T2, whose first test run fails
 
 
-def tool(name, **inp):
-    meta = {"exit": 0} if name == "bash" else {}
-    return {"type": "tool_use", "part": {"tool": name, "state": {"status": "completed", "input": inp,
-                                                                  "metadata": meta}}}
-
-
-def think(*lines):
-    return {"type": "reasoning", "part": {"text": "\n".join(lines)}}
-
-
-def say(text):
-    return {"type": "text", "part": {"text": text}}
-
-
-SESSION = [
-    think("T2 is the decoder for ~0 and ~1.",
-          "The checkpoint says to add it next to the other static helpers.",
-          "Find them with grep first, then read only that range.",
-          "~0 becomes ~ and ~1 becomes /.",
-          "Any other character after ~ is an invalid escape.",
-          "So the function returns -1 for those.",
-          "Then build with make test and mark T2 done."),
-    tool("grep", pattern="^static .*parse_", path=f"{ROOT}/parson.c"),
-    tool("read", filePath=f"{ROOT}/parson.c", offset=1590, limit=70),
-    tool("edit", filePath=f"{ROOT}/parson.c"),
-    tool("bash", command="make test >/dev/null && ./test | tail -1"),
-    tool("bash", command="bonsai checkpoint --task T2 --status done --command 'make test' --result ok"),
-    say("T2 done: decode_pointer_token() added at parson.c:1612; make test passes.\nNext: T3, the array index parser."),
-]
-
-
-def stats(steps, tools, context, peak, speeds, tokens_in=0, tokens_out=0, startup=0.0) -> events.Stats:
-    st = events.Stats(steps=steps, tools=tools, context=context, peak_context=peak, tok_per_s=speeds[-1],
-                      input_tokens=tokens_in, output_tokens=tokens_out, first_step_s=startup)
-    st.speed_sum, st.speed_n = sum(speeds), len(speeds)
-    return st
+def header(n: int) -> str:
+    record = RECORDS[n - 1]
+    return task_header(Task(record["task"], record["title"], "in_progress", "small", 8, {}), n)
 
 
 def main() -> None:
-    task = Task("T2", "write the token decoder helper (~0, ~1, invalid escapes)", "in_progress", "small", 8, {})
-    print(task_header(task, 3))
-    view = events.View(ROOT)
-    for i, ev in enumerate(SESSION):
-        if i == 3:   # the periodic status line (every 10 minutes by default)
-            mem = machine.Memory(wired=int(11.6 * GB), free=int(2.4 * GB), swap_used=0, pressure="normal")
-            print(status_line(600, stats(4, 2, 29_800, 29_800, [6.1, 6.0, 5.9, 5.8]), WINDOW, mem))
-        for line in view.lines(ev):
-            print(line)
-    end = stats(6, 5, 31_200, 31_200, [6.1, 6.0, 5.9, 5.8, 5.9, 5.9], 31_400, 2_900, 44)
-    end.add_memory(int(11.7 * GB), int(2.2 * GB), 0, "normal", 0)
-    end.cache_read_tokens = 141_000
-    ended = datetime.now().replace(hour=14, minute=20, second=31)
-    print(outcome_line("T2", "done", session_summary(742, ended=ended), "T3", 3, 11))
-    ui.kv(session_details(end, WINDOW))
-    print()
-    print(task_header(Task("T3", "write the array index parser (digits, no leading zeros, \"-\")", "pending",
-                           "small", 7, {}), 4))
-    print("    " + ui.faint("∴") + " " + ui.muted('T3: array indices. Digits only, no leading zeros, and "-" means past the end.'))
+    record, view, stats = RECORDS[N - 1], events.View("/project"), events.Stats()
+    print(header(N))
+    shown = False
+    for line in (RUN / f"logs/iter-{N:02d}.jsonl").read_text().splitlines():
+        ev = events.parse(line)
+        if ev["type"] == "session_end":
+            break
+        stats.add(ev)
+        if ev["type"] == "status":          # printed again, as the log has it in an older format
+            memory = machine.Memory(wired=int(10.2 * GB), free=int(2.1 * GB), swap_used=0, pressure="normal")
+            print(status_line(600, stats, WINDOW, memory))
+            shown = True
+        elif shown and not (stats.steps == record["steps"] - 1 and ev["type"] in ("reasoning", "text")):
+            for text in view.lines(ev):
+                print(text)
+    stats.add_memory(int(record["peak_wired_gb"] * GB), int(record["min_available_gb"] * GB), 0, "normal", 0)
+    ended = datetime.fromisoformat(record["started"]) + timedelta(seconds=record["seconds"])
+    ended = datetime.combine(datetime.now(), ended.time())       # an older session shows its weekday
+    print(outcome_line(record["task"], "done", session_summary(record["seconds"], ended=ended), record["next"],
+                       N, len(RECORDS)))
+    print(f"    {session_line(stats, WINDOW)}\n")
+    print(header(N + 1))
+    first = next(ev for ev in map(events.parse, (RUN / f"logs/iter-{N + 1:02d}.jsonl").open())
+                 if ev["type"] == "reasoning")
+    print(*events.View("/project").lines(first), sep="\n")
 
 
 if __name__ == "__main__":

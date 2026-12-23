@@ -59,6 +59,40 @@ def session_details(stats: events.Stats, window: int) -> list[tuple[str, str]]:
     return _numbers([stats.as_dict()], window)
 
 
+def session_line(stats: events.Stats, window: int) -> str:
+    """What matters of a finished session on one line: how full it got, what it wrote, how fast,
+    and whatever went wrong. --verbose shows session_details instead."""
+    r = stats.as_dict()
+    bits = []
+    if r["peak_context"]:
+        bits.append(ui.tokens(r["peak_context"]) + (f" of {ui.ctx(window)}" if window else "") + " context")
+    if r["output_tokens"]:
+        bits.append(f"{ui.tokens(r['output_tokens'])} written")
+    if r["avg_tok_per_s"]:
+        bits.append(f"{r['avg_tok_per_s']:.1f} t/s")
+    bits.append(f"{r['tools']} tool call" + ("" if r["tools"] == 1 else "s")
+                + (f", {r['tool_errors']} failed" if r["tool_errors"] else ""))
+    if r["cost"]:
+        bits.append(cost_text(r["cost"]))
+    if r["peak_wired_gb"]:
+        bits.append(f"{r['peak_wired_gb']:.1f} GB wired")
+    bits += _memory_warnings([r])
+    return ui.muted(f" {ui.DOT} ").join(b if "\x1b" in b else ui.muted(b) for b in bits)
+
+
+def _memory_warnings(records: list[dict]) -> list[str]:
+    """'swap +0.4 GB' and 'pressure warn', if it came to that."""
+    out = []
+    swap = max((r.get("swap_growth_gb") or 0 for r in records), default=0)
+    if swap >= 0.1:
+        out.append(ui.warn_text(f"swap +{swap:.1f} GB"))
+    worst = {r.get("memory_pressure") for r in records}
+    for level in ("critical", "warn"):
+        if level in worst:
+            return out + [ui.warn_text(f"pressure {level}")]
+    return out
+
+
 def session_summary(seconds: float, compactions: int = 0, context_full: bool = False,
                     ended: datetime | None = None) -> str:
     """What goes on the outcome line itself: how long and when (if `ended` is given), and anything unusual."""
@@ -143,19 +177,11 @@ def _numbers(records: list[dict], window: int) -> list[tuple[str, str]]:
         mem = [f"wired peak {max(wired):.1f} GB"]
         avail = [r["min_available_gb"] for r in records if r.get("min_available_gb") is not None]
         if avail:
-            mem.append(f"available ≥ {min(avail):.1f} GB")
-        swap = max((r.get("swap_growth_gb") or 0 for r in records), default=0)
-        if swap >= 0.1:
-            mem.append(ui.warn_text(f"swap +{swap:.1f} GB"))
+            mem.append(f"free ≥ {min(avail):.1f} GB")
         srv = max((r.get("peak_server_footprint_gb") or 0 for r in records), default=0)
         if srv:
             mem.append(f"model server {srv:.1f} GB")
-        worst = {r.get("memory_pressure") for r in records}
-        for level in ("critical", "warn"):
-            if level in worst:
-                mem.append(ui.warn_text(f"pressure {level}"))
-                break
-        rows.append(("memory", " · ".join(mem)))
+        rows.append(("memory", " · ".join(mem + _memory_warnings(records))))
     power = power_text(*power_totals(records))
     if power:
         rows.append(("power", power))
@@ -190,7 +216,7 @@ def _started(record: dict) -> datetime | None:
 def session_table(records: list[dict], window: int) -> tuple[list[str], list[list[str]]]:
     """Header and plain-text rows, one per session: when it started, what it did, cost and needed.
     Start times show the weekday when the sessions span more than one day."""
-    head = ["#", "started", "task", "result", "time", "tools", "peak ctx", "t/s", "wired", "swap", "start-up"]
+    head = ["#", "started", "task", "result", "time", "tools", "peak ctx", "t/s", "wired", "swap"]
     starts = [_started(r) for r in records]
     one_day = len({s.date() for s in starts if s}) <= 1
     rows = []
@@ -203,8 +229,7 @@ def session_table(records: list[dict], window: int) -> tuple[list[str], list[lis
                      ui.duration(r.get("seconds") or 0), tools, ctx,
                      f"{r['avg_tok_per_s']:.1f}" if r.get("avg_tok_per_s") else "",
                      f"{r['peak_wired_gb']:.1f} GB" if r.get("peak_wired_gb") else "",
-                     f"+{r['swap_growth_gb']:.1f}" if (r.get("swap_growth_gb") or 0) >= 0.1 else "",
-                     ui.duration(r["first_step_s"]) if r.get("first_step_s") else ""])
+                     f"+{r['swap_growth_gb']:.1f}" if (r.get("swap_growth_gb") or 0) >= 0.1 else ""])
     return head, rows
 
 
@@ -261,16 +286,19 @@ def print_run_report(records: list[dict], window: int, columns: int | None = Non
     for row in rows:
         row[1] = ui.muted(row[1])
         row[3] = colour.get(row[3], ui.muted)(row[3])
-    ui.say("")
-    ui.say("    " + ui.muted("sessions" + (f" (newest {len(shown)} of {len(records)})" if len(shown) < len(records)
-                                            else "")))
-    ui.table(head, rows, align="rlllrrrrrrr", indent=4)
+    for col in range(len(head) - 1, 0, -1):         # columns with nothing in them: swap, mostly
+        if not any(row[col] for row in rows):
+            del head[col]
+            rows = [row[:col] + row[col + 1:] for row in rows]
+    ui.heading("Sessions" + (f"  {ui.muted(f'newest {len(shown)} of {len(records)}')}" if len(shown) < len(records)
+                             else ""))
+    ui.table(head, rows, align="r" + "".join("l" if h in ("started", "task", "result") else "r" for h in head[1:]),
+             indent=4)
     if len(records) < 3:
         return
     trends, bars = trend_rows(records, columns)
     if trends:
         per_bar = ("one bar per session" if bars >= len(records)
                    else f"{len(records)} sessions in {bars} bars")
-        ui.say("")
-        ui.say("    " + ui.muted(f"trends, oldest first ({per_bar})"))
+        ui.heading(f"Trends  {ui.muted(f'oldest first, {per_bar}')}")
         ui.table(TREND_HEAD, trends, align="llrrr", indent=4)

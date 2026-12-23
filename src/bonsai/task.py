@@ -129,7 +129,7 @@ def _memory_pause(settings: Settings, pauses: int) -> None:
     time.sleep(MEMORY_PAUSE_SECS)
     mem = machine.memory()
     if mem is not None:
-        ui.info(f"after the pause: {ui.gib(mem.wired)} wired, {ui.gib(mem.free)} available"
+        ui.info(f"after the pause: {ui.gib(mem.wired)} wired, {ui.gib(mem.free)} free"
                 + (f", pressure {mem.pressure}" if mem.pressure else ""))
 
 
@@ -206,15 +206,15 @@ def outcome_line(task_id: str, status: str, took: str, next_id: str | None, done
     elif status == "blocked":
         outcome = ui.warn_text(f"{ui.WARN} {task_id} blocked")
     else:
-        outcome = ui.style(f"… {task_id} continues", "trunk")
-    following = f"next {next_id}" if next_id else "no tasks left"
-    return f"  {outcome}  {took} {ui.muted(f'· {following} · {done}/{total} done')}"
+        outcome = ui.bold(f"… {task_id} continues")
+    following = f" · next {next_id}" if next_id and next_id != task_id else ""
+    return f"  {outcome}  {took} {ui.muted(f'· {done} of {total} done{following}')}"
 
 
 def task_header(task: Task, n: int) -> str:
     """`── #03  T2  title ──── small ──`, as wide as the terminal; the title gives way."""
     right = ui.muted(task.effort) if task.effort else ""
-    head = f"{ui.style(f'#{n:02d}', 'trunk')}  {ui.style(task.id, 'leaf', 'bold')}  "
+    head = f"{ui.muted(f'#{n:02d}')}  {ui.style(task.id, 'leaf', 'bold')}  "
     # ui.rule: "  ── " + left + " " + at least "──" + (" " + right + " ──" | "──")
     room = ui.width() - 2 - 4 - ui.visible_len(head) - 2 - (ui.visible_len(right) + 4 if right else 2)
     return ui.rule(head + ui.shorten(task.title, max(20, room)), right)
@@ -222,23 +222,16 @@ def task_header(task: Task, n: int) -> str:
 
 def print_banner(plan: Plan, state: dict, target: preflight.Target, opts: TaskOptions) -> None:
     done, total = Plan.counts(state)
-    room = ui.width() - ui.TREE_WIDTH - 8        # beside the tree
-    goal = ui.shorten(ui.safe(state.get("goal", "")), room - 8)
-    status = ui.muted(f"· status {ui.safe(state.get('status'))}")
-    logs = plan.logs.relative_to(plan.project) if plan.logs.is_relative_to(plan.project) else plan.logs
-    lines = [
-        f"{ui.style('bonsai task', 'leaf', 'bold')}  {ui.muted(ui.short_path(plan.project, room - 13))}",
-        "",
-        f"{ui.muted('goal    ')}{goal}",
-        *(f"{ui.muted(key.ljust(8))}{ui.shorten(value, room - 8)}" for key, value in target.banner_rows()),
-        f"{ui.muted('plan    ')}{ui.num(done)}/{ui.num(total)} tasks done {status}",
-        f"{ui.muted('limit   ')}{ui.time_limit(opts.max_minutes)}"
-        + ui.muted(f"   (--max-minutes; {opts.max_iter} sessions max)"),
-        f"{ui.muted('logs    ')}{ui.short_path(logs, room - 8)}" + (ui.muted("  in the project") if logs != plan.logs else ""),
-        f"{ui.muted('watch   ')}bonsai watch" + ui.muted("   (from any other terminal)"),
-        f"{ui.muted('steer   ')}bonsai steer \"…\"" + ui.muted("   (tell the agent something)"),
-    ]
-    ui.logo([ui.clip(line, room) for line in lines])
+    ui.title(f"bonsai task  {ui.muted(ui.short_path(plan.project, ui.width() - 16))}")
+    ui.kv([("goal", ui.shorten(ui.safe(state.get("goal", "")), 3 * (ui.width() - 13))),
+           *target.banner_rows(),
+           ("plan", f"{ui.progress_bar(done / total, 10)}  {done} of {total} tasks done" if total > 1
+            else "made in the first session"),
+           ("session", f"ends near {ui.tokens(harness.context_limit(target.window))} tokens of context; "
+                       "the next one goes on from its checkpoint"),
+           ("limit", f"{ui.time_limit(opts.max_minutes)}, or {opts.max_iter} sessions")])
+    ui.say("")
+    ui.hint("from another terminal: `bonsai watch` follows it, `bonsai steer \"…\"` tells the agent something")
 
 
 def record_iteration(plan: Plan, record: dict) -> None:
@@ -342,22 +335,22 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
                 ui.fail(str(exc))
                 return 1
             done, total = Plan.counts(state)
-            ui.fail(f"this directory already has a plan ({state.get('status')}, {done}/{total} tasks done)")
-            ui.hint("resume it:        bonsai task")
-            ui.hint('or start over:    bonsai task --new "new goal"')
+            ui.fail(f"this directory already has a plan: {done} of {total} tasks done")
+            ui.hint("go on with it: `bonsai task`")
+            ui.hint('or start over: `bonsai task --new "new goal"`')
             return 1
     elif opts.restart:
-        ui.fail("--new needs a goal: bonsai task --new \"…\"")
+        ui.fail("`--new` needs a goal: `bonsai task --new \"…\"`")
         return 2
     elif not plan.exists():
         ui.fail("no plan in this directory")
-        ui.hint('start one:  bonsai task "describe the goal and how to check it is done"')
+        ui.hint('start one: `bonsai task "what to build and how to check it"`')
         return 1
 
     owner = plan.lock_owner() if plan.dir.exists() else None
     if owner and owner != os.getpid():
         ui.fail(f"a task runner is already working here (pid {owner})")
-        ui.hint("follow it with: bonsai watch")
+        ui.hint("follow it: `bonsai watch`")
         return 1
 
     harness.require()
@@ -372,9 +365,6 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
         return 1
     if check_git_config(plan.project) is None:
         return 1
-    if profile is not None and profile.context < 90_000:
-        ui.info(f"profile {profile.tag} has a {profile.context // 1024}K window: a session ends near "
-                f"{ui.tokens(harness.context_limit(profile))} tokens and the next resumes from the checkpoint")
     if not opts.quiet_preflight:     # bonsai eval shows them itself
         preflight.memory_notes(profile)
 
@@ -456,20 +446,6 @@ def _message(task: Task, progress: Progress, settings: Settings) -> str:
     tid, why, hung = progress.resume
     return session_message(task, resumed=why if tid == task.id else "", hung=hung,
                            limit=session.tool_limit(settings))
-
-
-def _report(outcome: str, result: session.RunResult, target: preflight.Target,
-            log_path: Path, commit: str = "") -> None:
-    """A session's outcome and numbers, on the terminal and at the end of its log."""
-    details = summary.session_details(result.stats, target.context)
-    if result.failed:
-        ui.fail(outcome)
-    else:
-        ui.say(outcome)
-    ui.kv(details)
-    if commit:
-        (ui.hint if commit == "committed" else ui.warn)(commit)
-    session.log_end(log_path, outcome, details, result, lines=[commit] if commit else [])
 
 
 def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, target: preflight.Target) -> int:
@@ -572,14 +548,14 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             break
         if result.interrupted:
             ui.warn(f"interrupted after {ui.duration(result.seconds)}; the task stays where it was")
-            ui.hint("resume with: bonsai task")
+            ui.hint("go on with it: `bonsai task`")
             return 130
 
         took = summary.session_summary(result.seconds, result.stats.compactions, full.fired, ended=datetime.now())
         if result.failed:
             why = str((result.stats.errors or result.stderr_tail or [f"exit {result.rc}"])[-1])
-            _report(f"{task.id} failed: {ui.shorten(ui.safe(ui.strip_ansi(why)), 100)}  {ui.muted(took)}",
-                    result, target, log_path)
+            session.report(f"{task.id} failed: {ui.shorten(ui.safe(ui.strip_ansi(why)), 100)}  {ui.muted(took)}",
+                           result, target.context, log_path, opts.verbose)
             if target.profile is not None and preflight.SERVER_GONE in why:
                 preflight.explain_server_failure()
             ui.hint(f"log: {ui.home_path(log_path)}")
@@ -591,9 +567,11 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             continue
 
         committed = git_commit(plan.project, f"bonsai: #{n:02d} {task.id} {task.title}"[:72]) if opts.commit else ""
-        _report(outcome_line(task.id, status, took, following.id if following else None, *Plan.counts(state)),
-                result, target, log_path,
-                commit="committed" if committed == "ok" else f"--commit: {committed}" if committed else "")
+        commit = "committed" if committed == "ok" else f"--commit: {committed}" if committed else ""
+        session.report(outcome_line(task.id, status, took, following.id if following else None, *Plan.counts(state)),
+                       result, target.context, log_path, opts.verbose, lines=[commit] if commit else [])
+        if commit:
+            (ui.hint if committed == "ok" else ui.warn)(commit)
         if task.id == "T0" and status == "done":
             for note in plan_quality_notes(state):
                 ui.warn(note)
@@ -655,8 +633,10 @@ def _final(plan: Plan, started: float, iterations: int, code: int, reason: str, 
     summary.print_run_report(this_run, window)
     ui.say("")
     color = "leaf" if code == 0 else ("warn" if code == 2 else "error")
-    ui.say(ui.rule(ui.style(reason, color, "bold")))
-    rows = [("plan", f"{ui.num(done)}/{ui.num(total)} tasks done · status {state.get('status', '?')}")]
+    ended = {0: f"{ui.OK} {reason}", 2: f"{ui.WARN} stopped"}.get(code, f"{ui.FAIL} failed")
+    ui.say(ui.rule(ui.style(ended, color, "bold")))
+    rows = [("why", reason)] if code else []
+    rows.append(("plan", f"{done} of {total} tasks done"))
     totals = summary.run_summary(this_run, window, time.monotonic() - started)
     rows += totals or [("this run", f"no sessions · {ui.duration(time.monotonic() - started)}")]
     if len(records) > iterations:
@@ -665,5 +645,6 @@ def _final(plan: Plan, started: float, iterations: int, code: int, reason: str, 
     rows.append(("logs", ui.home_path(plan.logs)))
     ui.kv(rows)
     if code != 0:
-        ui.hint("continue with: bonsai task")
+        ui.say("")
+        ui.hint("go on with it: `bonsai task`")
     ui.say("")

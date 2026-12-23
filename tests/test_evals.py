@@ -636,7 +636,7 @@ class ReportSessionsTests(unittest.TestCase):
         (tmp / "logs" / "iterations.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
         lines = evals.report._sessions_markdown(tmp, 98304)
         self.assertIn("## Sessions", lines)
-        self.assertIn("| 02 | 20:30 | T1 | done | 15m00s | 7 (1✗) | 30.0K  30% | 5.5 | 12.1 GB |  |  |", lines)
+        self.assertIn("| 02 | 20:30 | T1 | done | 15m00s | 7 (1✗) | 30.0K  30% | 5.5 | 12.1 GB |  |", lines)
         (tmp / "logs" / "iterations.jsonl").write_text(json.dumps(recs[0]) + "\n")
         self.assertEqual(evals.report._sessions_markdown(tmp, 98304), [])     # one session: nothing to compare
 
