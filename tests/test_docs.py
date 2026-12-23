@@ -49,7 +49,7 @@ class DocsTests(unittest.TestCase):
         figures = [ln for ln in post.splitlines() if ln.startswith("[Figure ")]
         self.assertTrue(figures)
         self.assertEqual(page.count("<figure "), len(figures))
-        for src in re.findall(r'src="(img/[^"]+)"', page):
+        for src in re.findall(r'url\("(fonts/[^"]+)"\)', page):
             self.assertTrue((self.out / "blog" / src).is_file(), src)
 
 
@@ -69,10 +69,14 @@ class BlogMarkdownTests(unittest.TestCase):
                          '<a href="https://example.org/a_b&#x27;s">the repo</a>')
 
     def test_blocks(self):
-        out = self.blog.markdown("## What it's for\n\nOne\nparagraph.\n\n- a\n- b\n  more\n\n[Figure 07: x]",
-                                 lambda n: f"<figure {n}>")
+        out = self.blog.markdown("## What it's for\n\nOne\nparagraph.\n\n- a\n- b\n  more\n\n[Figure score-board: x]",
+                                 lambda name: f"<figure {name}>")
         self.assertEqual(out, '<h2 id="what-it-s-for">What it’s for</h2>\n<p>One paragraph.</p>\n'
-                              "<ul>\n<li>a</li>\n<li>b more</li>\n</ul>\n<figure 07>")
+                              "<ul>\n<li>a</li>\n<li>b more</li>\n</ul>\n<figure score-board>")
+
+    def test_header(self):
+        about = self.blog.header("# T\n<!-- published: 2026-12-20 | models: bonsai, qwen4 -->\n")
+        self.assertEqual(about, {"published": "2026-12-20", "models": "bonsai, qwen4"})
 
 
 if __name__ == "__main__":

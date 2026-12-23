@@ -7,7 +7,8 @@
 Reads evals/runs (legacy/ too), evals/benches and the runs' logs; writes one table per
 level, each row keyed by the run id (`run`):
 
-  runs.csv           one row per run: setup, status, score on the hidden checks, metrics
+  runs.csv           one row per run: setup, status, score on the hidden checks, metrics, the size
+                     of its diff and what came before its first edit (see before_first_edit())
   decode.csv         generation speed by context depth (run.json's decode_by_context)
   sessions.csv       one row per session (logs/iterations.jsonl)
   steps.csv          one row per model step (logs/iter-NN.jsonl): context, tokens, tools,
@@ -18,10 +19,12 @@ level, each row keyed by the run id (`run`):
   tests.csv          every time the model ran the project's own tests: passed, and how many
   words.csv          how often each of WORDS comes up in a run's reasoning; the row
                      without a word has the number of all words
+  phases.csv         a task-loop run's model time by phase (see phase_rows())
   memory.csv         the 60 s memory samples (logs/memory-NN.jsonl)
   benches.csv        one row per benchmark size (evals/benches)
   checks.csv         each result line of a hidden check (checks/*.txt): every FAIL, and
-                     the `ok` lines where a check lists them; `label` is for sorting by hand
+                     the `ok` lines where a check lists them; or each milestone, level or
+                     requirement of a problem that has them; `label` is for sorting by hand
   tasks.csv          the tasks T0 planned (plan/state.json)
 
 Records from before 0.7 name model and profile the old way; bonsai.evals.names reads
@@ -41,7 +44,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from bonsai.evals import names  # noqa: E402
+from bonsai.evals import names, scoring  # noqa: E402
 
 SCORE = re.compile(r"(\d+) passed, (\d+) failed")
 CAUGHT = re.compile(r"(\d+) of (\d+)")
@@ -50,7 +53,7 @@ RUN_FIELDS = [
     "run", "legacy", "date", "started", "finished", "suite", "suite_run", "problem", "mode",
     "harness", "model", "model_name", "quant", "profile", "setup", "context", "kv", "variant",
     "spec", "cpu_moe", "bonsai", "llama_server", "status", "stop_reason", "hours",
-    "score_passed", "score_total", "score", "check_name", "check_summary", "all_checks_passed",
+    "score_passed", "score_total", "score", "score_unit", "check_name", "check_summary", "all_checks_passed",
 ]
 METRICS = [
     "sessions", "failed_sessions", "tasks_done", "steps", "requests", "tools", "tool_errors",
@@ -112,16 +115,23 @@ def hidden_check(info: dict) -> dict | None:
     return next((c for c in info.get("checks") or [] if str(c.get("name", "")).startswith("hidden")), None)
 
 
-def score(check: dict | None) -> tuple[int | None, int | None]:
-    """Passed and total of a hidden check, from its summary ("43 passed, 1 failed").
-    A check that didn't run ("FAIL: … do not link") counts 0 passed of an unknown total."""
+def score(info: dict) -> tuple[int | None, int | None, str]:
+    """(passed, total, unit) of a run. The unit is a check's kind (milestone, levels, critical;
+    see bonsai.evals.scoring), or empty for hidden tests: those come from the check's summary
+    ("43 passed, 1 failed"). A check that didn't run ("FAIL: … do not link") counts 0 passed of
+    an unknown total."""
+    unit = scoring.kind(info.get("checks") or [])
+    if unit:
+        passed, total = scoring.reached(info["checks"])
+        return passed, total or None, unit
+    check = hidden_check(info)
     if check is None:
-        return None, None
+        return None, None, ""
     m = SCORE.search(check.get("summary") or "")
     if m:
         passed, failed = int(m.group(1)), int(m.group(2))
-        return passed, passed + failed
-    return 0, None
+        return passed, passed + failed, ""
+    return 0, None, ""
 
 
 def run_dirs():
@@ -137,7 +147,7 @@ def run_dirs():
 
 def run_row(rdir: Path, legacy: bool, info: dict) -> dict:
     check = hidden_check(info)
-    passed, total = score(check)
+    passed, total, unit = score(info)
     checks = info.get("checks") or []
     row = {
         "run": info.get("id") or rdir.name, "legacy": int(legacy),
@@ -146,7 +156,7 @@ def run_row(rdir: Path, legacy: bool, info: dict) -> dict:
         "model": names.model_of(info), "model_name": names.model_name_of(info),
         "quant": names.quant_of(info), "profile": names.profile_of(info), "setup": names.setup(info),
         "hours": round((info.get("seconds") or 0) / 3600, 3),
-        "score_passed": passed, "score_total": total,
+        "score_passed": passed, "score_total": total, "score_unit": unit,
         "check_name": check.get("name") if check else "",
         "check_summary": (check.get("summary") or "") if check else "",
         "all_checks_passed": int(bool(checks) and all(c.get("passed") for c in checks)),
@@ -201,7 +211,7 @@ SKIP = {    # builtins and syntax whose whole simple command runs no program: `c
 }
 PREFIX = {"if", "then", "else", "elif", "do", "while", "until", "!", "time", "{", "exec", "eval"}   # then a command
 WRAPPERS = {"timeout", "xargs", "env", "nohup", "nice", "sudo", "stdbuf"}    # programs that run another
-HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
+HEREDOC_START = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
 
 
 def _segments(command: str) -> list[str]:
@@ -214,13 +224,16 @@ def _segments(command: str) -> list[str]:
                 end = None
             continue
         lines.append(line)
-        m = HEREDOC.search(line)
+        m = HEREDOC_START.search(line)
         if m:
             end = m.group(1)
-    out, cur, quote = [], [], ""
+    out, cur, quote, escaped = [], [], "", False
     text = "\n".join(lines)
     for ch in text:
-        if quote:
+        if escaped or (ch == "\\" and quote != "'"):        # the character after a backslash means itself
+            cur.append(ch)
+            escaped = not escaped
+        elif quote:
             cur.append(ch)
             if ch == quote:
                 quote = ""
@@ -332,7 +345,7 @@ def call_rows(run_id: str, logs: Path) -> tuple[list[dict], list[dict]]:
     return calls, tests
 
 
-# What figure 24 counts in the models' reasoning: the word or phrase, and how to find it
+# What thinking-out-loud counts in the models' reasoning: the word or phrase, and how to find it
 WORDS = {
     "wait": r"wait", "actually": r"actually", "hmm": r"hm+", "alright": r"alright", "no wait": r"no,? wait",
     "interesting": r"interesting", "hold on": r"hold on", "weird": r"weird(ly)?", "oh": r"oh", "ugh": r"ugh",
@@ -352,13 +365,150 @@ def word_rows(run_id: str, logs: Path) -> list[dict]:
     return rows
 
 
-def diff_chars(rdir: Path) -> int:
-    """Characters in the lines a run's final diff adds."""
+# -- phases of the task loop --------------------------------------------------------------
+PROMPT_TIME = re.compile(r"prompt eval time =\s*([\d.]+) ms /\s*(\d+) tokens")
+DECODE_TIME = re.compile(r"  eval time =\s*([\d.]+) ms /\s*(\d+) tokens")
+WRITES = re.compile(r"sed -i|perl -[a-z]*i|\bgit (checkout|stash|apply|restore)|open\([^)]*['\"][wa]['\"]|write_text|"
+                    r"writeFileSync|\btee\b")
+REDIRECT = re.compile(r"(?:^|[^0-9&<>=-])>{1,2}\s*([\w./\"-]+\.\w+\"?)(?=[\s&;|)]|$)")
+HEREDOC = re.compile(r"(<<-?\s*['\"]?(\w+)['\"]?[^\n]*)\n.*?(?:\n\s*\2\b|\Z)", re.S)
+QUOTED = re.compile(r"(?<!>)(?<!> )(['\"]).*?\1", re.S)
+DONE = re.compile(r"bonsai\s+checkpoint.*--status[ =]+[\"']?done", re.S)
+
+
+def server_requests(logs: Path) -> list[tuple[int, float, int, float]]:
+    """(prompt tokens, seconds, output tokens, seconds) of each request in server.log."""
+    try:
+        lines = (logs / "server.log").read_text(errors="replace").splitlines()
+    except OSError:
+        return []
+    out, prompt = [], None
+    for line in lines:
+        m = PROMPT_TIME.search(line)
+        if m:
+            prompt = (int(m.group(2)), float(m.group(1)) / 1000)
+            continue
+        m = DECODE_TIME.search(line)
+        if m and prompt:
+            out.append((*prompt, int(m.group(2)), float(m.group(1)) / 1000))
+            prompt = None
+    return out
+
+
+def redirects(command: str) -> list[str]:
+    """The files a command writes to with > or >>. Scripts and quoted text are skipped, where >
+    means something else, and so is the > of <repo>, which stands for the project's folder in
+    the published logs."""
+    return REDIRECT.findall(QUOTED.sub(" ", HEREDOC.sub(r"\1", command.replace("<repo>/", ""))))
+
+
+def is_edit(part: dict) -> bool:
+    """Did this call change a file of the project? Not the plan's files and nothing in tmp."""
+    args = tool_input(part)
+    if part.get("tool") in ("edit", "write"):
+        path = str(args.get("path") or args.get("filePath") or "")
+        return (part.get("state") or {}).get("status") == "completed" and ".bonsai/" not in path and "tmp" not in path
+    command = str(args.get("command") or "") if part.get("tool") == "bash" else ""
+    if ".bonsai" not in command and "tmp" not in command.lower() and WRITES.search(command):
+        return True
+    return any(".bonsai" not in f and "tmp" not in f.lower() for f in redirects(command))
+
+
+def passes(part: dict, verify: str) -> bool:
+    """Did this call run the task's verify command, or the last part of it, without an error?"""
+    state = part.get("state") or {}
+    if part.get("tool") != "bash" or verify in ("", "true") or state.get("status") != "completed":
+        return False
+    if (state.get("metadata") or {}).get("exit") not in (0, None):
+        return False
+    command = re.split(r"\S*bonsai\s+checkpoint", " ".join(str(tool_input(part).get("command") or "").split()))[0]
+    last = [p.strip() for p in re.split(r"&&|;", verify) if p.strip()][-1:]
+    return verify in command or any(len(p) > 6 and p in command for p in last)
+
+
+def phase_rows(run_id: str, rdir: Path, info: dict):
+    """A task-loop run's model time by phase: `reading` (prompts) and `writing` seconds. The
+    phases of a task session are `before` its first edit, `work` from there until the task's
+    verify command passes, `after` that, and `done` after the task was checked off; `planning`
+    is all of T0, `no edit` a session that changed nothing. The step with the first edit counts
+    as work. The seconds come from server.log, matched to the steps by their tokens; a step
+    without a match gets the run's average speeds."""
+    logs, metrics = rdir / "logs", info.get("metrics") or {}
+    tasks = {s.get("n"): s.get("task") for s in read_jsonl(logs / "iterations.jsonl")}
+    verify = {t.get("id"): " ".join(str(t.get("verify") or "").split())
+              for t in (read_json(rdir / "plan" / "state.json") or {}).get("tasks") or [] if isinstance(t, dict)}
+    read_speed = (metrics.get("prefill_tokens") or 0) / (metrics.get("prefill_seconds") or 1) or 100
+    write_speed = metrics.get("avg_tok_per_s") or 10
+    requests, at = server_requests(logs), 0
+    total: dict[str, list[float]] = {}
+    for path in sorted(logs.glob("iter-*.jsonl")):
+        m = re.match(r"iter-(\d+)\.jsonl$", path.name)
+        if not m:
+            continue
+        steps, parts = [], []           # (reading, writing, the step's tool calls)
+        for ev in read_jsonl(path):
+            part = ev.get("part") or {}
+            if ev.get("type") == "step_finish":
+                tok = part.get("tokens") or {}
+                wrote = int(tok.get("output") or 0) + int(tok.get("reasoning") or 0)
+                took = (int(tok.get("input") or 0) / read_speed, wrote / write_speed)
+                for i in range(at, min(at + 5, len(requests))):
+                    if abs(requests[i][2] - wrote) <= 2 and abs(requests[i][0] - int(tok.get("input") or 0)) <= 2:
+                        took, at = (requests[i][1], requests[i][3]), i + 1
+                        break
+                parts = []              # Pi reports a step's tool calls after its end
+                steps.append((*took, parts))
+            elif ev.get("type") == "tool_use":
+                parts.append(part)
+        task = tasks.get(int(m.group(1)))
+        if task == "T0":
+            phase = "planning"
+        else:
+            phase = "before" if any(is_edit(p) for _, _, ps in steps for p in ps) else "no edit"
+        for reading, writing, calls in steps:
+            edits = phase == "before" and any(is_edit(p) for p in calls)
+            spent = total.setdefault("work" if edits else phase, [0.0, 0.0])
+            spent[0] += reading
+            spent[1] += writing
+            for p in calls:
+                if phase == "before" and is_edit(p):
+                    phase = "work"
+                if phase == "work" and passes(p, verify.get(task, "")):
+                    phase = "after"
+                if phase in ("before", "work", "after") and DONE.search(str(tool_input(p).get("command") or "")):
+                    phase = "done"
+    for phase, (reading, writing) in total.items():
+        yield {"run": run_id, "phase": phase, "reading": round(reading, 1), "writing": round(writing, 1)}
+
+
+def before_first_edit(logs: Path) -> dict:
+    """What a run did before it first changed a file of the project, planning included: the tokens it
+    wrote, with the step that made the change, and how often it opened a file, searched or ran a
+    command. Empty for a run that changed nothing."""
+    tokens = looks = 0
+    for path in sorted(logs.glob("iter-*.jsonl")):
+        for ev in read_jsonl(path):
+            part = ev.get("part") or {}
+            if ev.get("type") == "step_finish":
+                tok = part.get("tokens") or {}
+                tokens += int(tok.get("output") or 0) + int(tok.get("reasoning") or 0)
+            elif ev.get("type") == "tool_use":
+                if is_edit(part):
+                    return {"tokens_before_edit": tokens, "looks_before_edit": looks}
+                args = tool_input(part)
+                looks += (part.get("tool") in ("read", "grep", "find", "ls", "list", "glob", "bash")
+                          and ".bonsai/" not in str(args.get("path") or args.get("filePath") or ""))
+    return {"tokens_before_edit": None, "looks_before_edit": None}
+
+
+def diff_size(rdir: Path) -> dict:
+    """The lines a run's final diff adds, and their characters."""
     try:
         lines = (rdir / "changes.patch").read_text(errors="replace").splitlines()
     except OSError:
-        return 0
-    return sum(len(ln) for ln in lines if ln.startswith("+") and not ln.startswith("+++"))
+        lines = []
+    added = [ln for ln in lines if ln.startswith("+") and not ln.startswith("+++")]
+    return {"diff_lines": len(added), "diff_chars": sum(map(len, added))}
 
 
 def step_rows(run_id: str, logs: Path):
@@ -434,9 +584,17 @@ def memory_rows(run_id: str, logs: Path):
 CHECK_LINE = re.compile(r"^(ok|FAIL)\b:?\s+(?:(visible|inferred|safety|hygiene)\s+)?(.*)$")
 
 
-def check_rows(run_id: str, rdir: Path):
+def check_rows(run_id: str, rdir: Path, info: dict):
     """Each result line of a hidden check: every FAIL line, and the `ok` lines of checks
-    that list them (ledger-import-vague, with its group: visible, inferred, ...)."""
+    that list them (ledger-import-vague, with its group: visible, inferred, ...). In a problem
+    whose checks have a kind: each milestone, level or requirement."""
+    passed, total, unit = score(info)
+    if unit:
+        parts = ([(f"level {n}", n <= passed) for n in range(1, (total or 0) + 1)] if unit == "levels" else
+                 [(c.get("name", ""), bool(c.get("passed"))) for c in scoring.counted(info["checks"])])
+        for name, ok in parts:
+            yield {"run": run_id, "check_file": unit, "result": "ok" if ok else "fail", "group": "", "check": name, "label": ""}
+        return
     for path in sorted((rdir / "checks").glob("*.txt")):
         if not path.name.startswith("hidden"):
             continue
@@ -498,14 +656,14 @@ def main(argv: list[str] | None = None) -> int:
     a.out.mkdir(parents=True, exist_ok=True)
 
     runs, decode, sessions, steps, memory, failed, tasks = [], [], [], [], [], [], []
-    calls, tests, words = [], [], []
+    calls, tests, words, phases = [], [], [], []
     for rdir, legacy in run_dirs():
         info = read_json(rdir / "run.json")
         if info is None:
             continue
         row = run_row(rdir, legacy, info)
         rid = row["run"]
-        row["diff_chars"] = diff_chars(rdir)
+        row.update(diff_size(rdir), **before_first_edit(rdir / "logs"))
         runs.append(row)
         decode.extend(decode_rows(rid, info))
         logs = rdir / "logs"
@@ -516,12 +674,14 @@ def main(argv: list[str] | None = None) -> int:
         calls.extend(run_calls)
         tests.extend(run_tests)
         words.extend(word_rows(rid, logs))
-        failed.extend(check_rows(rid, rdir))
+        if info.get("mode") == "multi" and row["harness"] == "pi":
+            phases.extend(phase_rows(rid, rdir, info))
+        failed.extend(check_rows(rid, rdir, info))
         tasks.extend(task_rows(rid, rdir))
     fill_totals(runs)
 
     counts = {
-        "runs": write(a.out, "runs", RUN_FIELDS + METRICS + ["diff_chars"], runs),
+        "runs": write(a.out, "runs", RUN_FIELDS + METRICS + ["diff_lines", "diff_chars", "tokens_before_edit", "looks_before_edit"], runs),
         "decode": write(a.out, "decode", ["run", "context_from", "tokens", "seconds", "requests", "tok_per_s"],
                         decode),
         "sessions": write(a.out, "sessions", SESSION_FIELDS, sessions),
@@ -529,6 +689,7 @@ def main(argv: list[str] | None = None) -> int:
         "calls": write(a.out, "calls", ["run", "session", "n", "t", "kind"], calls),
         "tests": write(a.out, "tests", ["run", "session", "t", "passed", "tests"], tests),
         "words": write(a.out, "words", ["run", "word", "count"], words),
+        "phases": write(a.out, "phases", ["run", "phase", "reading", "writing"], phases),
         "memory": write(a.out, "memory", MEMORY_FIELDS, memory),
         "benches": write(a.out, "benches", BENCH_FIELDS, bench_rows()),
         "checks": write(a.out, "checks", ["run", "check_file", "result", "group", "check", "label"], failed),

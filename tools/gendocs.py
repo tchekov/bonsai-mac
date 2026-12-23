@@ -17,7 +17,7 @@ Two kinds of pages:
   syntax tree (signatures, docstrings, constants, who calls what).
 
 The write-up at /blog/ is built from docs/blog/post.md by tools/blog.py; with
---figures (as the Pages workflow runs it) the figure gallery goes to /figures/.
+--figures (as the Pages workflow runs it) the page with all figures goes to /figures/.
 """
 from __future__ import annotations
 
@@ -962,7 +962,7 @@ def main(argv=None) -> int:
                     help="build in a temporary folder and only report problems (used by the tests)")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--figures", action="store_true",
-                    help="also draw the figure gallery (tools/figures/figures.py) and publish it at figures/")
+                    help="also draw the page with all figures (tools/figures/figures.py) and publish it at figures/")
     a = ap.parse_args(argv)
     if a.check:
         with tempfile.TemporaryDirectory() as tmp:

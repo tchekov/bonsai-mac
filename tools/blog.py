@@ -2,36 +2,39 @@
 """Build the write-up, docs/blog/post.md, into one static page (stdlib only).
 
     python3 tools/blog.py              # build/blog/index.html, to read before pushing
-    python3 tools/blog.py --figures    # first copy the post's figures from build/figures/site
+    python3 tools/blog.py --figures    # first draw the post's figures again from evals/
 
 The Pages build (tools/gendocs.py) calls build() to publish the page at /blog/, so a
-change to post.md goes live with the next push to main. docs/blog/ holds the post and
-the figures it shows: img/NN-name.png and .svg, and specs/NN-name.vl.json, which the page
-embeds to swap each picture for its interactive chart. After new eval runs, redraw the
-figures (`python3 tools/figures/figures.py --images`), then run this with --figures.
+change to post.md goes live with the next push to main. docs/blog/ holds the post and its
+own copies of the figures it shows, figures/NAME.html, drawn by tools/figures/figures.py:
+new eval runs and new models change the post only when someone runs this with --figures.
 
-post.md starts with `# Title` and a comment with the dates:
-`<!-- published: 2026-12-20 | updated: 2026-12-21 -->` (updated is optional).
-A line `[Figure 09: anything]` places figure 09. The rest is a small part of Markdown:
-## headings, paragraphs, `- ` lists, **bold**, *italics*, `code` and [links](url).
-Straight quotes become curly ones.
+post.md starts with `# Title` and a comment with the dates and the figures' models:
+`<!-- published: 2026-12-20 | updated: 2026-12-21 | models: bonsai, qwen4 -->`
+(updated is optional, and so is `round: v2` for another round of evals than figures.py's
+default). A line `[Figure scoreboard: anything]` places the figure of that name. The rest is
+a small part of Markdown: ## headings, paragraphs, `- ` lists, **bold**, *italics*, `code`
+and [links](url). Straight quotes become curly ones.
 """
 from __future__ import annotations
 
 import argparse
 import datetime
 import html
-import json
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "figures"))
+import draw  # noqa: E402
+import figures  # noqa: E402
+
 SRC = ROOT / "docs" / "blog"
-FIGURES = ROOT / "build" / "figures" / "site"
 REPO = "https://github.com/tchekov/bonsai-mac"
-FIGURE_LINE = re.compile(r"^\[Figure (\d\d): ([^\]]+)\]$")
+FIGURE_LINE = re.compile(r"^\[Figure ([a-z-]+): ([^\]]+)\]$")
 
 
 # -- Markdown, the part the post uses -------------------------------------------------
@@ -65,7 +68,7 @@ def slug(text: str) -> str:
 
 
 def markdown(md: str, figure) -> str:
-    """Blocks are separated by blank lines; figure(number) gives a figure's HTML."""
+    """Blocks are separated by blank lines; figure(name) gives a figure's HTML."""
     out = []
     for block in re.split(r"\n\s*\n", md.strip()):
         lines = block.strip().splitlines()
@@ -90,28 +93,23 @@ def markdown(md: str, figure) -> str:
 
 
 # -- the page --------------------------------------------------------------------------
-def figure_numbers(md: str) -> list[str]:
+def figure_names(md: str) -> list[str]:
     return [m.group(1) for m in map(FIGURE_LINE.match, md.splitlines()) if m]
 
 
-def figure_html(src: Path, num: str, eager: bool) -> str:
-    """The picture, shown at once and without JavaScript; the page's script swaps in the chart."""
-    spec_path = next(src.glob(f"specs/{num}-*.vl.json"), None)
-    if spec_path is None:
-        raise SystemExit(f"{src}/specs: no figure {num} (python3 tools/blog.py --figures copies it)")
-    stem = spec_path.name[:-len(".vl.json")]
-    spec = json.loads(spec_path.read_text())
-    sub = spec["title"].get("subtitle", "")
-    sub = " ".join(sub) if isinstance(sub, list) else sub
-    svg = (src / "img" / f"{stem}.svg").read_text()
-    w, h = re.search(r'width="(\d+)" height="(\d+)"', svg).groups()
-    alt = html.escape(f"{spec['title']['text']}. {sub}", quote=True)
-    data = json.dumps(spec, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    lazy = "" if eager else 'loading="lazy" '
-    return (f'<figure id="fig-{num}" data-spec="spec-{num}" data-w="{w}" style="--w:{int(w) + 2}px">'
-            f'<div class="chart"><a href="img/{stem}.svg" title="Open the full-size figure">'
-            f'<img src="img/{stem}.png" width="{w}" height="{h}" alt="{alt}" {lazy}decoding="async">'
-            f'</a></div><script type="application/json" id="spec-{num}">{data}</script></figure>')
+def figure_html(src: Path, name: str) -> str:
+    path = src / "figures" / f"{name}.html"
+    if not path.is_file():
+        raise SystemExit(f"{path} is missing: python3 tools/blog.py --figures draws it")
+    return path.read_text().strip()
+
+
+def header(md: str) -> dict[str, str]:
+    """The fields of the comment under the title."""
+    m = re.search(r"<!--\s*(published:.*?)\s*-->", md)
+    if not m:
+        raise SystemExit("post.md: no <!-- published: YYYY-MM-DD --> line")
+    return {k.strip(): v.strip() for k, v in (part.split(":", 1) for part in m.group(1).split("|"))}
 
 
 def human(day: datetime.date) -> str:
@@ -125,15 +123,12 @@ def render(src: Path) -> str:
         raise SystemExit(f"{src}/post.md: the first line must be '# Title'")
     title = m.group(1).strip()
     md = md[m.end():]
-    dates = re.search(r"<!--\s*published:\s*(\S+?)\s*(?:\|\s*updated:\s*(\S+?)\s*)?-->", md)
-    if not dates:
-        raise SystemExit(f"{src}/post.md: no <!-- published: YYYY-MM-DD --> line")
-    published = datetime.date.fromisoformat(dates.group(1))
-    updated = datetime.date.fromisoformat(dates.group(2)) if dates.group(2) else None
-    md = md[:dates.start()] + md[dates.end():]
+    about = header(md)
+    published = datetime.date.fromisoformat(about["published"])
+    updated = datetime.date.fromisoformat(about["updated"]) if about.get("updated") else None
+    md = re.sub(r"<!--.*?-->", "", md, count=1)
 
-    first = figure_numbers(md)[:1]
-    body = markdown(md, lambda num: figure_html(src, num, eager=[num] == first))
+    body = markdown(md, lambda name: figure_html(src, name))
     i = body.find('<h2 id="appendix')        # the appendix gets its own, quieter styling
     if i >= 0:
         body = body[:i] + '<section class="appendix">' + body[i:] + "</section>"
@@ -147,39 +142,37 @@ def render(src: Path) -> str:
     return (PAGE.replace("{title}", html.escape(title)).replace("{title_attr}", html.escape(title, quote=True))
             .replace("{desc}", desc).replace("{published}", str(published)).replace("{modified}", modified)
             .replace("{byline}", byline).replace("{footer}", footer).replace("{repo}", REPO)
-            .replace("{body}", body))
+            .replace("{figure_css}", draw.css("fonts")).replace("{figure_js}", draw.JS).replace("{body}", body))
 
 
 def build(out: Path, src: Path = SRC) -> int:
-    """Write out/index.html and out/img/ with the figures the post shows; returns their number."""
+    """Write out/index.html and out/fonts/; returns the number of figures in the post."""
     page = render(src)
-    nums = figure_numbers((src / "post.md").read_text())
-    (out / "img").mkdir(parents=True, exist_ok=True)
-    for num in nums:
-        for f in src.glob(f"img/{num}-*.*"):
-            shutil.copy(f, out / "img" / f.name)
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(figures.FONTS, out / "fonts", dirs_exist_ok=True)
     (out / "index.html").write_text(page)
-    return len(nums)
+    return len(figure_names((src / "post.md").read_text()))
 
 
-def copy_figures(src: Path = SRC, figures: Path = FIGURES) -> list[str]:
-    """Replace docs/blog's figures with the ones the post shows from a figures.py build."""
-    nums = figure_numbers((src / "post.md").read_text())
-    missing = [n for n in nums if not list(figures.glob(f"img/{n}-*.png"))]
-    if missing:
-        raise SystemExit(f"{figures}/img: no figure {', '.join(missing)}; "
-                         "run python3 tools/figures/figures.py --images first")
-    for sub in ("img", "specs"):
-        (src / sub).mkdir(exist_ok=True)
-        for old in (src / sub).iterdir():
-            old.unlink()
-    copied = []
-    for num in nums:
-        for f in [*figures.glob(f"img/{num}-*.png"), *figures.glob(f"img/{num}-*.svg"),
-                  *figures.glob(f"specs/{num}-*.vl.json")]:
-            shutil.copy(f, src / f.parent.name / f.name)
-            copied.append(f.name)
-    return copied
+def draw_figures(src: Path = SRC) -> list[str]:
+    """Draw the figures the post shows, for its models, in place of the ones in docs/blog."""
+    md = (src / "post.md").read_text()
+    about, names = header(md), figure_names(md)
+    unknown = [n for n in names if n not in figures.FIGURES]
+    if unknown:
+        raise SystemExit(f"post.md: no figure {', '.join(unknown)}; there are {', '.join(figures.FIGURES)}")
+    models = figures.pick_models(about.get("models", ",".join(figures.MODELS)))
+    data = figures.Data(figures.Tables(), models, about.get("round", figures.ROUND))
+    drawn = {name: figures.FIGURES[name](data) for name in names}
+    empty = [name for name, text in drawn.items() if not text]
+    if empty:
+        raise SystemExit(f"nothing to show in {', '.join(empty)} for {', '.join(models)}")
+    (src / "figures").mkdir(exist_ok=True)
+    for old in (src / "figures").glob("*.html"):
+        old.unlink()
+    for name, text in drawn.items():
+        (src / "figures" / f"{name}.html").write_text(text)
+    return names
 
 
 PAGE = """<!doctype html>
@@ -193,10 +186,7 @@ PAGE = """<!doctype html>
 <meta property="og:description" content="{desc}">
 <meta property="article:published_time" content="{published}">{modified}
 <meta name="theme-color" content="#1e1e2e">
-<script defer src="https://cdn.jsdelivr.net/npm/vega@6"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/vega-lite@6"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/vega-embed@7"></script>
-<style>
+<style>{figure_css}
 /* Catppuccin Mocha, like the figures and the docs: base page, mantle cards, surface0 lines, blue accent. */
 :root { color-scheme: dark; --bg:#1e1e2e; --fg:#cdd6f4; --muted:#a6adc8; --faint:#7f849c; --line:#313244;
         --card:#181825; --code:#313244; --link:#89b4fa; }
@@ -218,20 +208,9 @@ li { margin: 0 0 .3rem; }
 code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .86em;
        background: var(--code); padding: .1em .35em; border-radius: 4px; }
 strong { font-weight: 600; }
-figure { --fw: min(var(--w), 100vw - 2.5rem, 100% + 8rem); width: var(--fw);
-         margin: 2rem 0 2rem calc((100% - var(--fw)) / 2); }
-figure .chart { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #1e1e2e; }
-figure .chart > a { display: block; }
-figure img { display: block; width: 100%; height: auto; }
-figure .vega-embed { display: block; padding-right: 0 !important; }
-figure .vega-embed svg.marks { display: block; }
-figure .vega-embed details { top: 8px !important; right: 8px !important; }
-figure .vega-embed summary { opacity: .45; background: #313244 !important; border-color: #45475a !important; box-shadow: none !important; color: #cdd6f4; }
-figure .vega-embed summary svg { fill: #cdd6f4 !important; stroke: none; }
-figure .vega-embed:hover summary { opacity: 1; }
-#vg-tooltip-element.vg-tooltip { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 12px;
-  background: rgba(24,24,37,.96); color: #cdd6f4; border: 1px solid #45475a; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
-#vg-tooltip-element.vg-tooltip td.key { color: #a6adc8; }
+/* A figure is wider than the text where the window has room */
+article .fig { --fw: min(860px, 100vw - 2.5rem, 100% + 8rem); width: var(--fw);
+               margin: 2rem 0 2rem calc((100% - var(--fw)) / 2); border: 1px solid var(--line); --card: #181825; }
 .appendix { margin-top: 3.5rem; padding-top: .4rem; border-top: 1px solid var(--line); font-size: .9rem; color: var(--muted); }
 .appendix h2 { color: var(--fg); font-size: 1.1rem; margin-top: 1.6rem; }
 .appendix strong { color: var(--fg); }
@@ -244,37 +223,10 @@ footer a { color: var(--muted); }
 <header><h1>{title}</h1>
 <p class="byline">{byline}</p></header>
 {body}
-<footer>{footer}. Hover over a figure for the numbers behind it;
-its ⋯ menu saves it as SVG or PNG.
+<footer>{footer}. Point at a mark in a figure, or tap it, for the numbers behind it.
 Code, eval results and docs: <a href="{repo}">github.com/tchekov/bonsai-mac</a>.</footer>
 </article>
-<script>
-// Swap each picture for its interactive Vega-Lite chart once it nears the screen. A chart keeps its
-// natural size, which depends on the fonts at hand, so the figure takes the chart's width; where that
-// doesn't fit (narrow phones) the picture stays, scaled to the screen.
-addEventListener("DOMContentLoaded", () => {
-  if (typeof vegaEmbed !== "function") return;
-  const draw = (fig) => {
-    const box = fig.querySelector(".chart");
-    if (box.clientWidth < +fig.dataset.w) return;
-    const spec = JSON.parse(document.getElementById(fig.dataset.spec).textContent);
-    const live = document.createElement("div");
-    vegaEmbed(live, spec, {renderer: "svg", tooltip: {theme: "dark"}, scaleFactor: {png: 2},
-                          actions: {export: true, source: false, compiled: false, editor: true}})
-      .then(() => {
-        const w = Math.ceil(+live.querySelector("svg").getAttribute("width"));
-        const was = fig.style.getPropertyValue("--w");
-        fig.style.setProperty("--w", (w + 2) + "px");
-        if (box.clientWidth < w) { fig.style.setProperty("--w", was); return; }
-        box.replaceChildren(live);
-      }).catch(() => {});
-  };
-  const io = new IntersectionObserver((seen) => {
-    for (const e of seen) if (e.isIntersecting) { io.unobserve(e.target); draw(e.target); }
-  }, {rootMargin: "800px 0px"});
-  for (const fig of document.querySelectorAll("figure[data-spec]")) io.observe(fig);
-});
-</script>
+<script>{figure_js}</script>
 </body></html>
 """
 
@@ -282,11 +234,12 @@ addEventListener("DOMContentLoaded", () => {
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--figures", action="store_true",
-                    help="first copy the post's figures from build/figures/site into docs/blog")
+                    help="first draw the post's figures again from evals/ into docs/blog/figures")
     ap.add_argument("--out", type=Path, default=ROOT / "build" / "blog")
     a = ap.parse_args(argv)
     if a.figures:
-        print(f"copied {len(copy_figures())} files into docs/blog/img and docs/blog/specs")
+        subprocess.run([sys.executable, str(ROOT / "tools" / "figures" / "extract.py")], check=True)
+        print(f"drew {', '.join(draw_figures())} into docs/blog/figures")
     n = build(a.out)
     print(f"wrote {a.out / 'index.html'} with {n} figures")
     return 0

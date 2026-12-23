@@ -72,6 +72,17 @@
   not measured yet.
 - **`16g-defaults` takes less time than its description said:** about 2.5 hours
   with Bonsai and 1.5 with Qwen4 on an M1 Pro, one pass each (it said 6-7).
+- **New figures**, for any number of models: `tools/figures/figures.py --models
+  bonsai,qwen4,muse`. Muse is in all it has runs for, as Glimmer, and Qwen4 is Qwen 35B there. They are plain HTML and SVG
+  instead of Vega-Lite, fit a phone, and work offline; the ⋯ menu that saved them
+  as pictures is gone. Colours differ in brightness as well as in hue. The page with all figures
+  has three sections and a menu, and every figure has a link and a faint number that stays with it. Labels
+  show where they have room, at any width. The write-up keeps its
+  own copies, with Bonsai and Qwen 35B only. Where one number per model sums a figure up, it
+  stands above it in the model's colour.
+  - New: which model did better on each job, by pairs of models; what the models do before
+    their first change; and where the time goes in the task loop, by phase. Before the
+    first edit of a task is the largest part for all three models.
 - **Problems v1.1:** five eval prompts no longer say how to work (a plan first,
   the cases to test, the build order), and all problems now share a version
   (`evals/problems/CHANGELOG.md`), recorded in each run and shown in the tables.

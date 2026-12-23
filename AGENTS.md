@@ -50,7 +50,7 @@ changes in CHANGELOG.md under the version's existing subsections; which runs eac
 figure shows, and the write-up's numbers to recheck after new runs, in
 tools/figures/README.md. The HTML docs and
 the figures share one look, dark Catppuccin Mocha: the CSS in tools/gendocs.py and
-the colours at the top of tools/figures/figures.py.
+the colours at the top of tools/figures/draw.py.
 
 ## Models and profiles
 

@@ -1,7 +1,7 @@
 name: docs
 
 # Builds the HTML docs from docs/src and the code, the write-up from docs/blog/post.md and the
-# figure gallery from evals/, and publishes them with GitHub Pages.
+# page with all figures from evals/, and publishes them with GitHub Pages.
 # One-time setup: Settings → Pages → Build and deployment → Source: GitHub Actions.
 
 on:
