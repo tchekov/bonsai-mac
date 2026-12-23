@@ -309,6 +309,19 @@ class PiSessionTests(IsolatedTest):
         self.assertEqual(session.run_session(launch(quick), self.tmp / "q.jsonl",
                                      status_every=0, tool_limit=5).hung_tool, "")
 
+    def test_steering_that_comes_too_late_waits_for_the_next_session(self):
+        from bonsai import steer
+        script = self.tmp / "settled_pi.py"
+        script.write_text("import json, time\n"
+                          "print(json.dumps({'type': 'agent_settled'}), flush=True)\ntime.sleep(0.5)\n")
+        inbox = steer.inbox(self.tmp)
+        for text in ("first", "second"):
+            steer.put(inbox, text)
+        start = harness.Launch([sys.executable, "-B", str(script)], prompt="go", steer_inbox=inbox,
+                               adapter=harness.PiAdapter())
+        self.capture(session.run_session, start, self.tmp / "late.jsonl", status_every=0)
+        self.assertEqual(steer.take(inbox), ["first", "second"])
+
     def test_generation_speed_reaches_the_stats(self):
         script = self.tmp / "slow_pi.py"
         script.write_text(

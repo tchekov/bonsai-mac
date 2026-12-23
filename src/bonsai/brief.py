@@ -54,13 +54,12 @@ def notes(plan_md: str) -> str:
 
 
 def _task(task: Task) -> str:
-    raw = task.raw
-    progress = raw.get("progress") if isinstance(raw.get("progress"), dict) else {}
+    raw, progress = task.raw, task.progress
     rows = [("verify", raw.get("verify")), ("estimate", raw.get("estimate")), ("files", _list(raw.get("files"))),
             ("read", _list(raw.get("read_ranges") or raw.get("read_files"))),
             ("done so far", _list(progress.get("done"))), ("remaining", _list(progress.get("remaining"))),
             ("last command", progress.get("last_command")), ("its result", progress.get("result")),
-            ("next step", raw.get("next_action") or progress.get("next_action"))]
+            ("next step", task.next_action)]
     return "\n".join([f"{task.id} — {task.title}", *(f"- {k}: {v}" for k, v in rows if v)])
 
 

@@ -218,7 +218,7 @@ def whole_characters(data):
     return json.loads(json.dumps(data, ensure_ascii=False).encode("utf-8", "replace"))
 
 
-def texts(value) -> list[str]:
+def _texts(value) -> list[str]:
     """A list the agent wrote, as strings: it may have written one name, or anything else."""
     if isinstance(value, str):
         return [value]
@@ -227,13 +227,42 @@ def texts(value) -> list[str]:
 
 @dataclass
 class Task:
+    """A task in state.json. The agent writes that file, so only `raw` is as it stands there."""
     id: str
     title: str
     status: str
     effort: str
     estimate_pct: int | None
-    read_files: list
     raw: dict
+
+    @property
+    def read_files(self) -> list[str]:
+        return _texts(self.raw.get("read_files"))
+
+    @property
+    def read_ranges(self) -> list[str]:
+        return _texts(self.raw.get("read_ranges"))
+
+    @property
+    def progress(self) -> dict:
+        """Its last checkpoint. One of the 68 recorded plans has a sentence there instead."""
+        value = self.raw.get("progress")
+        return value if isinstance(value, dict) else {}
+
+    @property
+    def next_action(self) -> str:
+        return str(self.raw.get("next_action") or self.progress.get("next_action") or "")
+
+    @property
+    def aside(self) -> dict:
+        """What Plan.set_aside noted."""
+        noted = self.raw.get("set_aside")
+        return noted if isinstance(noted, dict) else {}
+
+    @property
+    def retried(self) -> bool:
+        """This is its second try, or was."""
+        return bool(self.aside.get("retried"))
 
 
 class Plan:
@@ -325,7 +354,6 @@ class Plan:
                 status=str(raw.get("status") or "pending"),
                 effort=str(raw.get("effort") or ""),
                 estimate_pct=int(est) if isinstance(est, (int, float)) and math.isfinite(est) else None,
-                read_files=texts(raw.get("read_files")),
                 raw=raw,
             ))
         return out
@@ -351,10 +379,7 @@ class Plan:
     @staticmethod
     def _handoff(task: Task, tasks: list[Task]) -> Task | None:
         """The unfinished task that `task`'s next action starts with, if any."""
-        progress = task.raw.get("progress")
-        progress = progress if isinstance(progress, dict) else {}
-        nxt = str(task.raw.get("next_action") or progress.get("next_action") or "")
-        m = re.match(r"\s*([A-Za-z]+\d+[a-z]*)\b", nxt)
+        m = re.match(r"\s*([A-Za-z]+\d+[a-z]*)\b", task.next_action)
         if not m or m.group(1) == task.id:
             return None
         return next((t for t in tasks if t.id == m.group(1) and t.status in ("pending", "in_progress")), None)
@@ -438,8 +463,7 @@ class Plan:
             "result": result,
             "read_ranges": _split(read_ranges),
         }
-        with open_for_write(self.journal_path, self.project, append=True) as fh:
-            fh.write(json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n")
+        self._note(event)
 
         task["status"] = status
         if status == "done":
@@ -467,6 +491,11 @@ class Plan:
             return f"{task_id} is blocked: {result or next_action}. STOP NOW and end your turn."
         return f"checkpoint {task_id}: {next_action or task.get('next_action')}"
 
+    def _note(self, event: dict) -> None:
+        """Append an event to the journal."""
+        with open_for_write(self.journal_path, self.project, append=True) as fh:
+            fh.write(json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n")
+
     def _save(self, state: dict) -> Task | None:
         """Write the state with its derived fields, and PLAN.md. Returns the next task."""
         nxt = self.next_task(state)
@@ -482,30 +511,18 @@ class Plan:
         Its last checkpoint stays. `set_aside` holds the reason and how many tasks were done by
         then (see to_retry); `stuck` says that the runner did it, not the agent."""
         state = self.load()
-        raw = next((t.raw for t in self.tasks(state) if t.id == task_id), None)
-        if raw is None:
+        task = next((t for t in self.tasks(state) if t.id == task_id), None)
+        if task is None:
             return
-        by_agent = raw.get("status") == "blocked"       # it is in the journal already
-        raw["status"] = "blocked"
-        retried = bool(self._aside(raw).get("retried"))
-        raw["set_aside"] = {"why": why, "tasks_done": self.counts(state)[0], "stuck": not by_agent,
-                            "retried": retried}
+        by_agent = task.status == "blocked"             # it is in the journal already
+        retried = task.retried
+        task.raw["status"] = "blocked"
+        task.raw["set_aside"] = {"why": why, "tasks_done": self.counts(state)[0], "stuck": not by_agent,
+                                 "retried": retried}
         if not by_agent:
-            event = {"event": "task_set_aside", "task_id": task_id, "status": "blocked", "time": now(),
-                     "result": why, "retried": retried}
-            with open_for_write(self.journal_path, self.project, append=True) as fh:
-                fh.write(json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n")
+            self._note({"event": "task_set_aside", "task_id": task_id, "status": "blocked", "time": now(),
+                        "result": why, "retried": retried})
         self._save(state)
-
-    @staticmethod
-    def _aside(raw: dict) -> dict:
-        """What set_aside noted; the agent can edit state.json, so it may be anything."""
-        noted = raw.get("set_aside")
-        return noted if isinstance(noted, dict) else {}
-
-    @classmethod
-    def was_retried(cls, task: Task) -> bool:
-        return bool(cls._aside(task.raw).get("retried"))
 
     @classmethod
     def to_retry(cls, state: dict) -> Task | None:
@@ -513,9 +530,8 @@ class Plan:
         were finished since, because otherwise nothing has changed for it."""
         done = cls.counts(state)[0]
         for t in cls.tasks(state):
-            noted = cls._aside(t.raw)
-            before = noted.get("tasks_done")
-            if t.status == "blocked" and not noted.get("retried") and isinstance(before, int) and done > before:
+            before = t.aside.get("tasks_done")
+            if t.status == "blocked" and not t.retried and isinstance(before, int) and done > before:
                 return t
         return None
 
@@ -541,8 +557,7 @@ class Plan:
         rows = []
         for t in cls.tasks(state):
             if t.status == "blocked":
-                progress = t.raw.get("progress") if isinstance(t.raw.get("progress"), dict) else {}
-                why = " ".join(_printable(cls._aside(t.raw).get("why") or progress.get("result") or "").split())
+                why = " ".join(_printable(t.aside.get("why") or t.progress.get("result") or "").split())
                 rows.append(f"{t.id} ({why[:119] + '…' if len(why) > 120 else why})" if why else t.id)
         return ", ".join(rows)
 
@@ -552,22 +567,20 @@ class Plan:
         state = self.load()
         ids = []
         for t in self.tasks(state):
-            if t.status == "blocked" and self._aside(t.raw).get("stuck"):
+            if t.status == "blocked" and t.aside.get("stuck"):
                 t.raw["status"] = "pending"
                 del t.raw["set_aside"]
                 ids.append(t.id)
         if ids:
-            with open_for_write(self.journal_path, self.project, append=True) as fh:
-                fh.write(json.dumps({"event": "tasks_reopened", "tasks": ids, "time": now()},
-                                    separators=(",", ":")) + "\n")
+            self._note({"event": "tasks_reopened", "tasks": ids, "time": now()})
             self._save(state)
         return ids
 
     def retry(self, task_id: str) -> None:
         state = self.load()
-        raw = next(t.raw for t in self.tasks(state) if t.id == task_id)
-        raw["status"] = "in_progress"
-        raw["set_aside"] = {**self._aside(raw), "retried": True}
+        task = next(t for t in self.tasks(state) if t.id == task_id)
+        task.raw["status"] = "in_progress"
+        task.raw["set_aside"] = {**task.aside, "retried": True}
         self._save(state)
 
     def _update_plan_md(self, state: dict) -> None:

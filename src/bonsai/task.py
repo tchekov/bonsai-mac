@@ -26,7 +26,7 @@ from . import config as cfg
 from . import events, gitsafe, harness as harnesses, preflight, proc, runners, sandbox, server, session, steer, summary, ui
 from .brief import brief
 from .config import Settings
-from .plan import MAX_PCT, Plan, PlanError, Task, ensure_dir, open_for_write, texts
+from .plan import MAX_PCT, Plan, PlanError, Task, ensure_dir, open_for_write
 
 CONTEXT_FULL_REPLAN = 2   # the same task filling the context this often in a row gets a re-plan session
 TASK_SESSIONS_REPLAN = 3  # ... and so does a task still not done after this many sessions, however they ended
@@ -364,7 +364,7 @@ _RANGE = re.compile(r"^(.+?):(\d+)(?:-(\d+))?$")
 def planned_reads(task: Task, project: Path) -> list[tuple[str, int]]:
     """Each file in read_files that has no line range in read_ranges, with its size in
     tokens (≈ bytes / 3). A file with ranges is read in parts, so it is fine however big."""
-    ranged = {m.group(1) for r in texts(task.raw.get("read_ranges")) if (m := _RANGE.match(r.strip()))}
+    ranged = {m.group(1) for r in task.read_ranges if (m := _RANGE.match(r.strip()))}
     out = []
     for name in task.read_files:
         if name in ranged:
@@ -731,7 +731,7 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
         replan_for, replan_why, replanned = past.replan_for, past.replan_why, past.replanned
         resume_task, resume_why = past.resume_task, past.resume_why
         for t in Plan.tasks(plan.load()):        # a second try whose first session a crash cut off
-            if Plan.was_retried(t) and t.id not in past.retried:
+            if t.retried and t.id not in past.retried:
                 replanned.add(t.id)
                 tries[t.id] = 0
     elif plan.reopen_stuck():
@@ -844,7 +844,7 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             "seconds": round(result.seconds, 1), "rc": result.rc, "failed": result.failed,
             "interrupted": result.interrupted,
             "ended_early": result.ended_early, "timed_out": result.timed_out, "context_full": cguard.fired,
-            "replan": replanning, "retry": Plan.was_retried(task),
+            "replan": replanning, "retry": task.retried,
             "memory_full": bool(mguard and mguard.fired), "nudged": bool(nudge.note and launch.steer_inbox),
             "task_status": after_task.status if after_task else "split",
             "plan_status": after_state.get("status"), "next": nxt.id if nxt else None,
@@ -916,8 +916,7 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
         unfinished = after_task is not None and after_task.status not in ("done", "blocked")
         stuck = ""         # why the task is set aside now
         if after_task is not None and after_task.status == "blocked":
-            progress = after_task.raw.get("progress")
-            plan.set_aside(task.id, str(progress.get("result") or "") if isinstance(progress, dict) else "")
+            plan.set_aside(task.id, str(after_task.progress.get("result") or ""))
         if replanning:     # its own context doesn't count; what it left starts a fresh streak
             replan_for, full_task, full_count = "", "", 0
             replanned.add(task.id)
@@ -937,7 +936,7 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
         if not replanning and unfinished and not memory_full:
             tries[task.id] = tries.get(task.id, 0) + 1
             if task.id in replanned and tries[task.id] >= TASK_SESSIONS_AFTER_REPLAN:
-                stuck = stuck or (f"is still not done after {tries[task.id]} more sessions" if Plan.was_retried(task)
+                stuck = stuck or (f"is still not done after {tries[task.id]} more sessions" if task.retried
                                   else f"is still not done {tries[task.id]} sessions after it was re-planned")
             elif task.id == "T0" and tries["T0"] >= TASK_SESSIONS_REPLAN:     # a plan can't be re-planned
                 stuck = f"is not done after {tries['T0']} sessions"

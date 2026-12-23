@@ -1,4 +1,8 @@
 import io
+import os
+import signal
+import subprocess
+import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -362,6 +366,22 @@ class CliTests(IsolatedTest):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SignalTests(IsolatedTest):
+    def test_a_closed_terminal_window_stops_bonsai_like_ctrl_c(self):
+        code = ("import pathlib, sys, time\n"
+                "from bonsai.cli import install_signal_handlers\n"
+                "install_signal_handlers()\n"
+                "try:\n    print('up', flush=True); time.sleep(20)\n"
+                "except KeyboardInterrupt:\n    print('to nobody', flush=True); pathlib.Path(sys.argv[1]).touch()\n")
+        proc = subprocess.Popen([sys.executable, "-c", code, str(self.tmp / "stopped")], stdout=subprocess.PIPE,
+                                env={**os.environ, "PYTHONPATH": str(Path(cli.__file__).parents[1])})
+        proc.stdout.readline()
+        proc.stdout.close()                 # writing there fails from now on, as in a closed window
+        proc.send_signal(signal.SIGHUP)
+        self.assertEqual(proc.wait(timeout=10), 0)
+        self.assertTrue((self.tmp / "stopped").exists())
 
 
 class SteerTests(IsolatedTest):

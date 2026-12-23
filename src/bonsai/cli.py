@@ -769,13 +769,23 @@ def _interrupt(signum, frame):
     raise KeyboardInterrupt
 
 
+def _hang_up(signum, frame):
+    """The terminal window was closed: nothing can be printed any more, and a write would fail."""
+    void = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(void, 1)
+    os.dup2(void, 2)
+    raise KeyboardInterrupt
+
+
 def install_signal_handlers() -> None:
-    """Ctrl-C and `kill` both stop bonsai cleanly (sessions aborted, locks released),
-    even when started from a context that ignores SIGINT."""
+    """Ctrl-C, `kill` and closing the terminal window stop bonsai cleanly (sessions aborted, locks
+    released), even when started from a context that ignores SIGINT. `nohup` still works."""
     import signal
     try:
         signal.signal(signal.SIGINT, signal.default_int_handler)
         signal.signal(signal.SIGTERM, _interrupt)
+        if signal.getsignal(signal.SIGHUP) is not signal.SIG_IGN:
+            signal.signal(signal.SIGHUP, _hang_up)
     except ValueError:  # not in the main thread (e.g. embedded); keep the defaults
         pass
 

@@ -162,12 +162,19 @@ class PlanTests(IsolatedTest):
         self.assertIsNone(Plan.to_retry(state))              # one second try
         self.assertEqual(Plan.why_blocked(state), "T1 (is stuck again)")
 
-    def test_set_aside_notes_an_agent_changed_are_no_error(self):
+    def test_whatever_the_agent_wrote_into_a_task_is_no_error(self):
         state = add_tasks(self.plan, ("T1", "blocked"))
         for noted in ("x", [], {"tasks_done": "2"}, None):
             state["tasks"][1]["set_aside"] = noted
             self.assertIsNone(Plan.to_retry(state))
             self.assertEqual(Plan.why_blocked(state), "T1")
+        # orderdesk-refactor 2026-12-19-1100 had a sentence as a task's progress
+        state["tasks"][1].update(status="in_progress", progress="13 tasks written", read_files=3,
+                                 read_ranges=[{"a.c": 1}], estimate_pct=float("nan"))
+        task = Plan.next_task(state)
+        self.assertEqual((task.id, task.read_files, task.read_ranges, task.estimate_pct), ("T1", [], [], None))
+        state["tasks"][1].update(read_files="parson.c")
+        self.assertEqual(Plan.next_task(state).read_files, ["parson.c"])
 
     def test_plan_md_gets_the_task_list_and_leaves_the_goal_alone(self):
         self.plan.create("Build it.\n\n## Tasks\nStatus: open\n")

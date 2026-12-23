@@ -979,8 +979,7 @@ class TaskHeaderTests(IsolatedTest):
 
     def make(self, title="Parse the pointer", effort="small", est=8):
         from bonsai.plan import Task
-        return Task(id="T3", title=title, status="pending", effort=effort, estimate_pct=est,
-                    read_files=[], raw={})
+        return Task(id="T3", title=title, status="pending", effort=effort, estimate_pct=est, raw={})
 
     def test_header_is_terminal_wide_without_the_estimate(self):
         from bonsai import ui
@@ -1007,7 +1006,7 @@ class ReadNoteTests(IsolatedTest):
         from bonsai.plan import Task
         (self.tmp / "parson.c").write_text("x" * 90_000)        # ≈30K tokens
         tk = Task(id="T2", title="t", status="pending", effort="small", estimate_pct=8,
-                  read_files=["parson.c"], raw={"read_ranges": ranges})
+                  raw={"read_files": ["parson.c"], "read_ranges": ranges})
         target = mock.Mock(window=cloud.CloudModel("a/b", context=128_000))      # room for 90K
         return task.preflight_notes(tk, Plan(self.tmp), target)
 

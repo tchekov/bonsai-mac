@@ -64,7 +64,7 @@ def stats(steps, tools, context, peak, speeds, tokens_in=0, tokens_out=0, startu
 
 
 def main() -> None:
-    task = Task("T2", "write the token decoder helper (~0, ~1, invalid escapes)", "in_progress", "small", 8, [], {})
+    task = Task("T2", "write the token decoder helper (~0, ~1, invalid escapes)", "in_progress", "small", 8, {})
     print(task_header(task, 3))
     view = events.View(ROOT)
     for i, ev in enumerate(SESSION):
@@ -81,7 +81,7 @@ def main() -> None:
     ui.kv(session_details(end, WINDOW))
     print()
     print(task_header(Task("T3", "write the array index parser (digits, no leading zeros, \"-\")", "pending",
-                           "small", 7, [], {}), 4))
+                           "small", 7, {}), 4))
     print("    " + ui.faint("∴") + " " + ui.muted('T3: array indices. Digits only, no leading zeros, and "-" means past the end.'))
 
 

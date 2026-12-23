@@ -322,9 +322,11 @@ def run_session(launch, log_path: Path, *, root: str = "",
                                                   "text": "bonsai told the agent: " + note},
                                                  ensure_ascii=False) + "\n")
                 if inbox is not None and not ended:
-                    for msg in steer.take(inbox):
+                    waiting = steer.take(inbox)
+                    for i, msg in enumerate(waiting):
                         if not command({"type": "steer", "message": msg}):
-                            steer.put(inbox, msg)    # this session is done: the next one gets it
+                            for late in waiting[i:]:    # this session is done: the next one gets them
+                                steer.put(inbox, late)
                             ui.say(f"    {ui.accent('↪')} " + ui.muted("steering kept for the next session: "
                                                                         + ui.shorten(msg, 100)))
                             break
