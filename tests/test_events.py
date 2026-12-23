@@ -273,7 +273,6 @@ class UntrustedTextTests(unittest.TestCase):
                 "input": {"command": evil}, "metadata": {"exit": 1}, "output": evil}}},
             {"type": "tool_use", "part": {"tool": "read", "state": {"input": {"filePath": evil}}}},
             {"type": "tool_use", "part": {"tool": "grep", "state": {"input": {"pattern": evil, "path": evil}}}},
-            {"type": "tool_use", "part": {"tool": "webfetch", "state": {"input": {"url": evil}}}},
             {"type": "tool_use", "part": {"tool": evil, "state": {"title": evil, "status": "error",
                                                                  "error": evil}}},
             {"type": "session_end", "outcome": evil, "failed": True, "rows": [[evil, evil]], "lines": [evil]},

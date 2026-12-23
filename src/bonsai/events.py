@@ -1,11 +1,9 @@
 """Read a session's event stream: render it and collect stats.
 
-One JSON object per line. The shape is that of `kilo run --format json`, the first agent
-bonsai ran on (up to 0.7); harness.PiAdapter translates Pi's events to it, so the logs of
-all runs read the same:
-  step_start / step_finish (tokens, tok/s) / tool_use / text / error
-A compaction shows up as a synthetic text part with metadata.compaction_continue.
-The same renderer drives the live view in `bonsai task` and `bonsai watch`.
+One JSON object per line. The shape is that of Kilo, the agent bonsai ran on up to 0.7:
+harness.PiAdapter translates Pi's events to it, so the logs of all runs read the same.
+What only Kilo wrote: step_start, a tool's state.time and title, a compaction's
+metadata.compaction_continue. `bonsai task` and `bonsai watch` show events through here.
 """
 from __future__ import annotations
 
@@ -16,13 +14,7 @@ from dataclasses import dataclass, field
 from . import ui
 from .config import REASONING_BUDGET_MESSAGE
 
-COMPACTION_TEXT = "Continue if you have next steps"
-
-ICONS = {
-    "read": "→", "grep": "✱", "glob": "✱", "list": "✱", "codesearch": "✱",
-    "bash": "$", "edit": "✎", "write": "✎", "multiedit": "✎", "patch": "✎", "apply_patch": "✎",
-    "todowrite": "☐", "todoread": "☐", "webfetch": "⇣", "websearch": "⇣", "task": "◆",
-}
+ICONS = {"read": "→", "grep": "✱", "glob": "✱", "list": "✱", "bash": "$", "edit": "✎", "write": "✎"}
 
 RUNNER_NOTE = "[bonsai]"   # starts a steering message the runner sent itself (rules.ContextNudge)
 
@@ -45,10 +37,7 @@ def is_abort(ev: dict) -> bool:
 
 def is_compaction(ev: dict) -> bool:
     part = ev.get("part") or {}
-    meta = part.get("metadata") or {}
-    if meta.get("compaction_continue") or part.get("type") == "compaction" or ev.get("type") == "compaction":
-        return True
-    return bool(part.get("synthetic")) and COMPACTION_TEXT in str(part.get("text") or "")
+    return part.get("type") == "compaction" or bool((part.get("metadata") or {}).get("compaction_continue"))
 
 
 def error_message(ev: dict) -> str:
@@ -196,7 +185,7 @@ class Stats:
             if failed and not after_end:   # a call cut off because the runner ended the session isn't a failure
                 self.tool_errors += 1
             tool = part.get("tool") or ""
-            if tool in ("edit", "write", "multiedit", "patch", "apply_patch"):
+            if tool in ("edit", "write"):
                 fp = (state.get("input") or {}).get("filePath")
                 if fp:
                     self.files_edited.add(fp)
@@ -298,7 +287,7 @@ def tool_summary(part: dict, root: str = "", verbose: bool = False) -> tuple[str
         where = inp.get("path") or inp.get("include")
         if where:
             detail += ui.muted(f" in {_rel(str(where), root)}")
-        count = meta.get("matches", meta.get("count"))
+        count = meta.get("matches")
         if isinstance(count, int):
             suffix = ui.muted(f"{count} match" + ("" if count == 1 else "es"))
     elif tool == "list":
@@ -310,18 +299,12 @@ def tool_summary(part: dict, root: str = "", verbose: bool = False) -> tuple[str
         if isinstance(code, int):
             suffix = ui.leaf(ui.OK) if code == 0 else ui.error_text(f"exit {code}")
             if code != 0:
-                tail = [ui.safe(l) for l in str(state.get("output") or meta.get("output") or "").splitlines()
+                tail = [ui.safe(l) for l in str(state.get("output") or "").splitlines()
                         if ui.safe(l).strip()]
                 if tail:
                     suffix += ui.muted(f"  {ui.shorten(tail[-1], 40)}")
-    elif tool in ("edit", "write", "multiedit", "patch", "apply_patch"):
-        detail = _rel(str(inp.get("filePath") or inp.get("path") or part.get("state", {}).get("title", "")), root)
-    elif tool == "todowrite":
-        todos = inp.get("todos") or []
-        done = sum(1 for t in todos if isinstance(t, dict) and t.get("status") == "completed")
-        detail = f"{len(todos)} todos" + (ui.muted(f", {done} done") if done else "")
-    elif tool in ("webfetch",):
-        detail = ui.safe(inp.get("url", ""))
+    elif tool in ("edit", "write"):
+        detail = _rel(str(inp.get("filePath") or ""), root)
     else:
         title = ui.safe(state.get("title") or "")
         raw = title or json.dumps(inp)
@@ -391,8 +374,7 @@ def _tool_lines(part: dict, root: str, verbose: bool) -> list[str]:
     tool = ui.safe(part.get("tool") or "?")
     detail, suffix = tool_summary(part, root, verbose)
     icon = ICONS.get(tool, "•")
-    name = {"todowrite": "todo", "multiedit": "edit", "apply_patch": "patch"}.get(tool, tool)
-    head = f"{PAD}{ui.accent(icon)} {ui.muted(name.ljust(5))} "
+    head = f"{PAD}{ui.accent(icon)} {ui.muted(tool.ljust(5))} "
     tail = f"  {suffix}" if suffix else ""
     if not verbose:
         room = ui.width() - ui.visible_len(head) - ui.visible_len(tail)
@@ -423,12 +405,8 @@ def _tool_output(part: dict) -> list[str]:
     state = part.get("state") or {}
     meta = state.get("metadata") or {}
     out = state.get("output")
-    if out is None:
-        out = meta.get("output")
     output = str(out) if out and str(out).strip() else ""
     diff = meta.get("diff")
-    if not diff and isinstance(meta.get("filediff"), dict):
-        diff = meta["filediff"].get("patch")
     diff = str(diff) if diff and str(diff).strip() and str(diff).strip() not in output else ""
     if not diff and (part.get("tool") or "") == "write":
         content = (state.get("input") or {}).get("content")
@@ -502,8 +480,7 @@ COMPACTION_NOTE = ("context compacted — the summary may be lossy; "
 
 def render(ev: dict, root: str = "", verbose: bool = False) -> list[str]:
     """Lines to print for one event (often none). Both views show an element the same way;
-    `verbose` only adds: every thought line, whole commands, tool output and diffs, and raw
-    harness diagnostics."""
+    `verbose` only adds: every thought line, whole commands, tool output and diffs."""
     kind = ev.get("type")
     part = ev.get("part") or {}
     if kind == "tool_use":
