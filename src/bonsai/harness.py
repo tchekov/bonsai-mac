@@ -710,6 +710,9 @@ class PiAdapter:
         return []
 
     def _assistant(self, msg: dict) -> list[dict]:
+        """A message's events: its thinking and text, then its step_finish. One that ended in an
+        error was no step: Pi exits with 0 even when the model never answered, so a session
+        without steps is how the runner knows that it failed (session.RunResult.failed)."""
         ts = _ms(msg.get("timestamp"))
         out = []
         for block in msg.get("content") or []:
@@ -734,12 +737,13 @@ class PiAdapter:
         self._assistant_start = None
         self._first_token = None
         cost = (usage.get("cost") or {}).get("total") or 0
-        out.append({"type": "step_finish", "timestamp": ts, "part": {
-            "tokens": {"total": total, "input": input_tokens, "output": output_tokens,
-                       "cache": {"read": int(usage.get("cacheRead") or 0),
-                                 "write": int(usage.get("cacheWrite") or 0)}},
-            "cost": cost, "metrics": {"generation": round(generation, 2)}}})
         reason = msg.get("stopReason")
+        if reason != "error":
+            out.append({"type": "step_finish", "timestamp": ts, "part": {
+                "tokens": {"total": total, "input": input_tokens, "output": output_tokens,
+                           "cache": {"read": int(usage.get("cacheRead") or 0),
+                                     "write": int(usage.get("cacheWrite") or 0)}},
+                "cost": cost, "metrics": {"generation": round(generation, 2)}}})
         if reason in ("error", "aborted"):
             out.append(_error(msg.get("errorMessage") or reason, ts))
         return out

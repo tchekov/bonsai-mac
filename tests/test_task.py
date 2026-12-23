@@ -152,7 +152,7 @@ class TaskLoopTests(IsolatedTest):
         talk = [{"thinking": said, "text": f"{said}\n- {said}", "command": "bonsai checkpoint"}]
         self.script(
             step(f"{add} T1 T2", "bonsai checkpoint --task T0 --status done --result '2 tasks'", turns=talk),
-            step(exit=1, error="Connection refused " * 8),
+            step(error="Connection refused " * 8),
             step("bonsai checkpoint --task T1 --status done --command true --result ok"),
             step("bonsai checkpoint --task T2 --status done --command true --result ok"),
         )
@@ -517,7 +517,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("plan complete", out)
 
     def test_two_failures_stop_and_clean_up_sessions(self):
-        self.script(*[step(exit=1, error="Connection refused")] * 2)
+        self.script(*[step(error="Connection refused")] * 2)
         rc, out = self.run_task("Build it")
         self.assertEqual(rc, 1)
         self.assertIn("two failed sessions in a row", out)
@@ -525,12 +525,12 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(list(harness.session_dir(self.project).rglob("*.jsonl")), [])
 
     def test_colour_codes_in_errors_are_not_printed(self):
-        self.script(*[step(exit=1, error="\x1b[91m\x1b[1mError: \x1b[0mbroken")] * 2)
+        self.script(*[step(error="\x1b[91m\x1b[1mError: \x1b[0mbroken")] * 2)
         rc, out = self.run_task("Build it")
         self.assertIn("failed: Error: broken", out)
 
     def test_a_dead_model_process_is_explained(self):
-        self.script(*[step(exit=1, error="unspecific error: upstream command exited prematurely")] * 2)
+        self.script(*[step(error="unspecific error: upstream command exited prematurely")] * 2)
         with mock.patch.object(preflight, "explain_server_failure") as explain:
             rc, out = self.run_task("Build it")
         self.assertEqual(rc, 1)
@@ -744,7 +744,7 @@ class TaskLoopTests(IsolatedTest):
     def test_an_overflow_resumes_the_task(self):
         add = f"{sys.executable} {self.tmp / 'add_tasks.py'}"
         self.script(step(f"{add} T1", "bonsai checkpoint --task T0 --status done"),
-                    step("bonsai checkpoint --task T1 --next 'part 2'", exit=1,
+                    step("bonsai checkpoint --task T1 --next 'part 2'",
                          error="400 the request exceeds the available context size, try increasing it"),
                     step("bonsai checkpoint --task T1 --status done"))
         rc, out = self.run_task("Build it")

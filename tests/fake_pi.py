@@ -11,7 +11,8 @@ so the fake finds its files through HOME):
                                           # total, input, output, thinking, text, and a call:
                                           # command (bash), or tool + args; result: its output
      "sleep": 0,                          # seconds of silence after them, or until a record comes
-     "error": "",                         # an assistant message that failed with this text
+     "error": "",                         # an assistant message that failed with this text (alone,
+                                          # without "turns"); Pi exits with 0 all the same
      "await_steer": false,                # RPC mode: wait for a steer record after the tool call
      "hang": false,                       # RPC mode: then start a bash call that never ends, until
                                           # an abort record (like Pi, it kills the call's process)
@@ -69,7 +70,8 @@ if not rpc:
     emit({"type": "session", "id": sid, "timestamp": "2026-12-07T10:00:00Z"})
 emit({"type": "message_end", "message": {"role": "user", "content": [{"type": "text", "text": "prompt"}]}})
 total = int(step.get("total", 16000))
-for i, turn in enumerate(step.get("turns") or [{"thinking": "plan", "command": "bonsai checkpoint"}]):
+default = [] if step.get("error") else [{"thinking": "plan", "command": "bonsai checkpoint"}]
+for i, turn in enumerate(step.get("turns") or default):
     total = int(turn.get("total", total))
     given, answer = turn.get("input", 100), turn.get("output", 100)
     emit({"type": "message_start", "message": {"role": "assistant"}})

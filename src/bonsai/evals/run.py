@@ -367,6 +367,6 @@ def _append_iteration(rdir: Path, n: int, result, target) -> None:
     (rdir / "logs").mkdir(parents=True, exist_ok=True)
     rec = {"n": n, "task": "single", "model": target.model,
            "profile": target.profile.name if target.profile else None, "seconds": round(result.seconds, 1),
-           "rc": result.rc, "interrupted": result.interrupted, **result.stats.as_dict()}
+           "rc": result.rc, "failed": result.failed, "interrupted": result.interrupted, **result.stats.as_dict()}
     with open(rdir / "logs" / "iterations.jsonl", "a") as fh:
         fh.write(json.dumps(rec) + "\n")

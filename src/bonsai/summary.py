@@ -188,7 +188,7 @@ def session_result(rec: dict) -> str:
         return "interrupted"
     if rec.get("timed_out"):
         return "time limit"
-    if rec.get("rc") not in (0, None) and not rec.get("ended_early"):
+    if rec.get("failed") or (rec.get("rc") not in (0, None) and not rec.get("ended_early")):
         return "failed"
     if rec.get("context_full"):
         return "context full"
