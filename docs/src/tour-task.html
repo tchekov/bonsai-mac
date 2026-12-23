@@ -1,226 +1,226 @@
-<!-- title: Life of a task run | nav: Learn | order: 30 -->
-<h1>Life of a task run</h1>
-<p class="lede">What happens, function by function, when you type
-<code>bonsai task "Add JSON Pointer support; make test must pass"</code>. Keep [[task.py]] open alongside; the session itself runs in [[session.py]].
-How Pi itself is set up is on <a href="harness.html">The harness</a>.</p>
+<!-- title: One task run, step by step | nav: Learn | order: 30 -->
+<h1>One task run, step by step</h1>
+<p class="lede">What happens between typing <code>bonsai task "…"</code> and getting your prompt back. If you read only
+one of these pages, read this one: the rest of the program exists to make this loop work.</p>
 
-<h2 id="entry">1. From the shell to run_task</h2>
-<p>The <code>bonsai</code> script calls [[cli.main]]. It rejects unknown commands early, refuses to run from a folder
-in the Trash, builds the parser ([[cli.build_parser]]), installs signal handlers so that both Ctrl-C and
-<code>kill</code> raise <code>KeyboardInterrupt</code> ([[cli.install_signal_handlers]]), loads the settings
-([[config.Settings.load]]) and calls the handler, here [[cli.cmd_task]].</p>
-<p><code>cmd_task</code> joins the goal words, reads the goal from a file for <code>@goal.md</code>, refuses
-command-like single words (<code>bonsai task list</code> is a mistake, not a goal) and builds a
-[[task.TaskOptions]] for [[task.run_task]].</p>
+<p>The example is a real run, <a
+href="https://github.com/tchekov/bonsai-mac/tree/main/evals/runs/2026-12-21-0153-m1pro-16g-parson-json-pointer-multi-pi-bonsai-fast">2026-12-21-0153</a>.
+Its goal was to add JSON Pointer, a small standard for addressing values in JSON, to a C library. Bonsai needed six
+sessions and 94 minutes, and passed all 44 hidden tests.</p>
 
-<h2 id="preflight">2. Preflight: cheap checks first</h2>
-<p>[[task.run_task]] does everything that can fail quickly before it touches the model server:</p>
-<ol class="steps">
-  <li><strong>Plan bookkeeping.</strong> A goal in a folder that already has a plan is refused (resume with
-    <code>bonsai task</code>, or <code>--new</code>); no goal and no plan is refused too.</li>
-  <li><strong>Lock.</strong> [[plan.Plan.lock_owner]] reads the pid in <code>.bonsai/lock</code> and checks the
-    process is alive. A live owner means another runner is working here.</li>
-  <li><strong>Agent.</strong> [[harness.require]] stops if Pi isn't installed.</li>
-  <li><strong>Target.</strong> [[preflight.resolve_target]] turns <code>--profile</code> or <code>--model</code> into a
-    [[preflight.Target]]: a local profile, or a cloud model, whose window and price
-    [[cloud.look_up]] asks the service for. Without a key, [[preflight.require_cloud]] stops here.</li>
-  <li><strong>One local run at a time.</strong> Runs on the local server share it, so a second one asks first
-    ([[runners.local_model_free]] reads the registry in the state folder), and with another profile it doesn't start.</li>
-  <li><strong>Sandbox.</strong> [[harness.check_sandbox]] tries bonsai's Seatbelt fence and refuses to go on
-    without it.</li>
-  <li><strong>git settings.</strong> [[task.check_git_config]] lists repository settings that make git run
-    programs and compares them with what bonsai-mac accepted last time in this project (see
-    <a href="security.html#git">Security</a>).</li>
+<div class="scroll"><svg class="diagram" viewBox="0 0 900 250" role="img" aria-label="Context use over the 94 minutes of the run: six sessions, each starting near 4K tokens and ending between 11K and 32K">
+<path class="grid" d="M52 216H886"/><text x="44" y="220" text-anchor="end" class="small">0K</text>
+<path class="grid" d="M52 178H886"/><text x="44" y="182" text-anchor="end" class="small">10K</text>
+<path class="grid" d="M52 140H886"/><text x="44" y="144" text-anchor="end" class="small">20K</text>
+<path class="grid" d="M52 102H886"/><text x="44" y="106" text-anchor="end" class="small">30K</text>
+<path class="grid" d="M52 65H886"/><text x="44" y="69" text-anchor="end" class="small">40K</text>
+<path class="limit" d="M52 53H886"/><text x="58" y="48" class="small">a session ends here</text>
+<text x="52" y="238" text-anchor="start" class="small">0 min</text>
+<text x="185" y="238" text-anchor="middle" class="small">15 min</text>
+<text x="319" y="238" text-anchor="middle" class="small">30 min</text>
+<text x="452" y="238" text-anchor="middle" class="small">45 min</text>
+<text x="586" y="238" text-anchor="middle" class="small">60 min</text>
+<text x="719" y="238" text-anchor="middle" class="small">75 min</text>
+<text x="852" y="238" text-anchor="middle" class="small">90 min</text>
+<g><title>session 1, T0: 13 min, largest context 19.6K, done</title><path class="area" d="M52.1 199.9L64.7 193.6L71.1 189.0L76.6 178.6L91.0 173.6L96.9 169.3L101.6 147.8L152.7 142.2L170.1 141.8H171.4V216H52.1Z"/><path class="line" d="M52.1 199.9L64.7 193.6L71.1 189.0L76.6 178.6L91.0 173.6L96.9 169.3L101.6 147.8L152.7 142.2L170.1 141.8H171.4"/>
+<text x="112" y="18" text-anchor="middle">T0</text></g>
+<g><title>session 2, T1: 19 min, largest context 26.2K, done</title><path class="area" d="M171.5 199.9L173.6 186.3L186.5 180.9L192.2 175.7L197.7 170.0L203.4 165.7L208.0 164.5L210.4 152.4L238.8 151.6L241.0 148.2L251.4 144.1L262.2 138.4L279.5 136.6L285.0 132.0L298.5 131.7L299.4 128.1L309.2 123.7L323.2 122.8L326.1 119.9L333.8 119.4L335.1 118.4L337.6 116.8H342.5V216H171.5Z"/><path class="line" d="M171.5 199.9L173.6 186.3L186.5 180.9L192.2 175.7L197.7 170.0L203.4 165.7L208.0 164.5L210.4 152.4L238.8 151.6L241.0 148.2L251.4 144.1L262.2 138.4L279.5 136.6L285.0 132.0L298.5 131.7L299.4 128.1L309.2 123.7L323.2 122.8L326.1 119.9L333.8 119.4L335.1 118.4L337.6 116.8H342.5"/>
+<text x="257" y="18" text-anchor="middle">T1</text></g>
+<g><title>session 3, T2: 13 min, largest context 18.8K, done</title><path class="area" d="M342.5 200.0L344.5 185.7L357.2 184.3L359.5 178.8L364.9 176.1L368.3 174.2L371.1 173.4L372.5 167.3L386.9 157.6L416.1 152.9L437.0 152.5L438.1 147.9L451.0 147.1L453.5 146.1L455.8 145.0H459.1V216H342.5Z"/><path class="line" d="M342.5 200.0L344.5 185.7L357.2 184.3L359.5 178.8L364.9 176.1L368.3 174.2L371.1 173.4L372.5 167.3L386.9 157.6L416.1 152.9L437.0 152.5L438.1 147.9L451.0 147.1L453.5 146.1L455.8 145.0H459.1"/>
+<text x="401" y="18" text-anchor="middle">T2</text></g>
+<g><title>session 4, T3: 17 min, largest context 24.5K, done</title><path class="area" d="M459.1 200.0L461.2 181.9L476.7 179.0L480.7 174.6L486.0 171.8L490.1 164.8L497.4 161.5L505.2 157.4L511.1 156.0L514.1 154.3L517.3 140.8L547.9 135.4L571.7 131.2L584.4 125.9L601.5 125.6L602.5 124.6L605.1 123.2H609.2V216H459.1Z"/><path class="line" d="M459.1 200.0L461.2 181.9L476.7 179.0L480.7 174.6L486.0 171.8L490.1 164.8L497.4 161.5L505.2 157.4L511.1 156.0L514.1 154.3L517.3 140.8L547.9 135.4L571.7 131.2L584.4 125.9L601.5 125.6L602.5 124.6L605.1 123.2H609.2"/>
+<text x="534" y="18" text-anchor="middle">T3</text></g>
+<g><title>session 5, T4: 27 min, largest context 32.0K, done</title><path class="area" d="M609.2 200.0L611.1 183.6L625.1 182.4L627.3 176.7L632.9 172.1L637.7 164.1L656.8 153.2L683.8 150.5L694.2 144.6L706.0 135.3L733.0 126.8L760.1 124.8L764.7 119.4L775.3 118.1L780.7 113.5L791.9 113.0L793.1 103.6L822.2 97.8L841.2 97.4L842.5 96.3L845.6 95.1H849.5V216H609.2Z"/><path class="line" d="M609.2 200.0L611.1 183.6L625.1 182.4L627.3 176.7L632.9 172.1L637.7 164.1L656.8 153.2L683.8 150.5L694.2 144.6L706.0 135.3L733.0 126.8L760.1 124.8L764.7 119.4L775.3 118.1L780.7 113.5L791.9 113.0L793.1 103.6L822.2 97.8L841.2 97.4L842.5 96.3L845.6 95.1H849.5"/>
+<text x="729" y="18" text-anchor="middle">T4</text></g>
+<g><title>session 6, T5: 4 min, largest context 10.8K, done</title><path class="area" d="M849.6 200.1L851.5 186.4L863.5 184.7L866.6 182.9L869.3 181.7L871.8 178.9L876.5 176.2L882.9 175.1H886.0V216H849.6Z"/><path class="line" d="M849.6 200.1L851.5 186.4L863.5 184.7L866.6 182.9L869.3 181.7L871.8 178.9L876.5 176.2L882.9 175.1H886.0"/>
+<text x="868" y="18" text-anchor="middle">T5</text></g>
+</svg></div>
+<p class="caption">How full the context was. Each hump is one session, which starts almost empty and does one task.
+Hover over one for its numbers.</p>
+
+<h2 id="before">1. Before the first session</h2>
+<p>[[cli.main]] reads the command line and calls [[cli.cmd_task]], which hands over to [[task.run_task]]. That function
+checks everything that could go wrong later, starting with what is cheapest to check, so that you hear about a problem
+right away and not after the model has loaded.</p>
+<ol>
+  <li>Is there already a plan in this folder, or another run working on it?</li>
+  <li>Is Pi installed, and does the model you asked for exist?</li>
+  <li>Does another run use the model server? With the same profile, both get slower, so bonsai asks first. With another
+    one, they would unload each other's model, so it refuses.</li>
+  <li>Does the sandbox hold? bonsai tries it, and refuses to start if it doesn't.</li>
+  <li>Has the project git settings that make git run programs? bonsai runs git outside the sandbox, so it asks about any
+    it hasn't seen before (<a href="security.html#example">why that matters</a>).</li>
 </ol>
+<p>Then [[preflight.ensure_target]] starts the server and loads the model. bonsai writes the plan, which has a single
+task so far, puts a lock file next to it, keeps the Mac awake and enters the loop. However the loop ends, a
+<code>finally</code> block removes the lock again.</p>
 
-<h2 id="server">3. Server, plan, lock</h2>
-<p>[[preflight.ensure_target]] starts llama-swap if needed and loads the profile ([[preflight.ensure_server]]), so the
-first session doesn't time out on a cold start. For a cloud model it starts a [[cloud.Gateway]] instead. Then:</p>
-<ul>
-  <li>with a goal: [[plan.Plan.create]] writes <code>state.json</code> with one task, <strong>T0</strong> ("break the
-    goal into small tasks"), plus <code>PLAN.md</code> and an empty <code>JOURNAL.jsonl</code>; <code>--new</code>
-    first moves the old plan to <code>.bonsai/archive/</code> ([[plan.Plan.archive]]);</li>
-  <li>[[plan.Plan.ensure_gitignore]] keeps logs, lock and archive out of your git history;</li>
-  <li>[[plan.Plan.acquire_lock]] writes this process's pid with <code>O_EXCL</code>;</li>
-  <li>[[runners.register]] records the project in the state folder, so <code>bonsai watch</code> and
-    <code>bonsai status</code> can find the run from any directory;</li>
-  <li>[[proc.keep_awake]] starts <code>caffeinate</code> (macOS) tied to this pid.</li>
-</ul>
-<p>Everything after this point runs inside <code>try … finally</code>: however the loop ends, the lock is released,
-the registry entry removed, <code>caffeinate</code> stopped and a cloud model's gateway ended.</p>
-
-<h2 id="loop">4. The loop</h2>
-<p>[[task._loop]] repeats until the plan is done or something stops it. One iteration:</p>
-<ol class="steps">
-  <li><strong>Is the folder still there?</strong> [[task.folder_moved]] compares the folder's device and inode with
-    the ones at the start: a moved or replaced folder ends the run instead of writing somewhere unexpected.</li>
-  <li><strong>Normalise the plan.</strong> [[plan.Plan.normalize]] recomputes <code>status</code> and
-    <code>next_task_id</code> from the task list. The agent edits <code>state.json</code>, and a forgetful agent might
-    leave <code>next_task_id</code> pointing at a finished task; the runner never trusts that field.</li>
-  <li><strong>Stop conditions.</strong> Plan <code>done</code> → exit 0. Only blocked tasks left, <code>--max-sessions</code>
-    sessions or <code>--max-minutes</code> → exit 2.</li>
-  <li><strong>Pick the task.</strong> [[plan.Plan.next_task]]: the <code>in_progress</code> task, else the first
-    <code>pending</code> one. [[task.preflight_notes]] warns if it looks too big for the window.</li>
-  <li><strong>Start a session.</strong> [[harness._launch]] writes Pi's settings again and builds the command, which
-    runs inside Seatbelt:
-<pre><code>pi --mode rpc --offline --no-approve --no-extensions … --model bonsai/bonsai-fast --thinking high \
-  --session-id &lt;id&gt; --name "proj #04 T3: write the token decoder"</code></pre>
-    The message goes in on stdin: "Continue the plan in .bonsai/. This session's task: T3 — …". It comes from
-    [[task.session_message]] and names exactly one task. The brief follows ([[brief.brief]]): what the session needs
-    from the plan files, so it doesn't read them. They were the largest thing a session read, 5.7-7.0K tokens in 45
-    runs, and they grow with the plan. Before starting, the runner takes a
-    [[plan.Plan.fingerprint]] of the plan files, the commit and <code>git status</code>, for stall detection later.</li>
-  <li><strong>Watch it.</strong> [[session.run_session]] streams the events (next section) until the session ends by
-    itself or a guard ends it.</li>
-  <li><strong>After the session</strong>: check the folder again; check that the session didn't plant git settings
-    that run programs ([[gitsafe.new_risky]]); normalise the plan; append a record to
-    <code>logs/iterations.jsonl</code> ([[task.record_iteration]]).</li>
-  <li><strong>Judge the outcome.</strong> Time limit reached → exit 2. Ctrl-C → exit 130 (resume with
-    <code>bonsai task</code>). A failed session (non-zero exit, or an error before any step) is counted, Pi's copy of
-    it deleted; two in a row → exit 1. Otherwise print the outcome line
-    ([[task.outcome_line]]) and the session's numbers below it ([[summary.session_details]]: work, tokens with
-    the cached share, speed, memory peaks), and after T0 warn if the plan looks too coarse ([[task.plan_quality_notes]]).</li>
-  <li><strong>Commit</strong> (with <code>--commit</code>): [[task.git_commit]] adds and commits everything, through
-    [[gitsafe.run]] so no hook or fsmonitor runs.</li>
-  <li><strong>Context full again?</strong> If the context guard ended the session and the task isn't done, count it.
-    When the same task has filled the context [[rules.CONTEXT_FULL_REPLAN]] times in a row, its next session only
-    re-plans it ([[task.replan_message]]): run its verify command, mark it done if that passes (the rest becomes new
-    tasks), otherwise split it, without editing source files. A task whose checkpoint names another task as its next step
-    (<code>T4b: fix the tests</code>) waits: that task runs first ([[plan.Plan.next_task]]). In the December runs every task that filled its
-    context twice had passed its check or found a bug, and filled it a third time. If the task fills the context as
-    often again after its re-plan, it is set aside.
-    Sessions that end by themselves count too: a task still not done after [[rules.TASK_SESSIONS_REPLAN]] sessions
-    gets the re-plan, and [[rules.TASK_SESSIONS_AFTER_REPLAN]] more sessions without it done set it aside. Sessions
-    ended by the memory guard don't count. T0 is never re-planned: after [[rules.TASK_SESSIONS_REPLAN]] sessions the loop
-    goes on with the tasks it wrote.</li>
-  <li><strong>Set aside.</strong> A stuck task is marked blocked with its last checkpoint kept
-    ([[plan.Plan.set_aside]]), and the loop goes on with the next one. When only blocked tasks are left, each gets one
-    second try of up to two sessions, if other tasks were finished since ([[plan.Plan.to_retry]]). The run stops (exit
-    2) with their names when that didn't help, or once [[rules.STUCK_IN_A_ROW]] tasks got stuck with none finished in
-    between. Before, the first stuck task ended the run: four Bonsai runs in December, three with 3 to 8 tasks not
-    started. <code>bonsai task</code> gives the stuck tasks a fresh start. The reason is kept in <code>TaskOptions.stop_reason</code>; an
-    eval run records it in <code>run.json</code> with the status <code>stopped</code>.
-    <strong>Known limitation:</strong> Bonsai 2.5 doesn't keep to the re-plan message: its re-plan sessions went on
-    checking the code instead of only deciding.</li>
-  <li><strong>Stall detection.</strong> Same fingerprint as before the session → a warning; twice in a row → the task
-    is set aside.</li>
-</ol>
-<p>When the loop ends, [[task._final]] first shows how the sessions compared. With two sessions or more,
-[[summary.print_run_report]] prints a table with one row per session ([[summary.session_table]]: result, time, tools,
-peak context, speed, wired memory, swap, start-up) and, from three sessions on, a trend table: one sparkline per
-measure with its minimum, average and maximum ([[summary.trend_rows]], drawn by [[ui.sparkline]]), so the session that
-took longest or needed the most memory stands out. Each sparkline is scaled to the run's own range, so small
-differences look large: read the numbers beside it before worrying about a tall bar. The bars are capped so a row fits
-the terminal ([[summary.trend_bars]]); with more sessions than bars, neighbouring sessions are averaged into one bar.
-Last comes the reason the run ended and a summary of the run ([[summary.run_summary]]) laid out like the one after each
-session: sessions and how they ended, work, tokens, speed and memory, then the time across all runs of this plan.
-Eval reports get the same sessions table.</p>
-
-<h2 id="run-session">5. Inside run_session: events, guards, ending a session</h2>
-<p>[[session.run_session]] is the piece that runs and supervises one <code>pi</code>:</p>
-<ul>
-  <li>Pi starts in its <strong>own process group</strong> (<code>start_new_session=True</code>). Its stdin takes the
-    prompt and stays open for steering messages; its stdout (JSON events) is read by a thread that writes every line to
-    <code>logs/iter-NN.jsonl</code> and puts it on a queue; stderr goes to <code>iter-NN.stderr.log</code>.</li>
-  <li>The main thread takes lines from the queue, parses them ([[events.parse]]), updates the statistics
-    ([[events.Stats.add]]: steps, tool calls, context size, tokens per second, compactions) and prints the rendered
-    lines above a live spinner: an [[events.View]] renders each event with [[events.render]] and starts each model
-    step with a faint rule. <code>bonsai watch</code> uses the same View, live and when it replays a log.</li>
-  <li>After each event, <code>should_end</code> is asked whether to stop. For task runs that is
-    [[rules.first_of]] combining two guards:
-    <ul>
-      <li>[[rules.OneTaskGuard]]: once the session's task is <code>done</code> or <code>blocked</code> in
-        <code>state.json</code>, the agent gets two more steps for its summary; a checkpoint for a different task
-        means it started the next one, and the session ends at once.</li>
-      <li>[[rules.ContextGuard]]: ends the session when a step's total tokens reach the limit
-        ([[harness.context_limit]]): Pi's compaction is off, so that is the window less room for one more
-        step. A compaction that happens anyway, or a request the server refuses as too long, ends the session
-        too.</li>
-    </ul></li>
-  <li><code>nudge</code> is asked too: [[rules.ContextNudge]] sends one steering message, like
-    <code>bonsai steer</code>, once a step passes [[rules.NUDGE_SHARE]] of the context limit: if the task is finished and its
-    verify command passes, mark it done, otherwise checkpoint the exact next step. The agent can't see how full its
-    context is. Being a user message, it also makes the server drop the session's earlier reasoning and read the
-    session again (6-7 minutes, about 8K tokens freed; see measurements). It shows as <code>↪ bonsai:</code>, and
-    the session's record in <code>iterations.jsonl</code> has <code>nudged</code>. The status line shows the context
-    against the session's limit, not the window, so the nudge comes at 80%.
-    <strong>Known limitation:</strong> Bonsai 2.5 has never written the checkpoint the nudge asks for. The nudge
-    stays for the room it frees, and the next session resumes from the work the loop committed.</li>
-  <li>A tool call that runs longer than [[session.tool_limit]] (<code>tool_minutes</code>, 10 by default) ends the
-    session (Pi has no timeout of its own): bonsai asks Pi to abort the call, which kills its process tree, and the
-    next session on the task is told which command hung and to give such commands a timeout.</li>
-  <li>After every memory reading (every [[session.MEMORY_SAMPLE_SECS]] s), <code>memory_guard</code> is asked too:
-    [[rules.MemoryGuard]] ends the session when the kernel reports critical pressure, or wired memory is within
-    [[rules.MEMORY_HEADROOM_GB]] GB of the physical memory, for [[rules.MEMORY_STRIKES]] readings in a row. The loop then
-    stops the model server for [[task.MEMORY_PAUSE_SECS]] s ([[task._memory_pause]]), names the largest programs, and
-    resumes the task from its checkpoint; after [[rules.MEMORY_PAUSES_MAX]] pauses the run stops. Wired memory can't be
-    swapped out: past its limit macOS stalls instead of slowing down. In December a moving wallpaper's video buffers
-    took two runs to 14.4-15.1 GB on a 16 GB Mac, and f16 at 64K crashed one.</li>
-  <li>The <code>deadline</code> (the <code>--max-minutes</code> limit) is checked on every pass, events or not.</li>
-  <li>Once the runner has ended a session, the agent may report the abort as an error, and a tool call it cut off as
-    failed. [[events.Stats.add]] gets <code>after_end</code> then, so neither counts as a failure, and the abort
-    message isn't printed ([[events.is_abort]]).</li>
-  <li>Every [[session.MEMORY_SAMPLE_SECS]] seconds it reads memory ([[machine.memory]], macOS) into the statistics
-    ([[events.Stats.add_memory]]: peak wired, lowest available, swap growth and peak, worst pressure, memory held
-    compressed, and the model server's footprint, [[server.model_footprint]]: RSS would leave
-    out what is compressed or swapped). Every
-    <code>status_minutes</code> ([[session.status_interval]]) it prints a [[session.status_line]] that stays in the output,
-    in a terminal or a log file alike.</li>
-  <li>Ending a session: [[session._Agent.stop]] sends SIGTERM to the process group, and SIGKILL if it hasn't gone after
-    five seconds.</li>
-  <li>A second Ctrl-C, or closing the terminal, is ignored during cleanup ([[session._undisturbed]]): a half-done cleanup could leave the agent running
-    unattended.</li>
-</ul>
-<p>The result is a [[session.RunResult]]. Note the distinction it draws: a session the runner ended
-(<code>ended_early</code>) is not a failure; that is the normal way sessions end.</p>
-
-<h2 id="agent-side">6. Meanwhile, inside the session</h2>
-<p>The agent follows <code>src/bonsai/data/worker.md</code>: mark the task in progress; work in small steps, reading line ranges rather than whole
-files; run the task's <code>verify</code> command; then
-<code>bonsai checkpoint --task T3 --status done --command … --result …</code>. That command runs
-[[plan.Plan.checkpoint]] <em>inside the sandbox</em>: it appends to the journal, updates the task, and replies "STOP
-NOW". The runner sees the status change through [[rules.OneTaskGuard]] and ends the session two steps later.</p>
-<p>T0 is special: its session writes the task list (as many small tasks as the goal needs, each worth a session of 10–40 minutes and each with a <code>verify</code>
-command that runs what the task changes, and an <code>estimate_pct</code>; a task that implements code adds a first
-test of it) into <code>state.json</code> and edits no source files.</p>
-<p>The last task is a goal check, and a goal with independent parts gets one per part. It compares the goal, sentence
-by sentence, with what the result really does, and adds a fix task for each mismatch. It runs once. Before, the last
-task ran the project's tests again: 16 of 45 finished runs still failed a hidden check, and in 10 of these the last
-session had edited nothing. No run has used the goal check yet.</p>
-
-<h2 id="status">Task and plan states</h2>
-<svg class="diagram" viewBox="0 0 860 170" role="img" aria-label="Task status transitions">
-  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
-  <rect class="box" x="20" y="60" width="140" height="50" rx="25"/><text x="90" y="90" text-anchor="middle">pending</text>
-  <rect class="box accent" x="260" y="60" width="160" height="50" rx="25"/><text x="340" y="90" text-anchor="middle">in_progress</text>
-  <rect class="box accent" x="540" y="14" width="140" height="50" rx="25"/><text x="610" y="44" text-anchor="middle">done</text>
-  <rect class="box warn" x="540" y="108" width="140" height="50" rx="25"/><text x="610" y="138" text-anchor="middle">blocked</text>
-  <path class="arrow" d="M160 85 L258 85"/><text x="209" y="77" text-anchor="middle" class="small">checkpoint</text>
-  <path class="arrow" d="M420 78 L538 42"/><text x="470" y="50" class="small">--status done</text>
-  <path class="arrow" d="M420 94 L538 130"/><text x="455" y="130" class="small">--status blocked</text>
-  <path class="arrow" d="M160 70 C 300 0, 420 0, 538 32"/><text x="300" y="18" class="small">done directly</text>
-  <text x="700" y="44" class="small">all done → plan done (exit 0)</text>
-  <text x="700" y="138" class="small">only blocked left → plan blocked (exit 2)</text>
-</svg>
-<p>The plan's own status is derived, never trusted: [[plan.Plan.overall_status]] says <code>done</code> if all tasks
-are, <code>blocked</code> if only blocked ones are left, <code>in_progress</code> if any task is done or in progress, else
-<code>pending</code>. A task the agent split (T4 → T4 and T4b) simply appears as new entries.</p>
-
-<h2 id="exit">Exit codes</h2>
-<table><thead><tr><th>code</th><th>meaning</th></tr></thead><tbody>
-<tr><td>0</td><td>plan complete</td></tr>
-<tr><td>1</td><td>something went wrong: two failed sessions, an invalid
-<code>state.json</code>, a safety check (sandbox changed, git settings planted, a link in <code>.bonsai/</code>)</td></tr>
-<tr><td>2</td><td>stopped on purpose: only blocked tasks left, three stuck in a row, <code>--max-sessions</code>, <code>--max-minutes</code></td></tr>
-<tr><td>130</td><td>interrupted (Ctrl-C or SIGTERM)</td></tr>
+<h2 id="t0">2. The first session writes the plan</h2>
+<p>The first task is always <strong>T0</strong>: break the goal into small tasks, and don't touch any code. In our run it
+took 13 minutes. The model looked through the library and wrote five tasks into <code>.bonsai/state.json</code>:</p>
+<table><thead><tr><th></th><th>task</th><th>time</th><th>largest context</th></tr></thead><tbody>
+<tr><td>T1</td><td>write <code>json_value_get_pointer</code> and a first test of it</td><td>19 min</td><td>26K</td></tr>
+<tr><td>T2</td><td>the remaining tests for get</td><td>13 min</td><td>19K</td></tr>
+<tr><td>T3</td><td>write <code>json_value_set_pointer</code> and a first test of it</td><td>17 min</td><td>25K</td></tr>
+<tr><td>T4</td><td>the remaining tests for set</td><td>27 min</td><td>32K</td></tr>
+<tr><td>T5</td><td>run every build and test target once more</td><td>4 min</td><td>11K</td></tr>
 </tbody></table>
-<p><a href="evals.html">Eval runs</a> map these to <code>complete</code>, <code>failed</code>, <code>stopped</code>/<code>timeout</code>
-and <code>interrupted</code>.</p>
+<p>Every task has a <code>verify</code> command that decides whether it is done, here <code>make test</code>. The rules
+for cutting tasks are in the worker prompt, <code>src/bonsai/data/worker.md</code>, and each comes from runs that went
+wrong. A task that writes code also has to test it, for example, because Bonsai otherwise filled its context with
+throwaway programs to try the code. A task should be worth a session of 10 to 40 minutes, because every session has to
+read the code again first. An earlier rule asked for "8 to 20 tasks", and a job of one function was then cut into
+eight to ten.</p>
 
-<h2 id="watch">Watching from elsewhere</h2>
-<p><code>bonsai watch</code> ([[watch.watch]]) finds the project through the registry ([[runners.resolve_task_dir]]),
-replays the last lines of the newest <code>iter-NN.jsonl</code>, then tails it, switching to the next file when a new
-session starts. It reads the same events through the same renderer, so it looks like the runner's own output.
-<code>--verbose</code> keeps every thought line, the whole tool command, full tool output and diffs, the
-periodic status lines, each session's summary and raw non-JSON diagnostics instead of the shortened
-live view.</p>
+<h2 id="message">3. The next session gets its message</h2>
+<p>[[task._loop]] now repeats the same few steps. It picks the next task ([[plan.Plan.next_task]]), builds the message for
+the session and starts Pi. The message names one task and carries what the session needs to know, because the session
+knows nothing: the goal word for word, its task, one line for each other task, the notes in <code>PLAN.md</code> and the
+newest checkpoints ([[brief.brief]]).</p>
+<p>Until 0.7 the sessions read the plan files themselves, as you can still see in this run. That took 5,700 to 7,000
+tokens per session and grew with the plan.</p>
+
+<h2 id="session">4. Inside a session</h2>
+<p>This is session 2, which worked on T1. The model calls a tool, reads the result, thinks and calls the next one, 28
+times.</p>
+<table><thead><tr><th>minute</th><th>what the model does</th><th>context</th></tr></thead><tbody>
+<tr><td>0</td><td>reads the plan, then <code>parson.h</code>, <code>parson.c</code> and <code>tests.c</code>, in pieces of
+  at most 160 lines</td><td>4K</td></tr>
+<tr><td>7</td><td>after three minutes of thinking, marks T1 as in progress and declares the function in the header</td>
+  <td>18K</td></tr>
+<tr><td>12</td><td>writes the function</td><td>21K</td></tr>
+<tr><td>14</td><td>adds tests and runs <code>make test</code>: two compile errors</td><td>23K</td></tr>
+<tr><td>17</td><td>fixes both; now the test's own JSON is missing a brace</td><td>25K</td></tr>
+<tr><td>18</td><td><code>make test</code>: 367 passed. Runs <code>bonsai checkpoint --task T1 --status done</code></td>
+  <td>26K</td></tr>
+<tr><td>19</td><td>sums up its work and stops</td><td>26K</td></tr>
+</tbody></table>
+<p>Almost all of this time is the model. In the whole run, it generated text for 1.1 hours, 93% of which was thinking, and
+read for 25 minutes. The tools took less than a minute.</p>
+<p>The model can't know how much room it has left or that the Mac is running out of memory. bonsai can.
+[[session.run_session]] reads the events that Pi prints, one JSON object per line. It writes them to a log, shows them
+to you and asks its <em>guards</em> after each one whether the session should go on:</p>
+<table><thead><tr><th>what ends a session</th><th>why</th></tr></thead><tbody>
+<tr><td>its task is done or blocked</td><td>The agent gets two more steps for a summary. Without this it can start
+  the next task in a context that is already half full. ([[rules.OneTaskGuard]])</td></tr>
+<tr><td>the context is nearly full</td><td>Pi would summarize the conversation to make room. A small model does that slowly
+  and forgets details. ([[rules.ContextGuard]])</td></tr>
+<tr><td>the Mac runs out of memory</td><td>The model's memory can't be swapped out, so macOS would stall. The server
+  pauses for a minute, then the task goes on. ([[rules.MemoryGuard]])</td></tr>
+<tr><td>a command runs for more than 10 minutes</td><td>Pi has no time limit of its own. An endless SQL query once held a
+  session for 8 minutes. ([[session.tool_limit]])</td></tr>
+<tr><td>the run's time is over</td><td>You decide how long, with <code>--max-minutes</code>.</td></tr>
+</tbody></table>
+<p>A session that bonsai ends this way hasn't failed. For a long session it is the normal end.</p>
+
+<h2 id="after">5. After a session</h2>
+<p>The agent could write anything into the project, so bonsai looks before it goes on:</p>
+<ol>
+  <li>Is the folder still the same one? If it was moved or replaced, bonsai stops ([[task.folder_moved]]).</li>
+  <li>Are there new git settings that run programs? Then it stops as well ([[gitsafe.new_risky]]).</li>
+  <li>Does the plan make sense? The model sometimes forgets to update a field, so [[plan.Plan.normalize]] works out the
+    plan's status and the next task from the list of tasks.</li>
+</ol>
+<p>It then adds the session to <code>logs/iterations.jsonl</code>, prints its summary, commits if you asked for that, and
+goes back to step 3. In our run this happened six times, and then the plan was done.</p>
+
+<h2 id="stuck">6. When a task doesn't fit</h2>
+<p>JSON Pointer is a job where everything goes well. JSON Patch, which builds on it, is not. This is Bonsai's run <a
+href="https://github.com/tchekov/bonsai-mac/tree/main/evals/runs/2026-12-18-1810-m1pro-16g-parson-json-patch-multi-pi-bonsai-fast">2026-12-18-1810</a>:
+ten sessions, six and a half hours, and all 124 hidden tests passed in the end.</p>
+
+<div class="scroll"><svg class="diagram" viewBox="0 0 900 250" role="img" aria-label="Context use over the six and a half hours of the run: ten sessions, three of which end at a full context">
+<path class="grid" d="M52 216H886"/><text x="44" y="220" text-anchor="end" class="small">0K</text>
+<path class="grid" d="M52 178H886"/><text x="44" y="182" text-anchor="end" class="small">10K</text>
+<path class="grid" d="M52 140H886"/><text x="44" y="144" text-anchor="end" class="small">20K</text>
+<path class="grid" d="M52 102H886"/><text x="44" y="106" text-anchor="end" class="small">30K</text>
+<path class="grid" d="M52 65H886"/><text x="44" y="69" text-anchor="end" class="small">40K</text>
+<path class="limit" d="M52 53H886"/><text x="58" y="48" class="small">a session ends here</text>
+<text x="52" y="238" text-anchor="start" class="small">0 h</text>
+<text x="181" y="238" text-anchor="middle" class="small">1 h</text>
+<text x="309" y="238" text-anchor="middle" class="small">2 h</text>
+<text x="438" y="238" text-anchor="middle" class="small">3 h</text>
+<text x="566" y="238" text-anchor="middle" class="small">4 h</text>
+<text x="695" y="238" text-anchor="middle" class="small">5 h</text>
+<text x="824" y="238" text-anchor="middle" class="small">6 h</text>
+<g><title>session 1, T0: 20 min, largest context 27.3K, done</title><path class="area" d="M52.0 199.9L55.1 191.3L56.9 189.8L57.7 171.0L61.7 161.3L64.0 147.1L71.4 137.9L77.4 119.6L89.1 116.0L92.0 115.5L92.4 114.7L92.9 112.9H94.1V216H52.0Z"/><path class="line" d="M52.0 199.9L55.1 191.3L56.9 189.8L57.7 171.0L61.7 161.3L64.0 147.1L71.4 137.9L77.4 119.6L89.1 116.0L92.0 115.5L92.4 114.7L92.9 112.9H94.1"/>
+<text x="73" y="18" text-anchor="middle">T0</text></g>
+<g><title>session 2, T1: 56 min, largest context 39.9K, done</title><path class="area" d="M94.1 199.4L95.0 179.1L99.7 174.0L101.3 165.4L104.0 155.2L106.9 147.9L109.2 144.5L110.5 142.7L111.2 133.6L117.9 122.8L125.6 117.5L129.7 108.9L136.5 102.6L141.4 96.2L146.5 95.2L147.2 92.1L149.4 88.2L152.6 86.9L153.5 82.6L157.0 120.9L173.3 117.6L174.9 116.3L175.8 114.1L177.6 103.8L185.0 96.1L190.5 87.6L197.6 86.2L200.6 81.5L204.5 80.7L205.1 79.1L205.9 69.1L210.7 68.4L211.2 67.2L212.1 64.9H214.1V216H94.1Z"/><path class="line" d="M94.1 199.4L95.0 179.1L99.7 174.0L101.3 165.4L104.0 155.2L106.9 147.9L109.2 144.5L110.5 142.7L111.2 133.6L117.9 122.8L125.6 117.5L129.7 108.9L136.5 102.6L141.4 96.2L146.5 95.2L147.2 92.1L149.4 88.2L152.6 86.9L153.5 82.6L157.0 120.9L173.3 117.6L174.9 116.3L175.8 114.1L177.6 103.8L185.0 96.1L190.5 87.6L197.6 86.2L200.6 81.5L204.5 80.7L205.1 79.1L205.9 69.1L210.7 68.4L211.2 67.2L212.1 64.9H214.1"/>
+<circle class="dot" cx="157.0" cy="82.6" r="4"/>
+<text x="154" y="18" text-anchor="middle">T1</text></g>
+<g><title>session 3, T2: 57 min, largest context 43.9K, context full</title><path class="area full" d="M214.1 199.9L214.6 180.9L218.8 180.0L219.2 171.0L221.2 163.4L223.5 152.0L226.3 149.1L227.1 136.1L234.4 131.1L237.4 130.3L237.8 129.3L238.3 117.6L245.5 107.7L253.2 99.7L259.8 83.4L273.8 116.3L291.0 115.5L291.6 114.6L292.0 112.9L293.3 112.3L293.7 109.8L294.9 109.2L295.4 107.6L296.1 106.8L296.7 102.7L297.9 94.9L303.7 94.1L304.3 92.8L305.3 90.6L306.7 88.1L308.8 87.5L309.2 84.8L311.0 71.6L319.0 70.8L319.6 66.8L321.4 63.8L324.1 62.7L325.1 61.4L326.1 60.4L326.7 58.6L327.9 58.3L328.2 50.0H335.8V216H214.1Z"/><path class="line full" d="M214.1 199.9L214.6 180.9L218.8 180.0L219.2 171.0L221.2 163.4L223.5 152.0L226.3 149.1L227.1 136.1L234.4 131.1L237.4 130.3L237.8 129.3L238.3 117.6L245.5 107.7L253.2 99.7L259.8 83.4L273.8 116.3L291.0 115.5L291.6 114.6L292.0 112.9L293.3 112.3L293.7 109.8L294.9 109.2L295.4 107.6L296.1 106.8L296.7 102.7L297.9 94.9L303.7 94.1L304.3 92.8L305.3 90.6L306.7 88.1L308.8 87.5L309.2 84.8L311.0 71.6L319.0 70.8L319.6 66.8L321.4 63.8L324.1 62.7L325.1 61.4L326.1 60.4L326.7 58.6L327.9 58.3L328.2 50.0H335.8"/>
+<circle class="dot" cx="273.8" cy="83.4" r="4"/>
+<text x="275" y="18" text-anchor="middle">T2</text></g>
+<g><title>session 4, T2: 14 min, largest context 25.9K, done</title><path class="area" d="M335.8 199.6L336.4 179.9L340.5 177.7L341.7 167.1L344.7 159.8L347.9 149.0L350.4 139.0L353.4 126.4L361.0 124.5L361.9 124.1L362.1 122.5L363.3 121.1L364.1 119.4L364.9 118.1H365.9V216H335.8Z"/><path class="line" d="M335.8 199.6L336.4 179.9L340.5 177.7L341.7 167.1L344.7 159.8L347.9 149.0L350.4 139.0L353.4 126.4L361.0 124.5L361.9 124.1L362.1 122.5L363.3 121.1L364.1 119.4L364.9 118.1H365.9"/>
+<text x="351" y="18" text-anchor="middle">T2</text></g>
+<g><title>session 5, T3: 55 min, largest context 42.8K, done</title><path class="area" d="M365.9 200.1L366.4 180.0L370.4 179.3L370.8 171.5L372.4 155.7L380.0 150.5L381.4 149.6L381.9 146.2L383.2 142.5L384.4 141.5L384.9 122.0L394.0 111.4L401.7 90.0L419.6 89.6L419.9 85.9L422.2 84.7L423.2 108.7L441.9 104.4L445.0 103.5L445.7 101.9L446.9 91.2L453.3 90.4L453.9 87.3L456.5 85.6L457.5 81.1L460.5 80.6L460.9 72.4L468.0 69.2L470.6 68.2L471.5 63.3L475.8 60.5L477.5 59.5L478.4 58.5L479.2 57.6L480.0 55.7L481.4 54.1H482.8V216H365.9Z"/><path class="line" d="M365.9 200.1L366.4 180.0L370.4 179.3L370.8 171.5L372.4 155.7L380.0 150.5L381.4 149.6L381.9 146.2L383.2 142.5L384.4 141.5L384.9 122.0L394.0 111.4L401.7 90.0L419.6 89.6L419.9 85.9L422.2 84.7L423.2 108.7L441.9 104.4L445.0 103.5L445.7 101.9L446.9 91.2L453.3 90.4L453.9 87.3L456.5 85.6L457.5 81.1L460.5 80.6L460.9 72.4L468.0 69.2L470.6 68.2L471.5 63.3L475.8 60.5L477.5 59.5L478.4 58.5L479.2 57.6L480.0 55.7L481.4 54.1H482.8"/>
+<circle class="dot" cx="423.2" cy="84.7" r="4"/>
+<text x="424" y="18" text-anchor="middle">T3</text></g>
+<g><title>session 6, T4: 53 min, largest context 43.6K, context full</title><path class="area full" d="M482.8 200.0L483.3 178.9L487.5 178.4L487.7 177.7L488.2 173.5L489.2 164.0L491.2 150.5L498.3 146.2L501.1 135.1L503.7 128.1L505.5 122.3L507.1 111.0L514.3 109.1L516.7 105.1L518.6 82.3L529.4 93.7L557.8 85.5L564.9 69.9L578.1 51.1H595.3V216H482.8Z"/><path class="line full" d="M482.8 200.0L483.3 178.9L487.5 178.4L487.7 177.7L488.2 173.5L489.2 164.0L491.2 150.5L498.3 146.2L501.1 135.1L503.7 128.1L505.5 122.3L507.1 111.0L514.3 109.1L516.7 105.1L518.6 82.3L529.4 93.7L557.8 85.5L564.9 69.9L578.1 51.1H595.3"/>
+<circle class="dot" cx="529.4" cy="82.3" r="4"/>
+<text x="539" y="18" text-anchor="middle">T4</text></g>
+<g><title>session 7, T4: 60 min, largest context 42.0K, done</title><path class="area" d="M595.3 199.8L595.9 176.9L600.5 172.2L601.9 164.7L603.8 143.1L612.8 126.9L620.9 115.0L628.3 108.5L632.2 93.1L643.3 92.6L643.6 83.3L651.3 82.6L653.8 125.9L668.8 115.4L675.9 114.9L678.0 113.8L678.7 101.8L688.1 93.6L695.0 84.6L702.4 84.1L702.7 75.1L710.4 73.9L711.4 73.6L711.7 71.9L712.5 63.0L719.0 62.2L719.5 60.3L720.7 58.5L722.1 57.0H723.4V216H595.3Z"/><path class="line" d="M595.3 199.8L595.9 176.9L600.5 172.2L601.9 164.7L603.8 143.1L612.8 126.9L620.9 115.0L628.3 108.5L632.2 93.1L643.3 92.6L643.6 83.3L651.3 82.6L653.8 125.9L668.8 115.4L675.9 114.9L678.0 113.8L678.7 101.8L688.1 93.6L695.0 84.6L702.4 84.1L702.7 75.1L710.4 73.9L711.4 73.6L711.7 71.9L712.5 63.0L719.0 62.2L719.5 60.3L720.7 58.5L722.1 57.0H723.4"/>
+<circle class="dot" cx="651.3" cy="82.6" r="4"/>
+<text x="659" y="18" text-anchor="middle">T4</text></g>
+<g><title>session 8, T5: 55 min, largest context 43.7K, context full</title><path class="area full" d="M723.4 200.1L723.9 183.3L727.2 174.9L729.0 163.9L731.3 152.1L734.5 146.5L735.9 139.5L737.7 132.8L739.4 122.8L743.6 115.4L746.6 112.0L749.3 103.3L756.5 92.3L767.7 90.7L769.0 86.7L772.0 82.3L775.2 102.5L795.6 100.4L797.2 83.7L811.3 82.5L816.0 81.7L816.5 74.4L822.3 68.8L826.5 67.6L827.5 61.5L832.8 56.2L837.3 50.6H840.7V216H723.4Z"/><path class="line full" d="M723.4 200.1L723.9 183.3L727.2 174.9L729.0 163.9L731.3 152.1L734.5 146.5L735.9 139.5L737.7 132.8L739.4 122.8L743.6 115.4L746.6 112.0L749.3 103.3L756.5 92.3L767.7 90.7L769.0 86.7L772.0 82.3L775.2 102.5L795.6 100.4L797.2 83.7L811.3 82.5L816.0 81.7L816.5 74.4L822.3 68.8L826.5 67.6L827.5 61.5L832.8 56.2L837.3 50.6H840.7"/>
+<circle class="dot" cx="775.2" cy="82.3" r="4"/>
+<text x="782" y="18" text-anchor="middle">T5</text></g>
+<g><title>session 9, T5: 17 min, largest context 34.5K, done</title><path class="area" d="M840.7 199.9L841.2 175.3L846.6 166.2L849.6 104.1L864.5 96.3L869.8 86.8L875.2 85.4H876.4V216H840.7Z"/><path class="line" d="M840.7 199.9L841.2 175.3L846.6 166.2L849.6 104.1L864.5 96.3L869.8 86.8L875.2 85.4H876.4"/>
+<text x="859" y="18" text-anchor="middle">T5</text></g>
+<g><title>session 10, T6: 4 min, largest context 12.6K, done</title><path class="area" d="M876.4 199.5L877.2 175.6L882.0 173.5L882.9 172.3L883.8 170.0L884.9 169.0L885.5 168.1H886.0V216H876.4Z"/><path class="line" d="M876.4 199.5L877.2 175.6L882.0 173.5L882.9 172.3L883.8 170.0L884.9 169.0L885.5 168.1H886.0"/>
+<text x="881" y="18" text-anchor="middle">T6</text></g>
+</svg></div>
+<p class="caption">Yellow sessions ended with a full context. The dots mark where bonsai told the model to wrap up.</p>
+
+<p>Look at the first yellow one. After 28 minutes the context had reached 80% of the limit, and bonsai sent the model a message: if the
+task is finished, mark it done, otherwise save a checkpoint ([[rules.ContextNudge]]). The model kept working. It fixed
+its tests, and after 52 minutes all of them passed. Then it decided to review the code once more, and that was too much.
+The session ended with the work done and nothing marked as done.</p>
+<p>The next session started with an empty context. It found the edits in the files, checked them and marked the task done
+after 14 minutes. That is why the plan lives in files and why losing a session costs little.</p>
+<p>The message at 80% mostly doesn't do what it says. In 46 sessions that got it, Bonsai saved a checkpoint twice. It stays because of
+a side effect: when a new message arrives, the server drops the model's older reasoning, which you can see as the dip
+after each dot. That frees about 8,000 tokens and costs 6 to 7 minutes, because the model has to read the session
+again.</p>
+
+<h3 id="escalation">If it keeps failing</h3>
+<p>Some tasks are too big or can't be done at all. bonsai goes through these steps, one after the other:</p>
+<ol class="steps">
+  <li><strong>Try again.</strong> A new session continues with the files as they are, and is told why the last one
+    ended.</li>
+  <li><strong>Re-plan.</strong> If the task filled its context twice in a row or isn't done after three sessions, one
+    session only decides: is it finished after all, or should it be split? ([[task.replan_message]])</li>
+  <li><strong>Set it aside.</strong> If two more sessions don't finish it either, the task is marked as blocked and the
+    loop goes on with the others ([[plan.Plan.set_aside]]).</li>
+  <li><strong>One more try.</strong> When the other tasks are done, it gets up to two sessions. Perhaps the missing piece
+    exists by then.</li>
+  <li><strong>Stop.</strong> The run ends and names what is still blocked. It also ends if three tasks in a row got stuck,
+    because then the problem is probably not the tasks.</li>
+</ol>
+<p>Before 0.8 the first stuck task ended the run. That happened to four of Bonsai's runs in December, and three of them
+had 3 to 8 tasks left that nobody had tried.</p>
+<p>Two sessions in a row that change nothing at all count as stuck too. To notice that, bonsai compares a fingerprint of
+the plan, the last commit and the changed files from before and after each session
+([[plan.Plan.fingerprint]]).</p>
+
+<h2 id="exit">7. The end</h2>
+<p>The last task of a plan compares the result with the goal, sentence by sentence, and adds a new task for everything that
+doesn't match. In older runs, like our example, the last task only ran the tests again. The model had written these
+tests with the same misunderstandings as the code, so they passed: 16 of 45 finished runs still failed a hidden
+test.</p>
+<div class="note"><p>No local model has run the new version yet, so whether it helps is open.</p></div>
+<p>[[task._final]] prints a table of all sessions and the reason the run ended. The exit code says the same to a
+script:</p>
+<table><thead><tr><th>code</th><th>meaning</th></tr></thead><tbody>
+<tr><td>0</td><td>the plan is done</td></tr>
+<tr><td>1</td><td>something is wrong: two failed sessions in a row, a broken plan file, or a safety check that failed</td></tr>
+<tr><td>2</td><td>stopped on purpose: a time or session limit, or only blocked tasks left</td></tr>
+<tr><td>130</td><td>you pressed Ctrl-C</td></tr>
+</tbody></table>
+
+<h2 id="code">Reading the code</h2>
+<p>Start with [[task.run_task]] and [[task._loop]] and read them next to this page. Then [[session.run_session]], which
+does the work of step 4. The guards and every other rule about stopping are in [[rules.py]], which begins with a list of them.</p>
+<p>To watch the same thing live, start a run and open <code>bonsai watch -v</code> in a second terminal. To look at an old
+one, open its folder under <code>evals/runs/</code>: <code>report.md</code> has the numbers, and
+<code>logs/iter-02.jsonl</code> is the session from step 4.</p>
