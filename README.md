@@ -17,6 +17,11 @@ driven by Pi, with memory-safe profiles and a runner for long tasks.</p>
 a 27B model trained to 2 bits, as a coding agent on an Apple Silicon Mac with 16 GB of memory.
 With a local model, everything stays on your machine. The command is `bonsai`.
 
+<img src="docs/images/run.svg" alt="A recorded bonsai task run, sped up: the goal, six sessions of thoughts, edits and test runs, and at the end a table of the sessions, their trends and the plan-complete summary" width="760">
+
+<sub>A recorded run on a 16 GB M1 Pro, sped up: the clock in the corner shows the real time. The docs
+[follow it step by step](https://tchekov.github.io/bonsai-mac/tour-task.html).</sub>
+
 ## What it does
 
 - **A 27B model in 16 GB.** The file is 6.0 GB. Four profiles, from 48K to 192K of context, were
@@ -61,8 +66,6 @@ job on its own.
 
 ## A long task
 
-<img src="docs/images/task.svg" alt="Example bonsai task output: one session finishes T2 and the next starts T3" width="820">
-
 The first session (T0) breaks the goal into small tasks, each with its own check. Every session
 after that does one task and exits, and the next one starts fresh with what it needs from the plan
 in `.bonsai/`. If a session's context is nearly full, bonsai ends it, and the next session picks up
@@ -72,9 +75,6 @@ its tool calls and a summary of each session, and ends with a table of all sessi
 limits and when a run stops.
 
 <img src="docs/images/task-end.svg" alt="The end of a bonsai task run: a table of its sessions, trends per session, and the plan-complete summary" width="820">
-
-<sub>A recorded run of the parson-json-pointer eval with Bonsai on the profile `fast`: six sessions in
-an hour and a half. The docs [follow it step by step](https://tchekov.github.io/bonsai-mac/tour-task.html).</sub>
 
 ## Why it works this way
 
@@ -86,6 +86,10 @@ an hour and a half. The docs [follow it step by step](https://tchekov.github.io/
   work. The agent bonsai started with, Kilo, took 15K and left 24K.
 - **Speed instead of a bigger window.** A job that took 1.7 hours with a 48K window took 4.3 with 64K.
   That is one run each, but the bigger window also left macOS short of memory.
+
+<img src="docs/images/context.svg" alt="Tokens in the context over the 94 minutes of the run above: six humps, one per session, each starting near 4K and none above 32K, below the 43K at which bonsai would end a session" width="620">
+
+<sub>How full the context was in the run above. Every session starts almost empty.</sub>
 
 [How it works](https://tchekov.github.io/bonsai-mac/) explains this with drawings, and
 [measurements](docs/measurements.md) has the numbers.

@@ -37,16 +37,17 @@ class TermshotTests(IsolatedTest):
         self.assertIn("prefers-reduced-motion:reduce", svg)     # then, and in print, the finished picture
         self.assertIn("animation-duration:4.02s", svg)          # 0.42 typing + 0.6 + 2 × 0.5 + 2 hold
 
-    def test_example_task_renders(self):
+    def test_pictures_of_a_run(self):
+        """A recorded run replayed by bonsai's own code still has every session and the end."""
         import subprocess
         import sys
-        out = subprocess.run([sys.executable, str(ROOT / "tools" / "example_task.py")], capture_output=True,
-                             text=True, env={"NO_COLOR": "1", "COLUMNS": "100", "PATH": "/usr/bin:/bin"})
+        out = subprocess.run([sys.executable, str(ROOT / "tools" / "example_run.py"), str(self.tmp)],
+                             capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stderr)
-        out = out.stdout
-        self.assertIn("#03  T2", out)
-        self.assertIn("✓ T2 done", out)
-        self.assertIn("… 16 more lines", out)
+        run = (self.tmp / "run.svg").read_text()
+        for text in ("#06", "T5 done", "… 16 more lines", "plan complete", "prefers-reduced-motion:reduce"):
+            self.assertIn(text, run)
+        self.assertIn("T2 done", (self.tmp / "session.svg").read_text())
 
     def test_command_capture(self):
         out = self.tmp / "o.svg"
