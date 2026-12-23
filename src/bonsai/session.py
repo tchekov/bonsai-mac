@@ -244,7 +244,8 @@ def report(outcome: str, result: RunResult, window: int, log_path: Path, verbose
     if verbose:
         ui.kv(details)
     else:
-        ui.say(f"    {line}")
+        for row in ui.wrap(f"    {line}"):
+            ui.say(row)
     log_event(log_path, {
         "type": "session_end", "timestamp": int(time.time() * 1000), "failed": result.failed,
         "outcome": ui.strip_ansi(outcome).lstrip(),
