@@ -1,11 +1,11 @@
 # Running a Coding Agent on a 16 GB Mac
-<!-- published: 2026-12-20 | updated: 2026-12-21 | models: bonsai, qwen-35b -->
+<!-- published: 2026-12-20 | updated: 2026-12-23 | models: bonsai, qwen-35b -->
 
 I had already tried to run a coding agent on a local model this summer, without success. Most of the tool calls failed. In December I tried again with Ternary Bonsai 2.5, a 27B model compressed to 1.58 bits per weight, which should just fit on my 16 GB M1 Pro. LM Studio wouldn't load it, so I asked DeepSeek for help and expected a quick configuration job.
 
 After some setup, it worked. The model read code, ran the tests and fixed some of its own mistakes, at about 5 tokens per second. A special moment, because it was the first time a model on my own laptop did something useful.
 
-Then the project grew. I switched from DeepSeek to Claude Opus 5.5, which wrote most of the code, about 15,700 lines of Python and 7,600 lines of tests. I steered and tested, and spent a lot of time polishing the command line and the readme, as if this were a proper software project with users. It's a vibecoded personal project and probably not very novel, but it was a lot of fun. Along the way I collected 286 hours of test runs, and this post is about what they show. Claude helped me write it.
+Then the project grew. I switched from DeepSeek to Claude Opus 5.5, which wrote most of the code, about 15,400 lines of Python and 8,600 lines of tests. I steered and tested, and spent a lot of time polishing the command line and the readme, as if this were a proper software project with users. It's a vibecoded personal project and probably not very novel, but it was a lot of fun. Along the way I collected about 310 hours of test runs, and this post is about what they show. Claude helped me write it.
 
 ## How it works
 
