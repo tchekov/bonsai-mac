@@ -34,8 +34,10 @@ changed, so read "What to do" if you used 0.7.1.
 
 - **Security.** We went looking for ways out of the sandbox and closed the ones we found. Before, the agent
   could have bonsai read or delete files outside the project through links in `.bonsai/`, or leave git
-  settings behind that run a program later, by moving the `.git` folder. If your project's git settings
-  have hooks or a signing command that bonsai doesn't know, it now asks once whether to trust them.
+  settings behind that run a program later, by moving the `.git` folder. It also could see the keys you had
+  exported in a shell. `nohup` doesn't work in the sandbox any more because of that; a plain `&` does. If
+  your project's git settings have hooks or a signing command that bonsai doesn't know, it now asks once
+  whether to trust them.
 - **Interruptions.** Closing the terminal ends a run cleanly, and `bonsai task` goes on from there. It also
   remembers which command hung before the interruption.
 - **Notes and messages reach the agent.** Some notes in `PLAN.md` were left out, and of several `bonsai steer`

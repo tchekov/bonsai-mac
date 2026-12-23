@@ -28,7 +28,9 @@ class ProfileTests(unittest.TestCase):
         for rule in ("(deny job-creation)", "(deny lsopen)", "(deny appleevent-send)",
                      '(deny mach-lookup (global-name "com.apple.coreservices.launchservicesd"))',
                      '(deny mach-lookup (global-name "com.apple.pasteboard.1"))',
-                     '(global-name "com.apple.SecurityServer")', '(global-name "com.apple.securityd.xpc")'):
+                     '(global-name "com.apple.SecurityServer")', '(global-name "com.apple.securityd.xpc")',
+                     # Only the two together hide other programs' environment
+                     "(deny process-info-pidinfo)", '(deny sysctl-read (sysctl-name-prefix "kern.procargs"))'):
             self.assertIn(rule, prof)
 
     def test_seatbelt_opens_local_ports_only_on_loopback(self):

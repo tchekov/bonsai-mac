@@ -13,7 +13,8 @@ fence as the agent itself, and a little more:
 * only a short list of environment variables (no tokens or keys from your
   shell), no terminal, and no way to hand work to something outside the
   sandbox: on macOS no LaunchServices (`open`), Apple Events, launchd jobs,
-  clipboard, changed app settings or signals to other programs, on Linux no session bus (`systemd-run --user`) and a private /tmp.
+  clipboard, changed app settings, signals to other programs or a look at their
+  environment, on Linux no session bus (`systemd-run --user`) and a private /tmp.
 
 macOS uses Seatbelt (`sandbox-exec`), Linux uses bubblewrap (`bwrap`). Before
 first use in a process, `verify()` proves the fence holds on this machine by
@@ -130,6 +131,10 @@ def seatbelt_profile(writable: list[Path], readable: list[Path], home: Path,
 ; Your other programs: `pkill node` would end them too
 (deny signal)
 (allow signal (target same-sandbox))
+; Their arguments and environment, with the keys you exported. macOS 26 only hides them if both rules are
+; there (tried on a Mac). `nohup` needs the first one and fails; no recorded session used it
+{_if_known("process-info-pidinfo", "(deny process-info-pidinfo)", "(allow process-info-pidinfo (target same-sandbox))")}
+{_if_known("sysctl-name-prefix", '(deny sysctl-read (sysctl-name-prefix "kern.procargs"))')}
 ; `defaults write` goes through a service outside the sandbox (Terminal's settings can name a command to run)
 {_if_known("user-preference-write", "(deny user-preference-write)")}
 ; Typing into the terminal, which your shell would read once `bonsai code` ends

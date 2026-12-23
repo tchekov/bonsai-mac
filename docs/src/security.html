@@ -69,8 +69,8 @@ before printing.</p>
 <tr><td colspan="2"><strong>The agent gets out of the project</strong></td></tr>
 <tr><td>it writes, reads or connects elsewhere</td><td>The sandbox allows writing in the project and its own temporary
   folder, hides your home folder except for a few files that Pi, git and bonsai need, and opens one port, the model's.
-  Commands get a short list of environment variables. On macOS, they also can't change app settings or end
-  programs outside the session. No sandbox, no run. ([[harness.sandbox_for]],
+  Commands get a short list of environment variables. On macOS, they also can't change app settings, end
+  programs outside the session or read their environment, where exported keys are. No sandbox, no run. ([[harness.sandbox_for]],
   [[sandbox.seatbelt_profile]], [[sandbox.check_env]])</td></tr>
 <tr><td>a repository or an earlier session gives Pi an extension</td><td>Pi's settings are outside the project and written
   again before every start. ([[harness.reset_agent_dir]])</td></tr>
