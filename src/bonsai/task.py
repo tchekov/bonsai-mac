@@ -14,13 +14,14 @@ import os
 import re
 import subprocess
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 from . import config as cfg
 from . import gitsafe, harness, machine, preflight, proc, rules, runners
-from . import sandbox, server, session, steer, summary, ui
+from . import sandbox, server, session, steer, summary, taskview, ui
 from .brief import brief
 from .config import Settings
 from .plan import MAX_PCT, Plan, PlanError, Task, ensure_dir, open_for_write, write_text_safe
@@ -41,6 +42,7 @@ class TaskOptions:
     time_used: float = 0.0  # so far (earlier) and these seconds count for the limits
     commit: bool = False
     verbose: bool = False
+    view: bool = False      # show the live view (taskview.py) instead of printing every step
     unsafe_no_sandbox: bool = False
     local_ports: tuple[int, ...] = ()   # open in the agent's sandbox for its own servers (an eval problem's)
     assume_yes: bool = False        # start even if another local run uses the model server
@@ -373,7 +375,11 @@ def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, t
     try:
         state = plan.normalize()
         print_banner(plan, state, target, opts)
-        return _loop(opts, settings, plan, project, target)
+        started = time.monotonic() - (opts.time_used if opts.resumed else 0)
+        with taskview.TaskView(plan, started=started, minutes=opts.max_minutes,
+                               ends_at=harness.context_limit(target.window),
+                               tool_limit=session.tool_limit(settings)) if opts.view else nullcontext() as view:
+            return _loop(opts, settings, plan, project, target, started, view)
     except PlanError as exc:
         ui.fail(str(exc))
         ui.hint("bonsai stopped without running git or writing there; inspect .bonsai/ before resuming")
@@ -423,16 +429,15 @@ def _message(task: Task, progress: Progress, settings: Settings) -> str:
                            limit=session.tool_limit(settings))
 
 
-def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, target: preflight.Target) -> int:
+def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, target: preflight.Target,
+          started: float, view: taskview.TaskView | None) -> int:
     """Sessions until the plan is done or a rule (rules.py) stops the run."""
-    started = time.monotonic()
     identity = folder_identity(plan.project)
     progress = Progress()
     # The agent can edit the project's .git/config. Remember how it was before it ran, and
     # check again after every session (see gitsafe).
     git_baseline = gitsafe.snapshot(plan.project)   # accepted by check_git_config in run_task
     if opts.resumed:
-        started -= opts.time_used
         for r in summary.read_records(plan.logs):
             progress.add(r)
         for t in Plan.tasks(plan.load()):           # a second try whose first session a crash cut off
@@ -444,14 +449,17 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
 
     while True:
         if folder_moved(plan.project, identity):
-            return _moved(plan)
+            return _moved(plan, view)
         state, task, exit_code, reason = _next(opts, plan, progress, started, max_sessions)
         if task is None:
             break
 
         n = next_iteration_number(plan)
-        ui.say("")
-        ui.say(task_header(task, n))
+        if view:
+            view.session(task, replan=progress.replan[1] if progress.replan[0] == task.id else "")
+        else:
+            ui.say("")
+            ui.say(task_header(task, n))
         for note in preflight_notes(task, plan, target):
             ui.warn(note)
         if target.profile is not None and not server.is_up(settings):
@@ -482,10 +490,10 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             should_end=rules.first_of(rules.OneTaskGuard(plan, task.id), full), nudge=nudge, memory_guard=memory,
             deadline=started + opts.max_minutes * 60, tool_limit=session.tool_limit(settings),
             log_root=plan.project, status_every=session.status_interval(settings),
-            memory_log=plan.logs / f"memory-{n:02d}.jsonl")
+            memory_log=plan.logs / f"memory-{n:02d}.jsonl", view=view)
 
         if folder_moved(plan.project, identity):
-            return _moved(plan)
+            return _moved(plan, view)
         planted = gitsafe.new_risky(git_baseline, gitsafe.snapshot(plan.project))
         if planted:
             ui.fail(f"this session changed git settings that make git run programs, or moved .git: "
@@ -517,11 +525,15 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
         }
         record_iteration(plan, record)
         stuck = progress.add(record)
+        if view:
+            view.ended()
 
         if result.timed_out:
             exit_code, reason = 2, f"reached --max-minutes {opts.max_minutes:g} during {task.id}"
             break
         if result.interrupted:
+            if view:
+                view.close()
             ui.warn(f"interrupted after {ui.duration(result.seconds)}; the task stays where it was")
             ui.hint("go on with it: `bonsai task`")
             return 130
@@ -567,11 +579,15 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
                 break
 
     opts.stop_reason = reason
+    if view:
+        view.close()
     _final(plan, started, progress.sessions, exit_code, reason, target.context)
     return exit_code
 
 
-def _moved(plan: Plan) -> int:
+def _moved(plan: Plan, view: taskview.TaskView | None) -> int:
+    if view:
+        view.close()
     ui.fail(f"{ui.home_path(plan.project)} was moved, replaced or deleted while the task ran")
     ui.hint("run `bonsai task` again from the folder's new location to resume")
     return 1

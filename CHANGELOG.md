@@ -21,6 +21,10 @@ changed, so read "What to do" if you used 0.7.1.
   `bonsai cloud qwen/qwen3.8-27b` shows a model's window and price, and `-m qwen/qwen3.8-27b` uses it
   for `code`, `task` and `eval run`. The agent never sees the key, and the summary says what a run
   cost. `bonsai cloud --url` switches to another service that is compatible with OpenAI's.
+- **`bonsai task` shows a live view.** It stays in place instead of scrolling by: the tasks with their
+  times, what went wrong, how full the context is, and what the agent does right now and for how long.
+  When it ends, the finished list stays in the terminal, above the table and the summary. `bonsai watch`
+  shows every step, also afterwards. In scripts and in `bonsai eval` nothing changes.
 - **Clearer output.** `bonsai status` shows how far the running task is, and with `--live` it stays on
   the screen and keeps itself up to date. `bonsai watch` shows the whole run, not only its end. Each
   session of a task ends with one line instead of five, and `--verbose` shows the rest. The summary of a
@@ -60,6 +64,8 @@ changed, so read "What to do" if you used 0.7.1.
   a typo in a profile meant that you ran with the default.
 - **Profiles have fewer keys.** A profile's `model` is now `file`. `server_args` takes flags of llama-server
   and replaces `spec`, `spec_draft`, `kv_v`, `attn_rot` and `runtime`.
+- **`bonsai task -v` prints less than before:** every step as `bonsai watch` shows it, instead of the live
+  view. For whole thoughts, commands and their output, use `-vv` or `--verbose`.
 - **Kilo is gone.** bonsai only runs on Pi, whose instructions leave about 39K of a 48K window for the
   work, against 24K with Kilo. `--harness`, the `harness` setting, `BONSAI_HARNESS` and
   `bonsai watch --tui` went with it.

@@ -433,12 +433,13 @@ def _local_model(a) -> None:
 
 def cmd_task(a, s: Settings) -> int:
     from .task import TaskOptions, run_task
+    from .taskview import possible
     opts = TaskOptions(
         directory=Path(a.dir).expanduser(), goal=" ".join(a.goal).strip(), restart=a.restart,
         profile=a.profile or "", model=a.model or "",
         variant=a.variant, max_iter=a.max_iter,
         max_minutes=a.max_minutes,
-        commit=a.commit, verbose=a.verbose,
+        commit=a.commit, view=possible() and not (a.steps or a.verbose), verbose=a.verbose,
         unsafe_no_sandbox=a.unsafe_no_sandbox, assume_yes=a.yes,
     )
     if opts.goal.startswith("@") and Path(opts.goal[1:]).expanduser().is_file():
@@ -684,7 +685,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help=f"stop after N minutes, even in the middle of a session (default {cfg.TASK_MAX_MINUTES:g}: 12 h)")
     sp.add_argument("--commit", action="store_true", help="commit to git after every session")
     sp.add_argument("--effort", dest="variant", metavar="LEVEL", default="high", help=EFFORT_HELP)
-    sp.add_argument("-v", "--verbose", action="store_true", help=VERBOSE_HELP)
+    sp.add_argument("-v", dest="steps", action="store_true",
+                    help="print every step instead of the live view, as `bonsai watch` does")
+    sp.add_argument("-vv", "--verbose", action="store_true", help="print the steps in full, as `bonsai watch --verbose` does")
     sp.add_argument("-y", "--yes", action="store_true",
                     help="start even if another task is using the model server")
     sp.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE_HELP)

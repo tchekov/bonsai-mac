@@ -266,8 +266,12 @@ DOT = "·"
 BULLET = "•"
 
 
-def _emit(line: str, stream=None, indent: int | str | None = None) -> None:
-    """Print `line`, wrapped to the terminal (see `wrap`)."""
+def _emit(line: str, stream=None, indent: int | str | None = None, note: bool = False) -> None:
+    """Print `line`, wrapped to the terminal (see `wrap`), or give it to the live view that has the
+    terminal (`Screen`)."""
+    if Screen.active is not None:
+        Screen.active.message(line, "problem" if stream else "note" if note else "")
+        return
     stream = stream or sys.stdout
     Spinner.clear_active()
     try:
@@ -302,7 +306,7 @@ def fail(text: str) -> None:
 
 def hint(text: str) -> None:
     """A muted note under a message, or on its own."""
-    _emit(f"    {marked(text, muted)}")
+    _emit(f"    {marked(text, muted)}", note=True)
 
 
 def title(text: str) -> None:
@@ -490,9 +494,13 @@ def time_limit(minutes: float, now=None) -> str:
     from datetime import datetime, timedelta
     now = now or datetime.now()
     end = now + timedelta(minutes=minutes)
-    span = f"{minutes / 60:g} h" if minutes >= 60 and minutes % 60 == 0 else duration(minutes * 60)
     when = f"{end:%H:%M}" if end.date() == now.date() else f"{end:%a %H:%M}"
-    return f"{span}, until {when}"
+    return f"{limit_text(minutes)}, until {when}"
+
+
+def limit_text(minutes: float) -> str:
+    """'12 h', or '1h30m' when it isn't whole hours."""
+    return f"{minutes / 60:g} h" if minutes >= 60 and minutes % 60 == 0 else duration(minutes * 60)
 
 
 def tokens(n) -> str:
@@ -608,7 +616,8 @@ class Spinner:
     """A single live status line at the bottom of the output.
 
     Lines printed through this module while the spinner runs appear above it.
-    On a non-TTY nothing animates; `done()`/`fail()` still print a final line.
+    On a non-TTY nothing animates; `done()`/`fail()` still print a final line. Under a live view
+    (`Screen`) nothing animates either: the view shows the active spinner's text.
     """
 
     FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
@@ -619,7 +628,7 @@ class Spinner:
         self.text = text
         self.detail = ""
         self.start = time.monotonic()
-        self.live = TTY if live is None else live
+        self.live = (TTY and Screen.active is None) if live is None else live
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -701,10 +710,10 @@ class Spinner:
         _emit(f"  {error_text(FAIL)} {marked(text or self.text)}", sys.stderr)
 
 
-def progress_bar(fraction: float, size: int = 16) -> str:
+def progress_bar(fraction: float, size: int = 16, role: str = "leaf") -> str:
     fraction = max(0.0, min(1.0, fraction))
     full = int(fraction * size)
-    return leaf("━" * full) + faint("─" * (size - full))
+    return style("━" * full, role) + faint("─" * (size - full))
 
 
 # --------------------------------------------------------------------------
@@ -774,23 +783,57 @@ def logo(lines: Sequence[str]) -> None:
 # --------------------------------------------------------------------------
 # A view that stays up to date
 
+class Screen:
+    """A screen of its own for lines that change in place, as in `less`: afterwards the terminal
+    is as it was. While `active` is set, what the rest of this module prints goes to its
+    `message` instead (see `_emit`)."""
+
+    active: "Screen | None" = None
+
+    def __init__(self) -> None:
+        self._rows: list[str] = []
+        self._size: tuple = ()
+
+    def message(self, line: str, kind: str) -> None:
+        """A line that would have been printed. `kind`: "problem" (a warning or an error), "note" (a
+        hint, often about the problem before it) or ""."""
+
+    def enter(self) -> None:
+        # the cursor hidden, and no wrapping: a row that is too wide after all (emoji) can't push the others down
+        sys.stdout.write("\033[?7l\033[?1049h\033[?25l")
+
+    def leave(self) -> None:
+        sys.stdout.write("\033[?7h\033[?25h\033[?1049l")
+        sys.stdout.flush()
+
+    def draw(self, lines: Sequence[str], whole: bool = True) -> None:
+        """`whole=False` writes only the rows that changed."""
+        size = shutil.get_terminal_size()
+        rows = [clip(line, size.columns - 1) for line in lines][:size.lines]
+        if whole or size != self._size:
+            # drawn over the last one, not after clearing it: that would flicker
+            out = "\033[H" + "\r\n".join(row + "\033[K" for row in rows) + "\033[J"
+        else:
+            old = self._rows + [""] * (len(rows) - len(self._rows))
+            new = rows + [""] * (len(self._rows) - len(rows))
+            out = "".join(f"\033[{i};1H{row}\033[K" for i, (row, was) in enumerate(zip(new, old), 1) if row != was)
+        self._rows, self._size = rows, size
+        if out:
+            sys.stdout.write(out)
+            sys.stdout.flush()
+
+
 def live(render: Callable[[], Sequence[str]], every: float = 2.0) -> None:
-    """Show `render()`'s lines and keep them up to date until Ctrl-C. They have a screen of
-    their own, as in `less`: afterwards the terminal is as it was."""
+    """Show `render()`'s lines and keep them up to date until Ctrl-C."""
     lines = render()            # may take a moment, or fail: before the screen changes
-    out = sys.stdout
-    out.write("\033[?1049h\033[?25l")
+    screen = Screen()
+    screen.enter()
     try:
         while True:
-            size = shutil.get_terminal_size()
-            shown = [clip(line, size.columns - 1) for line in lines][:size.lines]
-            # drawn over the last one, not after clearing it: that would flicker
-            out.write("\033[H" + "\n".join(line + "\033[K" for line in shown) + "\033[J")
-            out.flush()
+            screen.draw(lines)
             time.sleep(every)
             lines = render()
     except KeyboardInterrupt:
         pass
     finally:
-        out.write("\033[?25h\033[?1049l")
-        out.flush()
+        screen.leave()

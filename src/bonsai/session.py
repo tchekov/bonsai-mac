@@ -29,6 +29,7 @@ from .proc import stop_listeners
 MEMORY_SAMPLE_SECS = 15   # how often run_session reads memory and power (macOS: vm_stat, sysctl, ioreg, a few ms)
 MEMORY_LOG_EVERY = 4      # every 4th reading (a minute) also goes to the session's memory log
 TIME_LIMIT = "the time limit was reached"
+STOPPING = "stopping the agent (a few seconds)…"
 EXIT_GRACE_SECS = 5       # Pi's time to exit once its output has ended
 ABORT_GRACE_SECS = 5      # a session ended for a hung tool call: Pi's time to abort it before SIGTERM
 
@@ -109,6 +110,11 @@ class _Agent:
                     self.events.put(out)
         finally:
             self.events.put(None)       # or run_session would wait for ever
+
+    @property
+    def now(self) -> tuple[str, float, int]:
+        """What the model does right now (PiAdapter.now)."""
+        return self._adapter.now
 
     def send(self, command: dict) -> bool:
         """Give Pi a command; False once it has settled or exited."""
@@ -257,8 +263,9 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
                 label: str = "working", should_end=None, deadline: float | None = None,
                 log_root: Path | None = None, status_every: float | None = None,
                 memory_log: Path | None = None, nudge=None, memory_guard=None, ends_at: int = 0,
-                tool_limit: float = 0) -> RunResult:
-    """Run `launch`, show it live and log its events to `log_path`.
+                tool_limit: float = 0, view=None) -> RunResult:
+    """Run `launch`, show it live and log its events to `log_path`. `view`: the live view of
+    `bonsai task` (taskview.TaskView), which shows the session instead of printing it.
 
     What may end the session early (not a failure, see RunResult.ended_early):
     `should_end(event)` and `memory_guard(memory)` return a reason; `deadline` is a
@@ -313,7 +320,7 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
             return why
 
         try:
-            view = events.View(str(launch.cwd), verbose)
+            printed = events.View(str(launch.cwd), verbose)
             meter = _Meter(stats, memlog, memory) if memory else None
             calls: dict = {}            # the tool calls that run: id -> (when it started, its tool_start part)
             last_status = start
@@ -336,8 +343,11 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
                         stats.first_step_s = time.monotonic() - start
                     if ended and events.is_abort(ev):
                         continue        # our own abort, already announced ("ending the session: …")
-                    for line in view.lines(ev):
-                        ui.say(line)
+                    if view:
+                        view.step(ev)
+                    else:
+                        for line in printed.lines(ev):
+                            ui.say(line)
                     why = "" if ended or not should_end else should_end(ev)
                     if why:
                         ended = end(why)
@@ -363,6 +373,9 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
                     stop_at = None
                     agent.stop()
                 spinner.update(detail=events.live_detail(stats, window))
+                if view:
+                    view.update(stats, agent.now, (since, call) if call else None, meter and meter.memory,
+                                meter.swap_before if meter else 0)
                 if meter and meter.due() and memory_guard and not ended:
                     why = memory_guard(meter.memory)
                     if why:
@@ -373,12 +386,15 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
                     text = status_line(spinner.elapsed, stats, window, meter and meter.memory,
                                        meter.swap_before if meter else 0,
                                        running=running_text(call) if now - since >= 60 else "", running_s=now - since)
-                    ui.say(text)
+                    if not view:        # it shows these figures all the time
+                        ui.say(text)
                     status(text)
         except KeyboardInterrupt:
             interrupted = True
             with _undisturbed():
-                spinner.update(text="stopping the agent (a few seconds)…")
+                spinner.update(text=STOPPING)
+                if view:
+                    view.stopping = STOPPING
                 agent.stop()
         finally:
             with _undisturbed():
@@ -409,6 +425,16 @@ def _steer(agent: _Agent, inbox: Path, status) -> None:
         status("steering queued: " + message)
 
 
+def memory_trouble(mem, baseline_swap: int = 0) -> list[str]:
+    """'swap +0.4 GB' and 'pressure warn', if it has come to that."""
+    bits = []
+    if mem.swap_used - baseline_swap > 64 * 2**20:
+        bits.append(ui.warn_text(f"swap +{ui.gib(mem.swap_used - baseline_swap)}"))
+    if mem.pressure and mem.pressure != "normal":
+        bits.append(ui.warn_text(f"pressure {mem.pressure}"))
+    return bits
+
+
 def status_line(elapsed: float, stats: events.Stats, window: int, mem, baseline_swap: int = 0,
                 running: str = "", running_s: float = 0) -> str:
     """The periodic line during a session: time, progress, context, speed and memory now,
@@ -429,11 +455,7 @@ def status_line(elapsed: float, stats: events.Stats, window: int, mem, baseline_
         if stats.compactions:
             bits.append(ui.warn_text(f"compacted ×{stats.compactions}"))
         if mem is not None:
-            bits.append(f"{ui.gib(mem.wired)} wired, {ui.gib(mem.free)} free")
-            if mem.swap_used - baseline_swap > 64 * 2**20:
-                bits.append(ui.warn_text(f"swap +{ui.gib(mem.swap_used - baseline_swap)}"))
-            if mem.pressure and mem.pressure != "normal":
-                bits.append(ui.warn_text(f"pressure {mem.pressure}"))
+            bits += [f"{ui.gib(mem.wired)} wired, {ui.gib(mem.free)} free", *memory_trouble(mem, baseline_swap)]
         if running:     # second: a command that may never end matters more than the figures
             bits.insert(1 if less < 3 else 0, ui.warn_text(f"{running if full else ui.shorten(running, 40)} "
                                         f"running {ui.duration(running_s)}"))

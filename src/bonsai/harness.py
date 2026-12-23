@@ -542,6 +542,9 @@ class PiAdapter:
         self._tool_calls: dict[str, tuple[str, dict]] = {}
         self._session_id = session_id
         self._user_messages = 0
+        # What the model does right now, for the live view (it isn't logged): "reading" until its first
+        # token, then "thinking" or "writing"; since when (time.monotonic); the tokens of this answer.
+        self.now: tuple[str, float, int] = ("reading", time.monotonic(), 0)
 
     def feed(self, ev: dict) -> list[dict]:
         out = []
@@ -568,6 +571,7 @@ class PiAdapter:
                 delta = (ev.get("assistantMessageEvent") or {}).get("type") or ""
                 if str(delta).endswith("_delta"):
                     self._first_token = self._clock()
+            self._streamed(ev)
             return []
         if kind == "message_end":
             msg = ev.get("message") or {}
@@ -581,6 +585,7 @@ class PiAdapter:
                 return []
             if msg.get("role") != "assistant":
                 return []
+            self.now = ("reading", time.monotonic(), 0)
             return self._assistant(msg)
         if kind in ("tool_execution_start", "tool_execution_update"):
             # tool_execution_end has the result but not the arguments.
@@ -596,6 +601,7 @@ class PiAdapter:
                                   "state": {"status": "running", "input": _tool_input(name, args)}}}]
             return []
         if kind == "tool_execution_end":
+            self.now = ("reading", time.monotonic(), 0)
             return [self._tool(ev)]
         if kind == "compaction_end":
             if ev.get("result"):
@@ -607,6 +613,18 @@ class PiAdapter:
         if kind == "auto_retry_end" and ev.get("success") is False:
             return [_error(ev.get("finalError") or "the request failed after retries", ev.get("timestamp"))]
         return []
+
+    def _streamed(self, ev: dict) -> None:
+        """Count a piece of an answer: llama.cpp sends one per token; a cloud model's can hold several,
+        but some services say how many it has been."""
+        kind = str((ev.get("assistantMessageEvent") or {}).get("type") or "")
+        if not kind.endswith("_delta"):
+            return
+        doing, since, n = self.now
+        want = "thinking" if kind == "thinking_delta" else "writing"
+        said = (ev.get("usage") or {}).get("output")
+        self.now = (want, since if doing == want else time.monotonic(),
+                    max(n + 1, said if isinstance(said, int) else 0))
 
     def _assistant(self, msg: dict) -> list[dict]:
         """A message's events: its thinking and text, then its step_finish. One that ended in an
