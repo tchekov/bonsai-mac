@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import __version__, server, ui
 from . import config as cfg
-from .clihelp import ARGV, help_lines, incomplete_lines, name_rows
+from .clihelp import ARGV, example_lines, help_lines, incomplete_lines, name_rows
 from .config import Settings
 from .plan import Plan, PlanError
 
@@ -38,7 +38,7 @@ COMMANDS = [
     ]),
 ]
 
-EXAMPLES = [     # each note goes above its command, as a shell comment: a long goal doesn't push it aside
+EXAMPLES = [
     ("bonsai code", "use the agent in this folder for quick changes"),
     ('bonsai task "Add JSON Pointer to parson.c; make test must pass"',
      "hand it a big job: it plans, then works task by task"),
@@ -72,10 +72,8 @@ def print_help() -> None:
         for line in name_rows([(ui.accent(name), desc) for name, desc in rows]):
             ui.say(line)
         ui.say("")
-    ui.say(f"  {ui.style('Examples', 'bold')}")
-    for cmd, note in EXAMPLES + ([evals().EXAMPLE] if evals() else []):
-        ui.say(f"    {ui.muted('# ' + note)}")
-        ui.say(f"    {ui.accent(cmd)}")
+    for line in example_lines(EXAMPLES + ([evals().EXAMPLE] if evals() else [])):
+        ui.say(line)
     ui.say("")
     ui.say(f"  {ui.muted('Details:')} {ui.accent('bonsai <command> --help')}")
     ui.say("")
@@ -603,9 +601,9 @@ def build_parser() -> argparse.ArgumentParser:
     def model_option(e) -> None:   # after the subcommand too; SUPPRESS keeps one given before it
         e.add_argument("-m", "--model", choices=list(cfg.FAMILIES), default=argparse.SUPPRESS, help=LOCAL_MODEL_HELP)
     e = psub.add_parser("add", help="a new profile, starting from another one's values",
-                        epilog="examples:\n  bonsai profile add fast36             # asks for each value, lite's in brackets\n"
-                               "  bonsai profile add big --from long    # starting from long's values",
-                        formatter_class=argparse.RawDescriptionHelpFormatter)
+                        epilog=[
+                            ("bonsai profile add fast36", "ask for each value, with lite's as the default"),
+                            ("bonsai profile add big --from long", "start from long's values instead")])
     e.add_argument("name", help="its name: lower-case letters, digits and dashes")
     e.add_argument("--from", dest="base", metavar="PROFILE", help="the model's profile to start from (default: lite)")
     model_option(e)
@@ -633,10 +631,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = add("task", cmd_task,
              "Work through a big job: a plan in .bonsai/, one small task per fresh agent session.",
-             epilog='examples:\n  bonsai task "Add JSON pointer support to parson; `make test` must pass"\n'
-                    "  bonsai task              # resume\n  bonsai task @goal.md     # goal from a file\n"
-                    '  bonsai task --new "…"    # a new plan, the old one archived',
-             formatter_class=argparse.RawDescriptionHelpFormatter)
+             epilog=[
+                 ('bonsai task "Add JSON pointer support to parson; make test must pass"',
+                  "a new job: what to build and how to check it"),
+                 ("bonsai task", "go on with the plan in this folder"),
+                 ("bonsai task @goal.md", "a long goal, from a file"),
+                 ('bonsai task --new "…"', "start over with a new goal; the old plan is archived")])
     sp.set_defaults(local_model_ok=True)
     sp.add_argument("goal", nargs="*", help="what to build and how to verify it (omit to resume)")
     sp.add_argument("--new", dest="restart", action="store_true",
@@ -665,10 +665,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = add("steer", cmd_steer,
              "Tell the agent of the running task or eval run something, without stopping it.",
-             epilog='examples:\n  bonsai steer "the tests are in tests/, not test/"\n'
-                    '  bonsai steer "skip the docs; T7 only needs the code"\n'
-                    "  bonsai steer - < note.txt",
-             formatter_class=argparse.RawDescriptionHelpFormatter)
+             epilog=[
+                 ('bonsai steer "the tests are in tests/, not test/"', "correct a mistake"),
+                 ('bonsai steer "skip the docs; T7 only needs the code"', "change what it should do"),
+                 ("bonsai steer - < note.txt", "a longer message, from a file")])
     sp.add_argument("message", nargs="*", help="what to tell it (- reads it from stdin)")
     sp.add_argument("-d", "--dir", help="project or eval run (default: the running one)")
 
@@ -697,9 +697,9 @@ def build_parser() -> argparse.ArgumentParser:
         evals().add_commands(add)
 
     sp = add("completion", cmd_completion, "Print the tab-completion script for zsh or bash.",
-             epilog="examples:\n  bonsai setup                         # offers to install it\n"
-                    "  bonsai completion zsh > ~/.bonsai.zsh  # or by hand; then source it from ~/.zshrc",
-             formatter_class=argparse.RawDescriptionHelpFormatter)
+             epilog=[
+                 ("bonsai setup", "let setup install it"),
+                 ("bonsai completion zsh > ~/.bonsai.zsh", "or write the script yourself, then source it in ~/.zshrc")])
     sp.add_argument("shell", choices=("zsh", "bash"), help="your shell (macOS: zsh)")
 
     add("version", cmd_version, "Print the version.")

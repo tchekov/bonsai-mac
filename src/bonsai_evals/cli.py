@@ -5,7 +5,6 @@ installed with `uv tool install --editable .`. Installing bonsai alone leaves it
 """
 from __future__ import annotations
 
-import argparse
 import sys
 from pathlib import Path
 
@@ -282,22 +281,21 @@ def add_commands(add) -> None:
     sp.add_argument("--evals", metavar="DIR", help="evals directory (default: ./evals or the nearest parent)")
     esub = sp.add_subparsers(dest="eval_cmd", parser_class=type(sp))
     e = esub.add_parser("list", help="problems, suites and runs; one problem or suite: what it is, its runs",
-                        epilog="examples:\n  bonsai eval list                     # every problem, suite and run\n"
-                               "  bonsai eval list 16g-probes          # a suite: what it compares, its lines by\n"
-                               "                                       # section in the latest pass, every pass\n"
-                               "  bonsai eval list 16g-probes --pass 1300  # an earlier pass\n"
-                               "  bonsai eval list 16g-probes -m qwen-35b # Qwen 35B's latest pass\n"
-                               "  bonsai eval list waterbook           # a problem: source, checks, prompt, results",
-                        formatter_class=argparse.RawDescriptionHelpFormatter)
+                        epilog=[
+                            ("bonsai eval list", "every problem, suite and run"),
+                            ("bonsai eval list 16g-probes", "a suite: what it compares, its latest pass, all passes"),
+                            ("bonsai eval list 16g-probes --pass 1300", "an earlier pass"),
+                            ("bonsai eval list 16g-probes -m qwen-35b", "Qwen 35B's latest pass"),
+                            ("bonsai eval list waterbook", "a problem: source, checks, prompt, results")])
     e.set_defaults(local_model_ok=True)
     e.add_argument("name", nargs="?", metavar="problem|suite",
                    help="a problem or suite (see `bonsai eval list`)").complete = _suites_or_problems
     e.add_argument("--pass", dest="pass_ref", metavar="PASS", help="with a suite: this pass (an id or unique part)")
     e.add_argument("-m", "--model", choices=list(cfg.FAMILIES), help=pass_model)
     e = esub.add_parser("new", help="scaffold a new problem in evals/problems/",
-                        epilog="examples:\n  bonsai eval new my-feature --repo https://github.com/owner/project.git"
-                               "   # pins its current HEAD",
-                        formatter_class=argparse.RawDescriptionHelpFormatter)
+                        epilog=[
+                            ("bonsai eval new my-feature --repo https://github.com/owner/project.git",
+                             "a problem on the project's current HEAD")])
     e.add_argument("name", help="problem name, e.g. waterbook")
     e.add_argument("--repo", required=True, help="git URL (or path) of the project")
     e.add_argument("--commit", default="", help="commit to pin (default: the repo's current HEAD)")
@@ -314,13 +312,13 @@ def add_commands(add) -> None:
                                     "starts the next one. Several names run one after another; Ctrl-C stops them all, a failure doesn't, "
                                     "and a suite whose pass is complete is skipped, so the same command "
                                     "continues the queue (--new: run them all again).",
-                        epilog="examples:\n  bonsai eval run parson-array-find --dry-run   # what it would do\n"
-                               "  bonsai eval run parson-array-find -p long     # one run\n"
-                               "  bonsai eval run 16g-probes                    # a suite: start or continue\n"
-                               "  bonsai eval run 16g-probes --new              # a suite: a new pass now\n"
-                               "  bonsai eval run 16g-probes -m qwen-35b        # a suite on Qwen 35B: a pass of its own\n"
-                               "  bonsai eval run 16g-probes 16g-jobs -y        # one suite, then the next",
-                        formatter_class=argparse.RawDescriptionHelpFormatter)
+                        epilog=[
+                            ("bonsai eval run parson-array-find --dry-run", "what it would do"),
+                            ("bonsai eval run parson-array-find -p long", "one run"),
+                            ("bonsai eval run 16g-probes", "a suite: start or continue its pass"),
+                            ("bonsai eval run 16g-probes --new", "a suite: start a new pass"),
+                            ("bonsai eval run 16g-probes -m qwen-35b", "the suite on Qwen 35B, as a pass of its own"),
+                            ("bonsai eval run 16g-probes 16g-jobs -y", "one suite, then the next")])
     e.set_defaults(local_model_ok=True)
     e.choices_help = _problem_choices
     e.add_argument("name", metavar="problem|suite", nargs="+",
@@ -353,11 +351,11 @@ def add_commands(add) -> None:
                                     "Without a name: every finished run that has no report.md yet (runs still "
                                     "marked running are skipped). Each also rewrites evals/runs/README.md, the "
                                     "page of every run and benchmark by machine.",
-                        epilog="examples:\n  bonsai eval report                 # every finished run without report.md\n"
-                               "  bonsai eval report --force         # every finished run\n"
-                               "  bonsai eval report 1411-parson     # one run, always rewritten\n"
-                               "  bonsai eval report 16g-probes      # passes/16g-probes/<latest pass>/report.md",
-                        formatter_class=argparse.RawDescriptionHelpFormatter)
+                        epilog=[
+                            ("bonsai eval report", "every finished run without report.md"),
+                            ("bonsai eval report --force", "every finished run"),
+                            ("bonsai eval report 1411-parson", "one run, always rewritten"),
+                            ("bonsai eval report 16g-probes", "a suite's latest pass")])
     e.set_defaults(local_model_ok=True)
     e.add_argument("run", nargs="?", metavar="run|suite",
                    help="run id (or a unique part of it), or a suite: its latest pass (or --pass)"
@@ -369,10 +367,10 @@ def add_commands(add) -> None:
     e = esub.add_parser("clean", help="delete failed and interrupted runs, or finished runs' working copies (asks first)",
                         description="Delete failed runs, interrupted runs that no suite can continue, and "
                                     "leftover folders, or the runs you name.",
-                        epilog="examples:\n  bonsai eval clean               # failed and interrupted runs, "
-                               "leftover folders\n  bonsai eval clean 1353-parson   # this run, whatever its status\n"
-                               "  bonsai eval clean --repos       # only the working copies of finished runs",
-                        formatter_class=argparse.RawDescriptionHelpFormatter)
+                        epilog=[
+                            ("bonsai eval clean", "failed and interrupted runs, leftover folders"),
+                            ("bonsai eval clean 1353-parson", "this run, whatever its status"),
+                            ("bonsai eval clean --repos", "only the working copies of finished runs")])
     e.add_argument("runs", nargs="*", metavar="run",
                    help="run ids (or unique parts) to delete instead, whatever their status").complete = _runs
     e.add_argument("--repos", action="store_true",
@@ -384,10 +382,10 @@ def add_commands(add) -> None:
     e = esub.add_parser("share", help="offer finished runs and benchmarks as a pull request to bonsai-mac",
                         description="Check finished runs and benchmark results for personal details and keys, "
                                     "then open a pull request with them (gh), without touching your working copy.",
-                        epilog="examples:\n  bonsai eval share                  # everything finished that git "
-                               "doesn't have yet\n  bonsai eval share 1411-m1pro       # one run\n"
-                               "  bonsai eval share --dry-run        # show what would be shared",
-                        formatter_class=argparse.RawDescriptionHelpFormatter)
+                        epilog=[
+                            ("bonsai eval share", "everything finished that git doesn't have yet"),
+                            ("bonsai eval share 1411-m1pro", "one run"),
+                            ("bonsai eval share --dry-run", "show what would be shared")])
     e.add_argument("runs", nargs="*", metavar="run",
                    help="run ids or benchmark files (or unique parts); default: all finished, not in git yet").complete = _runs
     e.add_argument("--dry-run", action="store_true", help="check and show the pull request; change nothing")

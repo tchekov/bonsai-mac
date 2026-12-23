@@ -75,24 +75,13 @@ def name_rows(rows: list, indent: int = 4, col: int = HELP_COL) -> list[str]:
     return out
 
 
-def _epilog(text: str) -> list[str]:
-    """`examples:` followed by commands with `# comments`, or a plain note."""
-    lines = text.strip("\n").splitlines()
-    head = lines[0].strip()
-    if head.endswith(":") and len(lines) > 1:
-        out = ["", f"  {ui.style(head[:-1].capitalize(), 'bold')}"]
-        body = [l.strip() for l in lines[1:] if l.strip()]
-        cmds = [l.split("#", 1)[0].rstrip() for l in body]
-        # align the comments, but not behind an outlier: long commands without one don't count
-        pad = max([len(c) for c, l in zip(cmds, body) if "#" in l and len(c) <= 44] or [0])
-        for cmd, line in zip(cmds, body):
-            note = line[len(cmd):].strip()
-            if note:     # a long comment goes on under itself
-                out += ui.wrap(f"    {ui.accent(cmd.ljust(pad))}  {ui.muted(note)}", indent=4 + max(pad, len(cmd)) + 2)
-            else:
-                out += ui.wrap(f"    {ui.accent(cmd)}")
-        return out
-    return [""] + ui.wrap("  " + ui.marked(" ".join(lines), ui.muted))
+def example_lines(examples: list) -> list[str]:
+    """Examples as (command, what it does). The note has a line of its own, so that copying
+    the command never takes it along."""
+    out = [f"  {ui.style('Examples', 'bold')}"]
+    for cmd, note in examples:
+        out += ui.wrap(f"    {ui.muted(note)}") + [f"      {ui.accent(cmd)}"]
+    return out
 
 
 def help_lines(parser: argparse.ArgumentParser) -> list[str]:
@@ -116,7 +105,9 @@ def help_lines(parser: argparse.ArgumentParser) -> list[str]:
         out += name_rows([(ui.accent(", ".join(a.option_strings))
                        + (" " + ui.muted(_metavar(a)) if a.nargs != 0 else ""), a.help or "") for a in opts])
     if parser.epilog:
-        out += _epilog(parser.epilog)
+        # argparse keeps the epilog as it is given: a sentence, or a list of examples
+        out += [""] + (example_lines(parser.epilog) if isinstance(parser.epilog, list)
+                       else ui.wrap("  " + ui.marked(parser.epilog, ui.muted)))
     tail = "  " + ui.muted("Details:") + " " + ui.accent(f"{parser.prog} <command> --help") \
         if any(isinstance(a, argparse._SubParsersAction) for a in acts) else ""
     out += ["", tail] if tail else []
