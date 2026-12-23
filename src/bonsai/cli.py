@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import importlib.util
+import itertools
 import os
 import sys
 from pathlib import Path
@@ -66,11 +68,11 @@ def print_help() -> None:
         ui.muted("local · private · 16 GB is enough"),
     ])
     for section, rows in command_sections():
-        ui.say(f"  {ui.style(section, 'trunk')}")
+        ui.say(f"  {ui.style(section, 'bold')}")
         for line in name_rows([(ui.accent(name), desc) for name, desc in rows]):
             ui.say(line)
         ui.say("")
-    ui.say(f"  {ui.style('Examples', 'trunk')}")
+    ui.say(f"  {ui.style('Examples', 'bold')}")
     for cmd, note in EXAMPLES + ([evals().EXAMPLE] if evals() else []):
         ui.say(f"    {ui.muted('# ' + note)}")
         ui.say(f"    {ui.accent(cmd)}")
@@ -129,7 +131,7 @@ def cmd_start(a, s: Settings) -> int:
         from .preflight import ensure_server
         ensure_server(s, s.profile(target))
     else:
-        ui.hint(f"models load on first use; preload one with: bonsai start {s.default_profile}")
+        ui.hint(f"models load on first use; to load one now: `bonsai start {s.default_profile}`")
     return 0
 
 
@@ -143,7 +145,7 @@ def _server_in_use(assume_yes: bool, what: str) -> bool:
             + (f" and {len(users) - 1} more" if len(users) > 1 else "") + f"); {what} ends its current session")
     if ui.confirm(f"{what[:1].upper() + what[1:]} anyway?", assume_yes=assume_yes):
         return False
-    ui.info("left the server running" + ("" if sys.stdin.isatty() else " (-y does it without asking)"))
+    ui.info("left the server running" + ("" if sys.stdin.isatty() else " (`-y` does it without asking)"))
     return True
 
 
@@ -192,7 +194,7 @@ def cmd_cloud(a, s: Settings) -> int:
                          [[p.slug, *([money(p.price.input), money(p.price.output), money(p.price.cache_read)]
                                      if p.price else ["", "", ""]), ui.ctx(p.context), p.quantization]
                           for p in served], align="lrrrrl", indent=4)
-                ui.hint(f"any of them may answer; -m {m.id}@<provider> names the only one that may")
+                ui.hint(f"any of them may answer; `-m {m.id}@<provider>` names the only one that may")
                 if any(p.price and p.price.cache_read is None for p in served):
                     ui.hint("no cached price: every step pays for the whole prompt again")
             return 0
@@ -208,129 +210,113 @@ def cmd_cloud(a, s: Settings) -> int:
     ui.kv([("service", s.cloud_url),
            ("key", f"from {where}" if where.isupper() else where or ui.warn_text("none"))])
     if not where:
-        ui.hint("save one with: bonsai cloud --key")
-    ui.hint("then name a model as the service does: bonsai code -m qwen/qwen3.8-27b"
-            + ("@crusoe/bf16   (@ and a provider: only that one serves it)" if cloud.is_openrouter(s) else ""))
+        ui.hint("save one: `bonsai cloud --key`")
+    ui.hint("name a model as the service does: `bonsai code -m qwen/qwen3.8-27b`"
+            + (", or `…@crusoe/bf16` for one provider only" if cloud.is_openrouter(s) else ""))
     ui.hint("prompts, code and command output go to the service, and runs cost money: give the key a "
             "spending limit there")
     return 0
 
 
-def _plan_line(directory: Path) -> str | None:
+PLAN_STATUS = {"done": "✓ complete", "blocked": "! stuck: only blocked tasks are left"}
+
+
+def _plan_rows(directory: Path) -> tuple[list[str], str]:
+    """What `bonsai status` says about the plan in `directory`: its lines (none without a plan),
+    and "running", "paused" or the plan's own status ("done", "blocked")."""
     plan = Plan(directory)
     if not plan.exists():
-        return None
+        return [], ""
     try:
         state = plan.load()
     except PlanError as exc:
-        return ui.error_text(str(exc))
+        return [ui.error_text(f"{ui.FAIL} {exc}")], "blocked"
     done, total = Plan.counts(state)
-    nxt = Plan.next_task(state)
     status = Plan.overall_status(state)
-    owner = plan.lock_owner()
-    bits = [f"{ui.num(done)}/{ui.num(total)} done", status]
-    if nxt and status != "done":
-        bits.append(f"next {nxt.id}")
-    bits.append(ui.leaf(f"runner active (pid {owner})") if owner else ui.muted("runner idle"))
-    return f" {ui.DOT} ".join(bits)
+    if plan.lock_owner():
+        status, shown = "running", ui.leaf("● running")
+    elif status in PLAN_STATUS:
+        shown = (ui.leaf if status == "done" else ui.warn_text)(PLAN_STATUS[status])
+    else:
+        status, shown = "paused", ui.muted("○ paused")
+    lines = [f"{shown}  {ui.progress_bar(done / total if total else 0)}  {done} of {total} tasks done"]
+    task = Plan.next_task(state)
+    if task and status != "done":
+        lines.append(f"{task.id} {ui.shorten(ui.safe(task.title), 60)}")
+    return lines, status
+
+
+def _server_rows(s: Settings) -> list[tuple[str, str]]:
+    if not server.is_up(s):
+        return [("server", f"{ui.muted('○ stopped')}  {ui.muted('code and task start it')}")]
+    mode, pid = server.current_mode(), server.server_pid(s)
+    detail = "all profiles" if mode in (None, "all") else "pinned to " + _model_id_text(s, mode)
+    rows = [("server", f"{ui.leaf('● running')}  {s.base_url} {ui.muted(f'({detail}' + (f', pid {pid})' if pid else ')'))}")]
+    gone = server.missing_files()
+    if gone:
+        rows.append(("", ui.error_text(f"{ui.FAIL} it refers to {ui.home_path(gone[0])}, which is gone: new models won't start")))
+        rows.append(("", f"  restart it: {ui.accent('bonsai start --restart')}"))
+    loaded = ", ".join(f"{_model_id_text(s, str(r.get('model')))} {ui.muted('(' + str(r.get('state')) + ')')}"
+                       for r in server.running_models(s))
+    return rows + [("loaded", loaded or ui.muted("nothing yet: the first request loads the model"))]
 
 
 def cmd_status(a, s: Settings) -> int:
-    lines = [f"{ui.style('bonsai', 'leaf', 'bold')} {ui.muted(__version__)}", ""]
-    rows: list[tuple[str, str]] = []
-    up = server.is_up(s)
-    if up:
-        mode = server.current_mode()
-        pid = server.server_pid(s)
-        detail = "pinned to " + _model_id_text(s, mode) if mode not in (None, "all") else "all profiles"
-        rows.append(("server", f"{ui.leaf('●')} {s.base_url} {ui.muted(f'({detail}' + (f', pid {pid})' if pid else ')'))}"))
-        gone = server.missing_files()
-        if gone:
-            rows.append(("problem", ui.error_text(f"refers to {ui.home_path(gone[0])}, which is gone; new models "
-                                                  "won't start") + " " + ui.muted("· bonsai start --restart")))
-        running = server.running_models(s)
-        rows.append(("loaded", ", ".join(f"{_model_id_text(s, str(r.get('model')))} "
-                                         f"{ui.muted('(' + str(r.get('state')) + ')')}"
-                                         for r in running) or ui.muted("nothing (loads on first request)")))
-    else:
-        rows.append(("server", f"{ui.faint('○')} stopped {ui.muted('· bonsai start')}"))
+    from . import harness as harnesses
+    from .install import needed_models
+    from .runners import active_project
+    ui.title(f"bonsai {__version__}")
+    missing = f"{ui.accent('bonsai setup')} {ui.muted('gets it')}"
+    here = all(cfg.find_model(s, k) for k in needed_models(s))
+    h = harnesses.current()
+    rows = [("model", s.family.name + ("" if here else f"  {ui.warn_text('! not downloaded')}  {missing}")),
+            ("agent", f"{ui.warn_text(f'! {h.title} is not installed')}  {missing}" if h.problem()
+             else f"{h.title} {h.version() or ''}".rstrip()),
+            *_server_rows(s)]
     mem = server.memory()
     if mem:
-        pressure = {"warn": ui.warn_text("warn"), "critical": ui.error_text("critical")}.get(mem.pressure, mem.pressure)
-        rows.append(("memory", f"{ui.gib(mem.wired)} wired {ui.DOT} {ui.gib(mem.free)} available {ui.DOT} "
-                               f"swap {ui.gib(mem.swap_used)}" + (f" {ui.DOT} pressure {pressure}" if pressure else "")))
-    rows.append(("harness", _harness_line()))
-    from .runners import active_project
-    here, running = Path.cwd(), active_project()
-    plan = _plan_line(here)
-    if plan:
-        rows.append(("task", plan))
-    pad = max(len(k) for k, _ in rows + [("running", "")])
-    if running and running != here.resolve():
-        # the path on its own line (its middle goes if need be), the plan's progress below it
-        rows.append(("running", ui.short_path(running, ui.logo_room() - pad - 2)))
-        line = _plan_line(running)
-        if line:
-            rows.append(("", line))
-    lines += [f"{ui.muted(k.ljust(pad))}  {v}" for k, v in rows]
-    ui.logo(lines)
+        bar = ui.progress_bar(mem.wired / mem.total) + "  " if mem.total else ""
+        rows.append(("memory", f"{bar}{ui.gib(mem.wired)} wired {ui.DOT} {ui.gib(mem.free)} free {ui.DOT} "
+                               f"{ui.gib(mem.swap_used)} swap"))
+        if mem.pressure in ("warn", "critical"):
+            rows.append(("", (ui.warn_text if mem.pressure == "warn" else ui.error_text)(
+                f"! macOS reports memory pressure ({mem.pressure}): close other apps")))
+    running = active_project()
+    lines, status = _plan_rows(Path.cwd())
+    rows += [("task" if i == 0 else "", line) for i, line in enumerate(lines)]
+    if running and running.resolve() != Path.cwd().resolve():
+        others, status = _plan_rows(running)
+        rows.append(("elsewhere", ui.short_path(running, ui.width() - 15)))
+        rows += [("", line) for line in others]
+    ui.kv(rows)
+    follow = {"running": "follow it: `bonsai watch` · tell the agent something: `bonsai steer \"…\"`",
+              "paused": "go on with it: `bonsai task`", "blocked": "try the blocked tasks again: `bonsai task`"}.get(status)
+    if follow:
+        ui.say("")
+        ui.hint(follow)
+    ui.say("")
     return 0
-
-
-def _harness_line() -> str:
-    """`pi 1.8.0`, or how to get it."""
-    from . import harness as harnesses
-    h = harnesses.current()
-    if h.problem():
-        return ui.error_text(f"{h.name} is not installed") + " " + ui.muted("· bonsai setup")
-    return f"{ui.leaf(h.name)} {h.version() or ''}".rstrip()
 
 
 def cmd_profiles(a, s: Settings) -> int:
     from . import harness as harnesses
     h = harnesses.current()
     ui.title(f"Profiles of {s.family.name}")
-    cells, uses = [], []
-    for p in s.profiles_of().values():
-        tags = []
-        if p.name == s.default_profile:
-            tags.append("code")
-        if p.name == s.default_task_profile():
-            tags.append("task")
-        cells.append([p.name, ui.ctx(p.context), p.kv, f"~{p.wired_gb:.1f} GB", p.decode, ui.tokens(h.room(p))])
-        uses.append(("experimental; " if p.experimental else "") + (p.runs_on + "; " if p.runs_on else "") + p.use
-                    + ("\u00a0←\u00a0" + ",\u00a0".join(tags) if tags else ""))   # the tag stays in one piece
-    # the "use" column gets what is left of the terminal and wraps once; in a narrow
-    # terminal it goes on a line of its own under the row
-    heads = ["name", "context", "KV", "wired", "decode", "room"]
-    room = ui.width() - 4 - sum(max(len(h), *(len(c[i]) for c in cells)) + 2 for i, h in enumerate(heads))
-
-    def styled(line: str) -> str:
-        line = line.replace("experimental;", ui.warn_text("experimental") + ";", 1)
-        at = line.find("←")
-        return (line[:at] + ui.leaf(line[at:]) if at >= 0 else line).replace("\u00a0", " ")
-
-    narrow = room < 30
     rows = []
-    for row, use in zip(cells, uses):
-        lines = ui.wrap(use, ui.width() - 10 if narrow else room) or [""]
-        if len(lines) > 2:
-            lines = [lines[0], ui.shorten(" ".join(lines[1:]), ui.width() - 10 if narrow else room)]
-        if narrow:
-            rows += [[ui.accent(row[0]), *row[1:]], *(" " * 6 + styled(l) for l in lines)]
-            continue
-        rows.append([ui.accent(row[0]), *row[1:], styled(lines[0])])
-        rows += [[""] * len(heads) + [styled(l)] for l in lines[1:]]
-    ui.table(heads + ([] if narrow else ["use"]), rows, align="lrlrlrl", indent=4)
+    for p in s.profiles_of().values():
+        default = [cmd for cmd, name in (("code", s.default_profile), ("task", s.default_task_profile())) if name == p.name]
+        use = (ui.warn_text("experimental") + ": " if p.experimental else "") + (p.runs_on + "; " if p.runs_on else "") + p.use
+        rows.append([ui.accent(p.name), ui.ctx(p.context), p.kv, f"{p.wired_gb:.1f} GB", p.decode.replace(" tok/s", ""),
+                     ui.tokens(h.room(p)), ", ".join(default), use])
+    ui.table(["name", "context", "KV", "wired", "t/s", "room", "used by", "use"], rows, align="lrlrlrll",
+             indent=4, wrap_last=True)
     ui.say("")
-    ui.hint("wired: with the model loaded, on a 16 GB M1 Pro; keep it under ~13 GB")
-    ui.hint(f"room:  what a task session has for its work with {h.title}, whose prompt takes "
-            f"~{h.prompt_tokens // 1000}K")
-    ui.hint("measure on your Mac: bonsai bench · your own: bonsai profile add")
-    for key in cfg.FAMILIES:
-        if key != s.model:
-            ui.hint(f"{cfg.FAMILIES[key].name}'s: bonsai profile -m {key}; to use it, bonsai model {key}, "
-                    f"or once: -m {key}")
+    ui.kv([("wired", ui.muted("memory with the model loaded; keep it under ~13 GB on a 16 GB Mac")),
+           ("t/s", ui.muted("tokens a second, with an empty and a full context, on an M1 Pro")),
+           ("room", ui.muted(f"tokens a task session has for its work, next to {h.title}'s prompt"))])
+    ui.say("")
+    others = ", ".join(f"`-m {key}`" for key in cfg.FAMILIES if key != s.model)
+    ui.hint(f"measure them here: `bonsai bench` · make your own: `bonsai profile add` · other models: {others}")
     ui.say("")
     return 0
 
@@ -348,13 +334,13 @@ def cmd_model(a, s: Settings) -> int:
         files = list(dict.fromkeys(p.model for p in s.model_profiles(key)))
         here = all(cfg.find_model(s, k) for k in files)
         size = ui.size(sum(cfg.MODELS[k].total_size for k in files))
-        rows.append([ui.accent(key) + (" " + ui.leaf("←") if key == s.model else ""), fam.name,
-                     "downloaded" if here else f"not downloaded ({size})", fam.about])
-    ui.table(["model", "name", "files", ""], rows, align="llll", indent=4)
+        rows.append([f"{ui.leaf('●') if key == s.model else ' '} {ui.accent(key)}", fam.name,
+                     "yes" if here else ui.muted(f"no, {size}"), fam.about])
+    ui.table(["  model", "name", "downloaded", "about"], rows, indent=2, wrap_last=True)
     ui.say("")
     if not all(cfg.find_model(s, k) for k in needed_models(s)):
-        ui.hint("download it: bonsai setup")
-    ui.hint("choose one: bonsai model NAME · its profiles: bonsai profile · once: -m qwen-35b -p fast")
+        ui.hint("download the chosen one (●): `bonsai setup`")
+    ui.hint("choose another: `bonsai model <name>` · for one command: `-m <name>` · profiles: `bonsai profile`")
     ui.say("")
     return 0
 
@@ -435,8 +421,8 @@ def cmd_task(a, s: Settings) -> int:
     elif opts.goal.lower() in TASK_LOOKALIKES:
         # `bonsai task list` would otherwise start a plan whose whole goal is "list".
         ui.fail(f"'{opts.goal}' looks like a command, not a goal")
-        ui.hint("resume the plan here:  bonsai task        status:  bonsai status        follow:  bonsai watch")
-        ui.hint('a one-word goal needs more words: bonsai task "describe what to build and how to check it"')
+        ui.hint("resume the plan here: `bonsai task` · its progress: `bonsai status` · follow it: `bonsai watch`")
+        ui.hint('start one: `bonsai task "what to build and how to check it"`')
         return 2
     return run_task(opts, s)
 
@@ -457,19 +443,21 @@ def cmd_steer(a, s: Settings) -> int:
     run = runner_of(project)
     if run is None:
         ui.fail(f"no task or eval run is going on in {ui.home_path(project)}")
-        ui.hint("bonsai status shows what runs; steer one elsewhere with -d <project>")
+        ui.hint("what runs: `bonsai status` · a run in another folder: `-d <project>`")
         return 1
     project = Path(run["project"])
     message = " ".join(a.message).strip()
     if message == "-":
         message = sys.stdin.read().strip()
     if not message:
-        ui.fail('say what the agent should know: bonsai steer "use the existing helper in util.c"')
+        ui.fail("nothing to send")
+        ui.hint('say what the agent should know: `bonsai steer "use the existing helper in util.c"`')
         return 2
     if len(message) > steer.MAX_CHARS:
         ui.warn(f"long message: only the first {steer.MAX_CHARS} characters go to the agent")
     steer.send(project, message)
-    ui.ok(f"sent; the agent gets it after its current tool call {ui.muted('(follow it: bonsai watch)')}")
+    ui.ok("sent; the agent gets it after its current tool call")
+    ui.hint("follow it: `bonsai watch`")
     return 0
 
 
@@ -495,8 +483,8 @@ def cmd_bench(a, s: Settings) -> int:
 
 def no_evals() -> int:
     ui.fail("this bonsai is installed without the evals; they run from a clone of the repository")
-    ui.hint(f"git clone {cfg.REPO_URL} && cd bonsai-mac")
-    ui.hint("uv tool install --editable . --force      then: bonsai eval")
+    ui.hint(f"`git clone {cfg.REPO_URL} && cd bonsai-mac`")
+    ui.hint("`uv tool install --editable . --force`, then `bonsai eval`")
     return 1
 
 
@@ -523,21 +511,37 @@ class _Parser(argparse.ArgumentParser):
                 ui.say(line)
             raise SystemExit(2)
         ui.fail(message)
-        ui.hint(f"see: {self.prog} --help")
+        ui.hint(f"see `{self.prog} --help`")
         raise SystemExit(2)
+
+    def _check_value(self, action, value):
+        """argparse's own message ("argument name: invalid choice: 'x' (choose from …") in plain words."""
+        choices = list(map(str, action.choices or ()))
+        if choices and str(value) not in choices:
+            option = f"{action.option_strings[-1]} " if action.option_strings else f"{self.prog} "
+            ui.fail(f"`{option}{value}`: no such choice" + _closest(value, choices))
+            ui.hint("one of: " + ", ".join(f"`{c}`" for c in choices))
+            raise SystemExit(2)
 
     def print_help(self, file=None):
         for line in help_lines(self):
             ui.say(line)
 
 
+def _closest(word: str, names) -> str:
+    """"; did you mean `task`?" for "tsk" ('' if nothing is close)."""
+    found = difflib.get_close_matches(str(word), list(names), 1, 0.7)
+    return f"; did you mean `{found[0]}`?" if found else ""
+
+
 # Options several commands share, described the same way everywhere
-PROFILE_HELP = ("local profile of the model (-m, else `bonsai model`): lite, fast, long, max, or one of "
-                "yours from `bonsai profile` (default: {key} in config.json, normally `{default}`)")
-LOCAL_MODEL_HELP = "the model whose profiles these are: " + " or ".join(cfg.FAMILIES) + " (default: `bonsai model`)"
-MODEL_HELP = ("the model: " + " or ".join(cfg.FAMILIES) + " for this command (default: `bonsai model`), "
-              "or a cloud model, e.g. qwen/qwen3.8-27b (see `bonsai cloud`)")
-EFFORT_HELP = "reasoning effort, e.g. low, medium or high (default high)"
+_MODELS = ", ".join(cfg.FAMILIES)
+PROFILE_HELP = ("lite, fast, long, max or one of your own, see `bonsai profile` (default {default}, or "
+                "\"{key}\" in config.json)")
+LOCAL_MODEL_HELP = f"of this model: {_MODELS} (default: the one chosen with `bonsai model`)"
+MODEL_HELP = (f"{_MODELS}, or a cloud model like qwen/qwen3.8-27b, see `bonsai cloud` "
+              "(default: the one chosen with `bonsai model`)")
+EFFORT_HELP = "reasoning effort: low, medium or high (default high)"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -623,9 +627,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--effort", dest="variant", metavar="LEVEL",
                     help=EFFORT_HELP)
     sp.add_argument("--unsafe-no-sandbox", action="store_true",
-                    help="run Pi without its sandbox (only in a VM or a throwaway account)")
+                    help="run the agent without its sandbox (only in a VM or a throwaway account)")
     sp.set_defaults(extra_args=[])
-    sp.epilog = "extra arguments for Pi go after --, e.g. bonsai code -- --continue"
+    sp.epilog = "extra arguments for Pi go after --, for example `bonsai code -- --continue`"
 
     sp = add("task", cmd_task,
              "Work through a big job: a plan in .bonsai/, one small task per fresh agent session.",
@@ -637,13 +641,12 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("goal", nargs="*", help="what to build and how to verify it (omit to resume)")
     sp.add_argument("--new", dest="restart", action="store_true",
                     help="archive the existing plan and start a new one with this goal")
-    sp.add_argument("-p", "--profile", help="local profile (default: task_profile in config.json, normally `fast`)")
+    sp.add_argument("-p", "--profile", help=PROFILE_HELP.format(key="task_profile", default="fast"))
     sp.add_argument("-m", "--model", help=MODEL_HELP)
     sp.add_argument("-d", "--dir", default=".", help="project directory (default: current)")
     sp.add_argument("--max-sessions", dest="max_iter", type=int, default=30, help="stop after N sessions (default 30)")
     sp.add_argument("--max-minutes", type=float, default=cfg.TASK_MAX_MINUTES,
-                    help="time limit for this call (a resumed run gets a new one); a session still "
-                         f"running then is stopped (default {cfg.TASK_MAX_MINUTES:g} = 12 h)")
+                    help=f"stop after N minutes, in the middle of a session too (default {cfg.TASK_MAX_MINUTES:g}, 12 h)")
     sp.add_argument("--commit", action="store_true", help="git commit after every session")
     sp.add_argument("--effort", dest="variant", metavar="LEVEL", default="high", help=EFFORT_HELP)
     sp.add_argument("-v", "--verbose", action="store_true",
@@ -651,7 +654,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("-y", "--yes", action="store_true",
                     help="start even if another task uses the model server")
     sp.add_argument("--unsafe-no-sandbox", action="store_true",
-                    help="run without the harness's sandbox (only in a VM or a throwaway account)")
+                    help="run the agent without its sandbox (only in a VM or a throwaway account)")
 
     sp = add("watch", cmd_watch, "Follow the running task from any directory.")
     sp.add_argument("-d", "--dir", help="project or eval run to watch (default: the running task or eval run, "
@@ -755,31 +758,40 @@ def install_signal_handlers() -> None:
         pass
 
 
-def _long_option_names(parser: argparse.ArgumentParser) -> set[str]:
-    """Every `--name` in the parser tree, for spotting `-name` typos."""
-    names: set[str] = set()
-    todo = [parser]
-    while todo:
-        p = todo.pop()
-        for action in p._actions:
-            for option in action.option_strings:
-                if option.startswith("--"):
-                    names.add(option[2:])
-            if isinstance(action, argparse._SubParsersAction):
-                todo.extend(action.choices.values())
-    return names
+def _parser_of(parser: argparse.ArgumentParser, args) -> argparse.ArgumentParser:
+    """The parser of the command `args` came from: `bonsai eval list`'s for that command."""
+    sub = next((a for a in parser._actions if isinstance(a, argparse._SubParsersAction)), None)
+    chosen = getattr(args, sub.dest, None) if sub else None
+    return _parser_of(sub.choices[chosen], args) if chosen else parser
 
 
-def _one_dash_long(argv: list[str], names: set[str]) -> str:
-    """`-harness` when `--harness` exists. argparse would otherwise read `-h` and show help,
-    or take `-model` as `-m odel`."""
-    for token in argv:
-        if token == "--":
-            break
-        if len(token) > 2 and token.startswith("-") and not token.startswith("--"):
-            if token[1:] in names:
-                return token
-    return ""
+def _parse(argv: list[str]) -> argparse.Namespace | None:
+    """The arguments; None after saying what is wrong with them."""
+    parser = build_parser()
+    options = {o for p in _all_parsers(parser) for o in p._option_string_actions if o.startswith("--")}
+    for token in itertools.takewhile(lambda t: t != "--", argv):
+        # argparse would read `-model x` as `-m odel`, and `-help` as `-h`
+        if len(token) > 2 and "-" + token in options:
+            ui.fail(f"unknown option `{token}`; did you mean `-{token}`?")
+            return None
+    args, extra = parser.parse_known_args(argv)
+    if extra:
+        command = _parser_of(parser, args)
+        if extra[0].startswith("-"):
+            ui.fail(f"unknown option `{extra[0]}`" + _closest(extra[0], command._option_string_actions))
+        else:
+            ui.fail(f"`{command.prog}` doesn't take `{' '.join(extra)}`")
+        ui.hint(f"see `{command.prog} --help`")
+        return None
+    return args
+
+
+def _all_parsers(parser: argparse.ArgumentParser):
+    yield parser
+    for a in parser._actions:
+        if isinstance(a, argparse._SubParsersAction):
+            for sub in a.choices.values():
+                yield from _all_parsers(sub)
 
 
 def _retire_login_item() -> int:
@@ -799,7 +811,6 @@ def main(argv: list[str] | None = None) -> int:
     if argv[:1] == ["__complete"]:          # what the shell's tab completion asks
         from .completion import complete
         return complete(argv[1:])
-    parser = build_parser()
     if argv[:1] == ["help"] and argv[1:]:      # `bonsai help eval report` = `bonsai eval report --help`
         argv = [*argv[1:], "--help"]
     if not argv or argv[0] in ("-h", "--help", "help"):
@@ -811,19 +822,14 @@ def main(argv: list[str] | None = None) -> int:
     if argv[0] == "eval" and not evals():
         return no_evals()
     if not argv[0].startswith("-") and argv[0] not in known:
-        ui.fail(f"unknown command '{argv[0]}'")
-        ui.hint("see: bonsai --help")
+        ui.fail(f"no command `{argv[0]}`" + _closest(argv[0], known))
+        ui.hint("all of them: `bonsai --help`")
         return 2
     # `bonsai code -- --continue`: everything after -- goes to the agent untouched
     passthrough: list[str] = []
     if argv[0] == "code" and "--" in argv:
         i = argv.index("--")
         argv, passthrough = argv[:i], argv[i + 1:]
-    wrong = _one_dash_long(argv, _long_option_names(parser))
-    if wrong:
-        ui.fail(f"unknown option '{wrong}'")
-        ui.hint(f"did you mean:  --{wrong[1:]}")
-        return 2
     try:
         cwd = Path.cwd()
     except FileNotFoundError:
@@ -835,7 +841,9 @@ def main(argv: list[str] | None = None) -> int:
         ui.hint("cd into your project again (a shell keeps its directory when the folder is moved)")
         return 1
     ARGV[:] = argv
-    args = parser.parse_args(argv)
+    args = _parse(argv)
+    if args is None:
+        return 2
     _local_model(args)
     if passthrough:
         args.extra_args = passthrough
@@ -847,7 +855,7 @@ def main(argv: list[str] | None = None) -> int:
         checkout = stale_checkout(cwd)
         if checkout:
             ui.warn(f"the bonsai you are running is not the code in {ui.home_path(checkout)}")
-            ui.hint(f"to run that code: uv tool install --editable {ui.home_path(checkout)} --force")
+            ui.hint(f"to run that code: `uv tool install --editable {ui.home_path(checkout)} --force`")
     install_signal_handlers()
     try:
         settings = Settings.load()
@@ -855,7 +863,7 @@ def main(argv: list[str] | None = None) -> int:
     except cfg.ConfigError as exc:
         ui.fail(str(exc))
         if "profile" in str(exc):
-            ui.hint("see them with: bonsai profile")
+            ui.hint("see them: `bonsai profile`")
         return 2
     except KeyboardInterrupt:
         ui.say("")

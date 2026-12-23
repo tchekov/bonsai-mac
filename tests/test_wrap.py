@@ -7,6 +7,7 @@ import json
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from helpers import IsolatedTest, terminal, too_wide
 
@@ -63,6 +64,20 @@ class WrapTests(unittest.TestCase):
             with redirect_stdout(out), redirect_stderr(out):
                 ui.kv(rows)
             self.assertEqual(out.getvalue().splitlines()[1].strip(), many[1])
+
+    def test_a_sentence_with_a_dot_in_it_is_not_a_list(self):
+        text = "  • profile bonsai · fast has a 48K window: a session ends near 43.0K tokens and the next resumes"
+        self.assertTrue(ui.wrap(text, 60)[0].endswith("a session ends"), ui.wrap(text, 60))
+
+    def test_a_table_wraps_its_last_column(self):
+        for cols, start in ((80, " " * 13 + "word"), (30, "    word")):      # beside the row, or under it
+            out = io.StringIO()
+            with mock.patch.object(ui, "width", return_value=cols), redirect_stdout(out):
+                ui.table(["name", "n", "use"], [["lite", "48K", "word " * 24]], wrap_last=True)
+            lines = out.getvalue().splitlines()
+            self.assertTrue(all(len(l) <= cols for l in lines), lines)
+            self.assertTrue(lines[2].startswith(start), lines)
+            self.assertEqual(out.getvalue().count("word"), 24)
 
     def test_a_long_word_stays_whole(self):
         path = "~/s/bonsai/evals/runs/" + "x" * 80 + "/repo/.bonsai/logs/iter-03.jsonl"

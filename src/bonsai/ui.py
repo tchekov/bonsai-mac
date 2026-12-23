@@ -32,26 +32,30 @@ def _want_color(stream) -> bool:
 COLOR = _want_color(sys.stdout)
 TTY = hasattr(sys.stdout, "isatty") and sys.stdout.isatty()
 
-# 256-colour codes: works in Terminal.app, iTerm2, Ghostty, VS Code, tmux.
-#
 # One look everywhere, as in `bonsai --help`:
 #   title()      leaf, bold   what this output is about: `bonsai`, a command, a run, a suite
-#   heading()    trunk        a section within it: "Start here", "Options", "Runs"
-#   accent()     accent       anything you can type: commands, problem, suite, profile and run names
+#   heading()    bold         a section within it: "Start here", "Options", "Runs"
+#   accent()     accent       anything you can type: commands, problem, suite, profile and run names;
+#                             in a message or a hint, put it in `backticks` (see `marked`)
 #   plain                     what things do or are
-#   muted()      muted        notes, hints, table headers, units, paths shown in passing
-#   ok/warn/fail leaf/warn/error  outcomes, with ✓ ! ✗
+#   muted()      dimmed       notes, hints, table headers, units, paths shown in passing
+#   faint()      faint        lines and bars only: a theme may show it barely
+#   ok/warn/fail leaf/warn/error  outcomes, always with ✓ ! ✗ or a word, never by colour alone
+#
+# The outcomes use the terminal's own green, yellow and red, and dimmed text its own foreground,
+# so they fit a light or dark theme. Many themes' blue is unreadable on black: accent is a
+# fixed one that shows on both.
 PALETTE = {
-    "leaf": "38;5;114",     # canopy, success, brand
-    "moss": "38;5;71",      # canopy shadow
-    "trunk": "38;5;137",    # trunk, highlights
-    "pot": "38;5;173",      # pot, numbers
-    "accent": "38;5;110",   # commands, names
-    "warn": "38;5;179",
-    "error": "38;5;167",
-    "muted": "38;5;245",
-    "faint": "38;5;240",
+    "leaf": "32",
+    "accent": "38;5;68",
+    "warn": "33",
+    "error": "31",
+    "muted": "2",
+    "faint": "90",
     "bold": "1",
+    "trunk": "1",
+    # the tree is a picture: it has the same colours in every theme
+    "tree-leaf": "38;5;114", "tree-shade": "38;5;71", "tree-trunk": "38;5;137", "tree-pot": "38;5;173",
 }
 
 
@@ -68,8 +72,20 @@ def muted(t: str) -> str: return style(t, "muted")
 def faint(t: str) -> str: return style(t, "faint")
 def warn_text(t: str) -> str: return style(t, "warn")
 def error_text(t: str) -> str: return style(t, "error")
-def num(t) -> str: return style(str(t), "pot")
+def num(t) -> str: return str(t)
 def bold(t: str) -> str: return style(t, "bold")
+
+
+_MARKED = re.compile(r"`([^`\n]+)`")
+
+
+def marked(text: str, base=lambda t: t) -> str:
+    """`text` in the style `base`, with what stands in `backticks` shown as something to type.
+    Without colour the backticks stay: then they are what sets a command apart."""
+    if not COLOR:
+        return text
+    parts = _MARKED.split(text)       # odd ones were in backticks
+    return "".join(accent(p) if i % 2 else base(p) if p else "" for i, p in enumerate(parts))
 
 
 def strip_ansi(text: str) -> str:
@@ -223,7 +239,8 @@ def _wrap_words(tokens: list[str], limit: int, lead: str, room: int) -> list[str
             # an item ends here; if the next one doesn't fit on this line, it starts the next
             item = item_after(i)
             after = len(tokens[i + 1]) if i + 1 < len(tokens) and tokens[i + 1].startswith(" ") else 0
-            if used + len(gap) + w + after + item > limit and item <= room:
+            # (but not after a word or two: "profile bonsai · fast has a 48K window …" is a sentence)
+            if used + len(gap) + w + after + item > limit and item <= room and used > limit // 2:
                 put(tok)
                 brk()
                 continue
@@ -257,19 +274,19 @@ def say(text: str = "") -> None:
 
 
 def ok(text: str) -> None:
-    _emit(f"  {leaf(OK)} {text}")
+    _emit(f"  {leaf(OK)} {marked(text)}")
 
 
 def info(text: str) -> None:
-    _emit(f"  {muted(BULLET)} {text}")
+    _emit(f"  {muted(BULLET)} {marked(text)}")
 
 
 def warn(text: str) -> None:
-    _emit(f"  {warn_text(WARN)} {text}", sys.stderr)
+    _emit(f"  {warn_text(WARN)} {marked(text)}", sys.stderr)
 
 
 def fail(text: str) -> None:
-    _emit(f"  {error_text(FAIL)} {text}", sys.stderr)
+    _emit(f"  {error_text(FAIL)} {marked(text)}", sys.stderr)
 
 
 # A hint that ends in a command: "start or continue:  bonsai eval run local"
@@ -277,14 +294,14 @@ _HINT_COMMAND = re.compile(r"^(.*?:\s+|\s*)((?:bonsai|uv|git|brew|npm)\s.*)$")
 
 
 def hint(text: str) -> None:
-    """A grey note; a command at its end (after a colon) is shown like a command."""
-    m = _HINT_COMMAND.match(text) if "\033" not in text else None
+    """A grey note; a command in it, in `backticks` or at its end after a colon, is shown like a command."""
+    m = _HINT_COMMAND.match(text) if "\033" not in text and "`" not in text else None
     if m:
         # the command ends at two spaces or a " · ": what follows explains it
         cmd, gap, tail = (re.split(r"(\s{2,}|\s·\s)", m.group(2), maxsplit=1) + ["", ""])[:3]
         _emit(f"    {muted(m.group(1)) if m.group(1).strip() else m.group(1)}{accent(cmd)}{gap}{muted(tail)}".rstrip())
         return
-    _emit(f"    {muted(text)}")
+    _emit(f"    {marked(text, muted)}")
 
 
 def title(text: str) -> None:
@@ -296,7 +313,7 @@ def title(text: str) -> None:
 def heading(text: str) -> None:
     """A section, like "Start here" in `bonsai --help`."""
     _emit("")
-    _emit(f"  {style(text, 'trunk')}")
+    _emit(f"  {style(text, 'bold')}")
 
 
 def rule(left: str = "", right: str = "", color: str = "faint") -> str:
@@ -329,17 +346,23 @@ def kv_items(label: str, items: Sequence[str], pad: int, indent: int = 4,
 
 
 def table(headers: Sequence[str], rows: Iterable[Sequence[str]], align: str = "", indent: int = 2,
-          shrink: Sequence[int] = (), keep_start: int = 0) -> None:
+          shrink: Sequence[int] = (), keep_start: int = 0, wrap_last: bool = False) -> None:
     """Simple table; `align` holds one of l/r per column (default left).
 
     If it is wider than the terminal, the columns in `shrink` (in that order) give up width:
     their cells lose their middle, keeping at least `keep_start` characters at the start
     (e.g. a run name's date and time). Whatever still doesn't fit is cut at the end.
+    `wrap_last`: the last column holds sentences. They wrap in the room the others leave, or,
+    in a narrow terminal, go under their row.
     A row that is a plain string is a heading over the rows after it: printed as it is, it
     takes no part in the column widths."""
     rows = [r if isinstance(r, str) else list(map(str, r)) for r in rows]
     cols = len(headers)
     rows = [r if isinstance(r, str) else r + [""] * (cols - len(r)) for r in rows]
+    if wrap_last:
+        used = indent + sum(2 + max([visible_len(headers[i])] + [visible_len(r[i]) for r in rows if not isinstance(r, str)])
+                            for i in range(cols - 1))
+        rows, headers = _wrap_last(rows, headers, width() - used, indent + 2)
     widths = [visible_len(h) for h in headers]
     for r in rows:
         if isinstance(r, str):
@@ -377,6 +400,22 @@ def table(headers: Sequence[str], rows: Iterable[Sequence[str]], align: str = ""
         _emit(clip(" " * indent + r) if isinstance(r, str) else fmt(r))
 
 
+def _wrap_last(rows: list, headers: Sequence[str], room: int, below: int) -> tuple[list, Sequence[str]]:
+    """The rows of a table with their last cell on as many lines as it needs."""
+    beside = room >= 30
+    out: list = []
+    for r in rows:
+        if isinstance(r, str):
+            out.append(r)
+            continue
+        lines = wrap(r[-1], room if beside else width() - below) if r[-1] else [""]
+        if beside:
+            out += [[*r[:-1], lines[0]], *([""] * (len(r) - 1) + [line] for line in lines[1:])]
+        else:
+            out += [[*r[:-1], ""], *("  " + line for line in lines if line)]
+    return out, headers if beside else [*headers[:-1], ""]
+
+
 def confirm(question: str, default: bool = False, assume_yes: bool = False) -> bool:
     if assume_yes:
         return True
@@ -391,26 +430,6 @@ def confirm(question: str, default: bool = False, assume_yes: bool = False) -> b
     if not answer:
         return default
     return answer in ("y", "yes")
-
-
-def choose(question: str, options: Sequence[str], default: str, assume_yes: bool = False) -> str:
-    """One of `options` (typed in full or by its first letters); `default` on Enter, with -y,
-    or without a terminal. Asks again on an answer that matches none."""
-    if assume_yes or not sys.stdin.isatty():
-        return default
-    shown = "/".join(options)
-    Spinner.clear_active()
-    while True:
-        try:
-            answer = input(f"  {accent('?')} {question} {muted(f'[{shown}] ({default})')} ").strip().lower()
-        except EOFError:
-            return default
-        if not answer:
-            return default
-        found = [o for o in options if o.lower().startswith(answer)]
-        if len(found) == 1:
-            return found[0]
-        say(f"    {muted('one of: ' + ', '.join(options))}")
 
 
 # --------------------------------------------------------------------------
@@ -678,10 +697,10 @@ class Spinner:
         _emit(f"  {error_text(FAIL)} {text or self.text}", sys.stderr)
 
 
-def progress_bar(fraction: float, size: int = 24) -> str:
+def progress_bar(fraction: float, size: int = 16) -> str:
     fraction = max(0.0, min(1.0, fraction))
     full = int(fraction * size)
-    return leaf("━" * full) + faint("━" * (size - full))
+    return leaf("━" * full) + faint("─" * (size - full))
 
 
 # --------------------------------------------------------------------------
@@ -700,15 +719,15 @@ _TREE = [
 ]
 # Per row: (end column exclusive, colour role) segments.
 _TREE_COLORS = [
-    [(99, "leaf")],
-    [(99, "leaf")],
-    [(21, "moss"), (99, "leaf")],
-    [(17, "trunk"), (99, "leaf")],
-    [(10, "leaf"), (18, "trunk"), (99, "moss")],
-    [(10, "moss"), (99, "trunk")],
-    [(99, "trunk")],
-    [(13, "pot"), (15, "trunk"), (99, "pot")],
-    [(99, "pot")],
+    [(99, "tree-leaf")],
+    [(99, "tree-leaf")],
+    [(21, "tree-shade"), (99, "tree-leaf")],
+    [(17, "tree-trunk"), (99, "tree-leaf")],
+    [(10, "tree-leaf"), (18, "tree-trunk"), (99, "tree-shade")],
+    [(10, "tree-shade"), (99, "tree-trunk")],
+    [(99, "tree-trunk")],
+    [(13, "tree-pot"), (15, "tree-trunk"), (99, "tree-pot")],
+    [(99, "tree-pot")],
 ]
 TREE_WIDTH = max(len(r) for r in _TREE)
 

@@ -1,8 +1,10 @@
+import io
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest import mock
 
-from helpers import IsolatedTest
+from helpers import IsolatedTest, flat, terminal, too_wide
 
 from bonsai import cli, clihelp
 from bonsai.plan import Plan
@@ -137,7 +139,8 @@ class CliTests(IsolatedTest):
     def test_colours_follow_one_set_of_rules(self):
         from bonsai import ui
         with mock.patch.object(ui, "COLOR", True):
-            for text, cmd, rest in (("retry with: bonsai eval report x", "bonsai eval report x", ""),
+            for text, cmd, rest in (("retry with `bonsai eval report x` later", "bonsai eval report x", " later"),
+                                    ("retry with: bonsai eval report x", "bonsai eval report x", ""),
                                     ("run:  bonsai eval run <p>   multi-session", "bonsai eval run <p>", "multi-session"),
                                     ("measure: bonsai bench · change defaults", "bonsai bench", "change defaults")):
                 rc, out = self.capture(ui.hint, text)
@@ -149,8 +152,9 @@ class CliTests(IsolatedTest):
             rc, title = self.capture(ui.title, "bonsai eval")
             rc, section = self.capture(ui.heading, "Runs")
         self.assertIn(ui.PALETTE["leaf"], title)
-        self.assertIn(ui.PALETTE["trunk"], section)
-        self.assertNotIn(ui.PALETTE["bold"] + "m", section)
+        self.assertNotIn(ui.PALETTE["leaf"], section)
+        rc, plain = self.capture(ui.fail, "no plan; start one with `bonsai task`")
+        self.assertIn("`bonsai task`", plain)                   # without colour the backticks set it apart
 
     def test_a_missing_argument_shows_what_to_give(self):
         import json
@@ -176,27 +180,27 @@ class CliTests(IsolatedTest):
         self.assertIn("128K", out)                 # long
         self.assertNotIn("qwen-35b-fast", out)        # another model's
         from bonsai import ui
-        for cols in (100, 70):                     # the "use" text wraps once, or gets its own line
+        for cols in (100, 70):                     # the "use" text wraps, or gets its own line
             with mock.patch.object(ui, "width", return_value=cols):
                 rc, out = self.capture(cli.main, ["profile"])
             lines = [ui.strip_ansi(line) for line in out.splitlines()]
             self.assertLessEqual(max(map(len, lines)), cols, cols)
-            self.assertIn("← code", out)            # the tag is never split
             self.assertIn("16 GB Mac", out)         # nothing cut off
 
-    def test_a_single_dash_long_option_says_to_use_two(self):
-        rc, out = self.capture(cli.main, ["code", "-effort", "low"])
-        self.assertEqual(rc, 2)
-        self.assertIn("unknown option '-effort'", out)
-        self.assertIn("did you mean:  --effort", out)
-        rc, out = self.capture(cli.main, ["code", "-model", "deepseek/x"])
-        self.assertEqual(rc, 2)
-        self.assertIn("did you mean:  --model", out)
-
-    def test_unknown_command(self):
-        rc, out = self.capture(cli.main, ["serve"])
-        self.assertEqual(rc, 2)
-        self.assertIn("unknown command 'serve'", out)
+    def test_a_mistyped_command_line_says_what_is_wrong(self):
+        for argv, expect in ((["code", "-effort", "low"], ["unknown option `-effort`; did you mean `--effort`?"]),
+                             (["tsk"], ["no command `tsk`; did you mean `task`?"]),
+                             (["serve"], ["no command `serve`\n"]),
+                             (["task", "x", "--comit"], ["`--comit`; did you mean `--commit`?", "`bonsai task --help`"]),
+                             (["status", "now"], ["`bonsai status` doesn't take `now`"])):
+            rc, out = self.capture(cli.main, argv)
+            self.assertEqual(rc, 2, argv)
+            for text in expect:
+                self.assertIn(text, out)
+        out = io.StringIO()
+        with self.assertRaises(SystemExit), redirect_stderr(out):
+            cli.main(["model", "quen-35b"])
+        self.assertIn("did you mean `qwen-35b`?", out.getvalue())
 
     def test_task_with_a_command_word_is_not_a_goal(self):
         with mock.patch("bonsai.task.run_task") as run:
@@ -273,7 +277,6 @@ class CliTests(IsolatedTest):
 
     def test_status_names_what_the_server_serves_by_model_and_profile(self):
         from bonsai import server
-        from helpers import terminal, too_wide
         with mock.patch.object(server, "is_up", return_value=True), \
                 mock.patch.object(server, "current_mode", return_value="bonsai-qwen-35b-fast"), \
                 mock.patch.object(server, "server_pid", return_value=5123), \
@@ -292,37 +295,39 @@ class CliTests(IsolatedTest):
                     rc, out = self.capture(cli.main, ["status"])
                 self.assertEqual(too_wide(out, cols), [], out)
 
-    def test_status_fits_the_terminal(self):
-        from types import SimpleNamespace as N
+    def test_status_of_a_run_elsewhere(self):
         from bonsai import runners, server
         proj = self.home / "s/bonsai/evals/runs/2026-12-04-1102-m1pro-16g-parson-json-pointer-multi-long/repo"
         Plan(proj).create("goal")
-        mem = N(wired=int(11.6 * 2**30), free=2**30, swap_used=3 * 2**30, pressure="warn")
-        with mock.patch.object(server, "is_up", return_value=True), \
-                mock.patch.object(server, "current_mode", return_value="all"), \
-                mock.patch.object(server, "server_pid", return_value=5123), \
-                mock.patch.object(server, "missing_files", return_value=[]), \
-                mock.patch.object(server, "running_models", return_value=[{"model": "bonsai-long", "state": "ready"}]), \
+        mem = server.Memory(wired=int(11.6 * 2**30), free=2**30, swap_used=3 * 2**30, total=2**34, pressure="warn")
+        with mock.patch.object(server, "is_up", return_value=False), \
                 mock.patch.object(server, "memory", return_value=mem), \
-                mock.patch.object(server, "autostart_enabled", return_value=False), \
-                mock.patch.object(cli.cfg, "is_mac", return_value=True), \
+                mock.patch.object(Plan, "lock_owner", return_value=5123), \
                 mock.patch.object(runners, "active_project", return_value=proj):
-            for cols in ("120", "100", "80"):
-                with mock.patch.dict("os.environ", {"COLUMNS": cols}):
+            for cols in (120, 80, 60):
+                with terminal(cols):
                     rc, out = self.capture(cli.main, ["status"])
                 self.assertEqual(rc, 0)
-                lines = out.splitlines()
-                self.assertTrue(all(len(l) <= int(cols) for l in lines), "\n".join(lines))
-                i = next(i for i, l in enumerate(lines) if "running" in l)
-                self.assertIn("next T0", lines[i + 1])       # the progress has its own line
-                if cols != "80":
-                    self.assertIn("2026-12-04-1102", lines[i])   # the run's date and time stay
-        from bonsai import ui
-        out = __import__("io").StringIO()
-        with __import__("contextlib").redirect_stdout(out):
-            ui.logo([f"line {i}" for i in range(12)])
-        self.assertIn("line 11", out.getvalue())             # more lines than the tree: none lost
+                self.assertEqual(too_wide(out, cols), [], out)
+                for text in ("memory pressure (warn)", "2026-12-04-11", "running", "0 of 1 tasks done", "T0 ",
+                             "bonsai watch"):
+                    self.assertIn(text, flat(out))              # nothing is cut off
 
+    def test_status_says_what_to_do_next(self):
+        from bonsai import server
+        plan = Plan(self.home / "proj")
+        plan.create("goal")
+        with mock.patch.object(server, "is_up", return_value=False), \
+                mock.patch.object(Path, "cwd", return_value=plan.project):
+            for status, expect in (("pending", ["paused", "`bonsai task`"]), ("done", ["complete"]),
+                                   ("blocked", ["only blocked tasks are left", "`bonsai task`"])):
+                state = plan.load()
+                state["tasks"][0]["status"] = status
+                plan._save(state)
+                rc, out = self.capture(cli.main, ["status"])
+                self.assertIn("not downloaded", out)
+                for text in expect:
+                    self.assertIn(text, out, status)
 
 if __name__ == "__main__":
     unittest.main()

@@ -1158,7 +1158,7 @@ class RunnerRegisterTests(IsolatedTest):
             rc, out = self.capture(cli.main, ["stop"])
             self.assertEqual(rc, 1)
             stop.assert_not_called()
-            self.assertIn("-y does it without asking", out)
+            self.assertIn("`-y` does it without asking", out)
             rc, out = self.capture(cli.main, ["stop", "-y"])
             stop.assert_called_once()
 

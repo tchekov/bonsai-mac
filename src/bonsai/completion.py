@@ -74,12 +74,13 @@ def rc_file(shell: str) -> Path:
 
 def rc_line(shell: str) -> str:
     path = str(script_path(shell)).replace(str(Path.home()), "$HOME", 1)
-    return f'[ -f "{path}" ] && . "{path}"  {MARKER}'
+    return f'source "{path}"'
 
 
 def _ours(line: str) -> bool:
-    """The line setup shows, or one written by hand: `eval "$(bonsai completion zsh)"`."""
-    return MARKER in line or "bonsai completion" in line
+    """The line setup shows (up to 0.7 it ended in MARKER), or one written by hand:
+    `eval "$(bonsai completion zsh)"`."""
+    return MARKER in line or "bonsai completion" in line or any(rc_line(shell) in line for shell in SCRIPTS)
 
 
 def installed_in() -> list[Path]:
@@ -107,12 +108,9 @@ def install(shell: str) -> bool:
 
 
 def how_to_turn_on(shell: str) -> list[str]:
-    """The line for the startup file, and a command that adds it."""
+    """The command that adds the line to the startup file."""
     from . import ui
-    rc, line = ui.home_path(rc_file(shell)), rc_line(shell)
-    return [f"    add this line to {rc}:",
-            f"      {ui.accent(line)}",
-            f"    {ui.muted('or run:')} {ui.accent(f'echo {chr(39)}{line}{chr(39)} >> {rc}')}"]
+    return [f"    {ui.accent(f'echo {chr(39)}{rc_line(shell)}{chr(39)} >> {ui.home_path(rc_file(shell))}')}"]
 
 
 def uninstall() -> list[Path]:

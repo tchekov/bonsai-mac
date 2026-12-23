@@ -20,7 +20,7 @@ def incomplete_lines(parser) -> list[str]:
     return lines
 
 
-HELP_COL = 31   # width of the name column, as in the top-level help
+HELP_COL = 24   # width of the name column, as in the top-level help
 # Placeholders for option values where the option's own name would just repeat itself
 PLACEHOLDERS = {"model_dir": "dir", "variant": "level", "task": "id", "next": "text", "done": "items",
                 "remaining": "items", "command": "cmd", "result": "text", "read_ranges": "ranges",
@@ -31,7 +31,8 @@ def _metavar(a: argparse.Action) -> str:
     if a.metavar and not isinstance(a, argparse._SubParsersAction):
         return str(a.metavar).lower()
     if a.choices and not isinstance(a, argparse._SubParsersAction):
-        return "|".join(map(str, a.choices))
+        names = "|".join(map(str, a.choices))
+        return names if len(names) <= 12 else a.dest.replace("_", "-")     # its help lists them
     if a.type in (int, float):
         return "N"
     if a.option_strings and a.dest in PLACEHOLDERS:
@@ -64,6 +65,7 @@ def name_rows(rows: list, indent: int = 4, col: int = HELP_COL) -> list[str]:
     narrow = ui.width() - indent - col < 28
     out = []
     for name, desc in rows:
+        desc = ui.marked(desc)
         pad = col - ui.visible_len(name)
         if narrow or pad < 2:
             out.append(" " * indent + name)
@@ -78,7 +80,7 @@ def _epilog(text: str) -> list[str]:
     lines = text.strip("\n").splitlines()
     head = lines[0].strip()
     if head.endswith(":") and len(lines) > 1:
-        out = ["", f"  {ui.style(head[:-1].capitalize(), 'trunk')}"]
+        out = ["", f"  {ui.style(head[:-1].capitalize(), 'bold')}"]
         body = [l.strip() for l in lines[1:] if l.strip()]
         cmds = [l.split("#", 1)[0].rstrip() for l in body]
         # align the comments, but not behind an outlier: long commands without one don't count
@@ -90,7 +92,7 @@ def _epilog(text: str) -> list[str]:
             else:
                 out += ui.wrap(f"    {ui.accent(cmd)}")
         return out
-    return [""] + ui.wrap("  " + ui.muted(" ".join(lines)))
+    return [""] + ui.wrap("  " + ui.marked(" ".join(lines), ui.muted))
 
 
 def help_lines(parser: argparse.ArgumentParser) -> list[str]:
@@ -98,19 +100,19 @@ def help_lines(parser: argparse.ArgumentParser) -> list[str]:
     out = ["", f"  {ui.style(parser.prog, 'leaf', 'bold')}"]
     if parser.description:
         desc = parser.description[:1].upper() + parser.description[1:]
-        out += ui.wrap("    " + desc)
-    out += ["", f"  {ui.style('Usage', 'trunk')}", f"    {ui.accent(usage_line(parser))}"]
+        out += ui.wrap("    " + ui.marked(desc))
+    out += ["", f"  {ui.style('Usage', 'bold')}", f"    {ui.accent(usage_line(parser))}"]
     for a in acts:
         if isinstance(a, argparse._SubParsersAction):
-            out += ["", f"  {ui.style('Commands', 'trunk')}"]
+            out += ["", f"  {ui.style('Commands', 'bold')}"]
             out += name_rows([(ui.accent(c.dest), c.help or "") for c in a._choices_actions])
     args = [a for a in acts if not a.option_strings and not isinstance(a, argparse._SubParsersAction)]
     if args:
-        out += ["", f"  {ui.style('Arguments', 'trunk')}"]
+        out += ["", f"  {ui.style('Arguments', 'bold')}"]
         out += name_rows([(ui.accent(_positional(a)), a.help or "") for a in args])
     opts = [a for a in acts if a.option_strings]
     if opts:
-        out += ["", f"  {ui.style('Options', 'trunk')}"]
+        out += ["", f"  {ui.style('Options', 'bold')}"]
         out += name_rows([(ui.accent(", ".join(a.option_strings))
                        + (" " + ui.muted(_metavar(a)) if a.nargs != 0 else ""), a.help or "") for a in opts])
     if parser.epilog:
