@@ -44,19 +44,20 @@ class IsolatedTest(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="bonsai-test-", dir=base)).resolve()
         self.home = self.tmp / "home"
         self.home.mkdir()
-        self._env = {k: os.environ.get(k) for k in ENV_KEYS}
+        # Cleanups, not tearDown: a test's own cleanups (a patched os.environ) run before these
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.addCleanup(self._restore, {k: os.environ.get(k) for k in ENV_KEYS})
         for k in ENV_KEYS:
             os.environ.pop(k, None)
         os.environ["HOME"] = str(self.home)
         os.environ["BONSAI_STATE_DIR"] = str(self.home / ".local/state/bonsai")
 
-    def tearDown(self):
-        for k, v in self._env.items():
+    def _restore(self, env: dict) -> None:
+        for k, v in env.items():
             if v is None:
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
-        shutil.rmtree(self.tmp, ignore_errors=True)
 
     def capture(self, fn, *args, **kw):
         """Run fn and return (result, stdout+stderr text)."""
