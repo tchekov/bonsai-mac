@@ -9,7 +9,7 @@ from pathlib import Path
 import helpers  # the path to src, plain output
 
 from bonsai import config as cfg
-from bonsai.evals import names
+from bonsai_evals import names
 
 
 class NamesTests(unittest.TestCase):

@@ -3,49 +3,17 @@ command shows instead of an error: its help, with the problems it can be given."
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 
 from . import ui
 
 
-ARGV: list[str] = []   # the command line being parsed, for `--evals DIR` in an incomplete eval command
-
-
-def _evals_root() -> Path | None:
-    from .evals import collection
-    if "--evals" in ARGV[:-1]:
-        return Path(ARGV[ARGV.index("--evals") + 1]).expanduser().resolve()
-    try:
-        return collection.find_root()
-    except collection.EvalError:
-        return None
-
-
-def _problem_choices(parser) -> list[str]:
-    from .evals import collection
-    root = _evals_root()
-    names = collection.problem_names(root) if root else []
-    if not names:
-        return []
-    rows = []
-    for name in names:
-        try:
-            rows.append((ui.accent(name), collection.load_problem(root, name)[1].get("description", "")))
-        except collection.EvalError as exc:
-            rows.append((ui.accent(name), ui.error_text(str(exc))))
-    first = "parson-array-find" if "parson-array-find" in names else names[0]
-    example = f"{parser.prog} {first}" + (" --dry-run" if parser.prog.endswith(" run") else "")
-    return ["", f"  {ui.style('Problems', 'trunk')}", *name_rows(rows, col=max(len(n) for n in names) + 2),
-            "", f"    {ui.muted('for example:')} {ui.accent(example)}"]
-
-
-CHOICES = {"bonsai eval run": _problem_choices, "bonsai eval check": _problem_choices}
+ARGV: list[str] = []   # the command line being parsed
 
 
 def incomplete_lines(parser) -> list[str]:
     """The command's help, with the things it can be given (problems) right after its description."""
     lines = help_lines(parser)
-    extra = CHOICES[parser.prog](parser) if parser.prog in CHOICES else []
+    extra = parser.choices_help(parser) if hasattr(parser, "choices_help") else []
     if extra:
         at = next(i for i, line in enumerate(lines) if ui.strip_ansi(line).strip() == "Usage") - 1
         lines[at:at] = extra

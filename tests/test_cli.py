@@ -31,7 +31,7 @@ class CliTests(IsolatedTest):
         # 0.6.0 renamed and dropped commands; a hint naming an old one sends people nowhere.
         import re
         root = Path(__file__).resolve().parents[1]
-        known = {n.split()[0] for _, rows in cli.COMMANDS for n, _ in rows} | {"checkpoint", "version", "help"}
+        known = {n.split()[0] for _, rows in cli.command_sections() for n, _ in rows} | {"checkpoint", "version", "help"}
         gone = {"autostart"}            # named only to say what happened to it
         files = [*(root / "src").rglob("*.py"), *(root / "docs/src").glob("*.html"),
                  *(root / p for p in ("README.md", "evals/README.md", "docs/measurements.md"))]
@@ -239,6 +239,16 @@ class CliTests(IsolatedTest):
         now = datetime(2026, 12, 2, 19, 30)
         self.assertEqual(ui.time_limit(720, now), "12 h, until Thu 07:30")
         self.assertEqual(ui.time_limit(90, now), "1h30m, until 21:00")
+
+    def test_without_the_eval_package(self):
+        """What `uv tool install git+…` gives: bonsai alone (pyproject.toml leaves bonsai_evals out)."""
+        with mock.patch.object(cli.importlib.util, "find_spec", return_value=None):
+            rc, out = self.capture(cli.main, ["eval", "run", "16g-probes", "--new"])
+            _, overview = self.capture(cli.main, [])
+            self.assertEqual(self.capture(cli.main, ["version"])[0], 0)
+        self.assertEqual(rc, 1)
+        self.assertIn("uv tool install --editable", out)
+        self.assertNotIn("bonsai eval", overview)
 
     def test_version(self):
         rc, out = self.capture(cli.main, ["--version"])

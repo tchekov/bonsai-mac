@@ -9,7 +9,7 @@ rewrites old records in the new form.
 """
 from __future__ import annotations
 
-from .. import config as cfg
+from bonsai import config as cfg
 
 DOT = cfg.DOT
 

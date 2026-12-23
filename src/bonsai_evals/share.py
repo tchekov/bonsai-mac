@@ -28,15 +28,15 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from .. import config as cfg
-from .. import server, ui
-from ..secretscan import scan_text
+from bonsai import config as cfg
+from bonsai import server, ui
+from bonsai.secretscan import scan_text
 from . import names, scoring
-from .collection import (LEGACY_DIR, REPO_URL, WORK_FOLDERS, EvalError, effective_info, resolve_run, run_files,
+from .collection import (LEGACY_DIR, WORK_FOLDERS, EvalError, effective_info, resolve_run, run_files,
                          scrub_personal)
 from .collection import personal as collection_personal
 
-UPSTREAM = REPO_URL.removeprefix("https://github.com/")
+UPSTREAM = cfg.REPO_URL.removeprefix("https://github.com/")
 DONE = ("complete", "timeout", "stopped")
 LARGE_MB = 10      # a run bigger than this is worth a second look (logs of a very long run)
 PUSH_ROLES = ("ADMIN", "MAINTAIN", "WRITE")
@@ -61,7 +61,7 @@ def _top(root: Path) -> Path:
     try:
         return Path(_git(root, "rev-parse", "--show-toplevel").strip())
     except (EvalError, OSError):
-        raise EvalError(f"{ui.home_path(root)} is not in a git clone; clone {REPO_URL} to share results") from None
+        raise EvalError(f"{ui.home_path(root)} is not in a git clone; clone {cfg.REPO_URL} to share results") from None
 
 
 def _unshared(root: Path, top: Path) -> set[Path]:

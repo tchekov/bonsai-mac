@@ -6,8 +6,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from .. import ui
-from .. import config as cfg
+from bonsai import ui
+from bonsai import config as cfg
 from . import scoring
 from .checks import Checker, run_checks
 from .collection import EvalError, PROBLEM_NAME, load_problem

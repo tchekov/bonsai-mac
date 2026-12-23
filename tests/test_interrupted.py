@@ -14,7 +14,7 @@ from helpers import IsolatedTest, flat
 
 from bonsai import harness, preflight, proc, task
 from bonsai.config import Settings
-from bonsai.evals import clean, collection, interrupted, report, suites
+from bonsai_evals import clean, collection, interrupted, report, suites
 from bonsai.plan import Plan
 from bonsai.sandbox import Sandbox
 
@@ -61,7 +61,7 @@ class _Base(IsolatedTest):
         for folder in ("runs", "suites"):
             (self.root / folder).mkdir()
         (self.problem / "PROMPT.md").write_text("Write hello.txt\n")
-        from bonsai.evals.run import source_commit
+        from bonsai_evals.run import source_commit
         self.spec = {"description": "test", "repo": "source", "max_iter": 9, "max_minutes": 60,
                      "commit": source_commit(self.problem / "source", self.tmp / "pin")[:7],
                      "checks": [{"name": "has hello", "run": "grep -q hello hello.txt && echo x >> seen-by-checks"}]}
@@ -220,7 +220,7 @@ class LoopTests(_Base):
 
     def test_changed_local_ports_are_a_changed_setup(self):
         from types import SimpleNamespace
-        from bonsai.evals import interrupted
+        from bonsai_evals import interrupted
         target = SimpleNamespace(profile=None, name="some/model")
         plain = interrupted.setup("p", {"commit": "abc"}, target)
         some, more = (interrupted.setup("p", {"commit": "abc", "local_ports": ports}, target)

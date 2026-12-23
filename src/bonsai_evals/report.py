@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .. import ui
+from bonsai import ui
 from . import interrupted, names, scoring
-from ..cloud import OPENROUTER
-from ..plan import Plan
-from ..proc import pid_alive
-from ..secretscan import scan_tree
-from ..summary import power_text, power_totals, session_result, session_table
+from bonsai.cloud import OPENROUTER
+from bonsai.plan import Plan
+from bonsai.proc import pid_alive
+from bonsai.secretscan import scan_tree
+from bonsai.summary import power_text, power_totals, session_result, session_table
 from .checks import hidden_access, progress_stretch, score
 from .collection import (NOISE_PATHSPEC, EvalError, NoSandbox, _write_info, effective_info, git, is_allowed,
                          load_problem, read_info, run_dirs, require_clean_git, resolve_run, scrub, scrub_personal)
@@ -457,7 +457,7 @@ def drop_sessions(rdir: Path) -> None:
     """Delete the run's agent sessions once its logs are collected: logs/ keeps
     everything that happened in them, and the run has ended. A Pi run's
     settings folder goes too."""
-    from .. import harness as harnesses
+    from bonsai import harness as harnesses
     try:
         if names.harness_of(read_info(rdir)) == "kilo":
             return      # an old run's: Kilo keeps its sessions in a list of its own

@@ -8,7 +8,7 @@ from unittest import mock
 
 import helpers  # noqa: F401  (puts src/ on the path)
 from bonsai import config as cfg
-from bonsai.evals import collection, share
+from bonsai_evals import collection, share
 
 
 def git(repo, *args):

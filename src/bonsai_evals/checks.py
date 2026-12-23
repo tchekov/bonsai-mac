@@ -15,8 +15,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from .. import events, ui
-from ..sandbox import Sandbox
+from bonsai import events, ui
+from bonsai.sandbox import Sandbox
 from . import scoring, snapshots
 from .collection import NoSandbox, load_problem, problem_dir, scrub
 

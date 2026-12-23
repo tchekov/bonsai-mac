@@ -132,58 +132,6 @@ def _subparsers(parser: argparse.ArgumentParser):
     return next((a for a in parser._actions if isinstance(a, argparse._SubParsersAction)), None)
 
 
-def _evals_root(words: list[str]) -> Path | None:
-    from .evals import collection
-    if "--evals" in words[:-1]:
-        return Path(words[words.index("--evals") + 1]).expanduser()
-    try:
-        return collection.find_root()
-    except collection.EvalError:
-        return None
-
-
-def _problems(words):
-    from .evals import collection
-    root = _evals_root(words)
-    out = []
-    for name in collection.problem_names(root) if root else []:
-        try:
-            out.append((name, collection.load_problem(root, name)[1].get("description", "")))
-        except collection.EvalError:
-            out.append((name, ""))
-    return out
-
-
-def _runs(words):
-    from .evals import collection, scoring
-    root = _evals_root(words)
-    runs = collection.run_dirs(root) if root else []
-    out = []
-    for r in runs:
-        try:
-            info = collection.effective_info(r)
-        except (OSError, ValueError):
-            info = {}
-        checks = info.get("checks") or []
-        verdict = scoring.text(checks) if checks else "not checked"
-        out.append((r.name, f"{info.get('status', '?')}, {verdict}"))
-    return out
-
-
-def _suites(words):
-    from .evals import suites
-    root = _evals_root(words)
-    out = []
-    # Retired suites (suites/legacy/) still work when typed, but Tab offers only the ones to run.
-    for name in suites.names(root) if root else []:
-        try:
-            about = suites._about(suites.suite_file(root, name).read_text().splitlines())
-        except OSError:
-            about = []
-        out.append((name, about[0] if about else "suite"))
-    return out
-
-
 def _profiles(words):
     """The profiles of the model -m names on the line, else of the chosen one."""
     from .config import FAMILIES, Settings
@@ -194,18 +142,15 @@ def _profiles(words):
 
 
 # Values by the destination of a positional argument or option
-DYNAMIC = {"problem": _problems, "run": _runs, "runs": _runs, "profile": _profiles, "profiles": _profiles,
-           "base": _profiles,
-           "only": _profiles}
+DYNAMIC = {"profile": _profiles, "profiles": _profiles, "base": _profiles, "only": _profiles}
 PATHS = {"dir": "__dirs__", "evals": "__dirs__", "model_dir": "__dirs__", "against": "__dirs__", "repo": "__dirs__"}
 
 
-def _values(action: argparse.Action, words: list[str], parser: argparse.ArgumentParser) -> list | str:
+def _values(action: argparse.Action, words: list[str]) -> list | str:
     if action.dest in PATHS:
         return PATHS[action.dest]
-    if parser.prog in ("bonsai eval run", "bonsai eval report", "bonsai eval list") and action.dest in ("name", "run"):
-        both = _suites(words) + (_runs(words) if parser.prog.endswith("report") else _problems(words))
-        return both
+    if hasattr(action, "complete"):     # the eval commands bring their own
+        return action.complete(words)
     if action.dest in DYNAMIC:
         return DYNAMIC[action.dest](words)
     if action.choices:
@@ -224,7 +169,7 @@ def candidates(parser: argparse.ArgumentParser, words: list[str]) -> list | str:
             action = parser._option_string_actions.get(w.split("=", 1)[0])
             if action is not None and action.nargs != 0 and "=" not in w:
                 if i + 1 == len(done):              # its value is the word being typed
-                    return _values(action, words, parser)
+                    return _values(action, words)
                 i += 1                              # skip the value
         elif sub is not None and w in sub.choices:
             parser, positionals = sub.choices[w], 0
@@ -242,13 +187,13 @@ def candidates(parser: argparse.ArgumentParser, words: list[str]) -> list | str:
     if pos:
         action = pos[min(positionals, len(pos) - 1)]
         if positionals < len(pos) or action.nargs in ("*", "+"):
-            return _values(action, words, parser)
+            return _values(action, words)
     return []
 
 
 def complete(args: list[str]) -> int:
     """`bonsai __complete N word…`: N is the 1-based position of the word being typed."""
-    from .cli import COMMANDS, build_parser
+    from .cli import build_parser, command_sections
     try:
         n = int(args[0])
         words = list(args[1:n + 1])
@@ -260,7 +205,7 @@ def complete(args: list[str]) -> int:
         words = words[1:]
     if len(words) == 1 and not words[0].startswith("-"):
         # the commands, described as in `bonsai --help`
-        described = {name.split()[0]: desc for _, rows in COMMANDS for name, desc in rows}
+        described = {name.split()[0]: desc for _, rows in command_sections() for name, desc in rows}
         found = [(c.dest, described.get(c.dest, c.help or "")) for c in _subparsers(parser)._choices_actions
                  if c.dest not in ("checkpoint",)]
         found += [("help", "help for a command")]

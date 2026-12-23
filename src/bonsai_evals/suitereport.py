@@ -13,9 +13,9 @@ import re
 import statistics
 from pathlib import Path
 
-from .. import ui
-from .. import config as cfg
-from ..config import Settings
+from bonsai import ui
+from bonsai import config as cfg
+from bonsai.config import Settings
 from . import report as run_report
 from . import names, scoring
 from .collection import EvalError, run_path

@@ -166,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
         print("nothing written; --apply does it")
         return 0
     plan.apply()
-    from bonsai.evals import summary
+    from bonsai_evals import summary
     summary.write(evals)
     print("done; runs/README.md rewritten. Check with `git status`, then `git add -A evals`.")
     return 0

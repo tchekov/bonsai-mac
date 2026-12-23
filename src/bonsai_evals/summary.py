@@ -21,8 +21,8 @@ import re
 import statistics
 from pathlib import Path
 
-from .. import ui
-from ..config import machine_tag_of
+from bonsai import ui
+from bonsai.config import machine_tag_of
 from . import names, scoring
 from .collection import LEGACY_DIR, effective_info, run_dirs
 from .suites import DONE

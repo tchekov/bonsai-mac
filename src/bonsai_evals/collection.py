@@ -21,10 +21,10 @@ import socket
 import subprocess
 from pathlib import Path, PurePosixPath
 
-from .. import config as cfg
-from .. import gitsafe, ui
-from ..config import Settings
-from ..proc import pid_alive
+from bonsai import config as cfg
+from bonsai import gitsafe, ui
+from bonsai.config import Settings
+from bonsai.proc import pid_alive
 from . import scoring
 
 
@@ -139,7 +139,7 @@ def read_info(rdir: Path) -> dict:
 def is_live(rdir: Path, live: set[Path] | None = None) -> bool:
     """Is a process still working on this run? Every eval run keeps a runner entry
     for its working copy while it runs (see runners.py)."""
-    from .. import runners
+    from bonsai import runners
     try:
         project = (rdir / "repo").resolve()
     except OSError:
@@ -306,15 +306,12 @@ def scrub_personal(paths: list[Path], patterns: list | None = None) -> int:
     return changed
 
 
-REPO_URL = "https://github.com/tchekov/bonsai-mac"
-
-
 def no_collection() -> None:
     """What to do when there is no evals/ folder (e.g. after installing with uv)."""
     ui.fail("no evals/ folder here or in a folder above")
     ui.hint("evals live next to your projects, not in the installed tool. The example problems and suites")
     ui.hint("are in the bonsai-mac repository:")
-    ui.say(f"      git clone {REPO_URL} && cd bonsai-mac && bonsai eval")
+    ui.say(f"      git clone {cfg.REPO_URL} && cd bonsai-mac && bonsai eval")
     ui.hint("or start your own collection in this folder:  bonsai eval new <name> --repo <git url>")
     ui.hint("or point at one:  bonsai eval --evals DIR …")
 

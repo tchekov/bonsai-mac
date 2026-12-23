@@ -7,13 +7,13 @@ from unittest import mock
 from helpers import IsolatedTest, flat, terminal, too_wide
 from test_evals import _EvalBase
 
-import bonsai.evals.authoring  # noqa: F401
-import bonsai.evals.info  # noqa: F401
-import bonsai.evals.report  # noqa: F401
-import bonsai.evals.run  # noqa: F401
-from bonsai import evals
+import bonsai_evals.authoring  # noqa: F401
+import bonsai_evals.info  # noqa: F401
+import bonsai_evals.report  # noqa: F401
+import bonsai_evals.run  # noqa: F401
+import bonsai_evals as evals
 from bonsai.config import Settings
-from bonsai.evals import scoring, snapshots, summary
+from bonsai_evals import scoring, snapshots, summary
 
 
 def check(name, passed=True, kind="", summary=""):

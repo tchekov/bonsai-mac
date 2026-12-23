@@ -32,8 +32,8 @@ for each value and writes it to <code>~/.config/bonsai/config.json</code>, under
     arguments, each with a <code>help</code> text (a test checks). Its <code>--help</code> is drawn by [[clihelp.help_lines]]
     in the style of <code>bonsai --help</code>; an <code>epilog</code> starting with <code>examples:</code> becomes an
     Examples section. Called without a required argument, a command shows that help instead of an error
-    ([[clihelp.incomplete_lines]]); if bonsai knows what the argument can be, add a function to [[clihelp.CHOICES]] that
-    lists it (as for problems and runs), so <code>--help</code> is never needed to get going.</li>
+    ([[clihelp.incomplete_lines]]); if bonsai knows what the argument can be, set the parser's
+    <code>choices_help</code> to a function that lists it (as [[evals.cli._problem_choices]] does), so <code>--help</code> is never needed to get going.</li>
   <li>Add it to [[cli.COMMANDS]] so it appears in <code>bonsai --help</code>. [[cli.main]] also uses that list to reject
     unknown commands, so a command missing from it is unreachable (except the few listed by hand there).</li>
   <li>Print through [[ui.py]] (<code>ui.ok</code>, <code>ui.warn</code>, <code>ui.fail</code>, <code>ui.hint</code>,

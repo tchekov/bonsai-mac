@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from bonsai import config as cfg  # noqa: E402
-from bonsai.evals import names, suites  # noqa: E402
+from bonsai_evals import names, suites  # noqa: E402
 
 SLUG = re.compile(r"[^a-z0-9.]+")
 
@@ -235,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
         print("nothing written; --apply does it")
         return 0
     plan.apply()
-    from bonsai.evals import summary
+    from bonsai_evals import summary
     summary.write(plan.evals)
     print("done; runs/README.md rewritten. Check with `git status`, then `git add -A evals docs`.")
     return 0

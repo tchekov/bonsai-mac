@@ -39,6 +39,9 @@
 - **Security: a cloud run no longer runs Python files from the project.** A file such as
   `threading.py` in the project folder was run outside the sandbox with every cloud
   run. If you used cloud models in repositories you don't trust, look for such files.
+- **Installing bonsai no longer installs the evals.** `bonsai eval` and its code
+  (`src/bonsai_evals/`) come with a clone: `git clone`, then `uv tool install
+  --editable . --force`. Elsewhere `bonsai eval` says so.
 - **Kilo is gone; the agent is Pi.** Breaking, so the next release is 0.8.0.
   Pi leaves ~39K of a 48K window for the work against Kilo's ~24K, and passed 3
   of 3 runs of `harness-16g` against 1 of 2. Removed: `--harness`, the `harness`

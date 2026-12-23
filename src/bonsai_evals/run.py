@@ -17,15 +17,15 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from .. import __version__, cloud, runners, server, ui
-from .. import config as cfg
-from .. import harness as harnesses
-from ..config import Settings
-from ..preflight import ensure_target, memory_notes, require_cloud, resolve_target
-from ..proc import keep_awake
-from ..session import log_event, run_session, status_interval, tool_limit
-from ..summary import session_details, session_summary
-from ..task import ContextGuard, MemoryGuard, TaskOptions, run_task
+from bonsai import __version__, cloud, runners, server, ui
+from bonsai import config as cfg
+from bonsai import harness as harnesses
+from bonsai.config import Settings
+from bonsai.preflight import ensure_target, memory_notes, require_cloud, resolve_target
+from bonsai.proc import keep_awake
+from bonsai.session import log_event, run_session, status_interval, tool_limit
+from bonsai.summary import session_details, session_summary
+from bonsai.task import ContextGuard, MemoryGuard, TaskOptions, run_task
 from . import interrupted, names
 from .collection import (BUILD_NOISE, BUILD_NOISE_FILES, EvalError, _write_info, git, load_problem,
                          problems_version)
@@ -349,7 +349,7 @@ def _machine() -> str:
 def llama_version(settings: Settings, profile=None) -> str:
     """'12720 (33aeb17)': the build number and commit of the llama-server that runs
     `profile` (the default one without), 'prismml 12368 (cefef7c9d)' for PrismML's."""
-    from ..install import parse_llama_version
+    from bonsai.install import parse_llama_version
     runtime = profile.server_runtime if profile else "upstream"
     path = cfg.find_llama_server(settings, runtime)
     if path is None:

@@ -193,6 +193,7 @@ FAMILIES: dict[str, Family] = {f.key: f for f in (
 )}
 DEFAULT_FAMILY = "bonsai"
 
+REPO_URL = "https://github.com/tchekov/bonsai-mac"
 DEFAULT_PORT = 1235
 DEFAULT_CLOUD_URL = "https://openrouter.ai/api/v1"
 PROVIDER = "bonsai"     # what the agent calls the model server: bonsai/bonsai-qwen-35b-fast

@@ -6,7 +6,7 @@ from pathlib import Path
 import helpers  # noqa: F401  (puts src/ on the path)
 
 from bonsai import config as cfg
-from bonsai.evals import timing
+from bonsai_evals import timing
 
 SERVER_LOG = """\
 1.2.3 I slot launch_slot_: id  0 | task 10 | processing task

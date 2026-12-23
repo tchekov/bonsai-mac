@@ -11,13 +11,14 @@ from unittest import mock
 
 from helpers import FAKE_PI, IsolatedTest, flat
 
-import bonsai.evals.authoring  # noqa: F401
-import bonsai.evals.clean  # noqa: F401
-import bonsai.evals.collection  # noqa: F401
-import bonsai.evals.info  # noqa: F401
-import bonsai.evals.report  # noqa: F401
-import bonsai.evals.run  # noqa: F401
-from bonsai import cloud, evals, harness, preflight
+import bonsai_evals.authoring  # noqa: F401
+import bonsai_evals.clean  # noqa: F401
+import bonsai_evals.collection  # noqa: F401
+import bonsai_evals.info  # noqa: F401
+import bonsai_evals.report  # noqa: F401
+import bonsai_evals.run  # noqa: F401
+import bonsai_evals as evals
+from bonsai import cloud, harness, preflight
 from bonsai.config import Settings
 from bonsai.sandbox import Sandbox
 
@@ -488,7 +489,7 @@ class EvalTests(_EvalBase):
 
 class CleanReposTests(_EvalBase):
     def test_only_the_working_copies_of_finished_runs_go(self):
-        from bonsai.evals import clean
+        from bonsai_evals import clean
         rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single", profile_name="long")
         rdir = next((self.root / "runs").iterdir())
         self.assertTrue((rdir / "repo").is_dir(), out)
@@ -508,7 +509,7 @@ class CleanReposTests(_EvalBase):
         self.assertIn("no finished run has a working copy left", out)
 
     def test_a_run_without_its_report_keeps_its_working_copy(self):
-        from bonsai.evals import clean
+        from bonsai_evals import clean
         self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single", profile_name="long")
         rdir = next((self.root / "runs").iterdir())
         (rdir / "report.md").unlink()
@@ -618,7 +619,7 @@ class AuthoringTests(_EvalBase):
 
     def test_parson_make_test_checks_need_zero_failures(self):
         for problem in ("parson-array-find", "parson-json-pointer", "parson-json-patch"):
-            _, spec = evals.collection.load_problem(Path(evals.__file__).resolve().parents[3] / "evals", problem)
+            _, spec = evals.collection.load_problem(Path(evals.__file__).resolve().parents[2] / "evals", problem)
             check = next(c for c in spec["checks"] if c["name"] == "make test")
             self.assertIn("grep -q '^Tests failed: 0$'", check["run"], problem)
 
@@ -673,7 +674,7 @@ class SandboxGateTests(_EvalBase):
 class SuiteTests(_EvalBase):
     def setUp(self):
         super().setUp()
-        from bonsai.evals import suites
+        from bonsai_evals import suites
         self.suites = suites
         script = json.loads(self.script.read_text())
         self.script.write_text(json.dumps(script * 5))
@@ -782,7 +783,7 @@ class SuiteTests(_EvalBase):
             evals.run.run(self.root, "hello", Settings.load(), mode="multi", no_compact=True)
 
     def test_a_task_run_the_loop_stopped_says_why_next_to_its_checks(self):
-        from bonsai.evals import suitereport
+        from bonsai_evals import suitereport
 
         def stopped(opts, settings):
             (opts.directory / "hello.txt").write_text("hello\n")
@@ -829,8 +830,8 @@ class SuiteTests(_EvalBase):
         self.assertFalse(self.suites.parse(self.root, "old", Settings.load()).retired)
 
     def test_runs_on_another_version_of_the_problems_stay_apart(self):
-        from bonsai.evals import names, summary
-        from bonsai.evals.collection import problems_version
+        from bonsai_evals import names, summary
+        from bonsai_evals.collection import problems_version
         self.assertEqual(problems_version(self.root), "")
         (self.root / "problems" / "CHANGELOG.md").write_text("# Problems\n\n## 1.2 (2027-01-01)\n\n## 1.1\n")
         self.assertEqual(problems_version(self.root), "1.2")
@@ -846,7 +847,7 @@ class SuiteTests(_EvalBase):
 
     def test_a_retired_suite_finds_its_results_in_legacy(self):
         """What moving a suite, its problem and its results to legacy/ must not break."""
-        from bonsai.evals import collection, suitereport
+        from bonsai_evals import collection, suitereport
         (self.root / "suites" / "old.txt").write_text("# The old suite.\nhello --mode single -p long\n")
         rc, out = self.capture(self.suites.run, self.root, "old", Settings.load(), assume_yes=True)
         self.assertEqual(rc, 0, out)
@@ -872,7 +873,7 @@ class SuiteTests(_EvalBase):
         self.assertFalse((self.root / "passes" / "old").exists())
 
     def test_report_of_a_pass(self):
-        from bonsai.evals import suitereport
+        from bonsai_evals import suitereport
         (self.root / "suites" / "small.txt").write_text("# two lines\nhello --mode single -p long\n"
                                                          "hello --mode single -p lite\n")
         rdir = self._reference_run("2026-01-01-0900-hello-single-long", "bonsai/bonsai-long")
@@ -1561,7 +1562,7 @@ class CollectionInRepoTests(IsolatedTest):
     ROOT = Path(__file__).resolve().parents[1] / "evals"
 
     def test_every_run_and_benchmark_names_a_suite_that_exists(self):
-        from bonsai.evals import suites
+        from bonsai_evals import suites
         from bonsai import config as cfg
         named, prefixed = set(), []
         old = re.compile(rf"-p ({'|'.join(cfg.FAMILIES)})-({'|'.join(cfg.CATEGORIES)}) ")
@@ -1576,7 +1577,7 @@ class CollectionInRepoTests(IsolatedTest):
         self.assertEqual(missing, [], "rename or remove a suite with runs by moving it to suites/legacy/")
 
     def test_prompts_say_what_to_deliver_not_how_to_work(self):
-        from bonsai.evals.collection import problem_names, problems_version
+        from bonsai_evals.collection import problem_names, problems_version
         self.assertRegex(problems_version(self.ROOT), r"^\d+\.\d+$")
         how = re.compile(r"^(process|steps)\b.*:|before editing|write a plan|before moving on"
                          r"|\btests?\b[^.]* covering", re.I | re.M)
@@ -1585,7 +1586,7 @@ class CollectionInRepoTests(IsolatedTest):
             self.assertIsNone(how.search(text), f"{name}: a prompt says what to deliver, not how to work")
 
     def test_every_suite_parses(self):
-        from bonsai.evals import suites
+        from bonsai_evals import suites
         settings = Settings.load()
         for name in suites.names(self.ROOT) + suites.retired_names(self.ROOT):
             suite = suites.parse(self.ROOT, name, settings)
@@ -1600,7 +1601,7 @@ class CollectionInRepoTests(IsolatedTest):
         # A line without --max-minutes gets 24 hours; a line in two suites runs twice in a
         # clean round. A -debug suite reruns lines of another suite, to see whether a result
         # repeats.
-        from bonsai.evals import suites
+        from bonsai_evals import suites
         settings = Settings.load()
         repeats = tuple(n for n in suites.names(self.ROOT) if n.endswith("-debug"))
         seen = {}
@@ -1616,7 +1617,7 @@ class CollectionInRepoTests(IsolatedTest):
                     self.assertIn(e.key, seen, f"{name} only repeats lines of other suites: {e.text}")
 
     def test_list_on_every_problem_and_suite(self):
-        from bonsai.evals import collection, info, suites
+        from bonsai_evals import collection, info, suites
         settings = Settings.load()
         rc, out = self.capture(collection.list_runs, self.ROOT, settings)
         self.assertEqual(rc, 0, out)
@@ -1640,13 +1641,13 @@ class CollectionInRepoTests(IsolatedTest):
 
 class SuiteSectionTests(unittest.TestCase):
     def test_first_sentence(self):
-        from bonsai.evals.suites import first_sentence
+        from bonsai_evals.suites import first_sentence
         self.assertEqual(first_sentence(["One night: the", "defaults. More here.", "", "Other"]),
                          "One night: the defaults.")
         self.assertEqual(first_sentence(["word " * 40], 30), "word word word word word word …")
 
     def test_sections_take_the_comment_above_each_group(self):
-        from bonsai.evals.suites import _sections
+        from bonsai_evals.suites import _sections
         path = Path(tempfile.mkdtemp()) / "s.txt"
         self.addCleanup(shutil.rmtree, path.parent, True)
         path.write_text("# The suite.\n# More.\n\nprofile x {}\n# 1. First group. Details.\na\nb\n\n"
@@ -1687,7 +1688,7 @@ class SummaryTests(IsolatedTest):
                 {"target_tokens": 32000, "decode_tps": 7.6, "prefill_tps": 56.0, "peak_wired_gb": 12.7}]}))
 
     def test_grouped_by_machine_m1_pro_first_then_every_run(self):
-        from bonsai.evals import summary
+        from bonsai_evals import summary
         text = summary.render(self.root)
         self.assertLess(text.index("### Apple M1 Pro · 16 GB (`m1pro-16g`)"), text.index("### Apple M4 · 24 GB"))
         # two finished runs on the M1 Pro (one without a machine tag), one interrupted
@@ -1699,8 +1700,8 @@ class SummaryTests(IsolatedTest):
         self.assertLess(all_runs.index("2026-12-04"), all_runs.index("2026-12-01"))     # newest first
 
     def test_older_runs_have_their_own_page_and_are_found_last(self):
-        from bonsai.evals import summary
-        from bonsai.evals.collection import resolve_run, run_dirs
+        from bonsai_evals import summary
+        from bonsai_evals.collection import resolve_run, run_dirs
         self.assertNotIn("runs/legacy", summary.render(self.root))
         rid = "2026-11-20-0900-m1pro-16g-hello-multi-pi-fast"
         self._run(f"legacy/{rid}", "Apple M1 Pro · 16 GB", "m1pro-16g")
@@ -1724,7 +1725,7 @@ class SummaryTests(IsolatedTest):
         self.assertEqual(self.capture(summary.write, self.root, check=True)[0], 0)
 
     def test_written_unchanged_and_checked(self):
-        from bonsai.evals import summary
+        from bonsai_evals import summary
         rc, out = self.capture(summary.write, self.root, check=True)
         self.assertEqual(rc, 1)
         self.assertEqual(self.capture(summary.write, self.root)[0], 0)

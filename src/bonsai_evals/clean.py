@@ -8,7 +8,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from .. import ui
+from bonsai import ui
 from . import interrupted
 from .collection import LEGACY_DIR, WORK_FOLDERS, EvalError, _tracked, effective_info, resolve_run
 from .report import _run_sessions, unchecked
@@ -130,7 +130,7 @@ def clean(root: Path, refs: list[str], force: bool = False, assume_yes: bool = F
                 failed += 1
                 ui.warn(f"{folder.name}: {exc}")
         sp.update(text=f"deleted {gone} run{'s' if gone != 1 else ''}, {ui.size(sum(sizes.values()))}")
-    from .. import harness as harnesses
+    from bonsai import harness as harnesses
     harnesses.prune_config_roots()      # the Pi settings folders of the clones just deleted
     if tracked:
         ui.hint(f"{tracked} of them were committed to git; commit the deletion too: "
@@ -185,7 +185,7 @@ def clean_repos(root: Path, refs: list[str], assume_yes: bool = False) -> int:
     if not ui.confirm(f"Delete {'them' if len(found) != 1 else 'it'}?", assume_yes=assume_yes):
         ui.info("nothing deleted" + ("" if sys.stdin.isatty() else " (-y deletes without asking)"))
         return 0
-    from .. import harness as harnesses
+    from bonsai import harness as harnesses
     failed = 0
     for rdir, _ in found:
         try:

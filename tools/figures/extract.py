@@ -27,7 +27,7 @@ level, each row keyed by the run id (`run`):
                      requirement of a problem that has them; `label` is for sorting by hand
   tasks.csv          the tasks T0 planned (plan/state.json)
 
-Records from before 0.7 name model and profile the old way; bonsai.evals.names reads
+Records from before 0.7 name model and profile the old way; bonsai_evals.names reads
 both, so every row says model (bonsai, qwen-35b), quant (Q2_0, PTQ1_0, …) and profile
 (fast, long, …). A run's harness comes from its run.json (pass records before patch
 0027 say kilo for every pass). Standard library only, like bonsai.
@@ -44,7 +44,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from bonsai.evals import names, scoring  # noqa: E402
+from bonsai_evals import names, scoring  # noqa: E402
 
 SCORE = re.compile(r"(\d+) passed, (\d+) failed")
 CAUGHT = re.compile(r"(\d+) of (\d+)")
@@ -117,7 +117,7 @@ def hidden_check(info: dict) -> dict | None:
 
 def score(info: dict) -> tuple[int | None, int | None, str]:
     """(passed, total, unit) of a run. The unit is a check's kind (milestone, levels, critical;
-    see bonsai.evals.scoring), or empty for hidden tests: those come from the check's summary
+    see bonsai_evals.scoring), or empty for hidden tests: those come from the check's summary
     ("43 passed, 1 failed"). A check that didn't run ("FAIL: … do not link") counts 0 passed of
     an unknown total."""
     unit = scoring.kind(info.get("checks") or [])

@@ -23,12 +23,12 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from .. import config as cfg
-from .. import events, ui
-from ..harness import saved_session
-from ..plan import Plan
-from ..session import log_event
-from ..task import record_iteration
+from bonsai import config as cfg
+from bonsai import events, ui
+from bonsai.harness import saved_session
+from bonsai.plan import Plan
+from bonsai.session import log_event
+from bonsai.task import record_iteration
 from .collection import _write_info, effective_info, read_info, run_path
 
 KEY = "continue"

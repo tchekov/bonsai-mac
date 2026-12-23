@@ -38,7 +38,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import blog  # noqa: E402  (tools/blog.py)
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src" / "bonsai"
+SRC = ROOT / "src"
+PACKAGES = ("bonsai", "bonsai_evals")
 FRAGMENTS = ROOT / "docs" / "src"
 OUT = ROOT / "docs" / "html"
 REPO_URL = "https://github.com/tchekov/bonsai-mac/blob/main"
@@ -92,8 +93,13 @@ class Module:
 
     @property
     def file(self) -> str:
-        """'task.py', 'evals/run.py': the path below src/bonsai/."""
-        return self.path.relative_to(SRC).as_posix()
+        """'task.py', and 'bonsai_evals/run.py' for the eval package."""
+        return self.path.relative_to(SRC).as_posix().replace("bonsai/", "", 1)
+
+    @property
+    def source(self) -> str:
+        """The path in the repository: 'src/bonsai/task.py'."""
+        return self.path.relative_to(ROOT).as_posix()
 
 
 def unparse(node) -> str:
@@ -132,8 +138,10 @@ def _line_comment(source_lines: list[str], line: int) -> str:
 
 
 def module_name(path: Path) -> str:
-    """'task' for task.py, 'evals.run' for evals/run.py, 'evals' for evals/__init__.py."""
-    parts = list(path.relative_to(SRC).with_suffix("").parts)
+    """'task' for bonsai/task.py, 'evals.run' for bonsai_evals/run.py, 'evals' for its __init__.py."""
+    package, *parts = path.relative_to(SRC).with_suffix("").parts
+    if package == "bonsai_evals":
+        parts.insert(0, "evals")
     if parts[-1] == "__init__" and len(parts) > 1:
         parts.pop()
     return ".".join(parts)
@@ -148,10 +156,13 @@ def read_module(path: Path) -> Module:
     package = name.split(".") if path.name == "__init__.py" and name != "__init__" else name.split(".")[:-1]
     imports, aliases = set(), {}
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.level >= 1:
-            base = package[:len(package) - (node.level - 1)]
-            if node.module:                       # from .plan import Plan, from ..config import Settings
-                target = ".".join(base + [node.module])
+        absolute = isinstance(node, ast.ImportFrom) and not node.level and node.module.split(".")[0] == "bonsai"
+        if absolute or isinstance(node, ast.ImportFrom) and node.level:
+            # `from bonsai.config import x` in the eval package is `from .config import x` in bonsai
+            base = [] if absolute else package[:len(package) - (node.level - 1)]
+            inner = node.module.partition(".")[2] if absolute else node.module
+            if inner:                             # from .plan import Plan
+                target = ".".join(base + [inner])
                 imports.add(target)
                 for a in node.names:
                     aliases[a.asname or a.name] = f"{target}.{a.name}"
@@ -236,7 +247,7 @@ def _references(fn, aliases: dict) -> set:
 
 
 def read_package() -> dict[str, Module]:
-    mods = {m.name: m for m in (read_module(p) for p in sorted(SRC.rglob("*.py")))}
+    mods = {m.name: m for m in (read_module(p) for pkg in PACKAGES for p in sorted((SRC / pkg).glob("*.py")))}
     index = {}
     for m in mods.values():
         for f in m.funcs:
@@ -619,7 +630,7 @@ def config_page(mods, targets) -> Page:
     }
     env_rows = "".join(
         f"<tr><td><code>{v}</code></td><td>{esc(env_meaning.get(v, ''))}</td><td>"
-        + ", ".join(f'<a href="{REPO_URL}/src/bonsai/{mod}.py#L{line}">{mod}.py:{line}</a>' for mod, line in locs)
+        + ", ".join(f'<a href="{REPO_URL}/{mods[mod].source}#L{line}">{mods[mod].file}:{line}</a>' for mod, line in locs)
         + "</td></tr>" for v, locs in sorted(env.items()))
     consts = "".join(f"<tr><td>{link(targets, 'config.' + n, n)}</td><td><code>{esc(v)}</code></td><td>{esc(c)}</td></tr>"
                      for n, v, _, c in mods["config"].constants)
@@ -713,7 +724,7 @@ def _func_html(mod: Module, f: Func, targets) -> str:
     if internal:
         badges += '<span class="badge internal">internal</span>'
     sig = "" if f.kind == "property" else f.signature
-    meta = [f'<a href="{REPO_URL}/src/bonsai/{mod.file}#L{f.line}">{mod.file}:{f.line}</a>']
+    meta = [f'<a href="{REPO_URL}/{mod.source}#L{f.line}">{mod.file}:{f.line}</a>']
     if f.calls:
         meta.append("uses " + ", ".join(link(targets, c) for c in sorted(f.calls) if c in targets))
     if f.called_by:
@@ -730,7 +741,7 @@ def api_pages(mods: dict[str, Module], targets) -> list[Page]:
             imported_by.setdefault(i, set()).add(m.name)
     for m in mods.values():
         parts = [f"<h1>{m.file}</h1>",
-                 f'<p class="lede"><a href="{REPO_URL}/src/bonsai/{m.file}">src/bonsai/{m.file}</a> · '
+                 f'<p class="lede"><a href="{REPO_URL}/{m.source}">{m.source}</a> · '
                  f"{m.lines} lines</p>", _doc_html(m.doc, targets)]
         deps = sorted(i for i in m.imports if i in mods)
         users = sorted(imported_by.get(m.name, ()))
@@ -758,7 +769,7 @@ def api_pages(mods: dict[str, Module], targets) -> list[Page]:
                          f'<span class="sig">{esc(bases)}</span>'
                          + ('<span class="badge">dataclass</span>' if c.dataclass else "")
                          + f"</h3>{_doc_html(c.doc, targets)}"
-                         f'<div class="meta"><a href="{REPO_URL}/src/bonsai/{m.file}#L{c.line}">'
+                         f'<div class="meta"><a href="{REPO_URL}/{m.source}#L{c.line}">'
                          f"{m.file}:{c.line}</a></div>")
             if c.fields:
                 parts.append("<table><thead><tr><th>field</th><th>type</th><th>default</th><th>note</th></tr></thead><tbody>")

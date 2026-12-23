@@ -19,8 +19,11 @@ classifiers = [
 [project.scripts]
 bonsai = "bonsai.cli:main"
 
+# Installed: bonsai alone. src/bonsai_evals (`bonsai eval`) is for a clone, where
+# `uv tool install --editable .` puts all of src/ on the path.
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["bonsai", "bonsai.*"]
 
 [tool.setuptools.package-data]
 bonsai = ["data/*"]

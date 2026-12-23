@@ -51,12 +51,12 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from .. import __version__, bench, cloud, runners, server, ui
-from .. import config as cfg
-from .. import harness as harnesses
-from ..cloud import Price
-from ..config import Settings
-from ..proc import keep_awake
+from bonsai import __version__, bench, cloud, runners, server, ui
+from bonsai import config as cfg
+from bonsai import harness as harnesses
+from bonsai.cloud import Price
+from bonsai.config import Settings
+from bonsai.proc import keep_awake
 from . import interrupted, scoring
 from . import run as eval_run
 from .collection import (LEGACY_DIR, EvalError, effective_info, is_live, load_problem, read_info, run_dirs,
@@ -1098,7 +1098,7 @@ def bench_minutes(suite: Suite, e: Entry) -> float:
 
 def run_bench(root: Path, suite: Suite, e: Entry) -> int:
     """One `bench` line: measure the profile, write benches/<suite>/<date>-<model>-<profile>.json."""
-    from ..preflight import ensure_server
+    from bonsai.preflight import ensure_server
     profile = line_profile(suite, e)
     ensure_server(suite.settings, profile, load=False)   # serves a profile defined in the suite too
     idle = server.memory()
@@ -1262,7 +1262,7 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
     if any(e.error for e in entries):
         ui.warn("invalid lines are skipped (see above)")
     if any(not is_cloud(suite, e) for e in todo):
-        from ..runners import local_runs
+        from bonsai.runners import local_runs
         others = local_runs()
         if others:
             o = others[0]

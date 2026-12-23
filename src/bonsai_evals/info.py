@@ -10,8 +10,8 @@ import re
 import statistics
 from pathlib import Path
 
-from .. import ui
-from ..config import Settings, machine_tag_of
+from bonsai import ui
+from bonsai.config import Settings, machine_tag_of
 from . import names, scoring, suites
 from .collection import LEGACY_DIR, EvalError, load_problem, problem_names, read_info, run_dirs
 
