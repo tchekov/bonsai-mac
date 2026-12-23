@@ -21,7 +21,7 @@ from pathlib import Path
 
 from . import events, server, steer, ui
 from .config import Settings
-from .plan import PlanError, ensure_dir, open_for_write
+from .plan import PlanError, ensure_dir, open_for_write, whole_characters
 from .proc import stop_listeners
 
 MEMORY_SAMPLE_SECS = 15   # how often run_session reads memory and power (macOS: vm_stat, sysctl, ioreg, a few ms)
@@ -218,21 +218,23 @@ def run_session(launch, log_path: Path, *, root: str = "",
 
         def reader():
             assert proc.stdout is not None
-            for line in proc.stdout:
-                if adapter is None:
-                    write_log(line)
-                    lines.put(line)
-                    continue
-                ev = events.parse(line)
-                if ev is None:
-                    continue
-                if ev.get("type") == "agent_settled":
-                    close_stdin()       # RPC mode: nothing more to send, so Pi exits
-                for out in adapter.feed(ev):
-                    text = json.dumps(out, ensure_ascii=False) + "\n"
-                    write_log(text)
-                    lines.put(text)
-            lines.put(None)
+            try:
+                for line in proc.stdout:
+                    if adapter is None:
+                        write_log(line)
+                        lines.put(line)
+                        continue
+                    ev = events.parse(line)
+                    if ev is None:
+                        continue
+                    if ev.get("type") == "agent_settled":
+                        close_stdin()       # RPC mode: nothing more to send, so Pi exits
+                    for out in adapter.feed(whole_characters(ev)):
+                        text = json.dumps(out, ensure_ascii=False) + "\n"
+                        write_log(text)
+                        lines.put(text)
+            finally:
+                lines.put(None)     # or the loop below would wait for ever
 
         t = threading.Thread(target=reader, daemon=True)
         t.start()

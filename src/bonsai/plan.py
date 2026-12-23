@@ -212,6 +212,12 @@ Next: T0 - Break the goal into small tasks
 """
 
 
+def whole_characters(data):
+    """JSON data without half characters: an agent that writes "\\ud83d", one half of an emoji,
+    makes a string that can't be written to a file or sent to Pi."""
+    return json.loads(json.dumps(data, ensure_ascii=False).encode("utf-8", "replace"))
+
+
 def texts(value) -> list[str]:
     """A list the agent wrote, as strings: it may have written one name, or anything else."""
     if isinstance(value, str):
@@ -297,7 +303,7 @@ class Plan:
     # ------------------------------------------------------------ reading
     def load(self) -> dict:
         try:
-            data = json.loads(self.state_path.read_text(encoding="utf-8"))
+            data = whole_characters(json.loads(self.state_path.read_text(encoding="utf-8")))
         except FileNotFoundError:
             raise PlanError(f"no plan in {self.dir}") from None
         except ValueError as exc:

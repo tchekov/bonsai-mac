@@ -322,6 +322,14 @@ class PiSessionTests(IsolatedTest):
         self.assertGreater(result.stats.tok_per_s, 0.0)
         self.assertEqual(result.stats.steps, 1)
 
+    def test_half_an_emoji_does_not_hang_the_session(self):
+        script = self.tmp / "half.py"
+        script.write_text("import json\nprint(json.dumps({'type': 'message_end', 'message': {'role': 'assistant', "
+                          "'content': [{'type': 'text', 'text': 'cut \\ud83d'}]}}), flush=True)\n")
+        result = session.run_session(launch(script), self.tmp / "half.jsonl", status_every=0)
+        self.assertEqual((result.stats.steps, result.failed), (1, False))
+        self.assertIn('"cut ?"', (self.tmp / "half.jsonl").read_text())
+
     def test_session_meta_is_logged_for_watch(self):
         log = self.tmp / "meta.jsonl"
         session.run_session([sys.executable, "-B", "-c", ""], log,

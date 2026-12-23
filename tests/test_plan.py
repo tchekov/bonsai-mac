@@ -114,7 +114,8 @@ class PlanTests(IsolatedTest):
 
     def test_odd_values_in_a_task_do_not_stop_the_loop(self):
         for odd in ({"progress": "half done"}, {"read_files": 3}, {"read_files": [{"path": "a.c"}]},
-                    {"read_files": ["a.c"], "read_ranges": 3}, {"estimate_pct": float("nan")}):
+                    {"read_files": ["a.c"], "read_ranges": 3}, {"next_action": "add \ud83d"},
+                    {"estimate_pct": float("nan")}):
             with self.subTest(odd):
                 state = self.plan.load()
                 state["tasks"] = [{"id": "T1", "title": "x", "status": "in_progress", **odd}]
