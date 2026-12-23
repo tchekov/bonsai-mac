@@ -542,7 +542,7 @@ CHECK_LINE = re.compile(r"^(ok|FAIL)\b:?\s+(?:(visible|inferred|safety|hygiene)\
 
 def check_rows(run_id: str, rdir: Path, info: dict):
     """Each result line of a hidden check: every FAIL line, and the `ok` lines of checks
-    that list them (ledger-import-vague, with its group: visible, inferred, ...). In a problem
+    that list them (ledger-import, with its group: visible, inferred, ...). In a problem
     whose checks have a kind: each milestone, level or requirement."""
     passed, total, unit = score(info)
     if unit:

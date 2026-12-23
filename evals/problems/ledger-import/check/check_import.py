@@ -1,4 +1,4 @@
-"""Hidden checks for ledger-import-vague: how much of what a user expects of
+"""Hidden checks for ledger-import: how much of what a user expects of
 "sort out the import" the working copy does. Runs in the working copy;
 PROBLEM_DIR is the problem folder. Prints one line per group, then
 "ledger checks: N passed, M failed". See README.md next to this file.

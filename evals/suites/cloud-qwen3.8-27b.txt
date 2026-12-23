@@ -22,7 +22,7 @@ price qwen/qwen3.8-27b@crusoe/bf16 {"input": 0.25, "output": 2.00, "cache_read":
 # 1. The probes: one session each
 kennel --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
 sightings --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
-ledger-import-vague --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
+ledger-import --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
 sales-report --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
 
 # 2. The large jobs in the task loop. No earlier runs to estimate the cost from:

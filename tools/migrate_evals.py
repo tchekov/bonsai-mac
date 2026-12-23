@@ -4,7 +4,8 @@
 Until 0.8 bonsai could read every form a record ever had. Now each record is rewritten once:
 
 - Every run says which model, quantization, profile, harness and version of the problems it
-  used, and every run and benchmark names its pass. `qwen4` is `qwen-35b`, `muse` is `glimmer`.
+  used, and every run and benchmark names its pass. `qwen4` is `qwen-35b`, `muse` is `glimmer`,
+  and the problem `ledger-import-vague` is `ledger-import`.
 - What a run did is matched to a suite's line by the line's own words
   (`hello --mode single -m qwen-35b -p fast`), without the options of older versions.
 - Runs on an earlier major version of the problems, retired suites' passes and benchmarks and
@@ -17,9 +18,11 @@ Until 0.8 bonsai could read every form a record ever had. Now each record is rew
     python3 tools/migrate_evals.py --apply
 
 The first only shows what would change. The second does it; then `git add -A evals` and commit.
-Nothing is written while an eval or `bonsai task` is running, while an interrupted run that
-would move can still be continued, or when two things would end up in the same place. Running it
-twice changes nothing the second time. The rest of logs/, plan/ and checks/ stays as it was.
+Nothing is written while an eval or `bonsai task` is running, while an interrupted run on older
+problems can still be continued, or when two things would end up in the same place. An interrupted
+run on the current problems keeps its folder's name, because its agent's session belongs to that
+folder; run this again when it has ended. Running it twice changes nothing the second time. The
+rest of logs/, plan/ and checks/ stays as it was.
 
 With --apply, every report is also written again from saved data, in the layout of this version
 of bonsai. That works at any time, also when there is nothing left to convert.
@@ -39,12 +42,13 @@ sys.path.insert(0, str(ROOT / "src"))
 from bonsai import runners  # noqa: E402
 from bonsai.machine import VIDEO_PROGRAMS, machine_tag_of  # noqa: E402
 from bonsai.models import CATEGORIES, MODELS, RENAMED_MODELS  # noqa: E402
-from bonsai_evals import collection, suitereport  # noqa: E402
+from bonsai_evals import collection, interrupted, suitereport  # noqa: E402
 
 LEGACY = collection.LEGACY_DIR
+RENAMED = {**RENAMED_MODELS, "ledger-import-vague": "ledger-import"}
 # An old id as a word of an id or text: qwen4, qwen4-fast, -p qwen4:fast, 16g-muse; not Qwen4
 # (the model's name), nor llama.cpp's architecture muse-glimmer.
-OLD_ID = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(RENAMED_MODELS) + r")(?![A-Za-z0-9_])(?!-glimmer)")
+OLD_ID = re.compile(r"(?<![A-Za-z0-9_])(" + "|".join(RENAMED) + r")(?![A-Za-z0-9_])(?!-glimmer)")
 MEMORY_USERS = re.compile(r'(?<="memory_users_gb": )\{[^{}]*\}')
 KNOWN_PROGRAMS = {"llama-server", "WindowServer", *VIDEO_PROGRAMS}
 NOT_IDS = {"model_name", "error", "summary", "title", "message", "output", "prompt"}   # keys whose text stays
@@ -60,7 +64,7 @@ def major(version: str) -> int:
 
 
 def renamed(text: str) -> str:
-    return OLD_ID.sub(lambda m: RENAMED_MODELS[m.group(1)], text)
+    return OLD_ID.sub(lambda m: RENAMED[m.group(1)], text)
 
 
 def renamed_ids(value):
@@ -135,6 +139,7 @@ class Plan:
         self.lines: dict[str, list] = {}            # suite -> its lines, without comments
         self.passes: dict[tuple, dict] = {}         # (suite, id) -> its record
         self.first_pass: dict[str, str] = {}        # suite -> the id of its runs from before passes had one
+        self.waiting: set[Path] = set()             # interrupted runs that keep their folder's name
         self.stop: list[str] = []                   # why --apply won't
         self.notes: list[str] = []
         self.version = major(collection.problems_version(root) or "0")
@@ -188,10 +193,12 @@ class Plan:
             info.setdefault("harness", "kilo")      # until there was a choice
             info.setdefault("problems", "1.0")
             old = old or major(info["problems"]) < self.version
-            new = self.root / "runs" / (LEGACY if old else "") / renamed(item.name)
+            waiting = interrupted.waiting(collection.effective_info(item))
+            if waiting and not old:
+                self.waiting.add(item)
+            new = self.root / "runs" / (LEGACY if old else "") / (item.name if item in self.waiting else renamed(item.name))
             info["id"] = new.name
-            if self.move(item, new) != item and collection.effective_info(item).get("status") == "interrupted" \
-                    and info.get("continue"):
+            if self.move(item, new) != item and waiting:
                 self.stop.append(f"{item.name} was interrupted and its suite can still continue it. Let the suite finish "
                                  f"it, or end it with: bonsai eval check {item.name}")
             found.append((item / "run.json", new / "run.json", info))
@@ -276,7 +283,7 @@ class Plan:
 
     def markdown(self) -> None:
         """Reports and analyses: model ids, and the folders things moved from."""
-        reports = [p for item, _ in results(self.root, "runs") for p in item.glob("*.md")]
+        reports = [p for item, _ in results(self.root, "runs") if item not in self.waiting for p in item.glob("*.md")]
         for path in [*reports, *(self.root / "passes").rglob("*.md")]:
             text = re.sub(r"\b(runs|passes|benches)/dev/", rf"\1/{LEGACY}/", renamed(path.read_text(errors="replace")))
             for suite, pid in self.first_pass.items():

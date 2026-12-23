@@ -15,9 +15,9 @@ the hardest job a model can do on a 16 GB Mac.
   after 16 hours at the latest.
 - **Two new probes:** kennel (find and fix a bug) and sightings (a request with a wrong
   assumption). They are solved only when every critical requirement holds.
-- **Kept unchanged:** ledger-import-vague and sales-report, now in one session each, and
+- **Kept unchanged:** ledger-import and sales-report, now in one session each, and
   parson-array-find as a test of the setup. Their older runs in the same mode still
-  compare.
+  compare. ledger-import was called ledger-import-vague until 0.8.0 of bonsai.
 - **Retired** to `legacy/`: parson-json-pointer, parson-json-patch, orderdesk-refactor,
   sqlite-reports, semver-tests and signup-a11y.
 

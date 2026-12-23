@@ -238,14 +238,14 @@ def hidden_access(rdir: Path, root: Path, problem: str) -> list[dict]:
     own working copy (`rdir/repo`, inside the runs folder) doesn't count: a single session
     works there and may name it by its absolute path, and a tool may name it by a relative
     one (Node: `Did you mean to import "../../s/bonsai/evals/runs/<this run>/repo/x.js"?`).
-    The run is matched by its id up to the mode, so the id it had before
-    bonsai 0.7 renamed it counts as its own too."""
+    The run is matched by the start of its id, the time and the machine, so an id it had
+    before a problem or a model was renamed counts as its own too."""
     markers = integrity_markers(root, problem)
     repo = rdir / "repo"
     own = sorted({str(repo.resolve()), str(repo.absolute()), ui.home_path(repo.resolve()),
                   ui.home_path(repo.absolute())}, key=len, reverse=True)
-    head = rdir.name.split(f"-{problem}-", 1)[0] + f"-{problem}-"
-    own_relative = re.compile(r"[^\s\"'`]*runs/" + re.escape(head) + r"(?:single|multi)[\w.-]*/repo")
+    head = rdir.name.split(f"-{problem}-", 1)[0]
+    own_relative = re.compile(r"[^\s\"'`]*runs/" + re.escape(head) + r"-[\w.-]+/repo")
     found = []
     for log in sorted((rdir / "logs").glob("iter-*.jsonl")):
         evs, _ = events.read_log(log)

@@ -10,4 +10,4 @@ evals/problems/uplink/check/rules/** linguist-generated
 evals/problems/uplink/check/size/** linguist-generated
 evals/problems/uplink/source/samples/** linguist-generated
 # Exports with CRLF and Windows-1252 bytes on purpose: keep them byte for byte.
-evals/problems/ledger-import-vague/source/samples/* binary
+evals/problems/ledger-import/source/samples/* binary

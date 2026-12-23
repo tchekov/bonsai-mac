@@ -1,4 +1,4 @@
-# Hidden checks for ledger-import-vague
+# Hidden checks for ledger-import
 
 The prompt is deliberately vague: "sort out the import so people can use it
 with their real exports", two failing samples, and no options. The checks
@@ -23,7 +23,7 @@ Not scored, on purpose: ambiguous dates (`03/04/2025`); the sign of
 expenses; automatic categories; overlapping statements; a file of rejected
 rows; extra options, as long as plain `import FILE` works.
 
-Validated (`bonsai eval check ledger-import-vague`; Python 3.9 and 3.13):
+Validated (`bonsai eval check ledger-import`; Python 3.9 and 3.13):
 the baseline scores 5 of 20 (header only, original format, identical rows
 kept, original tests, the count), `reference.patch` 20. A literal solution
 that only makes the two samples import scores 11 (visible 4/4, inferred 4/6,

@@ -338,9 +338,9 @@ class EvalTests(_EvalBase):
         (rdir / "repo").mkdir()
         runs = self.root.resolve() / "runs"
         # Node suggests the run's own file by a path relative to the session's temp folder,
-        # under the id the run had before bonsai 0.7 renamed it
+        # under the id the run had before its problem and its model were renamed
         hint = ('Did you mean to import "../../../../s/bonsai/evals/runs/'
-                '2026-01-01-0000-x-hello-multi-pi-fast/repo/validate.js"?')
+                '2026-01-01-0000-x-hello-old-multi-pi-fast/repo/validate.js"?')
         calls = [("read", {"filePath": str(rdir.resolve() / "repo" / "schema.sql")}, "x"),
                  ("bash", {"command": "node tmp/v.mjs"}, hint),
                  ("read", {"filePath": str(runs / "another-run" / "repo" / "a.c")}, "x"),

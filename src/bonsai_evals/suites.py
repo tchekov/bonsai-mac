@@ -423,8 +423,9 @@ def _unknown_profile(suite: Suite, e: Entry) -> str:
                 f"`profile {e.profile} {{...}}`, or under \"profiles\" in {ui.home_path(Settings.path())}")
 
 
-# How versions before 0.8 wrote a line into its run's record. To be dropped in 0.9.
-_OLD_LINE = re.compile(r" -p [\w.-]+:| -p \(default\)| --variant | --harness pi\b")
+# How versions before 0.8 wrote a line into its run's record, and a problem's name until then.
+# To be dropped in 0.9.
+_OLD_LINE = re.compile(r"^ledger-import-vague | -p [\w.-]+:| -p \(default\)| --variant | --harness pi\b")
 
 
 def require_migrated(root: Path, name: str) -> None:

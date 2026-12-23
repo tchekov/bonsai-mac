@@ -124,6 +124,9 @@ rm ~/Library/LaunchAgents/dev.bonsai.server.plist
 - **Two suites replace five:** `16g-probes`, the one to run and share, and `16g-jobs`. The old suites,
   problems and results are in `legacy/` folders. Lists leave them out, but every command still finds
   them by name.
+- **The problem `ledger-import-vague` is now `ledger-import`.** Its prompt, sources and checks are the same, so
+  older runs still compare. `python3 tools/migrate_evals.py --apply` renames them, and a pass that is under way
+  keeps its finished runs.
 - **Shorter lists.** `bonsai eval` shows the problems with their level, the suites with the question each
   asks, and the newest runs. `bonsai eval list --all` shows every run.
 - **Reports write themselves.** After every run, bonsai updates the report of its suite's pass and

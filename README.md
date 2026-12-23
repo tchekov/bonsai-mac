@@ -114,7 +114,7 @@ are a single run, so treat them as examples rather than success rates
 | HTML, CSS, JS: an accessible form (signup-a11y) | 35/35, 2.6 h | 35/35, 1.6 h |
 | writing tests that catch bugs (semver-tests) | 47/50, 2.4 h | 48/50, 2.1 h |
 | data analysis and a report (sales-report) | 25/25, 2.0-2.4 h (2 runs) | 25/25, 1.1 h |
-| a vague request (ledger-import-vague) | 13/20, 1.2 h | 17/20, 0.9 h |
+| a vague request (ledger-import) | 13/20, 1.2 h | 17/20, 0.9 h |
 
 - **Say exactly what you want and you mostly get it.** Both models got a full or nearly full score on
   every precise job at least once. Most misses were a misread detail, such as a column's name.

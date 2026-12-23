@@ -33,4 +33,4 @@ semver-tests -p fast --max-minutes 480
 sales-report -p fast --max-minutes 480
 
 # 4. A vague request: how much of what a user expects does it do unasked? (20 checks)
-ledger-import-vague -p fast --max-minutes 240
+ledger-import -p fast --max-minutes 240

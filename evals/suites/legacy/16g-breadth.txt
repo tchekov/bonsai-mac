@@ -11,7 +11,7 @@
 #   semver-tests    the test suite of an untested module, scored by the
 #                   hidden bugs it catches (50)
 #   sales-report    a messy sales export analysed and written up (25)
-#   ledger-import-vague  "sort out the import" of an expense book: what a user
+#   ledger-import   "sort out the import" of an expense book: what a user
 #                   expects without saying so (20)
 # About 10-14 h for the task runs, then 4-10 h for the single sessions. Needs Pi,
 # and Node for signup-a11y (bonsai setup installs it for Pi).
@@ -28,7 +28,7 @@ sqlite-reports -p fast --max-minutes 480
 signup-a11y -p fast --max-minutes 480
 semver-tests -p fast --max-minutes 480
 sales-report -p fast --max-minutes 480
-ledger-import-vague -p fast --max-minutes 240
+ledger-import -p fast --max-minutes 240
 
 # 2. One session on the same profile, ending at a full context instead of
 #    compacting: how far does the agent get without the loop? The difference
@@ -37,4 +37,4 @@ sqlite-reports --mode single -p fast --no-compact --max-minutes 240
 signup-a11y --mode single -p fast --no-compact --max-minutes 240
 semver-tests --mode single -p fast --no-compact --max-minutes 240
 sales-report --mode single -p fast --no-compact --max-minutes 240
-ledger-import-vague --mode single -p fast --no-compact --max-minutes 240
+ledger-import --mode single -p fast --no-compact --max-minutes 240

@@ -30,7 +30,7 @@ numbers as examples, not as rates.
 | signup-a11y | HTML, CSS and a JS module, accessibility | 35 | 35/35, 2.6 h | 35/35, 1.6 h |
 | semver-tests | writing the tests of an untested module | 50 | 47/50, 2.4 h | 48/50, 2.1 h |
 | sales-report | data analysis written up as a report | 25 | 25/25 twice, 2.0-2.4 h | 25/25, 1.1 h |
-| ledger-import-vague | a vague request: "sort out the import" | 20 | 13/20, 1.2 h | 17/20, 0.9 h |
+| ledger-import | a vague request: "sort out the import" | 20 | 13/20, 1.2 h | 17/20, 0.9 h |
 
 ## One session (`16g-single-session`, `--no-compact`)
 
@@ -67,7 +67,7 @@ numbers as examples, not as rates.
 - **Reading whole files.** In one session it read sqlite-reports' 51 KB seed
   file whole (35K tokens) despite the prompt's reading rules, and had no room
   left.
-- **Vague requests.** On ledger-import-vague it made the two sample files import
+- **Vague requests.** On ledger-import it made the two sample files import
   and stopped there: no handling of bad rows, missing files or a second import,
   README not updated (13 of 20; the samples alone give 11). Qwen 35B did more (17).
 - **It doesn't stop when told.** bonsai asks the agent for a checkpoint before the

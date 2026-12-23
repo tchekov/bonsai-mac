@@ -18,7 +18,7 @@ price prism-ml/ternary-bonsai-2-27b {"input": 0.075, "output": 0.50, "cache_read
 # 1. The probes: one session each
 kennel --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
 sightings --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
-ledger-import-vague --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
+ledger-import --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
 sales-report --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
 
 # 2. The large jobs in the task loop. No earlier runs to estimate the cost from:

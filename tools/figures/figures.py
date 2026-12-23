@@ -76,12 +76,12 @@ ROUNDS = {
         ("16g-defaults", "16g-vague-prompt", "16g-single-session", "16g-variety", "16g-hard", "16g-repeats"),
         {"parson-array-find": "array-find", "parson-json-pointer": "json-pointer", "parson-json-patch": "json-patch",
          "orderdesk-refactor": "orderdesk", "sqlite-reports": "sqlite-reports", "signup-a11y": "signup-a11y",
-         "semver-tests": "semver-tests", "sales-report": "sales-report", "ledger-import-vague": "ledger (vague)"},
+         "semver-tests": "semver-tests", "sales-report": "sales-report", "ledger-import": "ledger (vague)"},
         long_job="parson-json-patch"),
     "v2": Round(
         ("16g-jobs", "16g-probes"),
         {"airtime": "airtime", "waterbook": "waterbook", "uplink": "uplink", "calendar-rules": "calendar-rules",
-         "kennel": "kennel", "sightings": "sightings", "ledger-import-vague": "ledger (vague)",
+         "kennel": "kennel", "sightings": "sightings", "ledger-import": "ledger (vague)",
          "sales-report": "sales-report"},
         long_job="airtime"),
 }
@@ -501,7 +501,7 @@ def hidden_tests(d: Data) -> str:
         key("passed in every run", OVERLAY1, "t") + key("failed in some runs", TEXT, "some") + key("failed in every run", TEXT, "all"))
 
 
-VAGUE = "ledger-import-vague"
+VAGUE = "ledger-import"
 VAGUE_GROUPS = {"visible": "Asked for", "inferred": "Implied", "safety": "Bad input", "hygiene": "Housekeeping"}
 VAGUE_SHORT = {
     "bank.csv: every row imported": "bank.csv: all rows",

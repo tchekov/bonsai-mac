@@ -5,6 +5,8 @@ from pathlib import Path
 from unittest import mock
 
 import helpers
+from bonsai.config import Settings
+from bonsai_evals import suites
 
 SPEC = importlib.util.spec_from_file_location(
     "migrate_evals", Path(__file__).resolve().parents[1] / "tools" / "migrate_evals.py")
@@ -129,6 +131,37 @@ class MigrateTests(helpers.IsolatedTest):
         self.assertEqual(rc, 0, out)
         after = self.files()
         self.assertEqual([name for name in before if after.get(name) != before[name]], ["suites/legacy/16g-muse.txt"])
+
+    def test_a_renamed_problem_keeps_its_place_in_a_pass(self):
+        """Its finished run still counts for the suite's line. One that can go on stays in its folder,
+        which its agent's session belongs to, and is renamed once it has ended."""
+        self.write("problems/ledger-import/problem.json", {"checks": []})
+        self.write("suites/probes.txt", "ledger-import --mode single -p fast\n")
+        pid, base = "2027-01-02-0100-m1pro-16g-bonsai", "2027-01-02-0%d00-m1pro-16g-ledger-import%s-single-pi-bonsai-fast"
+        done, waits = base % (1, "-vague"), base % (2, "-vague")
+        info = {"problem": "ledger-import-vague", "mode": "single", "model": "bonsai", "model_name": "x", "quant": "PTQ1_0",
+                "profile": "fast", "local": True, "harness": "pi", "problems": "2.0", "machine_tag": "m1pro-16g",
+                "suite": "probes", "suite_run": pid, "suite_entry": "ledger-import-vague --mode single -p fast",
+                "started": "2027-01-02T01:00:00", **MAC}
+        self.write(f"runs/{done}/run.json", {**info, "id": done, "status": "complete"})
+        self.write(f"runs/{waits}/run.json", {**info, "id": waits, "status": "interrupted", "continue": {"prompt": "x"}})
+        self.write(f"passes/probes/{pid}.json", {"id": pid, "suite": "probes", "model": "bonsai", "entries": 1})
+        with self.assertRaisesRegex(tool.collection.EvalError, "migrate_evals.py --apply"):
+            suites.require_migrated(self.root, "probes")
+
+        rc, out = self.migrate("--apply")
+        self.assertEqual(rc, 0, out)
+        suites.require_migrated(self.root, "probes")
+        entry = suites.parse(self.root, "probes", Settings.load()).entries[0]
+        self.assertEqual([rid for rid, _ in entry.runs], [base % (1, "")])
+        info = self.read(f"runs/{waits}/run.json")
+        self.assertEqual((info["id"], info["problem"], info["suite_entry"], info["continue"]),
+                         (waits, "ledger-import", "ledger-import --mode single -p fast", {"prompt": "x"}))
+        self.assertIn("0 to move or rename, 0 files to rewrite", self.migrate()[1])
+
+        self.write(f"runs/{waits}/run.json", {**info, "status": "complete", "continue": None})
+        self.assertEqual(self.migrate("--apply")[0], 0)
+        self.assertEqual(self.read(f"runs/{base % (2, '')}/run.json")["id"], base % (2, ""))
 
     def test_working_copies_follow_the_runs_that_git_moved(self):
         """`git am` moves and renames what git tracks: a run's repo/ stays behind in the old folder."""

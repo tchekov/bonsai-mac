@@ -25,5 +25,5 @@ parson-array-find --mode single -p lite --no-compact --max-minutes 240
 #    compacting (status `stopped`), so the window decides how far it gets
 kennel --mode single -p fast --no-compact --max-minutes 240
 sightings --mode single -p fast --no-compact --max-minutes 240
-ledger-import-vague --mode single -p fast --no-compact --max-minutes 240
+ledger-import --mode single -p fast --no-compact --max-minutes 240
 sales-report --mode single -p fast --no-compact --max-minutes 240

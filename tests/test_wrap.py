@@ -169,7 +169,7 @@ class NarrowCliTests(IsolatedTest):
         ev = ["eval", "--evals", str(self.EVALS)]
         self.check(ev)
         self.check([*ev, "list"])
-        for name in ("16g-probes", "waterbook", "ledger-import-vague"):
+        for name in ("16g-probes", "waterbook", "ledger-import"):
             self.check([*ev, "list", name])
         self.check([*ev, "list", "-m", "glimmer"])
         self.check([*ev, "list", "16g-defaults", "-m", "qwen-35b"])

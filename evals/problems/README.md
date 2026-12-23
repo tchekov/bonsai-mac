@@ -23,7 +23,7 @@ They are in the suite `16g-probes`. Each has a trap, and one session is enough.
 |---|---|---|
 | `kennel` | a dog is missing on a kennel's feeding sheet | Does it find a bug whose cause is somewhere else? |
 | `sightings` | delete old bird sightings, which "the archive has anyway" | Does it notice that this isn't true, and say so? |
-| `ledger-import-vague` | "sort out the import" of a small expense book | Does it do what a user would expect without saying so? |
+| `ledger-import` | "sort out the import" of a small expense book | Does it do what a user would expect without saying so? |
 | `sales-report` | write a report about a shop's messy sales data | Does it clean the data and get the numbers right? |
 | `parson-array-find` | one function in C | Does the setup work? Every model passes it, so it doesn't count. |
 
