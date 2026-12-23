@@ -410,6 +410,11 @@ class FitTests(unittest.TestCase):
                                    "reports/03_revenue_by_month.sql`", running_s=360)
         self.assertLessEqual(ui.visible_len(line), 120)
         self.assertIn("running 6m00s", line)       # a command that may hang comes before the figures
+        calm = N(steps=118, context=43100, peak_context=50000, tok_per_s=13.4, avg_tok_per_s=11.6, compactions=0)
+        with mock.patch.object(ui, "width", return_value=80):
+            line = ui.strip_ansi(session.status_line(12345, calm, 49152, N(**{**vars(mem), "pressure": "normal"}), 2**30))
+        self.assertLessEqual(len(line), 80)
+        self.assertTrue(line.endswith("0.8 GB free"), line)      # details go, not the end of the line
         ev = {"type": "tool_use", "part": {"tool": "bash", "state": {
             "status": "completed", "input": {"command": "gcc " + "-Wall " * 40},
             "metadata": {"exit": 1}, "output": "1 error generated."}}}

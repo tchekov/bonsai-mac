@@ -407,7 +407,7 @@ def check_sandbox(project: Path, settings: cfg.Settings, unsafe: bool = False,
             error, refused = str(exc), False
         if not error:
             if not quiet:
-                ui.ok("Pi sandbox on: writes only inside the project, network only to the model")
+                ui.ok("sandbox works: the agent writes only in the project and connects only to the model")
             return True
         if refused and not unsafe:
             ui.fail(f"macOS {platform.mac_ver()[0]} doesn't accept bonsai's sandbox rules, so Pi can't start")
@@ -422,15 +422,15 @@ def check_sandbox(project: Path, settings: cfg.Settings, unsafe: bool = False,
                     "use --unsafe-no-sandbox")
             return False
         if not quiet:
-            ui.warn("Pi's sandbox could not start; running without it (--unsafe-no-sandbox)")
+            ui.warn("the agent's sandbox could not start; running without it (--unsafe-no-sandbox)")
         return True
     if unsafe:
         if not quiet:
-            ui.warn("no Pi sandbox available here; running anyway (--unsafe-no-sandbox)")
+            ui.warn("no sandbox for the agent on this system; running without one (--unsafe-no-sandbox)")
         return True
-    ui.fail("Pi has no sandbox this system can use (Seatbelt on macOS with loopback only)")
-    ui.hint("bonsai approves every action automatically; without the fence Pi has full access")
-    ui.hint("run in a VM or a throwaway account and add --unsafe-no-sandbox to continue")
+    ui.fail("bonsai has no sandbox for the agent on this system")
+    ui.hint("Pi acts without asking, so without a sandbox it could change or read anything you can. In a VM or a "
+            "throwaway account, --unsafe-no-sandbox runs it anyway")
     return False
 
 

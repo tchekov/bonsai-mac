@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import itertools
 import json
 import re
 import shlex
@@ -91,6 +92,13 @@ def about(path: Path) -> list[str]:
     while lines and not lines[-1].strip():
         lines.pop()
     return lines
+
+
+def topic(path: Path, sentence: bool = False) -> str:
+    """What the suite is about, for a list: its comment up to the first colon or, with `sentence`
+    and for a question, the end of the sentence."""
+    text = " ".join(itertools.takewhile(str.strip, about(path)))
+    return re.split(r"(?<=\?)\s|[.]\s" if sentence else r"(?<=\?)\s|[:.]\s", text + " ", maxsplit=1)[0]
 
 
 def results_dir(root: Path, kind: str, name: str) -> Path:

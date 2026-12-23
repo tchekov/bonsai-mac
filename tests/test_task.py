@@ -408,12 +408,12 @@ class TaskLoopTests(IsolatedTest):
         with mock.patch.object(harness, "sandbox_for", return_value=None):
             rc, out = self.run_task("Build it", unsafe_no_sandbox=False)
             self.assertEqual(rc, 1)
-            self.assertIn("Pi has no sandbox this system can use", out)
+            self.assertIn("no sandbox for the agent on this system", out)
             self.assertEqual(self.runs(), [])
             self.assertFalse(Plan(self.project).exists())         # nothing created before the check
             rc, out = self.run_task("Build it", unsafe_no_sandbox=True)
         self.assertEqual(rc, 0, out)
-        self.assertIn("running anyway (--unsafe-no-sandbox)", out)
+        self.assertIn("running without one (--unsafe-no-sandbox)", out)
 
     def test_a_custom_profile_needs_no_setup(self):
         path = Settings.path()

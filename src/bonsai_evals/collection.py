@@ -358,6 +358,19 @@ def _tracked(root: Path, folders: list[Path]) -> int:
     return sum(1 for f in folders if Path(os.path.relpath(f.resolve(), root.resolve())) in parents)
 
 
+_LEVEL = re.compile(r"(easy to medium|medium to large|easy-medium|medium-hard|easy|medium|hard)\s*[:,]\s*", re.I)
+
+
+def level(spec: dict, short: bool = False) -> tuple[str, str]:
+    """How hard a problem is, and what it asks, from its description: 'hard: port …' is ("hard", "port …").
+    `short`, for a list: without what follows a semicolon or stands in brackets."""
+    text = spec.get("description") or ""
+    if short:
+        text = re.sub(r"\s*\([^)]*\)", "", text.split("; ")[0])
+    m = _LEVEL.match(text)
+    return (m.group(1).lower().replace(" to ", "-"), text[m.end():]) if m else ("", text)
+
+
 def write_page(path: Path, text: str) -> None:
     """A generated page, replaced in one step: two runs can end at once."""
     if path.exists() and path.read_text() == text:

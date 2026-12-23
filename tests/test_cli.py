@@ -119,6 +119,9 @@ class CliTests(IsolatedTest):
         self.assertIn("Commands", out)
         self.assertIn("clean", out)
         self.assertIn("--evals dir", out)
+        out = "\n".join(clihelp.help_lines(self._parser(["eval", "run"])))
+        self.assertLess(out.index("--dry-run"), out.index("Options for a problem"))
+        self.assertLess(out.index("Options for a suite"), out.index("--lines N"))
         out = "\n".join(clihelp.help_lines(self._parser(["checkpoint"])))
         self.assertIn("--next text", out)                            # a placeholder, not the option again
 
@@ -166,7 +169,7 @@ class CliTests(IsolatedTest):
         root = self.tmp / "evals"
         (root / "problems" / "demo").mkdir(parents=True)
         (root / "problems" / "demo" / "problem.json").write_text(json.dumps({"description": "a demo problem"}))
-        for words, expect in ((["run"], ["Problems", "a demo problem", "bonsai eval run demo --dry-run", "Options"]),
+        for words, expect in ((["run"], ["Problems", "a demo problem", "bonsai eval run demo --dry-run", "eval run --help"]),
                               (["check"], ["Problems", "bonsai eval check demo"]),
                               ):
             with self.assertRaises(SystemExit):

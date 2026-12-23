@@ -13,11 +13,11 @@ from bonsai.clihelp import ARGV, name_rows
 from bonsai.config import Settings
 
 SECTION = ("Evaluate", [        # for `bonsai --help`
-    ("eval list", "the problems and suites, and what their runs scored"),
-    ("eval run <suite>", "run real problems unattended, scored by hidden tests"),
-    ("eval share", "offer your finished runs as a pull request"),
+    ("eval list", "the problems, the suites and the results so far"),
+    ("eval run <suite>", "run problems unattended; hidden tests score them"),
+    ("eval share", "offer your results as a pull request"),
 ])
-EXAMPLE = ("bonsai eval run 16g-probes", "measure the agent on small problems with a trap each")
+EXAMPLE = ("bonsai eval run 16g-probes", "measure how well the agent does, on small problems with a trap each")
 
 
 def cmd_eval(a, s: Settings) -> int:
@@ -152,7 +152,8 @@ def _problems(words):
     out = []
     for name in collection.problem_names(root) if root else []:
         try:
-            out.append((name, collection.load_problem(root, name)[1].get("description", "")))
+            hard, what = collection.level(collection.load_problem(root, name)[1], short=True)
+            out.append((name, f"{hard}: {what}" if hard else what))
         except collection.EvalError:
             out.append((name, ""))
     return out
@@ -173,10 +174,9 @@ def _suites(words):
     # Retired suites (suites/legacy/) still work when typed, but Tab offers only the ones to run.
     for name in suites.names(root) if root else []:
         try:
-            about = suites.about(suites.suite_file(root, name))
+            out.append((name, suites.topic(suites.suite_file(root, name)) or "suite"))
         except OSError:
-            about = []
-        out.append((name, about[0] if about else "suite"))
+            out.append((name, "suite"))
     return out
 
 
@@ -184,61 +184,58 @@ def _suites_or_problems(words):
     return _suites(words) + _problems(words)
 
 
-def _problem_choices(parser) -> list[str]:
-    from . import collection
-    root = _root_in(ARGV)
-    names = collection.problem_names(root) if root else []
-    if not names:
+def _choices(parser) -> list[str]:
+    """For a command that lacks its problem, suite or run: the names it takes, and an example."""
+    groups = [("Suites", _suites(ARGV))] if parser.prog.endswith(" run") else []
+    groups = [(title, rows) for title, rows in [*groups, ("Problems", _problems(ARGV))] if rows]
+    out = []
+    for title, rows in groups:
+        out += ["", f"  {ui.bold(title)}", *name_rows([(ui.accent(name), what) for name, what in rows],
+                                                      col=max(len(name) for name, _ in rows) + 2)]
+    if not groups:
         return []
-    rows = []
-    for name in names:
-        try:
-            rows.append((ui.accent(name), collection.load_problem(root, name)[1].get("description", "")))
-        except collection.EvalError as exc:
-            rows.append((ui.accent(name), ui.error_text(str(exc))))
-    first = "parson-array-find" if "parson-array-find" in names else names[0]
-    example = f"{parser.prog} {first}" + (" --dry-run" if parser.prog.endswith(" run") else "")
-    return ["", f"  {ui.bold('Problems')}", *name_rows(rows, col=max(len(n) for n in names) + 2),
-            "", f"    {ui.muted('for example:')} {ui.accent(example)}"]
+    example = f"{parser.prog} {groups[0][1][0][0]}" + (" --dry-run" if parser.prog.endswith(" run") else "")
+    return [*out, "", f"  {ui.muted('For example:')} {ui.accent(example)}"]
 
 
 # --------------------------------------------------------------------------
 # Options
 
-UNSAFE = "run without the agent's sandbox and the check sandbox (only in a VM or a throwaway account)"
+UNSAFE = "run the agent and the checks without a sandbox: only in a VM or a throwaway account"
 
 
 def add_commands(add) -> None:
     """Add `eval` and its subcommands; `add` is build_parser's helper for a command."""
     from bonsai import cli
-    pass_model = ("with suites: the latest pass on this model, " + " or ".join(models.MODELS)
-                  + " (default: `bonsai model`)")
-    sp = add("eval", cmd_eval, "Run problems (a repository, a prompt, hidden checks) on a model, and compare the results.")
-    sp.add_argument("--evals", metavar="DIR", help="evals directory (default: ./evals or the nearest parent)")
+    local = " or ".join(models.MODELS)
+    sp = add("eval", cmd_eval, "Let models work on real problems and score the results with checks they never see. "
+             "Without a command: the problems, the suites and the newest runs.")
+    sp.add_argument("--evals", metavar="DIR", help="the evals folder (default: ./evals, or the nearest one above)")
     esub = sp.add_subparsers(dest="eval_cmd", parser_class=type(sp))
     esub.gone = {"report": "reports are written automatically now; to check a run again: `bonsai eval check <run>`"}
-    e = esub.add_parser("list", help="problems, suites and runs; one problem or suite: what it is, its runs",
+    e = esub.add_parser("list", help="show the problems, suites and runs, or one of them in detail",
                         epilog=[
                             ("bonsai eval list", "the problems, the suites and the newest runs"),
-                            ("bonsai eval list 16g-probes", "a suite: what it compares, its latest pass, all passes"),
+                            ("bonsai eval list 16g-probes", "a suite: what it asks, its latest pass, all passes"),
                             ("bonsai eval list 16g-probes --pass 1300", "an earlier pass"),
                             ("bonsai eval list 16g-probes -m qwen-35b", "Qwen 35B's latest pass"),
-                            ("bonsai eval list waterbook", "a problem: source, checks, prompt, results")])
+                            ("bonsai eval list waterbook", "a problem: its source, checks, prompt and results")])
     e.set_defaults(local_model_ok=True)
     e.add_argument("name", nargs="?", metavar="problem|suite",
-                   help="a problem or suite (see `bonsai eval list`)").complete = _suites_or_problems
-    e.add_argument("--pass", dest="pass_ref", metavar="PASS", help="with a suite: this pass (an id or unique part)")
-    e.add_argument("-m", "--model", choices=list(models.MODELS), help=pass_model)
-    e.add_argument("--all", action="store_true", help="without a name: every run, not only the newest")
-    e = esub.add_parser("new", help="scaffold a new problem in evals/problems/",
+                   help="show this one in detail").complete = _suites_or_problems
+    e.add_argument("--pass", dest="pass_ref", metavar="PASS", help="with a suite: show this pass (any unique part of its id)")
+    e.add_argument("-m", "--model", choices=list(models.MODELS), help=f"show the suites' latest passes on {local} (default: your choice in "
+                   "`bonsai model`)")
+    e.add_argument("--all", action="store_true", help="show every run, not only the newest")
+    e = esub.add_parser("new", help="create the files of a new problem",
                         epilog=[
                             ("bonsai eval new my-feature --repo https://github.com/owner/project.git",
-                             "a problem on the project's current HEAD")])
-    e.add_argument("name", help="problem name, e.g. waterbook")
-    e.add_argument("--repo", required=True, help="git URL (or path) of the project")
-    e.add_argument("--commit", default="", help="commit to pin (default: the repo's current HEAD)")
-    e.add_argument("--description", default="", help="one line for `bonsai eval list`")
-    e = esub.add_parser("check", help="test a problem's checks, or run those of a finished run again",
+                             "a problem on the newest commit of that project")])
+    e.add_argument("name", help="its name: lower-case letters, digits and dashes")
+    e.add_argument("--repo", required=True, help="the project's git URL, or its path")
+    e.add_argument("--commit", default="", help="start from this commit (default: the newest)")
+    e.add_argument("--description", default="", help="what it is about, in one line for `bonsai eval list`")
+    e = esub.add_parser("check", help="try out a problem's checks, or run a finished run's again",
                         description="With a problem: run its checks on the untouched project, where they should "
                                     "fail, and on its reference solution, where they should pass. With a run: run "
                                     "its checks again on what the agent left, and rewrite its report. An "
@@ -250,74 +247,75 @@ def add_commands(add) -> None:
     e.add_argument("name", metavar="problem|run",
                    help="a problem, or a run (any unique part of its id)"
                    ).complete = lambda words: _problems(words) + _runs(words)
-    e.choices_help = _problem_choices
-    e.add_argument("--against", metavar="DIR", help="with a problem: check this folder instead")
-    e.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE)
-    e = esub.add_parser("run", help="run problems once, or work through suites (resumable)",
-                        description="Run a problem once, or work through a suite: its lines in order, one "
-                                    "pass at a time. Ctrl-C stops a suite; the same command continues its "
-                                    "pass, with the problem it was in, and once the pass is complete it "
-                                    "starts the next one. Several names run one after another; Ctrl-C stops them all, a failure doesn't, "
-                                    "and a suite whose pass is complete is skipped, so the same command "
-                                    "continues the queue (--new: run them all again).",
+    e.choices_help = _choices
+    e.add_argument("--against", metavar="DIR", help="with a problem: check the solution in this folder")
+    e.add_argument("--unsafe-no-sandbox", action="store_true",
+                   help="run the checks without a sandbox: only in a VM or a throwaway account")
+    e = esub.add_parser("run", help="run problems, or work through a suite",
+                        description="Run a problem once, or work through a suite, one line after another. If a "
+                                    "suite stops (Ctrl-C, a crash, a restart), the same command goes on where it "
+                                    "was; after its last line, it starts a new pass. Several names run one after "
+                                    "another, and a suite whose pass is complete is skipped then.",
                         epilog=[
-                            ("bonsai eval run parson-array-find --dry-run", "what it would do"),
-                            ("bonsai eval run parson-array-find -p long", "one run"),
-                            ("bonsai eval run 16g-probes", "a suite: start or continue its pass"),
-                            ("bonsai eval run 16g-probes --new", "a suite: start a new pass"),
-                            ("bonsai eval run 16g-probes -m qwen-35b", "the suite on Qwen 35B, as a pass of its own"),
-                            ("bonsai eval run 16g-probes 16g-jobs -y", "one suite, then the next")])
+                            ("bonsai eval run 16g-probes", "start a suite, or go on with it"),
+                            ("bonsai eval run 16g-probes -m qwen-35b", "the same suite on Qwen 35B, in a pass of its own"),
+                            ("bonsai eval run 16g-probes 16g-jobs -y", "two suites, unattended"),
+                            ("bonsai eval run parson-array-find -p long", "one problem"),
+                            ("bonsai eval run parson-array-find --dry-run", "only show what it would do")])
     e.set_defaults(local_model_ok=True)
-    e.choices_help = _problem_choices
+    e.choices_help = _choices
     e.add_argument("name", metavar="problem|suite", nargs="+",
-                   help="what to run (see `bonsai eval list`); several run one after another"
-                   ).complete = _suites_or_problems
-    e.add_argument("--mode", choices=("multi", "single"), default=None,
-                   help="problem: multi is the bonsai task loop (default), single one agent session")
-    e.add_argument("-p", "--profile", help="problem: local profile (default: problem.json's, else the task default)")
-    e.add_argument("-m", "--model", help=cli.MODEL_HELP + "; a suite takes " + " or ".join(models.MODELS)
-                   + ", for its lines that name no model (each model has passes of its own)")
-    e.add_argument("--effort", dest="variant", metavar="LEVEL", default=None, help="problem: " + cli.EFFORT_HELP)
-    e.add_argument("--max-minutes", type=float,
-                   help="problem: time limit for the whole run "
-                        f"(default from problem.json, else {cfg.EVAL_MAX_MINUTES:g} = 24 h)")
-    e.add_argument("--no-compact", action="store_true", default=None,
-                   help="problem, --mode single: end the session at a full context instead of compacting "
-                        "(status stopped), so a generous --max-minutes only stops a run that is stuck")
-    e.add_argument("--new", action="store_true", help="suite: start a new pass, even if the last one is unfinished")
-    e.add_argument("--pass", dest="pass_ref", metavar="PASS", help="suite: continue this pass (an id or unique part)")
-    e.add_argument("--lines", type=int, metavar="N",
-                   help="suite: only the pass's first N lines, then stop; to take several models through a "
-                        "suite line by line")
-    e.add_argument("--dry-run", action="store_true", help="show what would run; start nothing")
-    e.add_argument("-y", "--yes", action="store_true", help="suite: start without asking")
-    e.add_argument("-v", "--verbose", action="store_true",
-                   help="show every thought, the whole tool command, its output and raw lines")
+                   help="what to run; `bonsai eval list` shows them").complete = _suites_or_problems
+    e.add_argument("-m", "--model", help=cli.MODEL_HELP + f". A suite takes {local}, and keeps a pass for each")
+    e.add_argument("--dry-run", action="store_true", help="only show what would run")
+    e.add_argument("-y", "--yes", action="store_true", help="start without asking")
+    e.add_argument("-v", "--verbose", action="store_true", help=cli.VERBOSE_HELP)
     e.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE)
-    e = esub.add_parser("clean", help="delete failed and interrupted runs, or finished runs' working copies (asks first)",
-                        description="Delete failed runs, interrupted runs that no suite can continue, and "
-                                    "leftover folders, or the runs you name.",
+    of_problem = e.add_argument_group("options for a problem")
+    of_problem.add_argument("--mode", choices=("multi", "single"), default=None,
+                            help="multi: a plan and many sessions, as in `bonsai task` (default); single: one long session")
+    of_problem.add_argument("-p", "--profile", help="the local model's profile (default: the problem's own, else that "
+                                                    "of `bonsai task`)")
+    of_problem.add_argument("--effort", dest="variant", metavar="LEVEL", default=None, help=cli.EFFORT_HELP)
+    of_problem.add_argument("--max-minutes", type=float,
+                            help="stop after N minutes (default: the problem's own limit, else "
+                                 f"{cfg.EVAL_MAX_MINUTES:g}: 24 h)")
+    of_problem.add_argument("--no-compact", action="store_true", default=None,
+                            help="with --mode single: end when the context is full, instead of summing it up and "
+                                 "going on")
+    of_suite = e.add_argument_group("options for a suite")
+    of_suite.add_argument("--new", action="store_true", help="start a new pass, even if the last one is unfinished")
+    of_suite.add_argument("--pass", dest="pass_ref", metavar="PASS", help="go on with this pass (any unique part of its id)")
+    of_suite.add_argument("--lines", type=int,
+                          help="stop after the pass's first N lines, for example to take several models through a "
+                               "suite one line at a time")
+    e = esub.add_parser("clean", help="delete failed runs, or only what takes up space (asks first)",
+                        description="Delete the runs that have no result: those that failed, those that were "
+                                    "interrupted and that no suite can continue, and leftover folders. Or "
+                                    "delete the runs you name. It shows them and asks first.",
                         epilog=[
-                            ("bonsai eval clean", "failed and interrupted runs, leftover folders"),
-                            ("bonsai eval clean 1353-parson", "this run, whatever its status"),
-                            ("bonsai eval clean --repos", "only the working copies of finished runs")])
+                            ("bonsai eval clean", "the runs without a result"),
+                            ("bonsai eval clean 1353-parson", "this run, even if it has a result"),
+                            ("bonsai eval clean --repos", "free disk space, and keep all results")])
     e.add_argument("runs", nargs="*", metavar="run",
-                   help="run ids (or unique parts) to delete instead, whatever their status").complete = _runs
+                   help="delete these instead (any unique part of an id)").complete = _runs
     e.add_argument("--repos", action="store_true",
-                   help="delete only the working copies (repo/) of finished runs, never committed; "
-                        "the runs and their results stay")
+                   help="delete only the working copies of finished runs, which take up most of the "
+                        "space; the results stay, but their checks can't run again")
     e.add_argument("-y", "--yes", action="store_true", help="delete without asking")
     e.add_argument("--force", action="store_true",
-                   help="also delete a named run marked running (one that stopped without finishing)")
-    e = esub.add_parser("share", help="offer finished runs and benchmarks as a pull request to bonsai-mac",
-                        description="Check finished runs and benchmark results for personal details and keys, "
-                                    "then open a pull request with them (gh), without touching your working copy.",
+                   help="delete a run you name even if it is marked as running")
+    e = esub.add_parser("share", help="offer your results as a pull request to bonsai-mac",
+                        description="Offer your finished runs and benchmarks to bonsai-mac as a pull request. "
+                                    "Before that, it looks for keys and for anything that names you or your "
+                                    "Mac. Your branch and your files stay as they are.",
                         epilog=[
+                            ("bonsai eval share --dry-run", "first look at what it would send"),
                             ("bonsai eval share", "everything finished that git doesn't have yet"),
-                            ("bonsai eval share 1411-m1pro", "one run"),
-                            ("bonsai eval share --dry-run", "show what would be shared")])
+                            ("bonsai eval share 1411-m1pro", "one run")])
     e.add_argument("runs", nargs="*", metavar="run",
-                   help="run ids or benchmark files (or unique parts); default: all finished, not in git yet").complete = _runs
-    e.add_argument("--dry-run", action="store_true", help="check and show the pull request; change nothing")
-    e.add_argument("-y", "--yes", action="store_true", help="don't ask (replace personal details, open the PR)")
-    e.add_argument("--force", action="store_true", help="share even if the check finds possible secrets")
+                   help="share these runs or benchmarks (any unique part of a name; default: all that "
+                        "are finished and not in git yet)").complete = _runs
+    e.add_argument("--dry-run", action="store_true", help="show the pull request, but don't open it")
+    e.add_argument("-y", "--yes", action="store_true", help="don't ask: replace what names you, and open the pull request")
+    e.add_argument("--force", action="store_true", help="share even if it finds something that looks like a key")

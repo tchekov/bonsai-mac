@@ -299,7 +299,7 @@ def add(m: Model) -> None:
 # -mtp file adds a draft head (+0.24 GB), which made decoding slower on the M1 Pro.
 add(Model(
     "bonsai", "Ternary Bonsai 2.5 27B", "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
-    "28a7093cc25bc151cc2b284c5570f12ce343fdcf", about="PTQ1_0 on PrismML's llama.cpp: the default",
+    "28a7093cc25bc151cc2b284c5570f12ce343fdcf", about="the default, and measured most; runs on PrismML's llama.cpp",
     files=(
         File("bonsai-ptq1", "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
              "929560ec9d37cf3cadd4b00cc87b51c570082a628dd830b4692dc0b2ed18dbbe", 5_993_834_848, "PTQ1_0", "prismml"),
@@ -332,7 +332,7 @@ add(Model(
 # model card's thinking set (Bonsai's), with the min_p Unsloth advises for its 2-bit files.
 add(Model(
     "qwen-35b", "Qwen4 35B-A3B", "unsloth/Qwen4-35B-A3B-GGUF", "85a51187d937d87d799be9a10fa30732ee31432c",
-    about="a 2-bit MoE, llama.cpp b12969+: about twice as fast; experimental",
+    about="about twice as fast, but experimental on 16 GB; needs llama.cpp b12969+",
     files=(
         File("qwen-35b", "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
              "514843cfeff9b3d621db01b91ede4607b8796b2a3ad84a22120914bbc1cfa295", 11_876_524_128, "UD-IQ2_XXS",
@@ -362,7 +362,7 @@ add(Model(
 add(Model(
     "glimmer", "Muse Glimmer 1.5 30B", "unsloth/Muse-Glimmer-1.5-30B-GGUF",
     "2f2d818a542e31d00203291df69713c8fbbf11bf",
-    about="a dense 30B at 2 bits: strongest on paper, slowest; a trial (16g-glimmer)",
+    about="the strongest on paper and the slowest; still on trial",
     files=(
         File("glimmer", "Muse-Glimmer-1.5-30B-UD-IQ2_XXS.gguf",
              "e47bd96abd79f277b86a73869b8cdcd29236b8a3a292940aff608cf5ea921339", 10_740_580_128, "UD-IQ2_XXS"),

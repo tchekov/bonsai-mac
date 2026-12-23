@@ -444,14 +444,14 @@ class CommandTests(_SuiteBase):
                     rc, out = self.eval(*argv)
                 self.assertEqual((rc, too_wide(out, cols)), (0, []), out)
 
-    def test_without_a_collection_eval_says_where_to_get_one(self):
+    def test_without_a_collection_eval_says_what_to_do(self):
         with tempfile.TemporaryDirectory() as empty:            # outside self.tmp, which holds evals/
             old = os.getcwd()
             os.chdir(empty)
             try:
                 rc, out = self.capture(cli.main, ["eval"])
                 self.assertEqual(rc, 0, out)
-                self.assertIn("git clone https://github.com/tchekov/bonsai-mac", out)
+                self.assertIn("bonsai eval --evals <folder>", flat(out))
                 self.assertEqual(self.capture(cli.main, ["eval", "list"])[0], 1)
             finally:
                 os.chdir(old)

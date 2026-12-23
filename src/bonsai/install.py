@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import config as cfg
 from . import harness, machine, models, runners, server, ui
-from .clihelp import name_rows
+from .clihelp import command_rows
 from .config import Settings
 from .models import FILES, MODELS
 
@@ -153,7 +153,7 @@ def download(url: str, dest: Path, sha256: str, size: int, remember: bool = True
         ui.fail(f"checksum mismatch (expected {sha256[:12]}…, got {actual[:12]}…); "
                 "the download was deleted, rerun `bonsai setup`")
         return False
-    ui.ok(f"SHA-256 matches the pinned build ({sha256[:12]}…)")
+    ui.ok(f"checksum matches (SHA-256 {sha256[:12]}…)")
     if remember:
         remember_verified(dest, sha256, part.stat())
     part.rename(dest)
@@ -328,8 +328,8 @@ def check_pi_sandbox(settings: Settings) -> bool:
     with tempfile.TemporaryDirectory(prefix="bonsai-setup-") as d:
         sb = harness.sandbox_for(Path(d), settings.port)
         if sb is None:
-            ui.warn("no sandbox for Pi on this system (bonsai uses Seatbelt on macOS): task runs need "
-                    "--unsafe-no-sandbox, so only use them in a VM or a throwaway account")
+            ui.warn("bonsai has no sandbox for the agent on this system, so it only runs with --unsafe-no-sandbox: "
+                    "do that only in a VM or a throwaway account")
             return False
         return harness.check_sandbox(Path(d), settings)
 
@@ -408,7 +408,7 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
     if harness.executable() or install_pi(assume_yes):
         ui.ok(f"Pi {harness.version() or ''}".rstrip())
     else:
-        ui.fail("no agent: bonsai needs Pi")
+        ui.fail("Pi is not installed, and bonsai can't work without it")
         problems += 1
 
     # -- model -------------------------------------------------------------
@@ -421,12 +421,12 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
         if found:
             verified = verify_model(found, m)
             if verified is False:
-                ui.warn(f"{ui.home_path(found)} is not the pinned build of {m.name} "
-                        f"(SHA-256 {m.sha256[:12]}…); the profiles and chat template were measured with that one")
-                ui.hint("delete it and rerun `bonsai setup` to download the pinned file, or keep it at your own risk")
+                ui.warn(f"{ui.home_path(found)} is not the file that bonsai was measured with "
+                        f"(SHA-256 {m.sha256[:12]}…)")
+                ui.hint("to get that one, delete yours and rerun `bonsai setup`; yours may be slower or not load")
             else:
                 ui.ok(f"{found.name} {ui.muted(ui.home_path(found.parent))}"
-                      + (f" {ui.muted('· SHA-256 matches the pin')}" if verified else ""))
+                      + (f" {ui.muted('· checksum matches')}" if verified else ""))
         elif skip_model:
             ui.warn(f"{m.name} not downloaded (--skip-model)")
             problems += 1
@@ -450,7 +450,7 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
     # -- configuration -------------------------------------------------------
     ui.heading("Configuration")
     ui.ok("settings " + ui.muted(ui.home_path(Settings.path())
-                                 + ("" if Settings.path().exists() else " (none yet: everything is at its default)")))
+                                 + ("" if Settings.path().exists() else " (none yet, so everything is at its default)")))
     if harness.executable():
         check_pi_sandbox(settings)
     shell = os.path.basename(os.environ.get("SHELL", ""))
@@ -475,11 +475,11 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
         return 1
     ui.say(ui.rule(ui.style("ready", "leaf", "bold")))
     ui.say("")
-    for line in name_rows([
-            (ui.accent("bonsai code"), "open the agent on the local model in this directory"),
-            (ui.accent('bonsai task "…"'), "let it work through a bigger job, one small task at a time"),
-            (ui.accent("bonsai status"), "see what is loaded and how much memory is left"),
-            (ui.accent("bonsai eval"), "measure it: real problems scored by hidden tests (in a clone)")]):
+    for line in command_rows([
+            ("bonsai code", "work together with the agent in this folder"),
+            ('bonsai task "…"', "let it do a big job alone, task by task"),
+            ("bonsai status", "the task's progress, the loaded model, memory"),
+            ("bonsai eval", "measure how well it does (in a clone of the repository)")]):
         ui.say(line)
     ui.say("")
     return 0

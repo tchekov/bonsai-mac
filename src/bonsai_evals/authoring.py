@@ -85,16 +85,16 @@ def new_problem(root: Path, name: str, repo: str, commit: str = "", description:
     ui.ok(f"created {ui.home_path(pdir)}")
     ui.heading("Next")
     for line in (
-        "1. PROMPT.md: the exact problem. Everything a check tests must be stated there; how to work is not.",
-        "2. problem.json: description, allowed_files, the project's own test command.",
-        "3. check/run.sh: hidden acceptance tests (see check/README.md).",
-        "4. check/reference.patch: a known-good solution.",
-        f"   `bonsai eval check {name}`: feature checks fail on the baseline, all pass with the reference.",
-        f"5. `bonsai eval run {name} --dry-run`, then for real.",
+        "1. PROMPT.md: say exactly what to do, with everything that the checks test, but not how to do it.",
+        "2. problem.json: the description, allowed_files and the project's own test command.",
+        "3. check/run.sh: the hidden checks (check/README.md explains how).",
+        "4. check/reference.patch: a solution that works.",
+        f"5. `bonsai eval check {name}`: the new checks must fail without the solution, and all must pass with it.",
+        f"6. `bonsai eval run {name} --dry-run`, then for real.",
     ):
         ui.say(f"    {ui.marked(line)}")
     ui.say("")
-    ui.hint("An AI coding agent is good at steps 1-3: give it the repo, the goal and check/README.md.")
+    ui.hint("A coding agent is good at steps 1 to 3: give it the project, the goal and check/README.md.")
     ui.say("")
     return 0
 
@@ -135,14 +135,14 @@ def check_problem(root: Path, name: str, against: str = "", unsafe: bool = False
             failing = [r for r in results if not r["passed"]]
             ui.say("")
             if failing:
-                ui.warn("a good solution should pass every check")
+                ui.warn("this solution doesn't pass every check")
             else:
                 ui.ok("every check passes")
             return 1 if failing else 0
 
         base = out / "baseline"
         clone_problem(spec, pdir, base)
-        base_results = _run_check_set(root, name, base, out / "base-out", "the untouched baseline", unsafe)
+        base_results = _run_check_set(root, name, base, out / "base-out", "the untouched project", unsafe)
         ref_results = None
         if reference.exists():
             ref = out / "reference"
@@ -151,19 +151,19 @@ def check_problem(root: Path, name: str, against: str = "", unsafe: bool = False
             if res.returncode != 0:
                 ui.fail(f"check/reference.patch does not apply: {res.stderr.strip()[:200]}")
                 return 1
-            ref_results = _run_check_set(root, name, ref, out / "ref-out", "baseline + check/reference.patch", unsafe)
+            ref_results = _run_check_set(root, name, ref, out / "ref-out", "the reference solution", unsafe)
 
     ui.say("")
     passing = [r["name"] for r in base_results if r["passed"]]
-    ui.hint(f"passing on the baseline: {', '.join(passing) or 'none'}")
-    ui.hint("that is right for regression checks (the project's own tests); checks for the new")
-    ui.hint("feature must fail there, or they do not test the problem.")
+    ui.hint(f"passed on the untouched project: {', '.join(passing) or 'none'}")
+    if passing:
+        ui.hint("right for the project's own tests; a check of what the prompt asks for must fail there")
     early = [r["name"] for r in base_results if r["passed"] and r.get("kind") == "milestone"]
     if early:
         ui.fail(f"milestones reached before any work: {', '.join(early)}")
         return 1
     if ref_results is None:
-        ui.hint("add check/reference.patch (a known-good solution) to also prove the checks can pass")
+        ui.hint("with a solution in check/reference.patch, this also shows that the checks can pass")
         return 0
     ref_failing = [r["name"] for r in ref_results if not r["passed"]]
     if ref_failing:

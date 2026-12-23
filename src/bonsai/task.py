@@ -535,7 +535,7 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
                 preflight.explain_server_failure()
             ui.hint(f"log: {ui.home_path(log_path)}")
             if harness.delete_session(plan.project, result.stats.session_id):
-                ui.hint("removed the failed Pi session (the log above keeps it)")
+                ui.hint("the failed session is gone from Pi's list; the log above keeps it")
             if progress.failed >= rules.FAILED_IN_A_ROW:
                 exit_code, reason = 1, "two failed sessions in a row"
                 break

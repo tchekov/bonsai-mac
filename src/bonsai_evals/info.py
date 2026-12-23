@@ -11,14 +11,13 @@ import statistics
 from pathlib import Path
 
 from bonsai import ui
+from bonsai.clihelp import command_rows
 from bonsai.config import Settings
 from . import names, scoring, suites
-from .collection import DONE, LEGACY_DIR, EvalError, load_problem, problem_names, read_runs
+from .collection import DONE, LEGACY_DIR, EvalError, level, load_problem, problem_names, read_runs
 
 SCORED_BY = {"milestone": "milestones reached", "levels": "level reached",
              "critical": "critical requirements: solved when all of them hold"}
-DIFFICULTY = re.compile(r"^(easy|medium|hard|easy-medium|medium-hard|easy to medium|medium to large)\s*:\s*",
-                        re.I)
 
 
 def _wrap(text: str, indent: int = 4) -> None:
@@ -27,19 +26,14 @@ def _wrap(text: str, indent: int = 4) -> None:
         ui.say(line)
 
 
-def _split_description(text: str) -> tuple[str, str]:
-    """'medium: RFC 6901 …' → ('medium', 'RFC 6901 …')."""
-    m = DIFFICULTY.match(text or "")
-    return (m.group(1).lower(), text[m.end():]) if m else ("", text or "")
-
-
 def _prompt_lead(path: Path, limit: int = 500) -> tuple[str, int]:
     """The prompt's first paragraphs, up to about `limit` characters, and its length in words."""
     try:
         text = path.read_text(errors="replace")
     except OSError:
         return "", 0
-    paragraphs = [p for p in re.split(r"\n\s*\n", text.strip()) if p.strip() and not p.lstrip().startswith("#")]
+    paragraphs = [p for p in re.split(r"\n\s*\n", text.strip().split("\n```")[0])     # a code block needs its lines
+                  if p.strip() and not p.lstrip().startswith("#")]
     lead = ""
     for p in paragraphs:
         if lead and len(lead) + len(p) > limit:
@@ -111,8 +105,8 @@ def _used_by(root: Path, name: str, settings: Settings) -> list[str]:
 def problem_info(root: Path, name: str, settings: Settings) -> int:
     """`bonsai eval list <problem>`."""
     pdir, spec = load_problem(root, name)
-    level, what = _split_description(spec.get("description", ""))
-    ui.title(f"problem {name}" + (f"  {ui.muted(level)}" if level else ""))
+    hard, what = level(spec)
+    ui.title(f"problem {name}" + (f"  {ui.muted(hard)}" if hard else ""))
     _wrap(what)
     ui.say("")
     runs, older = ([(rdir, info) for rdir, info in read_runs(root, legacy) if info.get("problem") == name]
@@ -158,6 +152,8 @@ def problem_info(root: Path, name: str, settings: Settings) -> int:
     if older:
         ui.hint(f"and {len(older)} older ones: runs/{LEGACY_DIR}/README.md")
     ui.say("")
-    ui.hint(f"try it: `bonsai eval run {name} --dry-run` · validate its checks: `bonsai eval check {name}`")
+    for line in command_rows([(f"bonsai eval run {name}", "run it once; --dry-run only shows what it would do"),
+                              (f"bonsai eval check {name}", "try out its checks, without an agent")]):
+        ui.say(line)
     ui.say("")
     return 0

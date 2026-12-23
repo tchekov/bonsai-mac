@@ -224,7 +224,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         return 1
     suitereport.update(root, settings, info)
     if status in ("complete", "timeout", "stopped") and not suite:
-        ui.hint(f"add it to the shared results, as a pull request: `bonsai eval share {rdir.name}`")
+        ui.hint(f"share the result, as a pull request: `bonsai eval share {rdir.name}`")
     return {"complete": 0, "interrupted": 130, "failed": 1}.get(status, 2)      # 2: cut short, with a result
 
 

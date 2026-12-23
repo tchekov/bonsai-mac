@@ -53,7 +53,7 @@ def run(root: Path, name: str, settings: Settings, assume_yes: bool = False, uns
     suite = suites.parse(root, name, settings, p)
     if is_new and suite.retired:
         raise EvalError(f"suite {name} is retired, so no new pass starts"
-                        + (f" ({suite.about[0].rstrip('.')})" if suite.about else "")
+                        + (f" ({suites.topic(suite.path, sentence=True)})" if suite.about else "")
                         + "; the current suites: `bonsai eval list`")
     busy = suites.live_pass(root, name)
     unfinished = suite.todo
@@ -93,9 +93,7 @@ def run(root: Path, name: str, settings: Settings, assume_yes: bool = False, uns
         ui.hint(f"wait for it to end, or stop it (Ctrl-C in its terminal, or `kill {other['pid']}`)")
         return 1
     if follows:
-        others = " or ".join(k for k in MODELS if k != suite.settings.model)
-        ui.info(f"lines without -m run on {MODELS[suite.settings.model].name} in this pass "
-                + ui.muted(f"(another model has passes of its own: `bonsai eval run {name} -m {others}`)"))
+        ui.info(f"this pass is for {MODELS[suite.settings.model].name}; -m starts one for another model")
     paid = any(e.cloud for e in suite.todo)
     question = f"Start suite {name}" + (" in a new pass" if is_new else "") + \
                ("? Its cloud runs cost money." if paid else "?")
@@ -197,9 +195,9 @@ def _work(suite: Suite, unsafe: bool, verbose: bool) -> int:
     ui.say("")
     listing.show(suites.parse(root, name, suite.settings, p))
     if p.status == "complete":
-        ui.hint(f"its report: {ui.home_path(suites.results_dir(root, 'passes', name) / p.id / 'report.md')}")
-        ui.hint(f"again, as a new pass: `bonsai eval run {name}`")
-    ui.hint("add them to the shared results, as a pull request: `bonsai eval share`")
+        ui.hint(f"report: {ui.home_path(suites.results_dir(root, 'passes', name) / p.id / 'report.md')}")
+        ui.hint(f"start a new pass: `bonsai eval run {name}`")
+    ui.hint("share the results, as a pull request: `bonsai eval share`")
     return 1 if failed else 0
 
 

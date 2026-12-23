@@ -1,5 +1,5 @@
-"""`--help` for every command, in the style of `bonsai --help`, and what an incomplete
-command shows instead of an error: its help, with the problems it can be given."""
+"""`--help` for every command, in the style of `bonsai --help`, what an incomplete command shows
+instead of an error, and the commands that a page suggests at its end."""
 from __future__ import annotations
 
 import argparse
@@ -11,13 +11,13 @@ ARGV: list[str] = []   # the command line being parsed
 
 
 def incomplete_lines(parser) -> list[str]:
-    """The command's help, with the things it can be given (problems) right after its description."""
-    lines = help_lines(parser)
-    extra = parser.choices_help(parser) if hasattr(parser, "choices_help") else []
-    if extra:
-        at = next(i for i, line in enumerate(lines) if ui.strip_ansi(line).strip() == "Usage") - 1
-        lines[at:at] = extra
-    return lines
+    """The command's help. Where bonsai knows what it can be given (problems, suites): only that,
+    because every option in between would push the names off the screen."""
+    choices = parser.choices_help(parser) if hasattr(parser, "choices_help") else []
+    if not choices:
+        return help_lines(parser)
+    return ["", f"  {ui.style(usage_line(parser), 'leaf', 'bold')}", *choices, "",
+            f"  {ui.muted('Details:')} {ui.accent(parser.prog + ' --help')}", ""]
 
 
 HELP_COL = 24   # width of the name column, as in the top-level help
@@ -75,6 +75,12 @@ def name_rows(rows: list, indent: int = 4, col: int = HELP_COL) -> list[str]:
     return out
 
 
+def command_rows(rows: list) -> list[str]:
+    """What to type next, one command a line, with what it does beside it."""
+    return name_rows([(ui.accent(cmd), what) for cmd, what in rows],
+                     col=min(40, 3 + max(len(cmd) for cmd, _ in rows)))
+
+
 def example_lines(examples: list) -> list[str]:
     """Examples as (command, what it does). The note has a line of its own, so that copying
     the command never takes it along."""
@@ -99,11 +105,12 @@ def help_lines(parser: argparse.ArgumentParser) -> list[str]:
     if args:
         out += ["", f"  {ui.style('Arguments', 'bold')}"]
         out += name_rows([(ui.accent(_positional(a)), a.help or "") for a in args])
-    opts = [a for a in acts if a.option_strings]
-    if opts:
-        out += ["", f"  {ui.style('Options', 'bold')}"]
-        out += name_rows([(ui.accent(", ".join(a.option_strings))
-                       + (" " + ui.muted(_metavar(a)) if a.nargs != 0 else ""), a.help or "") for a in opts])
+    for group in parser._action_groups:         # argparse's own is called "options"
+        opts = [a for a in group._group_actions if a.option_strings and a in acts]
+        if opts:
+            out += ["", f"  {ui.style(group.title.capitalize(), 'bold')}"]
+            out += name_rows([(ui.accent(", ".join(a.option_strings))
+                               + (" " + ui.muted(_metavar(a)) if a.nargs != 0 else ""), a.help or "") for a in opts])
     if parser.epilog:
         # argparse keeps the epilog as it is given: a sentence, or a list of examples
         out += [""] + (example_lines(parser.epilog) if isinstance(parser.epilog, list)

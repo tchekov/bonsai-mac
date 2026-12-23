@@ -25,7 +25,7 @@ changed, so read "What to do" if you used 0.7.1.
   the screen and keeps itself up to date. `bonsai watch` shows the whole run, not only its end. Each
   session of a task ends with one line instead of five, and `--verbose` shows the rest. Tables name the
   model next to the profile. Colours follow your terminal's theme. A mistyped command gets a suggestion,
-  and the examples in `--help` can be copied as they are.
+  every `--help` page is rewritten in plain words, and its examples can be copied as they are.
 - **New docs.** The [user guide](https://tchekov.github.io/bonsai-mac/guide.html) is shorter, and
   [one page](https://tchekov.github.io/bonsai-mac/tour-task.html) follows a real run from the first
   command to the result. All pages work on a phone.
@@ -116,8 +116,8 @@ rm ~/Library/LaunchAgents/dev.bonsai.server.plist
 - **Two suites replace five:** `16g-probes`, the one to run and share, and `16g-jobs`. The old suites,
   problems and results are in `legacy/` folders. Lists leave them out, but every command still finds
   them by name.
-- **Shorter lists.** `bonsai eval` shows the problems, the suites and the newest runs, and
-  `bonsai eval list --all` shows every run.
+- **Shorter lists.** `bonsai eval` shows the problems with their level, the suites with the question each
+  asks, and the newest runs. `bonsai eval list --all` shows every run.
 - **Reports write themselves.** After every run, bonsai updates the report of its suite's pass and
   `evals/runs/README.md`, the overview of all runs. `bonsai eval report` is gone. To run a finished run's
   checks again, for example after fixing them, use `bonsai eval check <run>`.

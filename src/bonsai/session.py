@@ -413,13 +413,14 @@ def status_line(elapsed: float, stats: events.Stats, window: int, mem, baseline_
                 running: str = "", running_s: float = 0) -> str:
     """The periodic line during a session: time, progress, context, speed and memory now,
     and `running` (running_text), a tool call that has run `running_s` seconds. It fits the
-    terminal: the least useful details ("peak", "avg") go first."""
-    def build(full: bool) -> str:
-        bits = [f"step {stats.steps}"]
+    terminal: the least useful details go first (peak and average, the window, the step)."""
+    def build(less: int) -> str:
+        full = not less
+        bits = [f"step {stats.steps}"] if less < 3 else []
         if stats.context:
             ctx = f"ctx {ui.tokens(stats.context)}"
             if window:
-                ctx += f"/{ui.ctx(window)} ({stats.context * 100 // window}%)"
+                ctx += (f"/{ui.ctx(window)}" if less < 2 else "") + f" ({stats.context * 100 // window}%)"
             if full and stats.peak_context > stats.context + 1024:
                 ctx += f", peak {ui.tokens(stats.peak_context)}"
             bits.append(ctx)
@@ -434,11 +435,9 @@ def status_line(elapsed: float, stats: events.Stats, window: int, mem, baseline_
             if mem.pressure and mem.pressure != "normal":
                 bits.append(ui.warn_text(f"pressure {mem.pressure}"))
         if running:     # second: a command that may never end matters more than the figures
-            bits.insert(1, ui.warn_text(f"{running if full else ui.shorten(running, 40)} "
+            bits.insert(1 if less < 3 else 0, ui.warn_text(f"{running if full else ui.shorten(running, 40)} "
                                         f"running {ui.duration(running_s)}"))
         return f"    {ui.muted('⏱ ' + ui.duration(elapsed))}  " + ui.muted(f" {ui.DOT} ").join(
             ui.muted(b) if "\x1b" not in b else b for b in bits)
-    line = build(full=True)
-    if ui.visible_len(line) > ui.width():
-        line = build(full=False)
-    return ui.clip(line)
+    lines = [build(less) for less in range(4)]
+    return next((line for line in lines if ui.visible_len(line) <= ui.width()), ui.clip(lines[-1]))

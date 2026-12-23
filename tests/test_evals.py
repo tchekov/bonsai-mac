@@ -329,7 +329,7 @@ class EvalTests(_EvalBase):
         rdir = next((self.root / "runs").glob("2*"))
         info = json.loads((rdir / "run.json").read_text())
         self.assertEqual([(a["tool"], a["where"]) for a in info["hidden_access"]], [("read", "input"), ("bash", "output")])
-        self.assertIn("touched hidden checks", out)
+        self.assertIn("may have seen the hidden checks", out)
         self.assertIn("Possible access to hidden checks", (rdir / "report.md").read_text())
 
     def test_own_working_copy_is_not_hidden_access(self):

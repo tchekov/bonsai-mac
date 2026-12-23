@@ -8,12 +8,11 @@ import re
 from pathlib import Path
 
 from bonsai import bench, ui
-from bonsai import config as cfg
-from bonsai.clihelp import name_rows
+from bonsai.clihelp import command_rows
 from bonsai.config import Settings
 from bonsai.models import MODELS
 from . import costs, interrupted, names, scoring, suites
-from .collection import (LEGACY_DIR, EvalError, effective_info, load_problem, problem_names, run_dirs, seconds,
+from .collection import (LEGACY_DIR, EvalError, effective_info, level, load_problem, problem_names, run_dirs, seconds,
                          short_ref)
 from .suites import FIRST, Entry, Pass, Suite
 
@@ -26,11 +25,9 @@ PREFILL_TPS = 50    # for time estimates: cold prefill on an M1 Pro, slower past
 def no_collection() -> None:
     """What to do when there is no evals/ folder (e.g. after installing with uv)."""
     ui.fail("no evals/ folder here or in a folder above")
-    ui.hint("evals live next to your projects, not in the installed tool. The example problems and suites")
-    ui.hint("are in the bonsai-mac repository:")
-    ui.say(f"      {ui.accent(f'git clone {cfg.REPO_URL} && cd bonsai-mac && bonsai eval')}")
-    ui.hint("or start your own collection in this folder: `bonsai eval new <name> --repo <git url>`")
-    ui.hint("or point at one: `bonsai eval --evals DIR …`")
+    ui.hint("run it in your clone of bonsai-mac, which has the problems and suites, or name an evals folder: "
+            "`bonsai eval --evals <folder>`")
+    ui.hint("to start problems of your own in this folder: `bonsai eval new <name> --repo <git url>`")
 
 
 NEWEST = 12     # runs that `bonsai eval list` shows without --all
@@ -42,11 +39,11 @@ def list_runs(root: Path, settings: Settings, every: bool = False) -> int:
     problems = problem_names(root)
     ui.title(f"Evals  {ui.muted(ui.home_path(root))}")
     ui.heading("Problems")
-    pad = max((len(p) for p in problems), default=0)
-    for p in problems:
-        _, spec = load_problem(root, p)
-        ui.say(f"    {ui.accent(p.ljust(pad))}  {ui.shorten(spec.get('description', ''), max(30, ui.width() - 6 - pad))}")
-    if not problems:
+    if problems:
+        ui.table(["problem", "level", "what the agent has to do"],
+                 [[ui.accent(p), *level(load_problem(root, p)[1], short=True)] for p in problems],
+                 indent=4, wrap_last=True)
+    else:
         ui.hint("none yet: `bonsai eval new <name> --repo <git url>`")
     if suites.names(root):
         ui.heading("Suites")
@@ -54,11 +51,10 @@ def list_runs(root: Path, settings: Settings, every: bool = False) -> int:
     _runs(root, every)
     ui.heading("Commands")
     first = (suites.names(root) or problems or ["<name>"])[0]
-    commands = [(f"bonsai eval list {first}", "a suite or problem: what it asks, and its results"),
-                (f"bonsai eval run {first}", "run it, or go on with it; --dry-run shows what it would do"),
-                ("bonsai eval --help", "everything else")]
-    for line in name_rows([(ui.accent(cmd), what) for cmd, what in commands],
-                          col=min(40, 3 + max(len(cmd) for cmd, _ in commands))):
+    for line in command_rows([
+            (f"bonsai eval list {first}", "a suite or problem in detail, with its results"),
+            (f"bonsai eval run {first}", "run it, or go on with it; --dry-run only shows what it would do"),
+            ("bonsai eval --help", "everything else")]):
         ui.say(line)
     ui.say("")
     return 0
@@ -105,7 +101,7 @@ def verdict(info: dict) -> str:
 
 def suites_table(root: Path, settings: Settings) -> None:
     """The suites of a collection with the progress of their latest pass (`bonsai eval list`).
-    The pass's id and dates are in `bonsai eval list <suite>`; here the description gets the room."""
+    The pass's id and dates are in `bonsai eval list <suite>`."""
     rows = []
     for name in suites.names(root):
         try:
@@ -119,18 +115,15 @@ def suites_table(root: Path, settings: Settings) -> None:
             status = suites.pass_status(root, suite.pass_)
             if status != "complete":                     # a complete pass: its count says so
                 progress += f" · {status}"
-        # a cloud model's id is long and the suite's name says it: the description keeps the room
+        # a cloud model's id is long and the suite's name says it: the table keeps the room
         models = ", ".join(dict.fromkeys("cloud" if "/" in m else m for m in suite.models().split(", ")))
         rows.append([ui.accent(name) + (ui.leaf(" ←") if name == FIRST else ""), models, progress,
-                     suite.about[0] if suite.about else ""])
+                     suites.topic(suite.path)])
     if rows:
-        head = ["suite", "model", "latest pass"]
-        used = 4 + sum(max(ui.visible_len(r[i]) for r in rows + [head]) + 2 for i in (0, 1, 2))
-        room = max(24, ui.width() - used)
-        rows = [r[:3] + [ui.muted(ui.shorten(r[3], room))] for r in rows]
-        ui.table(head + [""], rows, align="llll", indent=4)
+        ui.table(["suite", "model", "latest pass", "what it is about"], rows, indent=4, wrap_last=True)
         if FIRST in suites.names(root):
-            ui.hint(f"start with {FIRST} (←): a few hours, the numbers to share")
+            ui.say("")
+            ui.hint(f"start with {FIRST} (←): it takes a few hours, and its results are the ones to share")
     else:
         ui.hint(f"none yet: put run lines in {ui.home_path(root / 'suites')}/<name>.txt")
     retired = suites.retired_names(root)

@@ -208,8 +208,8 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
          if info.get("local") else f"- model: `{info['model']}` ")
         + "(" + (f"{info['context'] // 1024}K, " if info.get("context") else "")
         + (f"{info['kv']} KV, " if info.get("kv") else "")
-        + f"variant {info.get('variant')})",
-        f"- harness: {info.get('harness', '?')}",
+        + f"effort {info.get('variant')})",
+        f"- agent: {info.get('harness', '?')}",
         f"- source: {info['repo']} @ `{info['commit']}`, problems v{info.get('problems', '1.0')}",
         f"- status: **{info.get('status')}**" + (f" ({info['stop_reason']})" if info.get("stop_reason") else "")
         + (f", {ui.duration(seconds)} wall clock" if seconds else ""),
@@ -230,7 +230,7 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
                          f"{c.get('summary', '')} |")
     else:
         lines.append("Not checked yet: the run was interrupted." if interrupted.waiting(info) else
-                     "Not checked (the working copy is not present).")
+                     "Not checked: the working copy is gone.")
     lines += ["", "## Numbers", ""]
     if m.get("sessions"):
         lines += [
@@ -302,11 +302,11 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
     if outside:
         ui.warn(f"changed files outside the allowed set: {', '.join(outside)}")
     if access:
-        ui.warn(f"the agent touched hidden checks or other runs in {len(access)} tool call(s); "
-                "see report.md before trusting this result")
+        ui.warn(f"the agent may have seen the hidden checks or other runs ({len(access)} tool call(s)); "
+                "read them in report.md before you trust this result")
     if findings:
         ui.warn(f"possible secrets in {len(findings)} place(s) of this run's artifacts; "
-                "do not publish it before checking report.md")
+                "look at them in report.md before you publish it")
     ui.say("")
     return 0 if scoring.full(checks) else 1
 

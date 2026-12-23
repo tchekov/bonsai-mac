@@ -11,38 +11,38 @@ from pathlib import Path
 
 from . import __version__, machine, server, ui
 from . import config as cfg
-from .clihelp import ARGV, example_lines, help_lines, incomplete_lines, name_rows
+from .clihelp import ARGV, command_rows, example_lines, help_lines, incomplete_lines, name_rows
 from .config import Settings
 from .models import FILES, MODELS
 from .plan import Plan, PlanError
 
 COMMANDS = [
     ("Work", [
-        ("setup", "install the runtime, the model and the agent (Pi)"),
-        ("code [dir]", "open the agent on the local model in a project"),
-        ('task ["goal"]', "work through a big job, one small task per session; alone: resume"),
-        ('steer "message"', "tell the working agent something, without stopping it"),
-        ("watch", "follow the running task, from any terminal"),
-        ("status", "server, loaded model, memory, the task here"),
+        ("setup", "install the server, the model and the agent (Pi)"),
+        ("code [dir]", "work together with the agent in a project"),
+        ('task ["goal"]', "let it do a big job alone, task by task; without a goal, it goes on"),
+        ('steer "message"', "tell the working agent something without stopping it"),
+        ("watch", "follow the running task from any terminal"),
+        ("status", "the task's progress, the loaded model, memory"),
     ]),
     ("Model", [
-        ("model [name]", "the local models, or choose the one to use"),
-        ("profile [add|edit|…]", "its profiles: lite, fast, long, max; your own"),
-        ("bench [profile…]", "speed and memory of each profile on this Mac"),
-        ("start [profile]", "start the server (code and task start it themselves)"),
+        ("model [name]", "show the local models, or choose the one to use"),
+        ("profile [add|edit|…]", "the profiles: lite, fast, long, max or your own"),
+        ("bench [profile…]", "measure the profiles' speed and memory"),
+        ("start [profile]", "start the model server (code and task do so too)"),
         ("stop", "stop the server and free the memory"),
-        ("cloud", "cloud models for -m (OpenRouter): the service and its key"),
+        ("cloud", "use cloud models too: the service and its key"),
     ]),
     ("More", [
-        ("completion zsh|bash", "tab completion for your shell (setup offers it)"),
+        ("completion zsh|bash", "complete commands with Tab (setup offers it)"),
         ("uninstall", "remove what setup installed (asks first)"),
     ]),
 ]
 
 EXAMPLES = [
-    ("bonsai code", "use the agent in this folder for quick changes"),
+    ("bonsai code", "make quick changes together with the agent, in this folder"),
     ('bonsai task "Add JSON Pointer to parson.c; make test must pass"',
-     "hand it a big job: it plans, then works task by task"),
+     "leave it alone with a big job: it plans, then works task by task"),
 ]
 
 
@@ -207,12 +207,19 @@ def cmd_cloud(a, s: Settings) -> int:
     ui.title("Cloud models")
     ui.kv([("service", s.cloud_url),
            ("key", f"from {where}" if where.isupper() else where or ui.warn_text("none"))])
-    if not where:
-        ui.hint("save one: `bonsai cloud --key`")
-    ui.hint("name a model as the service does: `bonsai code -m qwen/qwen3.8-27b`"
-            + (", or `…@crusoe/bf16` for one provider only" if cloud.is_openrouter(s) else ""))
-    ui.hint("prompts, code and command output go to the service, and runs cost money: give the key a "
-            "spending limit there")
+    ui.say("")
+    ui.hint("Prompts, code and command output go to the service, and runs cost money. Give the key a "
+            "spending limit there.")
+    ui.say("")
+    example = "qwen/qwen3.8-27b"
+    for line in command_rows([
+            *([] if where else [("bonsai cloud --key", "save your key")]),
+            (f"bonsai cloud {example}", "a model's window and price, by the service's name for it"),
+            (f"bonsai code -m {example}", "work with it"),
+            *([(f"bonsai code -m {example}@crusoe/bf16", "the same, from one provider only")]
+              if cloud.is_openrouter(s) else [])]):
+        ui.say(line)
+    ui.say("")
     return 0
 
 
@@ -329,15 +336,20 @@ def cmd_profiles(a, s: Settings) -> int:
            ("t/s", ui.muted("tokens a second, with an empty and a full context, on an M1 Pro")),
            ("room", ui.muted("tokens a task session has for its work, next to Pi's prompt"))])
     ui.say("")
-    others = ", ".join(f"`-m {key}`" for key, m in MODELS.items() if key != s.model and m.profiles)
-    ui.hint(f"measure them here: `bonsai bench` · make your own: `bonsai profile add` · other models: {others}")
+    for line in command_rows([
+            (f"bonsai code -p {next(iter(s.profiles_of()))}", "use one; task takes -p too"),
+            ("bonsai bench", "measure them on this Mac"),
+            ("bonsai profile add <name>", "make your own"),
+            *((f"bonsai profile -m {key}", f"those of {m.name}") for key, m in MODELS.items()
+              if key != s.model and m.profiles)]):
+        ui.say(line)
     ui.say("")
     return 0
 
 
 def cmd_model(a, s: Settings) -> int:
     if a.name:
-        ui.ok(f"model {ui.accent(s.model_name)}: -p names its profiles now "
+        ui.ok(f"bonsai uses {ui.accent(s.model_name)} and its profiles from now on "
               + ui.muted(f"({ui.home_path(Settings.path())})"))
     ui.title("Models")
     rows = []
@@ -349,9 +361,13 @@ def cmd_model(a, s: Settings) -> int:
                      "yes" if here else ui.muted(f"no, {size}"), m.about])
     ui.table(["  model", "name", "downloaded", "about"], rows, indent=2, wrap_last=True)
     ui.say("")
-    if not all(cfg.find_model(s, k) for k in s.model_files()):
-        ui.hint("download the chosen one (●): `bonsai setup`")
-    ui.hint("choose another: `bonsai model <name>` · for one command: `-m <name>` · profiles: `bonsai profile`")
+    here = all(cfg.find_model(s, k) for k in s.model_files())
+    for line in command_rows([
+            *([] if here else [("bonsai setup", "download the chosen one (●)")]),
+            ("bonsai model <name>", "choose another"),
+            ("bonsai code -m <name>", "use another once; most commands take -m"),
+            ("bonsai profile", "how much context it gets, and how fast it is")]):
+        ui.say(line)
     ui.say("")
     return 0
 
@@ -392,8 +408,7 @@ def cmd_code(a, s: Settings) -> int:
         return 1
     ui.info(f"opening Pi with {target.profile.tag if target.profile else target.name} in {ui.home_path(directory)}")
     if not a.unsafe_no_sandbox:
-        ui.hint("Pi acts without asking; its sandbox keeps writes in this folder and the network "
-                + ("local" if target.profile else "to this model"))
+        ui.hint("Pi acts without asking. Its sandbox lets it write only in this folder, and connect only to the model.")
     sys.stdout.flush()
     if launch.cwd:
         os.chdir(launch.cwd)
@@ -548,12 +563,14 @@ def _closest(word: str, names) -> str:
 
 # Options several commands share, described the same way everywhere
 _MODELS = ", ".join(MODELS)
-PROFILE_HELP = ("lite, fast, long, max or one of your own, see `bonsai profile` (default {default}, or "
-                "\"{key}\" in config.json)")
-LOCAL_MODEL_HELP = f"of this model: {_MODELS} (default: the one chosen with `bonsai model`)"
-MODEL_HELP = (f"{_MODELS}, or a cloud model like qwen/qwen3.8-27b, see `bonsai cloud` "
-              "(default: the one chosen with `bonsai model`)")
-EFFORT_HELP = "reasoning effort: low, medium or high (default high)"
+PROFILE_HELP = ("context size and speed: lite, fast, long, max or one of your own (default {default}, or "
+                "\"{key}\" in config.json); `bonsai profile` compares them")
+LOCAL_MODEL_HELP = f"{_MODELS} (default: your choice in `bonsai model`)"
+MODEL_HELP = (f"{_MODELS}, or a cloud model such as qwen/qwen3.8-27b, see `bonsai cloud` "
+              "(default: your choice in `bonsai model`)")
+EFFORT_HELP = "how much the model thinks: low, medium or high (default high)"
+VERBOSE_HELP = "show more: whole thoughts and commands, their output, diffs and all figures"
+UNSAFE_HELP = "run the agent without its sandbox: only in a VM or a throwaway account"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -567,85 +584,88 @@ def build_parser() -> argparse.ArgumentParser:
         sp.set_defaults(func=func)
         return sp
 
-    sp = add("setup", cmd_setup, "Install the runtime, the model and the agent, Pi (safe to rerun).")
+    sp = add("setup", cmd_setup, "Install the model server, the model and the agent (Pi). It asks before it "
+             "installs something and skips what is there, so you can run it again.")
     sp.add_argument("-y", "--yes", action="store_true", help="answer yes to every question")
-    sp.add_argument("--model-dir", help="the folder to look for models in and download them to; remembered "
+    sp.add_argument("--model-dir", help="look for models in this folder and download them to it, from now on "
                     "(default ~/.local/share/bonsai/models)")
-    sp.add_argument("--skip-model", action="store_true", help="do not download the model")
+    sp.add_argument("--skip-model", action="store_true", help="don't download the model")
     sp.add_argument("--model", choices=list(MODELS),
-                    help="the model to set up and use from now on (as `bonsai model NAME`): "
-                         + ", ".join(f"{k} ({m.about})" for k, m in MODELS.items()))
+                    help=f"set up this model and use it from now on: {_MODELS}; `bonsai model` compares them")
     sp.add_argument("--download", choices=list(FILES), metavar="FILE", action="append",
-                    help="also download this file (and what it runs on) for profiles and suites that name "
-                         "it, such as bonsai (Q2_0) or bonsai-pq2; repeatable")
+                    help="also download this model file, for a profile or suite that names it, such as "
+                         "bonsai-pq2; can be given several times")
 
-    sp = add("model", cmd_model, "Show the models, or choose the one bonsai runs (and whose profiles -p "
-             "names) from now on.")
-    sp.add_argument("name", nargs="?", choices=list(MODELS), help="the model to use")
+    sp = add("model", cmd_model, "Show the local models, or choose the one bonsai uses from now on. Each has "
+             "its own profiles.")
+    sp.add_argument("name", nargs="?", choices=list(MODELS), help=_MODELS)
 
-    sp = add("uninstall", cmd_uninstall, "Remove bonsai's server, config and (if you agree) the model.")
+    sp = add("uninstall", cmd_uninstall, "Remove what setup installed: the server, the settings and, if you agree, the models.")
     sp.add_argument("-y", "--yes", action="store_true", help="answer yes to every question")
-    sp.add_argument("--keep-model", action="store_true", help="keep the downloaded model")
+    sp.add_argument("--keep-model", action="store_true", help="keep the downloaded models")
 
-    sp = add("start", cmd_start, "Start the model server. Profiles load on first use; name one to load it now.")
+    sp = add("start", cmd_start, "Start the model server. `bonsai code` and `bonsai task` do it themselves. The model "
+             "loads with the first request; name a profile to load it now.")
     sp.set_defaults(local_model_ok=True)
-    sp.add_argument("profile", nargs="?", help="profile to load right away (see `bonsai profile`)")
+    sp.add_argument("profile", nargs="?", help="load this profile now (`bonsai profile` lists them)")
     sp.add_argument("--pin", dest="only", metavar="PROFILE",
-                    help="serve only this profile, so no other request can swap it out (good for long runs)")
+                    help="serve only this profile, so that no other program can make the server switch")
     sp.add_argument("-m", "--model", choices=list(MODELS), help=LOCAL_MODEL_HELP)
-    sp.add_argument("--restart", action="store_true", help="restart if already running")
-    sp.add_argument("-y", "--yes", action="store_true", help="restart even if a running task uses the server")
+    sp.add_argument("--restart", action="store_true", help="restart it if it is running")
+    sp.add_argument("-y", "--yes", action="store_true", help="restart even if a task is using the server")
 
-    sp = add("stop", cmd_stop, "Stop the server and unload the model.")
-    sp.add_argument("-y", "--yes", action="store_true", help="stop even if a running task uses the server")
-    sp = add("cloud", cmd_cloud, "Show or set the service that runs cloud models (`-m qwen/qwen3.8-27b`): "
-             "OpenRouter, or another OpenAI-compatible one.")
-    sp.add_argument("model", nargs="?", help="ask the service about this model: its window and price")
-    sp.add_argument("--key", action="store_true", help="save the service's key (asks for it, or reads it from "
-                    "stdin); OPENROUTER_API_KEY or BONSAI_CLOUD_KEY in the environment works too")
+    sp = add("stop", cmd_stop, "Stop the model server and free its memory.")
+    sp.add_argument("-y", "--yes", action="store_true", help="stop even if a task is using it")
+    sp = add("cloud", cmd_cloud, "Set up the service that runs cloud models such as qwen/qwen3.8-27b: OpenRouter, or "
+             "another one with OpenAI's API. Then name the model with -m.")
+    sp.add_argument("model", nargs="?", help="show this model's window and price")
+    sp.add_argument("--key", action="store_true", help="save your key: asks for it, or reads it from stdin. "
+                    "OPENROUTER_API_KEY or BONSAI_CLOUD_KEY in the environment work too")
     sp.add_argument("--forget-key", action="store_true", help="delete the saved key")
     sp.add_argument("--url", help=f"the service's address (default {cfg.DEFAULT_CLOUD_URL})")
-    sp = add("status", cmd_status, "Show the server, loaded model, memory and the task in this directory.")
-    sp.add_argument("--live", action="store_true", help="keep it up to date on the screen until Ctrl-C")
-    sp = add("profile", cmd_profile, "List the profiles (context size, KV cache, memory, speed), or add, change "
-             "or remove your own in config.json, one value at a time.")
+    sp = add("status", cmd_status, "Show how far the task in this folder is, what the server has loaded and how much "
+             "memory is left.")
+    sp.add_argument("--live", action="store_true", help="stay on the screen and keep up to date, until Ctrl-C")
+    sp = add("profile", cmd_profile, "Show the model's profiles: how much context each has, how fast it is and "
+             "how much memory it takes. Or make your own, one value at a time.")
     sp.set_defaults(local_model_ok=True)
     sp.add_argument("-m", "--model", choices=list(MODELS), help=LOCAL_MODEL_HELP)
     psub = sp.add_subparsers(dest="profile_cmd", parser_class=_Parser)
 
     def model_option(e) -> None:   # after the subcommand too; SUPPRESS keeps one given before it
         e.add_argument("-m", "--model", choices=list(MODELS), default=argparse.SUPPRESS, help=LOCAL_MODEL_HELP)
-    e = psub.add_parser("add", help="a new profile, starting from another one's values",
+    e = psub.add_parser("add", help="make a new profile, starting from another one's values",
                         epilog=[
                             ("bonsai profile add fast36", "ask for each value, with lite's as the default"),
                             ("bonsai profile add big --from long", "start from long's values instead")])
     e.add_argument("name", help="its name: lower-case letters, digits and dashes")
-    e.add_argument("--from", dest="base", metavar="PROFILE", help="the model's profile to start from (default: lite)")
+    e.add_argument("--from", dest="base", metavar="PROFILE", help="start from this profile (default: lite)")
     model_option(e)
-    e = psub.add_parser("edit", help="change a profile's values (a built-in one too: only the changes are kept)")
+    e = psub.add_parser("edit", help="change a profile, a built-in one too")
     e.add_argument("profile", help="the profile (see `bonsai profile`)")
     model_option(e)
-    e = psub.add_parser("remove", help="remove one of your profiles (built-in ones stay)")
+    e = psub.add_parser("remove", help="remove one of your own profiles")
     e.add_argument("profile", help="the profile (see `bonsai profile`)")
     model_option(e)
-    e = psub.add_parser("reset", help="give a built-in profile its built-in values again")
+    e = psub.add_parser("reset", help="undo your changes to a built-in profile")
     e.add_argument("profile", help="the built-in profile")
     model_option(e)
 
-    sp = add("code", cmd_code, "Open the agent, Pi, on the local model in a project.")
+    sp = add("code", cmd_code, "Work together with the agent, Pi, in a project.")
     sp.set_defaults(local_model_ok=True)
-    sp.add_argument("dir", nargs="?", default=".", help="project directory (default: current)")
+    sp.add_argument("dir", nargs="?", default=".", help="the project's folder (default: this one)")
     sp.add_argument("-p", "--profile", help=PROFILE_HELP.format(key="default_profile", default="lite"))
     sp.add_argument("-m", "--model", help=MODEL_HELP)
-    sp.add_argument("--effort", dest="variant", metavar="LEVEL",
-                    help=EFFORT_HELP)
-    sp.add_argument("--unsafe-no-sandbox", action="store_true",
-                    help="run the agent without its sandbox (only in a VM or a throwaway account)")
+    sp.add_argument("--effort", dest="variant", metavar="LEVEL", help=EFFORT_HELP)
+    sp.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE_HELP)
     sp.set_defaults(extra_args=[])
-    sp.epilog = "extra arguments for Pi go after --, for example `bonsai code -- --continue`"
+    sp.epilog = [("bonsai code", "in this folder"),
+                 ("bonsai code ~/code/parson -p long", "in another one, with room for a longer conversation"),
+                 ("bonsai code -- --continue", "options for Pi go after --: reopen the last conversation")]
 
     sp = add("task", cmd_task,
-             "Work through a big job: a plan in .bonsai/, one small task per fresh agent session.",
+             "Let the agent do a big job alone. It makes a plan in .bonsai/, then does one small "
+             "task after another, each in a new session with an empty context.",
              epilog=[
                  ('bonsai task "Add JSON pointer support to parson; make test must pass"',
                   "a new job: what to build and how to check it"),
@@ -653,41 +673,38 @@ def build_parser() -> argparse.ArgumentParser:
                  ("bonsai task @goal.md", "a long goal, from a file"),
                  ('bonsai task --new "…"', "start over with a new goal; the old plan is archived")])
     sp.set_defaults(local_model_ok=True)
-    sp.add_argument("goal", nargs="*", help="what to build and how to verify it (omit to resume)")
+    sp.add_argument("goal", nargs="*", help="what to build and how to check it; without it, the plan in this folder goes on")
     sp.add_argument("--new", dest="restart", action="store_true",
-                    help="archive the existing plan and start a new one with this goal")
+                    help="start over with this goal; the old plan is archived")
     sp.add_argument("-p", "--profile", help=PROFILE_HELP.format(key="task_profile", default="fast"))
     sp.add_argument("-m", "--model", help=MODEL_HELP)
-    sp.add_argument("-d", "--dir", default=".", help="project directory (default: current)")
+    sp.add_argument("-d", "--dir", default=".", help="the project's folder (default: this one)")
     sp.add_argument("--max-sessions", dest="max_iter", type=int, default=30, help="stop after N sessions (default 30)")
     sp.add_argument("--max-minutes", type=float, default=cfg.TASK_MAX_MINUTES,
-                    help=f"stop after N minutes, in the middle of a session too (default {cfg.TASK_MAX_MINUTES:g}, 12 h)")
-    sp.add_argument("--commit", action="store_true", help="git commit after every session")
+                    help=f"stop after N minutes, even in the middle of a session (default {cfg.TASK_MAX_MINUTES:g}: 12 h)")
+    sp.add_argument("--commit", action="store_true", help="commit to git after every session")
     sp.add_argument("--effort", dest="variant", metavar="LEVEL", default="high", help=EFFORT_HELP)
-    sp.add_argument("-v", "--verbose", action="store_true",
-                    help="show every thought, the whole tool command, its output and raw lines")
+    sp.add_argument("-v", "--verbose", action="store_true", help=VERBOSE_HELP)
     sp.add_argument("-y", "--yes", action="store_true",
-                    help="start even if another task uses the model server")
-    sp.add_argument("--unsafe-no-sandbox", action="store_true",
-                    help="run the agent without its sandbox (only in a VM or a throwaway account)")
+                    help="start even if another task is using the model server")
+    sp.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE_HELP)
 
-    sp = add("watch", cmd_watch, "Follow the running task from any directory.")
-    sp.add_argument("-d", "--dir", help="project or eval run to watch (default: the running task or eval run, "
-                                        "and the ones after it; else this directory)")
-    sp.add_argument("-n", "--lines", type=int, metavar="N",
-                    help="show only the last N lines of what happened so far (default: everything since the "
-                         "task started)")
-    sp.add_argument("-v", "--verbose", action="store_true",
-                    help="show every thought, the whole tool command, its output and diffs")
+    sp = add("watch", cmd_watch, "Follow the running task or eval run, from any folder. Ctrl-C only ends the watching.")
+    sp.add_argument("-d", "--dir", help="watch this project or eval run (default: what is running, and what "
+                                        "comes after it; else this folder)")
+    sp.add_argument("-n", "--lines", type=int,
+                    help="begin with the last N lines (default: everything since the task started)")
+    sp.add_argument("-v", "--verbose", action="store_true", help=VERBOSE_HELP)
 
     sp = add("steer", cmd_steer,
-             "Tell the agent of the running task or eval run something, without stopping it.",
+             "Tell the agent of the running task or eval run something without stopping it. It reads the "
+             "message after its current tool call.",
              epilog=[
                  ('bonsai steer "the tests are in tests/, not test/"', "correct a mistake"),
                  ('bonsai steer "skip the docs; T7 only needs the code"', "change what it should do"),
                  ("bonsai steer - < note.txt", "a longer message, from a file")])
-    sp.add_argument("message", nargs="*", help="what to tell it (- reads it from stdin)")
-    sp.add_argument("-d", "--dir", help="project or eval run (default: the running one)")
+    sp.add_argument("message", nargs="*", help="what to tell it; - reads it from stdin")
+    sp.add_argument("-d", "--dir", help="the project or eval run (default: the running one)")
 
     sp = add("checkpoint", cmd_checkpoint, "Record task progress in .bonsai/ (used by the agent).")
     sp.add_argument("--task", default="", help="task id (default: the current task)")
@@ -702,21 +719,22 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--read-ranges", default="", help="file:start-end ranges used, ','-separated")
     sp.add_argument("-d", "--dir", default=".", help="project directory (default: current)")
 
-    sp = add("bench", cmd_bench, "Measure load time, prefill/decode speed and memory per profile.")
+    sp = add("bench", cmd_bench, "Measure each profile on this Mac: how long it takes to load, how fast it reads a prompt "
+             "and writes, and how much memory it takes.")
     sp.set_defaults(local_model_ok=True)
-    sp.add_argument("profiles", nargs="*", help="profiles to test (default: all of the model's)")
+    sp.add_argument("profiles", nargs="*", help="the profiles to measure (default: all)")
     sp.add_argument("-m", "--model", choices=list(MODELS), help=LOCAL_MODEL_HELP)
-    sp.add_argument("--sizes", default="4000,24000", help="prompt sizes in tokens (default 4000,24000)")
-    sp.add_argument("--max-tokens", type=int, default=64, help="tokens to generate per request (default 64)")
-    sp.add_argument("-y", "--yes", action="store_true", help="run even if a task uses the model server")
+    sp.add_argument("--sizes", default="4000,24000", help="prompt lengths in tokens (default 4000,24000)")
+    sp.add_argument("--max-tokens", type=int, default=64, help="tokens to write after each prompt (default 64)")
+    sp.add_argument("-y", "--yes", action="store_true", help="run even if a task is using the model server")
 
     if evals():
         evals().add_commands(add)
 
-    sp = add("completion", cmd_completion, "Print the tab-completion script for zsh or bash.",
+    sp = add("completion", cmd_completion, "Print the script that completes commands and names with Tab.",
              epilog=[
                  ("bonsai setup", "let setup install it"),
-                 ("bonsai completion zsh > ~/.bonsai.zsh", "or write the script yourself, then source it in ~/.zshrc")])
+                 ("bonsai completion zsh > ~/.bonsai.zsh", "or write it to a file yourself, then source that in ~/.zshrc")])
     sp.add_argument("shell", choices=("zsh", "bash"), help="your shell (macOS: zsh)")
 
     add("version", cmd_version, "Print the version.")
