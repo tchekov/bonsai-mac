@@ -237,7 +237,7 @@ def _plan_rows(directory: Path) -> tuple[list[str], str]:
         shown = (ui.leaf if status == "done" else ui.warn_text)(PLAN_STATUS[status])
     else:
         status, shown = "paused", ui.muted("○ paused")
-    lines = [f"{shown}  {ui.progress_bar(done / total if total else 0)}  {done} of {total} tasks done"]
+    lines = [f"{shown}  {ui.progress_bar(done / total if total else 0, 10)}  {done} of {total} tasks done"]
     task = Plan.next_task(state)
     if task and status != "done":
         lines.append(f"{task.id} {ui.shorten(ui.safe(task.title), 60)}")
@@ -248,8 +248,9 @@ def _server_rows(s: Settings) -> list[tuple[str, str]]:
     if not server.is_up(s):
         return [("server", f"{ui.muted('○ stopped')}  {ui.muted('code and task start it')}")]
     mode, pid = server.current_mode(), server.server_pid(s)
-    detail = "all profiles" if mode in (None, "all") else "pinned to " + _model_id_text(s, mode)
-    rows = [("server", f"{ui.leaf('● running')}  {s.base_url} {ui.muted(f'({detail}' + (f', pid {pid})' if pid else ')'))}")]
+    detail = [] if mode in (None, "all") else ["pinned to " + _model_id_text(s, mode)]
+    detail += [f"pid {pid}"] if pid else []
+    rows = [("server", f"{ui.leaf('● running')}  {s.base_url}" + (ui.muted(f" ({', '.join(detail)})") if detail else ""))]
     gone = server.missing_files()
     if gone:
         rows.append(("", ui.error_text(f"{ui.FAIL} it refers to {ui.home_path(gone[0])}, which is gone: new models won't start")))
@@ -259,40 +260,58 @@ def _server_rows(s: Settings) -> list[tuple[str, str]]:
     return rows + [("loaded", loaded or ui.muted("nothing yet: the first request loads the model"))]
 
 
-def cmd_status(a, s: Settings) -> int:
+STATUS_WITH_TREE = 100      # columns from which the tree fits beside the rows
+
+
+def _agent_text() -> str:
     from . import harness as harnesses
+    h = harnesses.current()
+    if h.problem():
+        return f"{ui.warn_text(f'! {h.title} is not installed')}  {ui.accent('bonsai setup')} {ui.muted('gets it')}"
+    return f"{h.title} {h.version() or ''}".rstrip()
+
+
+def status_lines(s: Settings, agent: str) -> list[str]:
     from .install import needed_models
     from .runners import active_project
-    ui.title(f"bonsai {__version__}")
+    tree = ui.width() >= STATUS_WITH_TREE
+    room = ui.logo_room() if tree else ui.width()
     missing = f"{ui.accent('bonsai setup')} {ui.muted('gets it')}"
     here = all(cfg.find_model(s, k) for k in needed_models(s))
-    h = harnesses.current()
     rows = [("model", s.family.name + ("" if here else f"  {ui.warn_text('! not downloaded')}  {missing}")),
-            ("agent", f"{ui.warn_text(f'! {h.title} is not installed')}  {missing}" if h.problem()
-             else f"{h.title} {h.version() or ''}".rstrip()),
-            *_server_rows(s)]
+            ("agent", agent), *_server_rows(s)]
     mem = server.memory()
     if mem:
-        bar = ui.progress_bar(mem.wired / mem.total) + "  " if mem.total else ""
+        bar = ui.progress_bar(mem.wired / mem.total, 10) + "  " if mem.total else ""
         rows.append(("memory", f"{bar}{ui.gib(mem.wired)} wired {ui.DOT} {ui.gib(mem.free)} free {ui.DOT} "
                                f"{ui.gib(mem.swap_used)} swap"))
         if mem.pressure in ("warn", "critical"):
             rows.append(("", (ui.warn_text if mem.pressure == "warn" else ui.error_text)(
-                f"! macOS reports memory pressure ({mem.pressure}): close other apps")))
+                f"! memory pressure ({mem.pressure}): close other apps")))
     running = active_project()
     lines, status = _plan_rows(Path.cwd())
     rows += [("task" if i == 0 else "", line) for i, line in enumerate(lines)]
     if running and running.resolve() != Path.cwd().resolve():
         others, status = _plan_rows(running)
-        rows.append(("elsewhere", ui.short_path(running, ui.width() - 15)))
+        rows.append(("task", ui.short_path(running, room - 15)))
         rows += [("", line) for line in others]
-    ui.kv(rows)
+    head = ui.style(f"bonsai {__version__}", "leaf", "bold")
+    out = ["", *(ui.beside_tree([head, *ui.kv_lines(rows, 2, room)]) if tree
+                 else [f"  {head}", *ui.kv_lines(rows, 4)])]
     follow = {"running": "follow it: `bonsai watch` · tell the agent something: `bonsai steer \"…\"`",
               "paused": "go on with it: `bonsai task`", "blocked": "try the blocked tasks again: `bonsai task`"}.get(status)
     if follow:
-        ui.say("")
-        ui.hint(follow)
-    ui.say("")
+        out += ["", *ui.wrap(f"    {ui.marked(follow, ui.muted)}")]
+    return out + [""]
+
+
+def cmd_status(a, s: Settings) -> int:
+    agent = _agent_text()       # asked once: it can take the agent half a second to say its version
+    if a.live and ui.TTY:
+        ui.live(lambda: status_lines(s, agent) + [ui.muted("    every 2 seconds · Ctrl-C ends it")])
+        return 0
+    for line in status_lines(s, agent):
+        ui.say(line)
     return 0
 
 
@@ -591,7 +610,8 @@ def build_parser() -> argparse.ArgumentParser:
                     "stdin); OPENROUTER_API_KEY or BONSAI_CLOUD_KEY in the environment works too")
     sp.add_argument("--forget-key", action="store_true", help="delete the saved key")
     sp.add_argument("--url", help=f"the service's address (default {cfg.DEFAULT_CLOUD_URL})")
-    add("status", cmd_status, "Show the server, loaded model, memory and the task in this directory.")
+    sp = add("status", cmd_status, "Show the server, loaded model, memory and the task in this directory.")
+    sp.add_argument("--live", action="store_true", help="keep it up to date on the screen until Ctrl-C")
     sp = add("profile", cmd_profile, "List the profiles (context size, KV cache, memory, speed), or add, change "
              "or remove your own in config.json, one value at a time.")
     sp.set_defaults(local_model_ok=True)

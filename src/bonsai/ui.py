@@ -14,7 +14,7 @@ import shutil
 import sys
 import threading
 import time
-from typing import Iterable, Sequence
+from typing import Callable, Iterable, Sequence
 
 # --------------------------------------------------------------------------
 # Colour
@@ -333,13 +333,16 @@ def rule(left: str = "", right: str = "", color: str = "faint") -> str:
         (" " + right + style(" ──", color)) if right else style("──", color))
 
 
+def kv_lines(rows: Sequence[tuple[str, str]], indent: int = 4, limit: int | None = None) -> list[str]:
+    """Aligned `label  value` lines, wrapped under the value at `limit` columns."""
+    pad = max((len(k) for k, _ in rows), default=0)
+    return [line for k, v in rows
+            for line in wrap(" " * indent + muted(k.ljust(pad)) + "  " + v, limit, indent + pad + 2)]
+
+
 def kv(rows: Sequence[tuple[str, str]], indent: int = 4) -> None:
-    """Aligned `label  value` lines."""
-    if not rows:
-        return
-    pad = max(len(k) for k, _ in rows)
-    for k, v in rows:
-        _emit(" " * indent + muted(k.ljust(pad)) + "  " + v, indent=indent + pad + 2)
+    for line in kv_lines(rows, indent):
+        _emit(line)
 
 
 def kv_items(label: str, items: Sequence[str], pad: int, indent: int = 4,
@@ -757,17 +760,41 @@ def logo_room() -> int:
     return max(20, width() - 2 - TREE_WIDTH - 4)
 
 
-def logo(lines: Sequence[str] = ()) -> None:
-    """The tree with up to nine lines of text beside it (vertically centred)."""
+def beside_tree(lines: Sequence[str]) -> list[str]:
+    """`lines` to the right of the tree, centred on it; more than nine go on below."""
     art = tree()
-    text = list(lines)
-    top = max(0, (len(art) - len(text)) // 2)
-    padded = [""] * top + text + [""] * len(art)
-    room = logo_room()
-    _emit("")
-    for i, row in enumerate(art):
-        _emit(f"  {row}    {clip(padded[i], room) if padded[i] else ''}".rstrip())
-    blank = " " * TREE_WIDTH
-    for extra in text[len(art) - top:] if len(text) > len(art) - top else []:   # more lines than tree
-        _emit(f"  {blank}    {clip(extra, room)}".rstrip())
-    _emit("")
+    top = max(0, (len(art) - len(lines)) // 2)
+    text = [""] * top + [clip(line, logo_room()) for line in lines]
+    art += [" " * TREE_WIDTH] * (len(text) - len(art))
+    text += [""] * (len(art) - len(text))
+    return [f"  {row}    {line}".rstrip() for row, line in zip(art, text)]
+
+
+def logo(lines: Sequence[str] = ()) -> None:
+    for line in ["", *beside_tree(lines), ""]:
+        _emit(line)
+
+
+# --------------------------------------------------------------------------
+# A view that stays up to date
+
+def live(render: Callable[[], Sequence[str]], every: float = 2.0) -> None:
+    """Show `render()`'s lines and keep them up to date until Ctrl-C. They have a screen of
+    their own, as in `less`: afterwards the terminal is as it was."""
+    lines = render()            # may take a moment, or fail: before the screen changes
+    out = sys.stdout
+    out.write("\033[?1049h\033[?25l")
+    try:
+        while True:
+            size = shutil.get_terminal_size()
+            shown = [clip(line, size.columns - 1) for line in lines][:size.lines]
+            # drawn over the last one, not after clearing it: that would flicker
+            out.write("\033[H" + "\n".join(line + "\033[K" for line in shown) + "\033[J")
+            out.flush()
+            time.sleep(every)
+            lines = render()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        out.write("\033[?25h\033[?1049l")
+        out.flush()

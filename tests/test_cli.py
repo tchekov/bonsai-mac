@@ -1,12 +1,12 @@
 import io
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
 from helpers import IsolatedTest, flat, terminal, too_wide
 
-from bonsai import cli, clihelp
+from bonsai import cli, clihelp, ui
 from bonsai.plan import Plan
 
 
@@ -318,14 +318,31 @@ class CliTests(IsolatedTest):
                 mock.patch.object(server, "memory", return_value=mem), \
                 mock.patch.object(Plan, "lock_owner", return_value=5123), \
                 mock.patch.object(runners, "active_project", return_value=proj):
-            for cols in (120, 80, 60):
+            for cols in (120, 100, 80, 60):
                 with terminal(cols):
                     rc, out = self.capture(cli.main, ["status"])
                 self.assertEqual(rc, 0)
+                self.assertEqual("▀" in out, cols >= 100, out)      # the tree, where it has room
                 self.assertEqual(too_wide(out, cols), [], out)
                 for text in ("memory pressure (warn)", "2026-12-04-11", "running", "0 of 1 tasks done", "T0 ",
                              "bonsai watch"):
                     self.assertIn(text, flat(out))              # nothing is cut off
+
+    def test_live_status_is_redrawn_until_ctrl_c(self):
+        from bonsai import server
+        out = io.StringIO()
+        with mock.patch.object(server, "is_up", side_effect=[False, True]), \
+                mock.patch.object(server, "running_models", return_value=[]), \
+                mock.patch.object(ui.time, "sleep", side_effect=[None, KeyboardInterrupt]), \
+                mock.patch.object(ui, "TTY", True), redirect_stdout(out):
+            self.assertEqual(cli.main(["status", "--live"]), 0)
+        before, first, second = out.getvalue().split("\033[H")
+        self.assertIn("stopped", first)
+        self.assertIn("running", second)
+        self.assertTrue(before.endswith("\033[?1049h\033[?25l") and second.endswith("\033[?25h\033[?1049l"))
+        with mock.patch.object(server, "is_up", return_value=False):       # not a terminal: once
+            rc, text = self.capture(cli.main, ["status", "--live"])
+        self.assertEqual((rc, text.count("server")), (0, 1))
 
     def test_status_says_what_to_do_next(self):
         from bonsai import server
