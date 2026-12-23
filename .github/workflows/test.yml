@@ -50,6 +50,14 @@ jobs:
         run: |
           set -o pipefail
           uv run --python ${{ matrix.python }} --no-project python -m unittest discover -s tests -v 2>&1 | tee test.log
+      - name: a plain install has bonsai without the evals
+        shell: bash
+        run: |
+          uv tool install --python ${{ matrix.python }} .
+          cd "$RUNNER_TEMP"      # not the clone, so that only what was installed counts
+          bonsai --help
+          (bonsai eval || true) 2>&1 | grep "without the evals"
+          "$(uv tool dir)/bonsai-mac/bin/python" -c "from bonsai import config; assert config.package_data('worker.md').is_file()"
       # Annotations are visible on the run page without signing in; logs are not.
       - name: failures as an annotation
         if: failure()
