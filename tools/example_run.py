@@ -4,7 +4,7 @@ profile adding JSON Pointer to parson.c, in six sessions, on an M1 Pro with 16 G
 
     python3 tools/example_run.py docs/images
 
-run.svg          the whole run as a sped-up recording; one session plays slowly enough to read
+run.svg          the whole run as a sped-up recording; the end of one session plays slowly enough to read
 session.svg      the end of one session and the start of the next
 task-end.svg     the end of the run: sessions, trends and the summary
 context.svg      a chart of how full the context was
@@ -14,6 +14,7 @@ bonsai's own code prints every line. Not real: the pace, and what only moves on 
 import atexit
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -45,7 +46,7 @@ from bonsai.session import status_line  # noqa: E402
 from bonsai.summary import session_line, session_summary  # noqa: E402
 
 GB = 2**30
-READ = 3                   # the session to read, T2: its first test run fails
+SHOWN = 3                  # the session to watch, T2: its first test run fails
 BLUE, LINE, YELLOW = "#89b4fa", "#45475a", "#f9e2af"
 PROFILE = PROFILES["bonsai"]["fast"]
 
@@ -125,37 +126,66 @@ class Run:
         self.tokens.append(tokens)
 
 
-    def reading(self) -> tuple[int, int]:
-        """The part of a session to read: from its last status line to the first thought of the next."""
+    def excerpt(self) -> tuple[int, int]:
+        """The end of a session: from its last status line to the first thought of the next."""
         lines = [(n, ui.strip_ansi(line).strip()) for n, _, line in self.lines]
-        start = max(i for i, (n, line) in enumerate(lines) if n == READ and line.startswith("⏱"))
-        end = next(i for i, (n, line) in enumerate(lines) if n == READ + 1 and line.startswith("∴"))
+        start = max(i for i, (n, line) in enumerate(lines) if n == SHOWN and line.startswith("⏱"))
+        end = next(i for i, (n, line) in enumerate(lines) if n == SHOWN + 1 and line.startswith("∴"))
         return start, end + 1
 
 
 def run_svg(run: Run) -> str:
-    """The recording: lines scroll through a window, fast except for the part to read. The clock in
-    the title bar shows how much time has really passed."""
+    """The recording: lines scroll through a window, fast except for the first steps and one
+    part to watch. The clock in the title bar shows how much time has really passed."""
     cols, rows, command = 80, 30, "bonsai task @goal.md"
     lines = [(0, 0.0, f"{ui.accent('$')} {ui.bold(command)}"), (0, 0.0, "")] + run.lines
     while not lines[-1][2]:
         lines.pop()
-    slow = range(*(i + 2 for i in run.reading()))
     last = len(RECORDS) + 1
 
-    now, typing = 1.4, 1.2                        # seconds; the command is typed first
+    first, end = (next(i for i, (n, _, _) in enumerate(lines) if n == which) for which in (1, last))
+    watch = range(*(i + 2 for i in run.excerpt()))
+    # Seconds: the command, then a line of the first steps, of the part to watch, and of a full screen
+    typing, slow, read, quick = 1.2, 0.5, 0.32, 0.07
     shown = [(0.0, 1, 0.0)]                       # (when, lines printed so far, minute of the run)
-    minute, i = 0.0, 1
-    while i < len(lines):
-        session = lines[i][0]
-        step = 1 if i in slow or session in (0, last) else min(3, slow.start - i if i < slow.start else 3)
-        while step > 1 and lines[min(i + step, len(lines)) - 1][0] == last:
-            step -= 1
-        i = min(i + step, len(lines))
-        minute = max(minute, lines[i - 1][1])
-        shown.append((now, i, minute))
-        now += (0.32 if i in slow else 0.06 if session else 0.12) + (2.0 if i < len(lines) and lines[i][0] > session == 0 else 0)
-    total = now + 12
+    now = typing + 0.4
+
+    def show(count: int, wait: float) -> None:
+        nonlocal now
+        shown.append((now, count, max(shown[-1][2], lines[count - 1][1])))
+        now += wait
+
+    def line_by_line(start: int, stop: int, wait: float) -> None:
+        for i in range(start, stop):
+            show(i + 1, wait if lines[i][2] else 0.0)
+
+    def fast_forward(start: int, stop: int, before: float, after: float, seconds: float) -> None:
+        """From a line in `before` seconds up to a top speed, and down to a line in `after`."""
+        nonlocal now
+        frames = round(seconds * 30)
+
+        def pace(top: float) -> list[float]:      # lines in each frame
+            return [math.exp(top * math.sin(math.pi * k / frames) ** 4) * (before / after) ** (k / frames) / before / 30
+                    for k in range(frames)]
+
+        low, high = 0.0, 20.0                     # find the top speed that gets through all lines in time
+        for _ in range(40):
+            top = (low + high) / 2
+            low, high = (top, high) if sum(pace(top)) < stop - start else (low, top)
+        done = float(start)
+        for lines_now in pace(high):
+            done += lines_now
+            if min(round(done), stop) > shown[-1][1]:
+                show(min(round(done), stop), 0.0)
+            now += 1 / 30
+
+    line_by_line(1, first, quick)
+    line_by_line(first, rows, slow)               # until the first screen is full, its top stays
+    fast_forward(rows, watch.start, slow, read, 5.5)
+    line_by_line(watch.start, watch.stop, read)
+    fast_forward(watch.stop, end, read, quick, 6.5)
+    line_by_line(end, len(lines), quick)
+    total = now + 15
 
     def steps(name: str, values: list[tuple[float, float]]) -> str:
         """Keyframes that move a group up or down to each value at its time."""
@@ -167,7 +197,6 @@ def run_svg(run: Run) -> str:
         return f"@keyframes {name}{{{''.join(out)}100%{{transform:translateY({before:g}px)}}}}"
 
     top, width = BAR + PAD / 2, PAD * 2 + cols * CW
-    end = -(len(lines) - rows) * LH
     minutes = sorted({int(m) for _, _, m in shown})
     css = [f".a{{animation-duration:{total:.1f}s;animation-iteration-count:infinite;animation-timing-function:step-end}}",
            steps("scroll", [(when, -max(0, n - rows) * LH) for when, n, _ in shown]),
@@ -176,7 +205,7 @@ def run_svg(run: Run) -> str:
            f"@keyframes type{{0%{{transform:none;animation-timing-function:steps({len(command)},end)}}"
            f"{100 * typing / total:.2f}%,100%{{transform:translateX({len(command) * CW:.1f}px);opacity:0}}}}",
            "@media print,(prefers-reduced-motion:reduce){.a{animation:none}"
-           f"#scroll{{transform:translateY({end:g}px)}}#cover,#type{{display:none}}"
+           f"#scroll{{transform:translateY({-(len(lines) - rows) * LH}px)}}#cover,#type{{display:none}}"
            f"#clock{{transform:translateY({-(len(minutes) - 1) * BAR}px)}}}}"]
     body = "".join(line_svg(parse_line(line), top + i * LH)[0] for i, (_, _, line) in enumerate(lines))
     clock = "".join(f'<text x="{width - PAD:.0f}" y="{BAR / 2 + 4 + i * BAR:g}" text-anchor="end" font-size="12" '
@@ -229,7 +258,7 @@ def context_svg(run: Run) -> str:
 
 def main(out: Path) -> None:
     run, wide = Run(80), Run(108)
-    start, end = wide.reading()
+    start, end = wide.excerpt()
     for name, svg in (("run", run_svg(run)), ("context", context_svg(run)),
                       ("session", static_svg([line for _, _, line in wide.lines[start:end]], "bonsai task", 108)),
                       ("task-end", static_svg(wide.final, "bonsai task", 108))):

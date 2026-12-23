@@ -74,8 +74,6 @@ its tool calls and a summary of each session, and ends with a table of all sessi
 [user guide](https://tchekov.github.io/bonsai-mac/guide.html#tasks) explains the output, the
 limits and when a run stops.
 
-<img src="docs/images/task-end.svg" alt="The end of a bonsai task run: a table of its sessions, trends per session, and the plan-complete summary" width="820">
-
 ## Why it works this way
 
 - **Fresh sessions.** The model can keep 48K tokens in view, too few for a big job. The usual way out is
