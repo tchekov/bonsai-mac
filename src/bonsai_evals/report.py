@@ -7,7 +7,7 @@ from pathlib import Path
 
 from bonsai import harness, ui
 from bonsai.cloud import OPENROUTER
-from bonsai.plan import Plan
+from bonsai.plan import Plan, PlanError, read_text_safe
 from bonsai.secretscan import scan_tree
 from bonsai.summary import power_text, power_totals, session_result, session_table
 from . import interrupted, names, scoring
@@ -406,17 +406,7 @@ def finalize(rdir: Path, root: Path, unsafe: bool = False) -> None:
             # Logs and plan from a multi-session run live inside the repo. A single run writes
             # its logs to rdir/logs, and with Pi its working copy has a .bonsai/ folder too
             # (Pi's settings and sessions), so that folder doesn't tell the two apart.
-            bon = repo / ".bonsai"
-            if (bon / "logs").is_dir():
-                (rdir / "logs").mkdir(exist_ok=True)
-                for p in (bon / "logs").glob("*"):
-                    if p.is_file() and not p.is_symlink():      # the agent's links point elsewhere
-                        (rdir / "logs" / p.name).write_text(p.read_text(errors="replace"))
-            if (bon / "state.json").is_file():
-                (rdir / "plan").mkdir(exist_ok=True)
-                for name in ("state.json", "PLAN.md", "JOURNAL.jsonl"):
-                    if (bon / name).is_file() and not (bon / name).is_symlink():
-                        (rdir / "plan" / name).write_text(scrub((bon / name).read_text(errors="replace"), repo))
+            _collect_plan(repo, rdir)
             for p in (rdir / "logs").glob("*"):
                 if p.is_file() and not p.is_symlink():
                     p.write_text(scrub(p.read_text(errors="replace"), repo))
@@ -429,6 +419,24 @@ def finalize(rdir: Path, root: Path, unsafe: bool = False) -> None:
     # Last, over every file the run wrote, whatever the harness or mode: `ls -l` output
     # in a log carries the user name, which no path replacement catches.
     scrub_personal([rdir])
+
+
+def _collect_plan(repo: Path, rdir: Path) -> None:
+    """Copy a run's logs and plan out of its working copy. These files get published, so a file
+    behind a link the agent planted (`.bonsai/logs -> ~/.ssh`) is left out, with a warning."""
+    bon = repo / ".bonsai"
+    for source, dest, names_ in ((bon / "logs", rdir / "logs", None),
+                                 (bon, rdir / "plan", ("state.json", "PLAN.md", "JOURNAL.jsonl"))):
+        for p in sorted(source.glob("*")):
+            if not p.is_file() or (names_ and p.name not in names_):
+                continue
+            try:
+                text = read_text_safe(p, repo)
+            except PlanError as exc:
+                ui.warn(f"not collected: {exc}")
+                continue
+            dest.mkdir(exist_ok=True)
+            (dest / p.name).write_text(scrub(text, repo) if names_ else text)
 
 
 def sessions_left(rdir: Path) -> list[str]:

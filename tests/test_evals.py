@@ -266,6 +266,18 @@ class EvalTests(_EvalBase):
             self.assertIn(said, out)
             self.assertFalse(marker.exists())
 
+    def test_logs_linked_to_a_folder_outside_are_not_collected(self):
+        private = self.home / "private"
+        private.mkdir()
+        (private / "notes").write_text("hidden")
+        script = json.loads(self.script.read_text())
+        script[0]["shell"] += ["mkdir -p .bonsai", f"ln -s {private} .bonsai/logs"]
+        self.script.write_text(json.dumps(script))
+        rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
+        self.assertEqual(rc, 0, out)                # the run is still scored
+        self.assertIn("symbolic link", flat(out))
+        self.assertFalse(list((self.root / "runs").glob("*/logs/notes")))
+
     def test_run_folder_removed_during_the_run(self):
         script = json.loads(self.script.read_text())
         script[0]["shell"] = [f"cd / && rm -rf {self.root}/runs/*"]   # the run folder disappears mid-run
