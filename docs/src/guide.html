@@ -103,7 +103,7 @@ of Qwen4 on Meta's benchmarks at full precision, but every token reads the whole
 <code>16g-muse</code>:</p>
 <table><thead><tr><th>profile</th><th>context</th><th>cache</th><th>wired memory</th><th>decode</th><th>use</th></tr></thead><tbody>
 <tr><td><code>lite</code></td><td>48K</td><td>q4_0</td><td>~11.9 GB</td><td>6.5 → 5.6 tok/s</td><td>the lightest</td></tr>
-<tr><td><code>fast</code></td><td>48K</td><td>f16</td><td>~12.7 GB, 13.8 in a task run</td><td>6.7 → 6.1 tok/s</td><td>the task default</td></tr>
+<tr><td><code>fast</code></td><td>48K</td><td>f16</td><td>~13.1 GB</td><td>6.7 → 6.1 tok/s</td><td>the task default</td></tr>
 <tr><td><code>long</code></td><td>128K</td><td>q4_0</td><td>~12.7 GB</td><td>6.5 → 4.4 tok/s</td><td>tasks that outgrow <code>fast</code>'s window</td></tr>
 <tr><td><code>max</code></td><td>192K</td><td>q4_0</td><td>~13.0 GB (estimate)</td><td>not measured</td><td>experimental; 256K failed on 16 GB</td></tr>
 </tbody></table>

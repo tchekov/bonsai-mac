@@ -265,7 +265,9 @@ Every token reads the whole file, so it decodes at half Bonsai's speed, and the
 weights alone take most of what a 16 GB Mac can wire. On `fast` it did the
 medium problem in 1h34m (44/44, 6.9 tok/s, 25K output tokens). Wired memory
 peaked at 13.8 GB in its first session, right after the benchmarks, and stayed
-at 12.6-12.7 in the other five. The benchmarks after `long` started with 1.3-1.8
+at 12.6-12.7 in the other five; the showdown suites' task runs on `fast`
+peaked at 12.4-13.1 GB (`16g-defaults` to `16g-hard`, 21-23 December), which
+is what the profile now says. The benchmarks after `long` started with 1.3-1.8
 GB more wired at idle (3.0-3.5 against 1.7-1.9 GB), so the q8_0, GPU batch 512
 and 256K rows overstate their own memory by about that much.
 

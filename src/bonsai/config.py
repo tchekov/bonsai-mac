@@ -466,7 +466,8 @@ PROFILES: dict[str, dict[str, Profile]] = _by_model(
     # decoded no faster than q4_0 at 43K (5.6 tok/s both), and a GPU batch of 512 read prompts
     # no faster (57 against 58 tok/s) for ~1 GB more, so q4_0 and 256 stay. fast's task run
     # peaked at 13.8 GB in its first session, right after the benchmarks had left ~1.5 GB more
-    # wired at idle; its other five sessions stayed at 12.6-12.7. long read 17 GB back from the
+    # wired at idle; its other five sessions stayed at 12.6-12.7, and the showdown suites' task
+    # runs peaked at 12.4-13.1 (13.1 counts, as for the others). long read 17 GB back from the
     # SSD at 113K, at "warn" pressure, and still decoded 4.4 tok/s. 256K wired 14.1 GB at 4K and
     # its 240K prompt failed with a server error, so max is 192K like the others' max: an
     # estimate, long's 12.7 plus the larger cache. Sampling: Meta's (top_k 64), with min_p 0.01
@@ -474,7 +475,7 @@ PROFILES: dict[str, dict[str, Profile]] = _by_model(
     Profile("lite", 49152, "q4_0", 8192, 2048, 11.9, "6.5 → 5.6 tok/s",
             "48K on a q4_0 cache; only 0.8 GB lighter than fast", ubatch=256,
             model="muse", top_k=64, min_p=0.01),
-    Profile("fast", 49152, "f16", 8192, 2048, 12.7, "6.7 → 6.1 tok/s",
+    Profile("fast", 49152, "f16", 8192, 2048, 13.1, "6.7 → 6.1 tok/s",
             "the task default: 48K at f16; close browsers and big apps", ubatch=256, model="muse",
             top_k=64, min_p=0.01),
     Profile("long", 131072, "q4_0", 8192, 2048, 12.7, "6.5 → 4.4 tok/s",
