@@ -47,7 +47,7 @@ most:</p>
 <tr><td><code>verify</code></td><td>the command that shows that the task is done</td></tr>
 <tr><td><code>next_action</code></td><td>the exact next step, written by a checkpoint for the session after it</td></tr>
 <tr><td><code>evidence</code></td><td>which command passed, and what it printed, when the task was marked done</td></tr>
-<tr><td><code>estimate_pct</code></td><td>how much of the context the agent thinks it needs, at most [[plan.MAX_PCT]]%. It is
+<tr><td><code>estimate_pct</code></td><td>how much of the context the agent thinks it needs, at most [[plan.TARGET_PCT]]%. It is
   there to make the agent cut small tasks and is no good as a forecast: in the first eval runs, tasks needed 2 to 3.5 times
   as much.</td></tr>
 <tr><td><code>set_aside</code></td><td>why a blocked task got stuck, and whether it had its second try</td></tr>

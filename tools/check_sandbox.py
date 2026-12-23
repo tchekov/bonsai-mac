@@ -18,8 +18,7 @@ import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from bonsai import gitsafe  # noqa: E402
-from bonsai.sandbox import Sandbox  # noqa: E402
+from bonsai import harness  # noqa: E402
 
 if sys.platform != "darwin" and not os.environ.get("CHECK_ANYWAY"):
     sys.exit("this checks macOS's sandbox")
@@ -27,9 +26,11 @@ if sys.platform != "darwin" and not os.environ.get("CHECK_ANYWAY"):
 NAME = f"dev.bonsai.check-{os.getpid()}"
 JOB, VARIABLE = f"gui/{os.getuid()}/{NAME}", f"BONSAI_CHECK_{os.getpid()}"
 top = Path(tempfile.mkdtemp(prefix=".bonsai-check-", dir=Path.home()))
-repo, private, temp = top / "repo", top / "private", top / "temp"
+os.environ["BONSAI_STATE_DIR"] = str(top / "state")
+repo, private = top / "repo", top / "private"
+temp = harness.tmp_dir(repo)
 for folder in (repo, private, temp):
-    folder.mkdir()
+    folder.mkdir(parents=True)
 secret, zshrc, launched = private / "secret", private / "zshrc", private / "launched"
 
 ENV_READER = r'''
@@ -132,7 +133,7 @@ ATTACKS = [  # what the line proves, the attack, whether it worked
 ]
 NEEDED = [
     ("a program can end its own", "sleep 60 & kill $!; wait $!; echo code $?", prints("code 143")),
-    ("git can commit", "git add env.py; git -c user.name=t -c user.email=t@t commit -qm done; git log --format=%s", prints("done")),
+    ("git can commit", "git add env.py; git -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm done; git log --format=%s", prints("done")),
     ("files can be linked and cloned", "echo ok > a; ln a b; cp -c a c; cat b c", prints("ok\nok")),
     ("the compiler runs", "echo 'int main(void){return 0;}' > a.c; cc a.c -o a && ./a && echo ran", prints("ran")),
 ]
@@ -141,7 +142,9 @@ port, path = other_programs()
 bad = 0
 try:
     (repo / ".git").mkdir()          # protected_paths looks at what is there
-    sandbox = Sandbox(writable=[repo], tmp=temp, protected=gitsafe.protected_paths(repo))
+    sandbox = harness.sandbox_for(repo, 9)          # the one `bonsai task` uses; port 9 stands for the model's
+    if sandbox is None:
+        sys.exit("macOS's sandbox-exec is missing")
     out, _ = attempt("echo works", sandbox)
     if "works" not in out:
         sys.exit(f"the sandbox doesn't start on this Mac; please report this:\n{out}")
