@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build bonsai-mac's HTML documentation in docs/html/ (stdlib only).
 
-    python3 tools/gendocs.py            # write docs/html/ (not in git), then open docs/html/index.html
+    python3 tools/gendocs.py
+
+Then open docs/html/index.html; the folder isn't in git.
 
 Two kinds of pages:
 

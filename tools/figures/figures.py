@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Draw the figures of the evals, for any set of models, and the page that shows them all.
 
-    python3 tools/figures/figures.py                        # extract, then build/figures/site/
-    python3 tools/figures/figures.py --models bonsai,qwen-35b  # only these models
-    python3 tools/figures/figures.py --no-extract           # use build/figures/data as it is
+    python3 tools/figures/figures.py
+    python3 tools/figures/figures.py --models bonsai,qwen-35b
+    python3 tools/figures/figures.py --no-extract
+
+It extracts the data to build/figures/data and builds build/figures/site/; --no-extract uses the
+data as it is there.
 
 Each figure is one function, `name(d) -> HTML`, listed in SECTIONS; it returns "" when the
 chosen models have nothing to show in it. `d` holds the tables extract.py writes, the models

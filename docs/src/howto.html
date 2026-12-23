@@ -51,6 +51,8 @@ Add one example that matches and one that doesn't to <code>test_more_formats</co
   <li>Let [[sandbox.Sandbox.verify]] try the forbidden thing. A Mac on which the rule doesn't work then refuses to run
     checks.</li>
   <li>Run <code>tests/test_sandbox.py</code> on both systems. GitHub does that for you.</li>
+  <li>On a Mac, run <code>python3 tools/check_sandbox.py</code>. It tries 19 ways out, each with and without the sandbox,
+    and then a few things that an agent needs.</li>
 </ol>
 
 <h2 id="model">Try a new model</h2>

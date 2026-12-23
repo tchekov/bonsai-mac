@@ -16,6 +16,9 @@ ruff check --select F,E9,PLE --target-version py39 src tests tools
 python3 tools/gendocs.py
 ```
 
+After a change to src/bonsai/sandbox.py, also run `python3 tools/check_sandbox.py` on a Mac: it
+tries the ways out one by one.
+
 The code runs on macOS with the Command Line Tools' Python 3.9 and the standard
 library only.
 

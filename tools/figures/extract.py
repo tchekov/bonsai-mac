@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Flatten every eval run and benchmark into CSV tables for the figures.
 
-    python3 tools/figures/extract.py              # writes build/figures/data/*.csv
+    python3 tools/figures/extract.py
     python3 tools/figures/extract.py --out DIR
+
+Without --out it writes build/figures/data/*.csv.
 
 Reads evals/runs, evals/benches (the older ones in a folder of their own too) and the runs'
 logs; writes one table per level, each row keyed by the run id (`run`):

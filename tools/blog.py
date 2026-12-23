@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Build the write-up, docs/blog/post.md, into one static page (stdlib only).
 
-    python3 tools/blog.py              # build/blog/index.html, to read before pushing
-    python3 tools/blog.py --figures    # first draw the post's figures again from evals/
+    python3 tools/blog.py
+    python3 tools/blog.py --figures
+
+It writes build/blog/index.html, to read before pushing; with --figures it first draws the
+post's figures again from evals/.
 
 The Pages build (tools/gendocs.py) calls build() to publish the page at /blog/, so a
 change to post.md goes live with the next push to main. docs/blog/ holds the post and its

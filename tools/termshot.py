@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Render colored terminal output as an SVG "screenshot" (stdlib only).
 
-    tools/termshot.py OUT.svg -- bonsai profile           # run a command and capture it
-    bonsai profile | tools/termshot.py OUT.svg -          # or read stdin (set FORCE_COLOR=1)
+    tools/termshot.py OUT.svg -- bonsai profile
+    FORCE_COLOR=1 bonsai profile | tools/termshot.py OUT.svg -
     tools/termshot.py OUT.svg --animate --type "bonsai profile" -- bonsai profile
 
 --animate types the command (if --type is given), then shows the output line by

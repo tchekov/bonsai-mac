@@ -13,9 +13,10 @@ Until 0.8 bonsai could read every form a record ever had. Now each record is rew
 - The logs name the programs that used the most memory. Other than bonsai's own and macOS's
   video programs they become "other programs": the repo is public.
 
-    python3 tools/migrate_evals.py            # what would change; nothing is written
-    python3 tools/migrate_evals.py --apply    # do it; then `git add -A evals` and commit
+    python3 tools/migrate_evals.py
+    python3 tools/migrate_evals.py --apply
 
+The first only shows what would change. The second does it; then `git add -A evals` and commit.
 Nothing is written while an eval or `bonsai task` is running, while an interrupted run that
 would move can still be continued, or when two things would end up in the same place. Running it
 twice changes nothing the second time. The rest of logs/, plan/ and checks/ stays as it was.
