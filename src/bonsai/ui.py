@@ -266,7 +266,14 @@ def _emit(line: str, stream=None, indent: int | str | None = None) -> None:
     """Print `line`, wrapped to the terminal (see `wrap`)."""
     stream = stream or sys.stdout
     Spinner.clear_active()
-    print("\n".join(wrap(line, indent=indent)), file=stream, flush=True)
+    try:
+        print("\n".join(wrap(line, indent=indent)), file=stream, flush=True)
+    except BrokenPipeError:     # `bonsai eval list | head`, or `| less` and q: nobody reads on
+        # What a command still prints while it ends, and Python's own flush at exit, go nowhere.
+        null = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(null, stream.fileno())
+        os.close(null)
+        raise SystemExit(141) from None     # as the shell reports a command that SIGPIPE ended
 
 
 def say(text: str = "") -> None:

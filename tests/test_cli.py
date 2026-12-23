@@ -42,6 +42,16 @@ class CliTests(IsolatedTest):
                  if m.group(1) not in known | gone]
         self.assertEqual(wrong, [])
 
+    def test_a_closed_pipe_ends_it_without_a_traceback(self):
+        import os, subprocess, sys
+        src = Path(__file__).resolve().parents[1] / "src"
+        read, write = os.pipe()
+        os.close(read)      # as when `head` has what it wants
+        done = subprocess.run([sys.executable, "-m", "bonsai", "--help"], stdout=write, stderr=subprocess.PIPE,
+                              env={**os.environ, "PYTHONPATH": str(src)})
+        os.close(write)
+        self.assertEqual((done.returncode, done.stderr), (141, b""))
+
     def test_an_example_can_be_copied_without_its_note(self):
         # A # comment is not a comment in an interactive zsh: it would become arguments.
         rc, out = self.capture(cli.main, [])
