@@ -127,6 +127,8 @@ def swap_config(settings: Settings, llama_server, model, only: Profile | None = 
         "logToStdout: both",
         f"startPort: {CHILD_PORT_START}",
         "sendLoadingState: false",
+        "# Else it keeps the last requests and answers, and a session could read another project's",
+        "captureBuffer: 0",
         "# Every request needs this key (llama-swap 179 or newer); bonsai and the agent send it.",
         f"apiKeys: [{_yaml_str(api_key())}]",
         "",

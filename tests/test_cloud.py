@@ -186,9 +186,11 @@ class LookUpTests(CloudTest):
 # Stands in for llama-swap: answers /v1/models with the key from its config, keeps a copy of it.
 FAKE_SWAP = """#!{python}
 import http.server, json, os, re, sys
+if "-version" in sys.argv:
+    sys.exit("version: 286")
 config = open(sys.argv[sys.argv.index("-config") + 1]).read()
 port = int(sys.argv[sys.argv.index("-listen") + 1].rsplit(":", 1)[1])
-open({home!r} + "/swap.json", "w").write(json.dumps({{"pid": os.getpid(), "config": config}}))
+open({home!r} + "/swap.json", "w").write(json.dumps({{"pid": os.getpid(), "config": config, "env": dict(os.environ)}}))
 key = json.loads(re.search(r"^apiKeys: (.*)$", config, re.M).group(1))[0]
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -230,6 +232,9 @@ class GatewayTests(CloudTest):
             self.assertIn(self.settings.cloud_url[:-len("/v1")], config)      # llama-swap adds /v1/… itself
             self.assertNotEqual(g.key, "sk-service")                          # the agent gets this one
             self.assertEqual(list(cloud.cfg.state_dir().glob("cloud-gateway-*")), [])
+            self.assertNotIn("sk-service", json.dumps(self.swap()["env"]))
+            self.assertIn("captureBuffer: 0", config)
+            self.assertIn("stripParams", config)
         finally:
             g.stop()
         self.assertTrue(self.gone(self.swap()["pid"]))
@@ -262,13 +267,15 @@ class GatewayTests(CloudTest):
         self.assertIn("cloud.log", caught.exception.hint)
         self.assertEqual(list(cloud.cfg.state_dir().glob("cloud-gateway-*")), [])
 
-    def test_an_address_without_v1_needs_a_newer_llama_swap(self):
-        self.settings.cloud_url = "https://api.example.com/openai"
-        g = cloud.Gateway(self.settings, self.model)
-        self.assertEqual(g.path, "/v")
-        with mock.patch("bonsai.install.llama_swap_release", return_value=200), \
-                self.assertRaisesRegex(cloud.CloudError, "needs llama-swap 212"):
-            g.start()
+    def test_an_old_llama_swap_is_refused(self):
+        """Before 184 it ignored stripParams, so a request could name another model."""
+        for url, release, needs in ((self.settings.cloud_url, 183, 184),
+                                    ("https://api.example.com/openai", 211, 212)):
+            self.settings.cloud_url = url
+            g = cloud.Gateway(self.settings, self.model)
+            with mock.patch("bonsai.install.llama_swap_release", return_value=release), \
+                    self.assertRaisesRegex(cloud.CloudError, f"needs llama-swap {needs} or later; this is {release}"):
+                g.start()
 
     def test_what_pi_and_its_sandbox_get(self):
         target = preflight.Target.of_cloud(self.model, self.settings)

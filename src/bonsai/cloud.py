@@ -37,7 +37,11 @@ OPENROUTER = "openrouter.ai"
 OUTPUT_MAX = 32_000       # tokens one answer may take, or less where the model allows less
 LOOKUP_TIMEOUT = 20       # seconds for one question about a model
 START_TIMEOUT = 20        # seconds for the gateway to answer
+MIN_LLAMA_SWAP_PEERS = 184         # first release that takes the stripParams of a service (gateway_config)
 MIN_LLAMA_SWAP_VERSIONLESS = 212   # first release that forwards /v/… without a version
+
+
+KEY_VARIABLES = ("BONSAI_CLOUD_KEY", "OPENROUTER_API_KEY")
 
 
 class CloudError(RuntimeError):
@@ -367,6 +371,10 @@ def gateway_config(settings: Settings, model: CloudModel, service_key: str, own_
         f"    proxy: {q(url[:-len('/v1')] if url.endswith('/v1') else url)}",
         f"    apiKey: {q(service_key)}",
         f"    models: [{q(model.id)}]",
+        # OpenRouter's ways to another model, or to the web, in a request for this one
+        "    filters:",
+        '      stripParams: "models, route, preset, plugins, web_search_options"',
+        "captureBuffer: 0",
     ]) + "\n"
 
 
@@ -394,12 +402,12 @@ class Gateway:
         swap = cfg.find_llama_swap(self.settings)
         if not swap:
             raise CloudError("llama-swap not found", "bonsai setup installs it")
-        if self.path == "/v":
-            from .install import llama_swap_release
-            release = llama_swap_release(swap)
-            if release and release < MIN_LLAMA_SWAP_VERSIONLESS:
-                raise CloudError(f"a service whose address doesn't end in /v1 needs llama-swap "
-                                 f"{MIN_LLAMA_SWAP_VERSIONLESS} or later; this is {release}", "brew upgrade llama-swap")
+        from .install import llama_swap_release
+        release = llama_swap_release(swap)
+        what, needs = (("a service whose address doesn't end in /v1", MIN_LLAMA_SWAP_VERSIONLESS) if self.path == "/v"
+                       else ("a cloud model", MIN_LLAMA_SWAP_PEERS))
+        if release and release < needs:
+            raise CloudError(f"{what} needs llama-swap {needs} or later; this is {release}", "brew upgrade llama-swap")
         service_key = require_key(self.settings)
         self.key = "sk-bonsai-" + os.urandom(24).hex()
         with socket.socket() as s:
@@ -419,7 +427,8 @@ class Gateway:
                     # -I: without it, Python would import a threading.py from the project
                     [sys.executable, "-I", "-c", GATEWAY_RUNNER, str(swap), "-config", str(config),
                      "-listen", f"127.0.0.1:{self.port}"],
-                    stdin=subprocess.PIPE, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+                    stdin=subprocess.PIPE, stdout=out, stderr=subprocess.STDOUT, start_new_session=True,
+                    env={k: v for k, v in os.environ.items() if k not in KEY_VARIABLES})
             deadline = time.monotonic() + START_TIMEOUT
             while not self.is_up():
                 if self._proc.poll() is not None or time.monotonic() > deadline:
