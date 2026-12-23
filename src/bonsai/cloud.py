@@ -416,7 +416,8 @@ class Gateway:
                 fh.write(gateway_config(self.settings, self.model, service_key, self.key))
             with open(log, "ab") as out:
                 self._proc = subprocess.Popen(
-                    [sys.executable, "-c", GATEWAY_RUNNER, str(swap), "-config", str(config),
+                    # -I: without it, Python would import a threading.py from the project
+                    [sys.executable, "-I", "-c", GATEWAY_RUNNER, str(swap), "-config", str(config),
                      "-listen", f"127.0.0.1:{self.port}"],
                     stdin=subprocess.PIPE, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
             deadline = time.monotonic() + START_TIMEOUT

@@ -235,6 +235,17 @@ class GatewayTests(CloudTest):
         self.assertTrue(self.gone(self.swap()["pid"]))
         self.assertFalse(g.is_up())
 
+    def test_it_runs_nothing_from_the_project(self):
+        """Python puts the current folder first on its path: a project's threading.py ran here."""
+        project = self.tmp / "proj"
+        project.mkdir()
+        for module in ("threading", "subprocess", "signal"):
+            (project / f"{module}.py").write_text(f"open({str(self.tmp / 'ran')!r}, 'w')\nraise SystemExit(1)\n")
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(project)
+        cloud.Gateway(self.settings, self.model).start().stop()
+        self.assertFalse((self.tmp / "ran").exists())
+
     def test_it_ends_with_bonsai_however_that_ends(self):
         code = ("import os, signal, sys; sys.path.insert(0, sys.argv[1])\n"
                 "from bonsai import cloud\nfrom bonsai.config import Settings\n"
