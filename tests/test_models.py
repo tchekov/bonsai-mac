@@ -224,6 +224,24 @@ class BenchTests(IsolatedTest):
         self.assertEqual(sampler.paged_in(), 0.0)
 
 
+class BenchBannerTests(IsolatedTest):
+    def test_bench_names_the_model_of_its_profiles(self):
+        import json
+        from helpers import terminal, too_wide
+        s = cfg.Settings.load().on("qwen4")
+        sample = bench.Sample("fast", 49152, "f16", 4000, prompt_tokens=4000, prefill_tps=90.0, decode_tps=20.0)
+        for cols in (60, 80):
+            with terminal(cols), mock.patch.object(server, "is_up", return_value=True), \
+                    mock.patch.object(server, "memory", return_value=None), mock.patch.object(server, "unload_all"), \
+                    mock.patch.object(bench, "bench_profile", return_value=[sample]):
+                rc, out = self.capture(bench.run, s, ["fast"], [4000])
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(too_wide(out, cols), [], out)
+            self.assertIn(f"model       {cfg.FAMILIES['qwen4'].name} · {s.profile('fast').quant}", out)
+        saved = json.loads(sorted((cfg.state_dir() / "bench").glob("*.json"))[-1].read_text())
+        self.assertEqual((saved["model"], saved["quant"]), ("qwen4", s.profile("fast").quant))
+
+
 class SplitModelTests(IsolatedTest):
     """Qwen4: a split GGUF whose second file is the n-gram table, kept on the CPU."""
 

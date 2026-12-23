@@ -71,10 +71,15 @@ def _run_and_checks(info: dict) -> str:
     return _checks(info)
 
 
-def _who(e) -> str:
-    who = e.model or (f"{e.local} · {e.profile or 'default'}" if getattr(e, "local", "") else "") \
-        or e.profile or "default"
-    return f"{who} · {e.harness}" + (f" · {e.variant}" if getattr(e, "variant", "") else "")
+def _line(suite, e) -> str:
+    """A line's model and profile as the suite names them: "qwen4 · fast"."""
+    from .suites import line_who
+    return f" {cfg.DOT} ".join(filter(None, line_who(suite, e)))
+
+
+def _ran(info: dict) -> list[str]:
+    """A run's model with its quantization and its profile, as it recorded them."""
+    return [names.model_quant(info) or "?", names.profile_of(info)]
 
 
 def build(root: Path, suite) -> str:
@@ -89,7 +94,6 @@ def build(root: Path, suite) -> str:
     model = (run.model if run else "") or (cfg.DEFAULT_FAMILY if follows_model(suite) else "")
     if model in cfg.FAMILIES:
         lines.append(f"- model: {cfg.FAMILIES[model].name} (`{model}`): the lines without -m ran on it")
-    column = "profile" if not any(e.model for e in suite.entries) else "profile or model"
     rows, speed_rows, notes, versions, machines = [], [], [], set(), set()
     benches = []
     for i, e in enumerate(suite.entries, 1):
@@ -97,14 +101,14 @@ def build(root: Path, suite) -> str:
             for rid, info in e.runs:
                 benches.append((i, info))
             if not e.runs:
-                notes.append(f"- line {i} (bench {e.profile}): not run")
+                notes.append(f"- line {i} (bench, {_line(suite, e)}): not run")
             continue
         # a failed run that has session logs ran: it belongs in the tables
         ran = e.runs or [(rid, info) for rid, info in e.failed
                          if (root / "runs" / rid / "logs" / "iterations.jsonl").exists()]
         if not ran:
             state = "failed" if e.failed else ("attempted" if e.attempts else "not run")
-            notes.append(f"- line {i} ({e.problem} {e.mode} {_who(e)}): {state}"
+            notes.append(f"- line {i} ({e.problem}, {e.how}, {_line(suite, e)}): {state}"
                          + (f" ({', '.join(rid for rid, _ in (e.failed or e.attempts))})"
                             if (e.failed or e.attempts) else ""))
             continue
@@ -122,7 +126,7 @@ def build(root: Path, suite) -> str:
             tps = f"{m['decode_tokens'] / dec:.1f}" if dec else "–"
             steps = m.get("steps") or 0
             rows.append([
-                str(i), e.problem, e.mode, _who(e),
+                str(i), e.problem, e.how, *_ran(info),
                 _run_and_checks(info),
                 ui.duration(info.get("seconds") or m.get("seconds") or 0),
                 f"{m.get('sessions', 0)}" + (f" ({m['failed_sessions']} failed)" if m.get("failed_sessions") else ""),
@@ -134,7 +138,7 @@ def build(root: Path, suite) -> str:
                 f"`{rid}`",
             ])
             by = {lo: (tok, s) for lo, tok, s, _ in m.get("decode_by_context") or []}
-            speed_rows.append([str(i), _who(e)] + [
+            speed_rows.append([str(i), names.setup(info)] + [
                 f"{by[lo][0] / by[lo][1]:.1f}" if lo in by and by[lo][1] >= 30 else "" for lo in BANDS])
     if machines:
         lines.append(f"- machine: {', '.join(sorted(machines))}")
@@ -143,7 +147,7 @@ def build(root: Path, suite) -> str:
     lines += ["- written by `bonsai eval report " + suite.name + "`; interpretation goes in "
               "`analysis.md` next to this file", ""]
     if rows:
-        head = ["#", "problem", "mode", column, "checks", "wall", "sessions", "ctx-full", "out",
+        head = ["#", "problem", "mode", "model", "profile", "checks", "wall", "sessions", "ctx-full", "out",
                 "generating", "t/s", "prompts", "budget hits", "wired p50 / max", "avail min", "run"]
         lines += ["## Runs", "", "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
         lines += ["| " + " | ".join(c.replace("|", "\\|") for c in r) + " |" for r in rows]
@@ -152,7 +156,7 @@ def build(root: Path, suite) -> str:
                   "budget hits: steps the reasoning budget cut off, of all steps. Memory in GB.", ""]
         used = [j for j in range(len(BANDS)) if any(r[2 + j] for r in speed_rows)]
         if used:
-            head = ["#", column] + [band_label(BANDS[j]) for j in used]
+            head = ["#", "model · profile"] + [band_label(BANDS[j]) for j in used]
             lines += ["## Generation speed by context (tokens/s)", "",
                       "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
             lines += ["| " + " | ".join([r[0], r[1]] + [r[2 + j] for j in used]) + " |" for r in speed_rows]

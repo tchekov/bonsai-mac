@@ -59,7 +59,7 @@ from ..proc import keep_awake
 from . import interrupted, scoring
 from . import run as eval_run
 from .collection import EvalError, effective_info, is_live, load_problem, read_info, short_ref
-from .names import harness_of
+from .names import harness_of, model_of
 from .report import token_volume
 
 DONE = ("complete", "timeout", "stopped")   # a run that took the entry
@@ -141,13 +141,6 @@ class Entry:
         `-p qwen4:fast`, as 16g-repeats's lines read when its first runs were recorded."""
         return self._key(f"{self.local}:{self.profile or '(default)'}" if self.local else self.profile)
 
-    @property
-    def keys(self) -> tuple:
-        """The key, and how runs recorded up to 0.7 spelled it: Qwen4's fast was `-p qwen4-fast`."""
-        if self.local and self.local != cfg.DEFAULT_FAMILY and self.profile:
-            return self.key, self._key(f"{self.local}-{self.profile}")
-        return (self.key,)
-
     def _key(self, profile: str) -> str:
         if self.kind == "bench":
             return f"bench -p {profile} --sizes {self.sizes} --max-tokens {self.max_tokens}"
@@ -167,10 +160,12 @@ class Entry:
         return " ".join(parts)
 
     @property
-    def who(self) -> str:
-        who = self.model or (f"{self.local} {cfg.DOT} {self.profile or 'default'}" if self.local else "") \
-            or self.profile or "default"
-        return f"{who} · {self.harness}" if self.kind != "bench" else who
+    def how(self) -> str:
+        """How a run line ran besides its mode: "multi", "single · no compaction · kilo"."""
+        bits = [self.mode] + (["no compaction"] if self.no_compact else []) \
+            + ([f"effort {self.variant}"] if self.variant != "high" else []) \
+            + ([self.harness] if self.harness != "pi" else [])     # Kilo, in passes up to 0.7
+        return f" {cfg.DOT} ".join(bits)
 
     @property
     def size_list(self) -> list[int]:
@@ -524,6 +519,30 @@ def line_profile(suite: Suite, e: Entry) -> cfg.Profile:
     return suite.settings.profile(e.profile, line_model(suite, e))
 
 
+def line_who(suite: Suite, e: Entry) -> tuple[str, str]:
+    """The model and profile of a line, for its table columns: ("qwen4", "fast"), or a cloud
+    model's id and ""."""
+    if e.model:
+        return e.model, ""
+    return line_model(suite, e), e.profile or "default"
+
+
+def pass_models(suite: Suite) -> str:
+    """The models of a pass's lines, for the Passes and suites tables: "qwen4", "bonsai, qwen4".
+    Finished lines as their runs recorded it (passes from before the model was recorded too);
+    the rest as the suite says."""
+    found = []
+    old = suite.run is not None and suite.run.id == LEGACY and not suite.run.new   # runs before passes
+    for e in suite.entries:
+        if e.error:
+            continue
+        ran = [model_of(info) for _, info in e.runs + e.failed]
+        for model in ran or ([] if old else [line_who(suite, e)[0]]):
+            if model and model not in found:
+                found.append(model)
+    return ", ".join(found)
+
+
 def _unknown(suite: Suite, e: Entry) -> str:
     """Why a line's profile can't be used ('' if it can)."""
     own = suite.profiles.get(e.profile)
@@ -586,7 +605,7 @@ def _match_runs(root: Path, name: str, run_id: str, entries: list[Entry]) -> Non
     taken = set()
 
     def of_line(info: dict, e: Entry) -> bool:
-        return info.get("suite_entry") in e.keys and (e.kind == "bench" or harness_of(info) == e.harness)
+        return info.get("suite_entry") == e.key and (e.kind == "bench" or harness_of(info) == e.harness)
 
     def assign(entries_field: str, statuses: tuple) -> None:
         # duplicates: the first entry takes the first finished run in the pass, and so on
@@ -769,22 +788,22 @@ def show(suite: Suite, about: bool = False, est: dict | None = None) -> None:
                 detail = (detail + "  " if detail else "") + ui.muted("≤ " + _span(_limit_minutes(suite.root, e)))
             if est and est.get(e.line):
                 detail = (detail + "  " if detail else "") + ui.warn_text("≈ " + money(est[e.line]))
+        model, profile = line_who(suite, e)
         if e.error and not e.problem:
-            rows.append([str(i), e.text, "", "", state, took, detail])
+            rows.append([str(i), e.text, "", "", "", state, took, detail])
         elif e.kind == "bench":
             sz = e.size_list
             sizes = (f"{_k(sz[0])}–{_k(sz[-1])}, {len(sz)} sizes" if len(sz) > 1 else _k(sz[0]) if sz else "")
-            rows.append([str(i), ui.accent("bench"), sizes, e.who, state, took, detail])
+            rows.append([str(i), ui.accent("bench"), sizes, model, profile, state, took, detail])
         else:
-            how = [e.who] + ([f"effort {e.variant}"] if e.variant != "high" else [])
-            mode = e.mode + (" · no compaction" if e.no_compact else "")
-            rows.append([str(i), ui.accent(e.problem), mode, " · ".join(how), state, took, detail])
-    headers = ["#", "problem", "mode", "profile or model" if any(e.model for e in entries) else "profile",
-               "state", "time", "result"]
-    if not any(r[5] for r in rows if not isinstance(r, str)):
-        del headers[5]
-        rows = [r if isinstance(r, str) else r[:5] + r[6:] for r in rows]
-    ui.table(headers, rows, align="rllllll", indent=4, shrink=[1])
+            rows.append([str(i), ui.accent(e.problem), e.how, model, profile, state, took, detail])
+    headers = ["#", "problem", "mode", "model", "profile", "state", "time", "result"]
+    # Columns with nothing in them: a cloud suite has no profiles, a pass not started no times.
+    for col in (6, 4):
+        if not any(r[col] for r in rows if not isinstance(r, str)):
+            del headers[col]
+            rows = [r if isinstance(r, str) else r[:col] + r[col + 1:] for r in rows]
+    ui.table(headers, rows, align="r" + "l" * (len(headers) - 1), indent=4, shrink=[1, 3])
     for i, e in enumerate(entries, 1):
         if e.error:
             ui.warn(f"#{i}: {e.error}")
@@ -819,7 +838,7 @@ def suites_table(root: Path, settings: Settings) -> None:
         try:
             suite = parse(root, name, settings)
         except EvalError as exc:
-            rows.append([ui.accent(name), ui.error_text(str(exc)), ""])
+            rows.append([ui.accent(name), "", ui.error_text(str(exc)), ""])
             continue
         bad = sum(1 for e in suite.entries if e.error) + len(suite.errors)
         progress = f"{suite.done}/{len(suite.entries)} done"
@@ -832,12 +851,15 @@ def suites_table(root: Path, settings: Settings) -> None:
             if status != "complete":                     # a complete pass: its count says so
                 progress += f" · {status}"
         about = suite.about[0] if suite.about else ""
-        rows.append([ui.accent(name) + (ui.leaf(" ←") if name == FIRST else ""), progress, about])
+        # a cloud model's id is long and the suite's name says it: the description keeps the room
+        models = ", ".join(dict.fromkeys("cloud" if "/" in m else m for m in pass_models(suite).split(", ")))
+        rows.append([ui.accent(name) + (ui.leaf(" ←") if name == FIRST else ""), models, progress, about])
     if rows:
-        used = 4 + sum(max(ui.visible_len(r[i]) for r in rows + [["suite", "latest pass"]]) + 2 for i in (0, 1))
+        head = ["suite", "model", "latest pass"]
+        used = 4 + sum(max(ui.visible_len(r[i]) for r in rows + [head]) + 2 for i in (0, 1, 2))
         room = max(24, ui.width() - used)
-        rows = [r[:2] + [ui.muted(ui.shorten(r[2], room))] for r in rows]
-        ui.table(["suite", "latest pass", ""], rows, align="lll", indent=4)
+        rows = [r[:3] + [ui.muted(ui.shorten(r[3], room))] for r in rows]
+        ui.table(head + [""], rows, align="llll", indent=4)
         if FIRST in names(root):
             ui.hint(f"start with {FIRST}: one night of bonsai's defaults, the numbers to share")
         ui.hint("one suite, what it compares, its lines and passes:  bonsai eval list <suite>")
@@ -872,10 +894,11 @@ def list_suite(root: Path, name: str, settings: Settings, pass_ref: str = "") ->
         if suite.failed:
             progress += f" · {suite.failed} failed"
         status = "before passes had ids" if r.id == LEGACY else pass_status(root, r)
-        rows.append([ui.accent(r.id), r.started or "", status, progress,
+        rows.append([ui.accent(r.id), pass_models(suite), r.started or "", status, progress,
                      ui.duration(seconds) if seconds else ""])
     ui.heading("Passes" + (f"  {ui.muted('newest first')}" if len(rows) > 1 else ""))
-    ui.table(["pass", "started", "status", "progress", "agent time"], rows, align="lllrl", indent=4)
+    ui.table(["pass", "model", "started", "status", "progress", "agent time"], rows, align="llllrl", indent=4,
+             shrink=[1])
     ui.hint(f"another pass's lines:  bonsai eval list {name} --pass <pass>      "
             f"its report:  bonsai eval report {name} --pass <pass>")
     ui.say("")

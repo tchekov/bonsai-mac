@@ -29,7 +29,7 @@
   "cpu_moe": 18,
   "no_compact": true,
   "suite": "16g-qwen4",
-  "suite_entry": "parson-array-find --mode single -p qwen4-lite --max-minutes 240 --no-compact --harness pi",
+  "suite_entry": "parson-array-find --mode single -p qwen4:lite --max-minutes 240 --no-compact --harness pi",
   "suite_run": "2026-12-14-2318-m1pro-16g",
   "finished": "2026-12-14T23:48:30",
   "seconds": 776,

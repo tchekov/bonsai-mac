@@ -2,7 +2,7 @@
   "kind": "bench",
   "suite": "16g-showdown-candidates",
   "suite_run": "2026-12-16-1834-m1pro-16g",
-  "suite_entry": "bench -p qwen4-fast --sizes 4000,24000,46000 --max-tokens 128",
+  "suite_entry": "bench -p qwen4:fast --sizes 4000,24000,46000 --max-tokens 128",
   "status": "complete",
   "profile": "qwen4-fast",
   "context": 49152,

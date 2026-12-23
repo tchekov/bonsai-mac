@@ -385,21 +385,21 @@ class Profile:
         if self.model not in MODELS:
             return f"profile `{self.name}`: unknown model `{self.model}` (one of: {', '.join(MODELS)})"
         if self.runtime and self.runtime not in RUNTIMES:
-            return f"profile `{self.name}`: runtime must be one of: {', '.join(RUNTIMES)}"
+            return f"profile {self.tag}: runtime must be one of: {', '.join(RUNTIMES)}"
         bad = [t for t in self.spec_types if t not in SPEC_TYPES]
         if bad:
-            return f"profile `{self.name}`: unknown spec `{bad[0]}` (one of: {', '.join(SPEC_TYPES)})"
+            return f"profile {self.tag}: unknown spec `{bad[0]}` (one of: {', '.join(SPEC_TYPES)})"
         if "draft-mtp" in self.spec_types and not self.weights.mtp:
-            return (f"profile `{self.name}`: spec draft-mtp needs a model with the MTP head "
+            return (f"profile {self.tag}: spec draft-mtp needs a model with the MTP head "
                     f"({', '.join(k for k, m in MODELS.items() if m.mtp)})")
         if self.weights.runtime != "upstream" and self.server_runtime != self.weights.runtime:
-            return f"profile `{self.name}`: {self.weights.label} needs runtime {self.weights.runtime}"
+            return f"profile {self.tag}: {self.weights.label} needs runtime {self.weights.runtime}"
         if ("draft-mtp" in self.spec_types and self.weights.mtp_runtime != "upstream"
                 and self.server_runtime == "upstream"):
-            return f"profile `{self.name}`: drafting with {self.weights.label}'s MTP head needs runtime {self.weights.mtp_runtime}"
+            return f"profile {self.tag}: drafting with {self.weights.label}'s MTP head needs runtime {self.weights.mtp_runtime}"
         if not 0 <= self.cpu_moe <= self.weights.moe_layers:
-            return (f"profile `{self.name}`: cpu_moe must be 0 to {self.weights.moe_layers} for {self.weights.label}"
-                    if self.weights.moe_layers else f"profile `{self.name}`: cpu_moe needs a mixture-of-experts model")
+            return (f"profile {self.tag}: cpu_moe must be 0 to {self.weights.moe_layers} for {self.weights.label}"
+                    if self.weights.moe_layers else f"profile {self.tag}: cpu_moe needs a mixture-of-experts model")
         return ""
 
 

@@ -30,7 +30,8 @@ get it. <code>bonsai eval list</code> ([[evals.collection.list_runs]]) shows eve
 <code>bonsai eval list &lt;problem&gt;</code> ([[evals.info.problem_info]]) shows what a problem is from its own files: its
 source, checks, allowed files, the start of its prompt and a table of its results per machine and setup;
 <code>bonsai eval list &lt;suite&gt;</code> ([[evals.suites.list_suite]]) shows a suite's description, its lines grouped under
-the comment above them with their state in the latest pass, its time limits, profiles, prices and passes.
+the comment above them with each line's model, profile and state in the latest pass (the chosen model's; <code>-m</code>
+another model's), its time limits, profiles, prices and passes.
 <code>bonsai eval</code> on its own runs [[evals.collection.overview]]: what the collection holds (problems, suites with
 their progress, the newest run) and the first commands to try, starting with a <code>--dry-run</code>.</p>
 

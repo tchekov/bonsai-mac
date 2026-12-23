@@ -26,7 +26,7 @@
   "llama_server": "12977 (1579b0254)",
   "cpu_moe": 18,
   "suite": "16g-profile-design",
-  "suite_entry": "parson-json-pointer --mode multi -p qwen4-lite --max-minutes 420 --harness pi",
+  "suite_entry": "parson-json-pointer --mode multi -p qwen4:lite --max-minutes 420 --harness pi",
   "suite_run": "2026-12-15-2049-m1pro-16g",
   "finished": "2026-12-16T16:05:48",
   "seconds": 4415,

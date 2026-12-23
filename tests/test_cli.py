@@ -261,6 +261,27 @@ class CliTests(IsolatedTest):
         self.assertEqual(rc, 1)
         self.assertIn("no plan", out)
 
+    def test_status_names_what_the_server_serves_by_model_and_profile(self):
+        from bonsai import server
+        from helpers import terminal, too_wide
+        with mock.patch.object(server, "is_up", return_value=True), \
+                mock.patch.object(server, "current_mode", return_value="bonsai-qwen4-fast"), \
+                mock.patch.object(server, "server_pid", return_value=5123), \
+                mock.patch.object(server, "missing_files", return_value=[]), \
+                mock.patch.object(server, "running_models", return_value=[
+                    {"model": "bonsai-qwen4-fast", "state": "ready"}, {"model": "bonsai-lite", "state": "starting"}]), \
+                mock.patch.object(server, "memory", return_value=None), \
+                mock.patch.object(server, "autostart_enabled", return_value=False):
+            rc, out = self.capture(cli.main, ["status"])
+            self.assertEqual(rc, 0, out)
+            self.assertIn("pinned to qwen4 · fast", out)
+            self.assertIn("qwen4 · fast (ready), bonsai · lite (starting)", out)
+            self.assertNotIn("bonsai-qwen4-fast", out)
+            for cols in (60, 80):
+                with terminal(cols):
+                    rc, out = self.capture(cli.main, ["status"])
+                self.assertEqual(too_wide(out, cols), [], out)
+
     def test_status_fits_the_terminal(self):
         from types import SimpleNamespace as N
         from bonsai import runners, server

@@ -828,7 +828,7 @@ class SuiteTests(_EvalBase):
         rdir = self._reference_run("2026-01-01-0900-hello-single-long", "bonsai/bonsai-long")
         info = json.loads((rdir / "run.json").read_text())
         info.update({"suite": "small", "suite_entry": "hello --mode single -p long", "suite_run": "p1",
-                     "harness": "kilo", "seconds": 3600, "bonsai": "0.3.0", "kilo": "7.8",
+                     "profile": "long", "harness": "kilo", "seconds": 3600, "bonsai": "0.3.0", "kilo": "7.8",
                      "checks": [{"name": "hidden", "passed": False,
                                  "summary": "/Users/someone/evals/problems/hello/check/run.sh: 2 failed"}]})
         (rdir / "run.json").write_text(json.dumps(info))
@@ -836,9 +836,10 @@ class SuiteTests(_EvalBase):
         self.assertEqual(suitereport.write(self.root, "small", Settings.load()), 0)
         text = (self.root / "passes" / "small" / "p1" / "report.md").read_text()
         self.assertIn("# small, pass `p1`", text)
-        self.assertIn("| 1 | hello | single | long · kilo · high | FAIL: hidden (~/evals/problems/", text)
+        self.assertIn("| # | problem | mode | model | profile | checks |", text)
+        self.assertIn("| 1 | hello | single · kilo | bonsai Q2_0 | long | FAIL: hidden (~/evals/problems/", text)
         self.assertNotIn("/Users/someone", text)
-        self.assertIn("line 2 (hello single lite · kilo · high): not run", text)
+        self.assertIn("line 2 (hello, single · kilo, bonsai · lite): not run", text)
         self.assertFalse((self.root / "passes" / "small" / "p1" / "analysis.md").exists())
         # --run takes part of a pass id; the runs are matched by the full id
         self.suites.write_pass(self.root, self.suites.Pass("2026-01-02-0800-m1-16g", "small"))
@@ -1173,6 +1174,46 @@ class SuiteTests(_EvalBase):
         self.assertEqual(problem_run.call_args.kwargs["model"], "anthropic/claude-x")
         self.assertNotIn("BONSAI_MODEL", os.environ)
 
+    def test_lists_name_the_model_of_each_line_and_pass(self):
+        from bonsai import cli, ui
+        from helpers import terminal, too_wide
+        (self.root / "suites" / "mixed.txt").write_text(
+            "# lines on the chosen model, one on Qwen4, one as Kilo ran it\n"
+            "hello --mode single -p fast\n"
+            "hello --mode single -m qwen4 -p lite\n"
+            "hello --mode multi -p long --harness kilo\n")
+        for rid, model in (("2026-12-20-2200-m1pro-16g-qwen4", "qwen4"), ("2026-12-21-2200-m1pro-16g-muse", "muse")):
+            self.suites.write_pass(self.root, self.suites.Pass(rid, "mixed", started=rid[:10] + "T22:00:00",
+                                                               status="stopped", harness="pi", model=model))
+        ev = ["eval", "--evals", str(self.root)]
+        rc, out = self.capture(cli.main, [*ev, "list", "mixed", "-m", "qwen4"])
+        self.assertEqual(rc, 0, out)
+        table = ui.strip_ansi(out).split("About")[0]
+        self.assertRegex(table, r"#\s+problem\s+mode\s+model\s+profile\s+state")
+        self.assertRegex(table, r"1\s+hello\s+single\s+qwen4\s+fast\s+pending")   # the pass's model
+        self.assertRegex(table, r"2\s+hello\s+single\s+qwen4\s+lite\s+pending")   # -m qwen4
+        self.assertRegex(table, r"3\s+hello\s+multi · kilo\s+qwen4\s+long")       # only a harness not Pi's
+        self.assertNotIn(" · pi", table)
+        passes = ui.strip_ansi(out).split("Passes")[1]
+        self.assertRegex(passes, r"pass\s+model\s+started")
+        self.assertRegex(passes, r"2026-12-21-2200-m1pro-16g-muse\s+muse, qwen4\s")  # line 2 runs on Qwen4
+        self.assertRegex(passes, r"2026-12-20-2200-m1pro-16g-qwen4\s+qwen4\s")
+        rc, out = self.capture(cli.main, [*ev, "list", "mixed", "-m", "muse"])
+        self.assertRegex(ui.strip_ansi(out), r"1\s+hello\s+single\s+muse\s+fast")
+        rc, out = self.capture(cli.main, [*ev, "list", "-m", "muse"])
+        self.assertRegex(ui.strip_ansi(out), r"suite\s+model\s+latest pass")
+        self.assertRegex(ui.strip_ansi(out), r"mixed\s+muse, qwen4\s+0/3 done")
+        for argv in ([*ev, "list", "hello", "-m", "qwen4"], [*ev, "report", "hello", "-m", "qwen4"]):
+            rc, out = self.capture(cli.main, argv)
+            self.assertEqual(rc, 1, out)
+            self.assertIn("-m goes with", out)
+        for cols in (60, 80):
+            for argv in ([*ev, "list", "mixed", "-m", "qwen4"], [*ev, "list", "-m", "muse"]):
+                with terminal(cols):
+                    rc, out = self.capture(cli.main, argv)
+                self.assertEqual(rc, 0, out)
+                self.assertEqual(too_wide(out, cols), [], f"{argv} at {cols} columns:\n{out}")
+
     def test_a_line_names_its_model_with_dash_m(self):
         (self.root / "suites" / "fixed.txt").write_text(
             'profile q32 {"model": "qwen4", "context": 32768, "cpu_moe": 10}\n'
@@ -1194,18 +1235,17 @@ class SuiteTests(_EvalBase):
             self.assertIn("the model goes in -m: -m qwen4 -p fast", bad.error)
         self.assertIn("-m cloud/x is a cloud model", e[7].error)
         self.assertFalse(self.suites.follows_model(suite))          # every line names its model: one pass
-        # matched to runs as 16g-repeats recorded them, and as runs before each model had its own
+        # matched to runs as 16g-repeats recorded them; the records from before were rewritten that way
         self.assertEqual(e[0].key, "hello --mode single -p qwen4:fast --harness pi")
-        self.assertEqual(e[0].keys, (e[0].key, "hello --mode single -p qwen4-fast --harness pi"))
-        self.assertEqual(e[6].keys, ("bench -p qwen4:long --sizes 4000 --max-tokens 128",
-                                     "bench -p qwen4-long --sizes 4000 --max-tokens 128"))
+        self.assertEqual(e[6].key, "bench -p qwen4:long --sizes 4000 --max-tokens 128")
         self.assertEqual(e[2].key, "hello --mode single -p q32 --harness pi")
-        self.assertEqual(e[0].who, "qwen4 · fast · pi")
+        self.assertEqual(self.suites.line_who(suite, e[0]), ("qwen4", "fast"))
+        self.assertEqual(e[0].how, "single")
         record = self.suites.Pass("2026-12-19-1000-x", "fixed", started="2026-12-19T10:00:00",
                                   status="stopped", harness="pi")
         self.suites.write_pass(self.root, record)
-        for rid, key in (("old-form", "hello --mode single -p qwen4-fast --harness pi"),
-                         ("bench-old", "bench -p qwen4-long --sizes 4000 --max-tokens 128")):
+        for rid, key in (("canonical", e[0].key),
+                         ("old-form", "hello --mode single -p qwen4-fast --harness pi")):
             (self.root / "runs" / rid).mkdir(parents=True)
             (self.root / "runs" / rid / "run.json").write_text(json.dumps({
                 "id": rid, "suite": "fixed", "suite_run": record.id, "suite_entry": key, "harness": "pi",
@@ -1213,9 +1253,11 @@ class SuiteTests(_EvalBase):
         bdir = self.root / "benches" / "fixed"
         bdir.mkdir(parents=True)
         (bdir / "b.json").write_text(json.dumps({"kind": "bench", "suite": "fixed", "suite_run": record.id,
-                                                  "suite_entry": e[6].keys[0], "status": "complete"}))
+                                                  "suite_entry": e[6].key, "status": "complete"}))
         suite = self.suites.parse(self.root, "fixed", Settings.load(), suite_run=record.id)
-        self.assertEqual([len(x.runs) for x in suite.entries[:7]], [1, 0, 0, 0, 0, 0, 1])
+        # the old spelling is no alias of line 1's: only the line written that way (invalid now) takes it
+        self.assertEqual([len(x.runs) for x in suite.entries[:7]], [1, 0, 0, 0, 0, 1, 1])
+        self.assertEqual((suite.entries[0].runs[0][0], suite.entries[5].runs[0][0]), ("canonical", "old-form"))
 
     def test_eval_run_takes_several_names_and_runs_them_in_order(self):
         from bonsai import cli
@@ -1427,11 +1469,16 @@ class CollectionInRepoTests(IsolatedTest):
 
     def test_every_run_and_benchmark_names_a_suite_that_exists(self):
         from bonsai.evals import suites
-        named = set()
+        from bonsai import config as cfg
+        named, prefixed = set(), []
+        old = re.compile(rf"-p ({'|'.join(cfg.FAMILIES)})-({'|'.join(cfg.CATEGORIES)}) ")
         for p in list(self.ROOT.glob("runs/*/run.json")) + list(self.ROOT.glob("benches/*/*.json")):
-            suite = json.loads(p.read_text()).get("suite")
-            if suite:
-                named.add(suite)
+            info = json.loads(p.read_text())
+            if info.get("suite"):
+                named.add(info["suite"])
+            if old.search(info.get("suite_entry") or ""):       # a line says -m qwen4 -p fast: qwen4:fast
+                prefixed.append(p.name if p.name != "run.json" else p.parent.name)
+        self.assertEqual(prefixed, [])
         missing = sorted(n for n in named if not suites.exists(self.ROOT, n))
         self.assertEqual(missing, [], "rename or remove a suite with runs by moving it to suites/legacy/")
 

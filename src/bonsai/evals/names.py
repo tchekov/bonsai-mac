@@ -99,12 +99,15 @@ def model_text(info: dict) -> str:
     return f"{model_name_of(info)} {DOT} {quant}" if quant else model_name_of(info)
 
 
+def model_quant(info: dict) -> str:
+    """For a model column: "qwen4 UD-IQ2_XXS", or a cloud model's id ("" if unknown)."""
+    model, quant = model_of(info), quant_of(info)
+    return f"{model} {quant}" if model and quant else model
+
+
 def setup(info: dict) -> str:
     """For tables: "qwen4 UD-IQ2_XXS · fast", or a cloud model's id."""
-    if not is_local(info):
-        return model_of(info) or "?"
-    model, quant, profile = model_of(info), quant_of(info), profile_of(info)
-    model = f"{model} {quant}" if model and quant else model
+    model, profile = model_quant(info), profile_of(info)
     return f"{model} {DOT} {profile}" if model and profile else profile or model or "?"
 
 

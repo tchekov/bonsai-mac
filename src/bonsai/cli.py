@@ -85,6 +85,12 @@ def cmd_uninstall(a, s: Settings) -> int:
     return uninstall(assume_yes=a.yes, keep_model=a.keep_model)
 
 
+def _model_id_text(s: Settings, model_id: str) -> str:
+    """What runs under a server model id, as tables name it: bonsai-qwen4-fast is "qwen4 · fast"."""
+    p = s.profile_for_model(model_id)
+    return p.tag if p else model_id
+
+
 def cmd_start(a, s: Settings) -> int:
     pin = s.profile(a.only) if a.only else None    # validated before anything stops
     mode = server.current_mode()
@@ -99,7 +105,7 @@ def cmd_start(a, s: Settings) -> int:
                 sp.update(text="stopped the running server")
         else:
             ui.ok(f"server already running on {s.base_url} "
-                  f"{ui.muted('(' + ('pinned to ' + mode if mode not in (None, 'all') else 'all profiles') + ')')}")
+                  f"{ui.muted('(' + ('pinned to ' + _model_id_text(s, mode) if mode not in (None, 'all') else 'all profiles') + ')')}")
             mode = None
     if not server.is_up(s):
         with ui.Spinner("starting the model server") as sp:
@@ -228,14 +234,15 @@ def cmd_status(a, s: Settings) -> int:
     if up:
         mode = server.current_mode()
         pid = server.server_pid(s)
-        detail = "pinned to " + mode if mode not in (None, "all") else "all profiles"
+        detail = "pinned to " + _model_id_text(s, mode) if mode not in (None, "all") else "all profiles"
         rows.append(("server", f"{ui.leaf('●')} {s.base_url} {ui.muted(f'({detail}' + (f', pid {pid})' if pid else ')'))}"))
         gone = server.missing_files()
         if gone:
             rows.append(("problem", ui.error_text(f"refers to {ui.home_path(gone[0])}, which is gone; new models "
                                                   "won't start") + " " + ui.muted("· bonsai start --restart")))
         running = server.running_models(s)
-        rows.append(("loaded", ", ".join(f"{r.get('model')} {ui.muted('(' + str(r.get('state')) + ')')}"
+        rows.append(("loaded", ", ".join(f"{_model_id_text(s, str(r.get('model')))} "
+                                         f"{ui.muted('(' + str(r.get('state')) + ')')}"
                                          for r in running) or ui.muted("nothing (loads on first request)")))
     else:
         rows.append(("server", f"{ui.faint('○')} stopped {ui.muted('· bonsai start')}"))
@@ -397,12 +404,13 @@ def cmd_code(a, s: Settings) -> int:
 
 def _local_model(a) -> None:
     """`-m qwen4`: that local model, for this command alone, as BONSAI_MODEL=qwen4 would choose
-    it (never saved; runs it starts inherit it), so -p names its profiles. On code, task and
-    eval run -m also takes a cloud model, under the service's id (qwen/qwen3.8-27b)."""
+    it (never saved; runs it starts inherit it), so -p names its profiles, and eval list and
+    report show a suite's passes on it. On code, task and eval run -m also takes a cloud model,
+    under the service's id (qwen/qwen3.8-27b)."""
     if getattr(a, "model", None) not in cfg.FAMILIES:
         return
     if (a.func in (cmd_code, cmd_task, cmd_start, cmd_bench, cmd_profile)
-            or (a.func is cmd_eval and getattr(a, "eval_cmd", "") == "run")):
+            or (a.func is cmd_eval and getattr(a, "eval_cmd", "") in ("run", "list", "report"))):
         os.environ["BONSAI_MODEL"] = a.local_model = a.model
         a.model = None
 
@@ -504,6 +512,8 @@ def cmd_eval(a, s: Settings) -> int:
             is_suite = bool(a.name) and suites.exists(root, a.name)
             if a.pass_ref and not is_suite:
                 raise EvalError("--pass goes with a suite: bonsai eval list <suite> --pass <pass>")
+            if getattr(a, "local_model", "") and a.name and not is_suite:
+                raise EvalError("-m goes with suites: bonsai eval list [<suite>] -m <model>")
             if not a.name:
                 return collection.list_runs(root, s)
             is_problem = a.name in collection.problem_names(root)
@@ -545,8 +555,9 @@ def _eval_report(a, s: Settings, root: Path, unsafe: bool) -> int:
     if a.run and suites.exists(root, a.run):
         from .evals import suitereport
         rc = suitereport.write(root, a.run, s, run_ref=a.pass_ref or "")
-    elif a.pass_ref:
-        raise EvalError(f"--pass goes with a suite; `{a.run or ''}` is not one (see `bonsai eval list`)")
+    elif a.pass_ref or getattr(a, "local_model", ""):
+        flag = "--pass" if a.pass_ref else "-m"
+        raise EvalError(f"{flag} goes with a suite; `{a.run or ''}` is not one (see `bonsai eval list`)")
     elif a.force and a.run:
         raise EvalError("--force goes with reporting every run (a named run is always reported again)")
     elif a.run:
@@ -674,6 +685,8 @@ PROFILE_HELP = ("local profile of the model (-m, else `bonsai model`): lite, fas
 LOCAL_MODEL_HELP = "the model whose profiles these are: " + " or ".join(cfg.FAMILIES) + " (default: `bonsai model`)"
 MODEL_HELP = ("the model: " + " or ".join(cfg.FAMILIES) + " for this command (default: `bonsai model`), "
               "or a cloud model, e.g. qwen/qwen3.8-27b (see `bonsai cloud`)")
+PASS_MODEL_HELP = ("with suites: the latest pass on this model, " + " or ".join(cfg.FAMILIES)
+                   + " (default: `bonsai model`)")
 EFFORT_HELP = "reasoning effort, e.g. low, medium or high (default high)"
 UNSAFE_HELP = "run without the harness's sandbox and the check sandbox (only in a VM or a throwaway account)"
 
@@ -831,10 +844,12 @@ def build_parser() -> argparse.ArgumentParser:
                                "  bonsai eval list 16g-defaults        # a suite: what it compares, its lines by\n"
                                "                                       # section in the latest pass, every pass\n"
                                "  bonsai eval list 16g-defaults --pass 1300  # an earlier pass\n"
+                               "  bonsai eval list 16g-defaults -m qwen4    # Qwen4's latest pass\n"
                                "  bonsai eval list parson-json-pointer # a problem: source, checks, prompt, results",
                         formatter_class=argparse.RawDescriptionHelpFormatter)
     e.add_argument("name", nargs="?", metavar="problem|suite", help="a problem or suite (see `bonsai eval list`)")
     e.add_argument("--pass", dest="pass_ref", metavar="PASS", help="with a suite: this pass (an id or unique part)")
+    e.add_argument("-m", "--model", choices=list(cfg.FAMILIES), help=PASS_MODEL_HELP)
     e = esub.add_parser("new", help="scaffold a new problem in evals/problems/",
                         epilog="examples:\n  bonsai eval new my-feature --repo https://github.com/owner/project.git"
                                "   # pins its current HEAD",
@@ -895,6 +910,7 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("run", nargs="?", metavar="run|suite",
                    help="run id (or a unique part of it), or a suite: its latest pass (or --pass)")
     e.add_argument("--pass", dest="pass_ref", metavar="PASS", help="with a suite: this pass (an id or unique part)")
+    e.add_argument("-m", "--model", choices=list(cfg.FAMILIES), help=PASS_MODEL_HELP)
     e.add_argument("--force", action="store_true", help="without a name: also rewrite reports that exist")
     e.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE_HELP)
     e = esub.add_parser("clean", help="delete failed and interrupted runs, or finished runs' working copies (asks first)",

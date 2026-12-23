@@ -201,6 +201,9 @@ def bench_profile(settings: Settings, profile: Profile, sizes: list[int], max_to
 
 def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int = 64) -> int:
     profiles = [settings.profile(n) for n in names] if names else list(settings.profiles_of().values())
+    if not profiles:
+        ui.fail(f"{settings.model} has no profiles")
+        return 1
     if not server.is_up(settings):
         with ui.Spinner("starting the model server") as sp:
             try:
@@ -209,10 +212,12 @@ def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int 
                 sp.failed(str(exc))
                 return 1
     idle = server.memory()
+    first = profiles[0]
     ui.title("bonsai bench")
     chip, mem = cfg.machine_summary()
     ui.kv([
         ("machine", f"{chip}" + (f" · {mem:.0f} GB" if mem else "")),
+        ("model", f"{first.family_name} {cfg.DOT} {first.quant}"),   # -m picks it; -p its profiles
         ("profiles", ", ".join(p.name for p in profiles)),
         ("prompts", ", ".join(ui.tokens(s) for s in sizes) + " tokens"),
         ("idle wired", ui.gib(idle.wired) if idle else "n/a (macOS only)"),
@@ -252,7 +257,8 @@ def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int 
     out_dir = cfg.state_dir() / "bench"
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / time.strftime("bench-%Y%m%d-%H%M%S.json")
-    path.write_text(json.dumps({"machine": chip, "memory_gb": mem,
+    path.write_text(json.dumps({"machine": chip, "memory_gb": mem, "model": first.family,
+                                "model_name": first.family_name, "quant": first.quant,
                                 "idle_wired_gb": round(idle.wired / 2**30, 2) if idle else None,
                                 "results": [asdict(s) for s in results]}, indent=2) + "\n")
     ui.say("")

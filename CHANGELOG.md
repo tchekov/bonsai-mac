@@ -40,6 +40,17 @@
     or with `bonsai eval report <run>`, which also ends it.
   - `bonsai eval clean` keeps runs that can go on; name one to delete it and start
     over. Benchmarks and runs interrupted before this version start over.
+- **Every table names the model next to the profile.** `bonsai eval list <suite>`
+  has model and profile columns (the harness shows only for old Kilo lines), its
+  passes and the suites in `bonsai eval list` have a model column, and a pass's
+  `report.md` has both. `eval list` and `eval report` take `-m` for another
+  model's latest pass. `bonsai status` and `start` say `pinned to qwen4 · fast`
+  instead of the server's id, messages about a profile name its model, and
+  `bonsai bench` shows the model and saves it with the results.
+  - A suite line counts only runs recorded as `-p qwen4:fast`; the old spelling
+    `-p qwen4-fast` is no longer read as the same line. The five records that
+    used it (Qwen4's from 16g-qwen4, 16g-profile-design and
+    16g-showdown-candidates) were rewritten, and their passes count as before.
 - **`bonsai eval analyze` is gone**, with its bundles (`analysis-prompt.md`) and the
   sending of one to a cloud model. The analyses it wrote stay in `evals/runs/dev/`.
   A pass's `analysis.md` is still yours to write; bonsai never touched it.

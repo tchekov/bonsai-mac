@@ -2,7 +2,7 @@
   "kind": "bench",
   "suite": "16g-qwen4",
   "suite_run": "2026-12-14-2318-m1pro-16g",
-  "suite_entry": "bench -p qwen4-lite --sizes 4000,16000,32000,46000 --max-tokens 128",
+  "suite_entry": "bench -p qwen4:lite --sizes 4000,16000,32000,46000 --max-tokens 128",
   "status": "complete",
   "profile": "qwen4-lite",
   "context": 49152,

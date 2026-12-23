@@ -392,7 +392,7 @@ def unavailable(settings: Settings, profile: Profile) -> str:
            else f"bonsai setup --download {profile.model}")
     if not cfg.find_llama_server(settings, profile.server_runtime):
         if profile.server_runtime == "prismml":
-            return f"profile `{profile.name}` needs PrismML's llama.cpp; run `{fix}`"
+            return f"profile {profile.tag} needs PrismML's llama.cpp; run `{fix}`"
         return "llama-server not found; run `bonsai setup` (or `brew install llama.cpp`)"
     if not cfg.find_model(settings, profile.model):
         return f"{profile.weights.file} not found; run `{fix}` to download it"

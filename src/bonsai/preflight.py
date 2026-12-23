@@ -178,13 +178,13 @@ def ensure_server(settings: Settings, profile: Profile, load: bool = True) -> No
     served = server.served_models(settings)
     if served and profile.model_id not in served:   # a profile added since it started (config.json, a suite)
         servable()
-        restart_server(settings, f"it doesn't serve profile `{profile.name}` yet", f"with profile {profile.name}")
+        restart_server(settings, f"it doesn't serve profile {profile.tag} yet", f"with profile {profile.tag}")
     if not load:
         return
     if any(r.get("model") == profile.model_id and r.get("state") == "ready"
            for r in server.running_models(settings)):
         return
-    with ui.Spinner(f"loading {profile.model_id}") as sp:
+    with ui.Spinner(f"loading {profile.tag}") as sp:
         sp.update(detail="cold start can take ~40 s; swapping profiles ~6 s")
         try:
             server.load_model(settings, profile.model_id)
@@ -192,7 +192,7 @@ def ensure_server(settings: Settings, profile: Profile, load: bool = True) -> No
             sp.failed(str(exc))
             explain_server_failure()
             raise SystemExit(1)
-        sp.update(text=f"{profile.model_id} loaded", detail="")
+        sp.update(text=f"{profile.tag} loaded", detail="")
 
 
 SERVER_GONE = "upstream command exited prematurely"   # llama-swap: the model process ended while answering
@@ -222,13 +222,19 @@ def explain_server_failure() -> None:
     ui.hint("free memory (close browsers), or try a smaller profile: --profile lite")
 
 
+def _pinned(settings: Settings, model_id: str) -> str:
+    """The profile a pinned server serves, as messages name it ("qwen4 · fast")."""
+    p = settings.profile_for_model(model_id)
+    return p.tag if p else f"`{model_id}`"
+
+
 def restart_server(settings: Settings, problem: str, result: str) -> None:
     """Restart the model server because of `problem`, unless a run depends on it or bonsai
     didn't start it in its default mode (then stop with a hint)."""
     mode = server.current_mode()
     other = next((Path(r["project"]) for r in runners.local_runs()), None)
     why = ("it was not started by `bonsai start`" if mode is None else
-           f"it is pinned to `{mode}` (bonsai start --pin)" if mode != "all" else
+           f"it is pinned to {_pinned(settings, mode)} (bonsai start --pin)" if mode != "all" else
            f"another run uses it ({ui.home_path(other)})" if other else "")
     if why:
         ui.fail(f"the model server needs a restart: {problem}; but {why}")

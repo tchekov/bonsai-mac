@@ -569,7 +569,7 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
     if check_git_config(plan.project) is None:
         return 1
     if profile is not None and profile.context < 90_000:
-        ui.info(f"profile {profile.name} has a {profile.context // 1024}K window: a session ends near "
+        ui.info(f"profile {profile.tag} has a {profile.context // 1024}K window: a session ends near "
                 f"{ui.tokens(h.context_limit(profile))} tokens and the next resumes from the checkpoint")
     if not opts.quiet_preflight:     # bonsai eval shows them itself
         preflight.memory_notes(profile)

@@ -131,8 +131,10 @@ the same command carries on where it stopped (`--new` runs them all again).
 **One pass per model.** Lines without `-m` run on the chosen model (`bonsai
 model`), so each model gets passes of its own, whose ids end in `-bonsai` or
 `-qwen4`. A line that names its model (`-m qwen4 -p fast`) runs on it in
-every pass. Runs are on Pi; `--harness kilo` in an older suite marks lines whose
-runs were made on Kilo, before 0.8.0, and those can't run again.
+every pass. `bonsai eval list` and `eval report` show the chosen model's latest
+pass; `-m qwen4` shows Qwen4's, and the tables name each line's and pass's model.
+Runs are on Pi; `--harness kilo` in an older suite marks lines whose runs were
+made on Kilo, before 0.8.0, and those can't run again.
 
 Each suite answers one question, and a run line is in one suite only. One run
 is one sample, so a suite doesn't repeat its lines: another pass is the repeat.
