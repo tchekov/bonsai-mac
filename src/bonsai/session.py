@@ -256,7 +256,9 @@ def run_session(launch, log_path: Path, *, root: str = "",
         stop_by = None       # a time.monotonic(): the agent was asked to abort; terminate it then
         baseline_swap = mem.swap_used if mem else 0
         if mem is not None:   # who else holds memory: the headroom the model has depends on it
-            stats.memory_users = {name: round(gb, 2) for name, gb in server.memory_hogs(6)}
+            for name, gb in server.memory_hogs(6):      # records get shared: no names of your other apps
+                name = name if name in ("llama-server", "WindowServer", *server.VIDEO_PROGRAMS) else "other programs"
+                stats.memory_users[name] = round(stats.memory_users.get(name, 0) + gb, 2)
         readings = 0
 
         def sample(m) -> None:

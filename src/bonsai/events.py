@@ -92,7 +92,7 @@ class Stats:
     peak_swap: int = 0         # bytes of swap in use, system-wide
     peak_stored: int = 0       # bytes held compressed (in RAM or swap), system-wide
     peak_server: int = 0       # bytes: the model server's footprint (server.model_footprint)
-    memory_users: dict = field(default_factory=dict)   # GB by program at the start (server.memory_hogs)
+    memory_users: dict = field(default_factory=dict)   # GB at the start: the model server, the wallpaper, others
     # Power, read with memory (macOS laptops): the Mac's whole draw, not the model's alone
     peak_power: float = 0.0     # W: the highest one-minute average
     minute_power: float = 0.0   # W: the latest one-minute average
