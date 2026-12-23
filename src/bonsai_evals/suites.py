@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import re
 import shlex
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -412,6 +413,19 @@ def _unknown_profile(suite: Suite, e: Entry) -> str:
             return str(exc)             # -p qwen-35b-fast: -m qwen-35b -p fast
         return (f"unknown profile `{e.profile}`: {suite.model(e)} has none; define it in the suite with "
                 f"`profile {e.profile} {{...}}`, or under \"profiles\" in {ui.home_path(Settings.path())}")
+
+
+# How versions before 0.8 wrote a line into its run's record. To be dropped in 0.9.
+_OLD_LINE = re.compile(r" -p [\w.-]+:| -p \(default\)| --variant | --harness pi\b")
+
+
+def require_migrated(root: Path, name: str) -> None:
+    """Stop if the suite has runs recorded by an older version: they would match none of its
+    lines, and be run again."""
+    if any(info.get("suite") == name and _OLD_LINE.search(info.get("suite_entry", ""))
+           for _, info in read_runs(root, False) + read_benches(root, False)):
+        raise EvalError(f"{name} has results of an older bonsai, which it would run again; first bring them up to "
+                        "date: python3 tools/migrate_evals.py --apply")
 
 
 def _match(suite: Suite) -> None:

@@ -384,5 +384,5 @@ add(Model(
     }))
 
 # Ids that named a model before 0.8, for the message that says what to write instead and for
-# tools/rename_models.py. To be dropped in 0.9.
+# tools/migrate_evals.py. To be dropped in 0.9.
 RENAMED_MODELS = {"qwen4": "qwen-35b", "muse": "glimmer"}

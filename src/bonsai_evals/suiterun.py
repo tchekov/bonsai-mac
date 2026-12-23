@@ -36,6 +36,7 @@ def run(root: Path, name: str, settings: Settings, assume_yes: bool = False, uns
     `pass_ref`: that pass). `model_flag`: the -m it was given (already in settings.model), to say
     when it changes nothing. `lines`: stop once the pass's first so many lines are done, and start
     no pass after a complete one: a loop over models with a growing number compares them line by line."""
+    suites.require_migrated(root, name)
     follows = suites.parse(root, name, settings).follows_model
     if model_flag and not follows:
         ui.warn(f"-m {model_flag}: every line of {name} names its model, so it runs as written")

@@ -275,6 +275,7 @@ class PiSessionTests(IsolatedTest):
         result = session.run_session(launch(script), log, status_every=0)
         self.assertEqual(result.stats.session_id, "ses_pi")
         self.assertEqual(result.stats.steps, 1)
+        self.assertGreater(result.stats.first_step_s, 0)
         self.assertEqual(result.stats.tools, 1)
         self.assertEqual(result.stats.context, 5000)
         self.assertEqual(result.stats.files_edited, {"a.py"})

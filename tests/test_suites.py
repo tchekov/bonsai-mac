@@ -347,6 +347,14 @@ class CommandTests(_SuiteBase):
             self.start("nightly")
         fake.assert_not_called()
 
+    def test_runs_of_an_older_version_are_migrated_first_not_repeated(self):
+        self.add_run("old", mode="single", suite="nightly", suite_run="p", suite_entry="hello --mode single -p bonsai:long")
+        with mock.patch.object(run, "run") as fake:
+            rc, out = self.eval("run", "nightly", "-y")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("python3 tools/migrate_evals.py --apply", flat(out))
+        fake.assert_not_called()
+
     def test_options_are_checked_before_anything_starts(self):
         with mock.patch.object(suiterun, "run", side_effect=AssertionError("started")), \
                 mock.patch.object(run, "run", side_effect=AssertionError("started")):

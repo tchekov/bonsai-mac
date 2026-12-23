@@ -233,7 +233,6 @@ class TaskLoopTests(IsolatedTest):
         recs = self.records()
         self.assertEqual([r["replan"] for r in recs], [False, False, False, True, False, False])
         self.assertEqual([r["context_full"] for r in recs], [False] + [True] * 5)
-        self.assertGreater(recs[0]["first_step_s"], 0)
 
     def stuck(self, tid, n=6):
         """The sessions of a task that never gets done: three, the re-plan, two more. They end by
