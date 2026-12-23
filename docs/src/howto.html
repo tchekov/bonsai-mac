@@ -49,8 +49,8 @@ for each value and writes it to <code>~/.config/bonsai/config.json</code>, under
 <p>Most behaviour comes from the worker prompt, <code>src/bonsai/data/worker.md</code>, and the per-session message, [[task.session_message]]. The next task run uses a changed prompt. Measure the effect
 with an eval suite before and after: small wording changes have moved results a lot, and changes that look obviously
 better often aren't (AGENTS.md).</p>
-<p>Runner-side behaviour (when a session ends) lives in the guards: [[task.OneTaskGuard]], [[task.ContextGuard]],
-[[task.ContextNudge]], [[task.MemoryGuard]] and the stop conditions in [[task._loop]]. Each has
+<p>Runner-side behaviour (when a session ends) lives in the guards: [[rules.OneTaskGuard]], [[rules.ContextGuard]],
+[[rules.ContextNudge]], [[rules.MemoryGuard]] and the stop conditions in [[task._loop]]. Each has
 tests in <code>tests/test_task.py</code>.</p>
 
 <h2 id="eval-problem">Add an eval problem</h2>

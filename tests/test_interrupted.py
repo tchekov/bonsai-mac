@@ -333,41 +333,6 @@ class SingleTests(_Base):
                          [("single", True, 50), ("single", False, 50)])
 
 
-class EarlierTests(unittest.TestCase):
-    def record(self, tid, status="in_progress", **kw):
-        return {"task": tid, "task_status": status, "rc": 0, **kw}
-
-    def test_the_loops_counts_go_on(self):
-        r = self.record
-        full = r("T1", context_full=True, rc=143, ended_early="full")
-        cut = {"task": "T1", "interrupted": True, "rc": 143}
-        e = task.earlier([r("T0", "done"), full, cut])
-        self.assertEqual((e.sessions, e.cut_off, e.full_count, e.tries, e.replan_for), (3, 1, 1, {"T1": 1}, ""))
-        self.assertEqual((e.resume_task, e.resume_why), ("T1", "interrupted"))
-        e = task.earlier([full, cut, full])                     # the interruption doesn't break the streak
-        self.assertEqual((e.replan_for, e.replan_why), ("T1", "filled its context 2 sessions in a row"))
-        self.assertEqual(e.resume_why, "context")
-        e = task.earlier([full, full, {**cut, "replan": True}])         # interrupted while re-planning: again
-        self.assertEqual((e.replan_for, e.replanned), ("T1", set()))
-        e = task.earlier([full, full, r("T1", replan=True), r("T1")])
-        self.assertEqual((e.replan_for, e.replanned, e.tries), ("", {"T1"}, {"T1": 1}))
-        e = task.earlier([r("T1"), r("T1"), r("T1")])
-        self.assertEqual((e.replan_for, e.replan_why), ("T1", "is not done after 3 sessions"))
-        self.assertEqual(task.earlier([r("T1", rc=1)]).fails, 1)
-        self.assertEqual(task.earlier([r("T1", rc=1), r("T1", "done")]).fails, 0)
-        e = task.earlier([r("T1", memory_full=True, rc=143, ended_early="memory")])
-        self.assertEqual((e.memory_pauses, e.tries, e.resume_why), (1, {}, "memory"))
-        e = task.earlier([r("T0"), r("T0"), r("T0")])           # a plan can't be re-planned
-        self.assertEqual((e.replan_for, e.tries), ("", {"T0": 3}))
-
-    def test_a_second_try_counts_from_zero(self):
-        r = self.record
-        aside = [r("T1"), r("T1"), r("T1"), r("T1", replan=True), r("T1"), r("T1"), r("T2", "done")]
-        e = task.earlier([*aside, r("T1", retry=True)])
-        self.assertEqual((e.tries["T1"], e.retried, e.replan_for), (1, {"T1"}, ""))
-        self.assertIn("T1", e.replanned)
-
-
 class PidTests(IsolatedTest):
     def test_a_pid_from_before_a_restart_is_dead(self):
         self.assertTrue(proc.pid_alive(os.getpid()))

@@ -12,7 +12,7 @@ how Pi is wired in, and how a cloud model takes the local one's place. Code: [[h
     [[harness.Harness.require]], which stops with what to do.</li>
   <li><strong>Its fence.</strong> [[harness.Harness.check_sandbox]]: bonsai approves every action, so a run refuses to
     start without one unless you pass <code>--unsafe-no-sandbox</code>.</li>
-  <li><strong>Where a task session ends.</strong> [[harness.Harness.context_limit]], used by [[task.ContextGuard]];
+  <li><strong>Where a task session ends.</strong> [[harness.Harness.context_limit]], used by [[rules.ContextGuard]];
     [[harness.Harness.room]] is that limit less the harness's own prompt.</li>
   <li><strong>The command for a session.</strong> [[harness.Harness.task_session]],
     [[harness.Harness.single_session]] (an eval run in single mode) and
@@ -31,7 +31,7 @@ test in both Pi runs and in one of the two Kilo runs, in overlapping times. The 
 
 <h2 id="context">Where a session ends</h2>
 <p>bonsai never lets a task session compact: a summary written by a 2-bit model is lossy and slow, and the checkpoint
-in <code>.bonsai/</code> is exact. So [[task.ContextGuard]] ends the session first, and the next one resumes from the
+in <code>.bonsai/</code> is exact. So [[rules.ContextGuard]] ends the session first, and the next one resumes from the
 checkpoint.</p>
 <p>Pi's compaction is off in tasks, so only the next step has to fit: the reasoning the server allows
 (<code>reasoning_budget</code>) plus [[harness.PI_ANSWER_RESERVE]] for the answer or tool call, plus

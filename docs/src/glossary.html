@@ -5,10 +5,10 @@
 <tr><td>auto-approve</td><td>Every tool call runs without asking (Pi never asks). Only allowed inside a sandbox ([[harness.Harness.check_sandbox]]).</td></tr>
 <tr><td>checkpoint</td><td>A progress record the agent writes with <code>bonsai checkpoint</code> ([[plan.Plan.checkpoint]]): one journal line plus an update of its task.</td></tr>
 <tr><td>check sandbox</td><td>bonsai-mac's own OS sandbox for eval checks, stricter than the agent's ([[sandbox.Sandbox]]).</td></tr>
-<tr><td>compaction</td><td>The harness summarising a full session to continue. <code>bonsai task</code> ends the session instead ([[task.ContextGuard]]).</td></tr>
+<tr><td>compaction</td><td>The harness summarising a full session to continue. <code>bonsai task</code> ends the session instead ([[rules.ContextGuard]]).</td></tr>
 <tr><td>context checkpoint</td><td>llama-server's copy of the model's linear-attention state (150 MiB), so it can step back in a conversation; kept to 6 ([[config.CTX_CHECKPOINTS]]).</td></tr>
-<tr><td>context guard</td><td>Ends a session a little before its window is full ([[task.ContextGuard]]).</td></tr>
-<tr><td>context nudge</td><td>The one message bonsai sends a Pi session at 80% of its limit: finish or checkpoint ([[task.ContextNudge]]).</td></tr>
+<tr><td>context guard</td><td>Ends a session a little before its window is full ([[rules.ContextGuard]]).</td></tr>
+<tr><td>context nudge</td><td>The one message bonsai sends a Pi session at 80% of its limit: finish or checkpoint ([[rules.ContextNudge]]).</td></tr>
 <tr><td>room</td><td>Where a task session ends, minus Pi's own prompt (~4K): what a task really has for its work ([[harness.Harness.room]]).</td></tr>
 <tr><td>decode / prefill</td><td>Writing the answer token by token (Bonsai ~10–15 tok/s) / reading the prompt (~55 tok/s).</td></tr>
 <tr><td>ended early</td><td>A session the runner stopped on purpose (task done, context full, time limit). Not a failure ([[session.RunResult]]).</td></tr>
@@ -25,7 +25,7 @@
 <tr><td>pass</td><td>One time through an eval suite, with its own id; another pass is the repeat ([[evals.suites.Pass]]).</td></tr>
 <tr><td>plan</td><td>Everything <code>bonsai task</code> keeps for one goal in <code>.bonsai/</code>: the task list, <code>PLAN.md</code>, the journal and the logs. It can take several runs to finish.</td></tr>
 <tr><td>normalise</td><td>The runner recomputing plan status and next task from the task list ([[plan.Plan.normalize]]).</td></tr>
-<tr><td>one-task guard</td><td>Ends a session shortly after its task is done or blocked ([[task.OneTaskGuard]]).</td></tr>
+<tr><td>one-task guard</td><td>Ends a session shortly after its task is done or blocked ([[rules.OneTaskGuard]]).</td></tr>
 <tr><td>pin</td><td>The exact model file bonsai-mac expects: commit, SHA-256 and size ([[config.MODELS]]).</td></tr>
 <tr><td>problem</td><td>What an eval asks the agent to solve: a repository at a pinned commit, a prompt and hidden checks, in <code>evals/problems/&lt;name&gt;/</code> ([[evals.collection.load_problem]]). Called an eval task before; renamed so that <em>task</em> means only the plan's <code>T0</code> … <code>TN</code>.</td></tr>
 <tr><td>profile</td><td>A server configuration of one model: context size, KV format, output limit, reasoning budget ([[config.Profile]]); <code>-p</code> picks one. The harness sees it as model <code>bonsai/bonsai-&lt;name&gt;</code> (Qwen 35B's: <code>bonsai/bonsai-qwen-35b-&lt;name&gt;</code>).</td></tr>

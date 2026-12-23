@@ -240,6 +240,12 @@ class PlanTests(IsolatedTest):
         (proj / "lib.c").write_text("int f(void) { return 1; }\n")
         self.assertEqual(git_commit(proj, "session 2"), "ok")
         self.assertNotEqual(before, self.plan.fingerprint())
+        # without --commit, a file that was changed before and is changed again
+        (proj / "lib.c").write_text("int f(void) { return 2; }\n")
+        before = self.plan.fingerprint()
+        self.assertEqual(before, self.plan.fingerprint())
+        (proj / "lib.c").write_text("int f(void) { return 23; }\n")
+        self.assertNotEqual(before, self.plan.fingerprint())
 
 
 if __name__ == "__main__":

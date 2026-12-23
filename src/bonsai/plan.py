@@ -418,7 +418,8 @@ class Plan:
 
         The commit counts because `bonsai task --commit` commits each session's work before
         the stall check, which leaves `git status` clean: without HEAD, two sessions that
-        only changed code looked like no progress (json-patch, 2026-12-13-2327)."""
+        only changed code looked like no progress (json-patch, 2026-12-13-2327). Without --commit,
+        a file changed once stays " M" however often it changes again, hence size and time."""
         h = hashlib.sha256()
         for p in (self.state_path, self.plan_path, self.journal_path):
             try:
@@ -427,9 +428,16 @@ class Plan:
                 pass
         for args in (("rev-parse", "-q", "--verify", "HEAD"), ("status", "--porcelain")):
             try:
-                h.update(gitsafe.run(self.project, *args, timeout=30).stdout.encode())
+                out = gitsafe.run(self.project, *args, timeout=30).stdout
             except (OSError, subprocess.SubprocessError):
-                pass
+                continue
+            h.update(out.encode())
+            for line in out.splitlines() if args[0] == "status" else ():
+                try:
+                    st = os.lstat(self.project / line[3:].split(" -> ")[-1].strip('"'))
+                    h.update(f"{st.st_size} {st.st_mtime_ns}".encode())
+                except OSError:         # deleted, or a name git shows with escapes
+                    pass
         return h.hexdigest()
 
     # ------------------------------------------------------------ checkpoint

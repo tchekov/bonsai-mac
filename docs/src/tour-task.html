@@ -83,20 +83,20 @@ the registry entry removed, <code>caffeinate</code> stopped and a cloud model's 
   <li><strong>Commit</strong> (with <code>--commit</code>): [[task.git_commit]] adds and commits everything, through
     [[gitsafe.run]] so no hook or fsmonitor runs.</li>
   <li><strong>Context full again?</strong> If the context guard ended the session and the task isn't done, count it.
-    When the same task has filled the context [[task.CONTEXT_FULL_REPLAN]] times in a row, its next session only
+    When the same task has filled the context [[rules.CONTEXT_FULL_REPLAN]] times in a row, its next session only
     re-plans it ([[task.replan_message]]): run its verify command, mark it done if that passes (the rest becomes new
     tasks), otherwise split it, without editing source files. A task whose checkpoint names another task as its next step
     (<code>T4b: fix the tests</code>) waits: that task runs first ([[plan.Plan.next_task]]). In the December runs every task that filled its
     context twice had passed its check or found a bug, and filled it a third time. If the task fills the context as
     often again after its re-plan, it is set aside.
-    Sessions that end by themselves count too: a task still not done after [[task.TASK_SESSIONS_REPLAN]] sessions
-    gets the re-plan, and [[task.TASK_SESSIONS_AFTER_REPLAN]] more sessions without it done set it aside. Sessions
-    ended by the memory guard don't count. T0 is never re-planned: after [[task.TASK_SESSIONS_REPLAN]] sessions the loop
+    Sessions that end by themselves count too: a task still not done after [[rules.TASK_SESSIONS_REPLAN]] sessions
+    gets the re-plan, and [[rules.TASK_SESSIONS_AFTER_REPLAN]] more sessions without it done set it aside. Sessions
+    ended by the memory guard don't count. T0 is never re-planned: after [[rules.TASK_SESSIONS_REPLAN]] sessions the loop
     goes on with the tasks it wrote.</li>
   <li><strong>Set aside.</strong> A stuck task is marked blocked with its last checkpoint kept
     ([[plan.Plan.set_aside]]), and the loop goes on with the next one. When only blocked tasks are left, each gets one
     second try of up to two sessions, if other tasks were finished since ([[plan.Plan.to_retry]]). The run stops (exit
-    2) with their names when that didn't help, or once [[task.STUCK_IN_A_ROW]] tasks got stuck with none finished in
+    2) with their names when that didn't help, or once [[rules.STUCK_IN_A_ROW]] tasks got stuck with none finished in
     between. Before, the first stuck task ended the run: four Bonsai runs in December, three with 3 to 8 tasks not
     started. <code>bonsai task</code> gives the stuck tasks a fresh start. The reason is kept in <code>TaskOptions.stop_reason</code>; an
     eval run records it in <code>run.json</code> with the status <code>stopped</code>.
@@ -127,18 +127,18 @@ Eval reports get the same sessions table.</p>
     lines above a live spinner: an [[events.View]] renders each event with [[events.render]] and starts each model
     step with a faint rule. <code>bonsai watch</code> uses the same View, live and when it replays a log.</li>
   <li>After each event, <code>should_end</code> is asked whether to stop. For task runs that is
-    [[task.first_of]] combining two guards:
+    [[rules.first_of]] combining two guards:
     <ul>
-      <li>[[task.OneTaskGuard]]: once the session's task is <code>done</code> or <code>blocked</code> in
+      <li>[[rules.OneTaskGuard]]: once the session's task is <code>done</code> or <code>blocked</code> in
         <code>state.json</code>, the agent gets two more steps for its summary; a checkpoint for a different task
         means it started the next one, and the session ends at once.</li>
-      <li>[[task.ContextGuard]]: ends the session when a step's total tokens reach the limit
+      <li>[[rules.ContextGuard]]: ends the session when a step's total tokens reach the limit
         ([[harness.Harness.context_limit]]): Pi's compaction is off, so that is the window less room for one more
         step. A compaction that happens anyway, or a request the server refuses as too long, ends the session
         too.</li>
     </ul></li>
-  <li><code>nudge</code> is asked too: [[task.ContextNudge]] sends one steering message, like
-    <code>bonsai steer</code>, once a step passes [[task.NUDGE_SHARE]] of the context limit: if the task is finished and its
+  <li><code>nudge</code> is asked too: [[rules.ContextNudge]] sends one steering message, like
+    <code>bonsai steer</code>, once a step passes [[rules.NUDGE_SHARE]] of the context limit: if the task is finished and its
     verify command passes, mark it done, otherwise checkpoint the exact next step. The agent can't see how full its
     context is. Being a user message, it also makes the server drop the session's earlier reasoning and read the
     session again (6-7 minutes, about 8K tokens freed; see measurements). It shows as <code>↪ bonsai:</code>, and
@@ -150,10 +150,10 @@ Eval reports get the same sessions table.</p>
     session (Pi has no timeout of its own): bonsai asks Pi to abort the call, which kills its process tree, and the
     next session on the task is told which command hung and to give such commands a timeout.</li>
   <li>After every memory reading (every [[session.MEMORY_SAMPLE_SECS]] s), <code>memory_guard</code> is asked too:
-    [[task.MemoryGuard]] ends the session when the kernel reports critical pressure, or wired memory is within
-    [[task.MEMORY_HEADROOM_GB]] GB of the physical memory, for [[task.MEMORY_STRIKES]] readings in a row. The loop then
+    [[rules.MemoryGuard]] ends the session when the kernel reports critical pressure, or wired memory is within
+    [[rules.MEMORY_HEADROOM_GB]] GB of the physical memory, for [[rules.MEMORY_STRIKES]] readings in a row. The loop then
     stops the model server for [[task.MEMORY_PAUSE_SECS]] s ([[task._memory_pause]]), names the largest programs, and
-    resumes the task from its checkpoint; after [[task.MEMORY_PAUSES_MAX]] pauses the run stops. Wired memory can't be
+    resumes the task from its checkpoint; after [[rules.MEMORY_PAUSES_MAX]] pauses the run stops. Wired memory can't be
     swapped out: past its limit macOS stalls instead of slowing down. In December a moving wallpaper's video buffers
     took two runs to 14.4-15.1 GB on a 16 GB Mac, and f16 at 64K crashed one.</li>
   <li>The <code>deadline</code> (the <code>--max-minutes</code> limit) is checked on every pass, events or not.</li>
@@ -181,7 +181,7 @@ Eval reports get the same sessions table.</p>
 files; run the task's <code>verify</code> command; then
 <code>bonsai checkpoint --task T3 --status done --command … --result …</code>. That command runs
 [[plan.Plan.checkpoint]] <em>inside the sandbox</em>: it appends to the journal, updates the task, and replies "STOP
-NOW". The runner sees the status change through [[task.OneTaskGuard]] and ends the session two steps later.</p>
+NOW". The runner sees the status change through [[rules.OneTaskGuard]] and ends the session two steps later.</p>
 <p>T0 is special: its session writes the task list (as many small tasks as the goal needs, each worth a session of 10–40 minutes and each with a <code>verify</code>
 command that runs what the task changes, and an <code>estimate_pct</code>; a task that implements code adds a first
 test of it) into <code>state.json</code> and edits no source files.</p>

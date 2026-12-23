@@ -5,7 +5,6 @@ folder, next to repo/). With nothing running, it shows what the last run did.
 """
 from __future__ import annotations
 
-import json
 import re
 import time
 from datetime import datetime
@@ -14,6 +13,7 @@ from pathlib import Path
 from . import events, runners, ui
 from .config import Settings
 from .plan import Plan, PlanError
+from .summary import read_records
 
 
 def log_dirs(project: Path) -> list[Path]:
@@ -66,14 +66,8 @@ def _iteration(path: Path, project: Path, running: bool) -> tuple[int, str, str]
     """(session number, task id, title) for this log, from iterations.jsonl."""
     m = re.search(r"iter-(\d+)", path.stem)
     n = int(m.group(1)) if m else 0
-    task = title = ""
-    try:
-        for line in (path.parent / "iterations.jsonl").read_text().splitlines():
-            rec = json.loads(line)
-            if rec.get("n") == n:
-                task, title = str(rec.get("task") or ""), str(rec.get("title") or "")
-    except (OSError, ValueError):
-        pass
+    rec = next((r for r in read_records(path.parent) if r.get("n") == n), {})
+    task, title = str(rec.get("task") or ""), str(rec.get("title") or "")
     if not task and running:
         try:
             nxt = Plan.next_task(Plan(project).load())

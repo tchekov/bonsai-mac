@@ -73,9 +73,9 @@ class RunResult:
 
     @property
     def failed(self) -> bool:
-        if self.ended_early:
+        if self.ended_early or self.interrupted:
             return False
-        return self.interrupted or self.rc != 0 or (bool(self.stats.errors) and self.stats.steps == 0)
+        return self.rc != 0 or (bool(self.stats.errors) and self.stats.steps == 0)
 
 
 def _terminate(proc: subprocess.Popen) -> None:
@@ -115,6 +115,14 @@ def log_event(log_path: Path, ev: dict, root: Path | None = None) -> None:
             fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
     except (OSError, PlanError, ValueError):
         pass
+
+
+def log_end(log_path: Path, outcome: str, details: list, result: RunResult, lines: list | tuple = ()) -> None:
+    """The last line of a session's log: its outcome and numbers, as `bonsai watch` shows them."""
+    log_event(log_path, {
+        "type": "session_end", "timestamp": int(time.time() * 1000), "failed": result.failed,
+        "outcome": ui.strip_ansi(outcome).lstrip(), "rows": [[k, ui.strip_ansi(v)] for k, v in details],
+        "lines": list(lines), "seconds": round(result.seconds, 1)})
 
 
 def run_session(launch, log_path: Path, *, root: str = "",

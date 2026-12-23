@@ -1,14 +1,11 @@
 """`bonsai task`: finish a big job one small task per fresh agent session.
 
-Each iteration starts a new session of the harness (Pi, see harness.py) with the
-worker prompt and names exactly one task from .bonsai/state.json. The plan, journal
-and git diff carry everything between sessions, so no session ever needs the whole history.
+Each iteration starts a new session of Pi (harness.py) with the worker prompt and names exactly
+one task from .bonsai/state.json. The plan, journal and git diff carry everything between
+sessions, so no session ever needs the whole history.
 
-The loop (_loop) ends a session when its task is done (OneTaskGuard) or its
-context is nearly full (ContextGuard), and stops the run when the plan is done
-or only blocked tasks are left, on limits, repeated failures, or anything that looks
-like the agent reaching past its sandbox (gitsafe). A task that gets stuck is set aside,
-and the loop goes on with the others (Plan.set_aside).
+run_task checks and prepares, _loop runs the sessions. What ends a session, what follows from
+it and who keeps which count is in rules.py.
 """
 from __future__ import annotations
 
@@ -18,26 +15,17 @@ import re
 import subprocess
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 from . import config as cfg
-from . import events, gitsafe, harness as harnesses, preflight, proc, runners, sandbox, server, session, steer, summary, ui
+from . import gitsafe, harness as harnesses, preflight, proc, rules, runners
+from . import sandbox, server, session, steer, summary, ui
 from .brief import brief
 from .config import Settings
 from .plan import MAX_PCT, Plan, PlanError, Task, ensure_dir, open_for_write
-
-CONTEXT_FULL_REPLAN = 2   # the same task filling the context this often in a row gets a re-plan session
-TASK_SESSIONS_REPLAN = 3  # ... and so does a task still not done after this many sessions, however they ended
-TASK_SESSIONS_AFTER_REPLAN = 2   # after its re-plan, this many more sessions without it done set it aside.
-                          # Edits don't count as progress here: Ornith's json-pointer run
-                          # spent 7 sessions on T1, committing small fixes, and two that ended by
-                          # themselves broke the context-full streak. Bonsai's tasks took at most 3.
-STUCK_IN_A_ROW = 3        # this many stuck tasks with none finished in between stop the run: each took
-                          # up to 6 sessions. Four Bonsai runs in December ended at their first stuck
-                          # task, three of them with 3-8 tasks not started.
-
+from .rules import Progress
 
 @dataclass
 class TaskOptions:
@@ -70,10 +58,7 @@ RESUME_NOTE = {
              "and last try",
 }
 
-MEMORY_HEADROOM_GB = 1.0   # wired memory within this of the physical memory: the zone where macOS stalls
-MEMORY_STRIKES = 2         # readings in a row (15 s apart, session.MEMORY_SAMPLE_SECS) before acting
 MEMORY_PAUSE_SECS = 60     # the model server stays stopped this long before the next session
-MEMORY_PAUSES_MAX = 3      # pauses in one run before it stops
 
 
 def session_message(task: Task, resumed: str = "", hung: str = "", limit: float = 0) -> str:
@@ -104,10 +89,10 @@ def session_message(task: Task, resumed: str = "", hung: str = "", limit: float 
                if resumed else ""))
 
 
-def replan_message(task: Task, why: str = "") -> str:
-    """The prompt of a re-plan session: the task filled its context CONTEXT_FULL_REPLAN sessions
-    in a row, or took TASK_SESSIONS_REPLAN sessions (`why` says which). In the December runs a task that did had always passed its verify command or
-    found a bug, so this session decides which: done, or split, with nothing else to do.
+def replan_message(task: Task, why: str) -> str:
+    """The prompt of a re-plan session (rules.Progress says when, and `why`). In the December runs
+    a task that filled its context twice had always passed its verify command or found a bug, so
+    this session decides which: done, or split, with nothing else to do.
 
     Known limitation: Bonsai 2.5 keeps checking instead. Of 2 re-plan sessions, one marked its
     task done after 50 minutes of checks, the other debugged until its context was full and
@@ -118,7 +103,6 @@ def replan_message(task: Task, why: str = "") -> str:
     and two sessions on T4 changed nothing. Hence the order rule; Plan.next_task also runs
     the task a checkpoint hands over to first."""
     tid = task.id
-    why = why or f"filled its context {CONTEXT_FULL_REPLAN} sessions in a row"
     return (f"Continue the plan in .bonsai/. This session re-plans {tid} — {task.title}. {tid} {why}; "
             "their file edits are kept. Do not edit source "
             "files in this session. What you need from the plan files is below. Look at "
@@ -130,118 +114,12 @@ def replan_message(task: Task, why: str = "") -> str:
             f"where each part's verify can pass without the parts after it ({tid} runs first). Then stop.")
 
 
-class OneTaskGuard:
-    """Ends a session that keeps working after its task is finished.
-
-    After the session's task is marked done or blocked, the agent gets
-    `grace_steps` more steps for its summary. A checkpoint for a different task
-    means it started the next one: the session is ended right away.
-    """
-
-    def __init__(self, plan: Plan, task_id: str, grace_steps: int = 2):
-        self.plan, self.task_id, self.grace = plan, task_id, grace_steps
-        self.finished_at: int | None = None
-        self.steps = 0
-
-    def _task_status(self) -> str:
-        try:
-            state = self.plan.load()
-        except PlanError:
-            return ""
-        t = next((t for t in Plan.tasks(state) if t.id == self.task_id), None)
-        return t.status if t else "split"
-
-    def __call__(self, ev: dict) -> str:
-        kind = ev.get("type")
-        if kind == "tool_use":
-            cmd = str(((ev.get("part") or {}).get("state") or {}).get("input", {}).get("command") or "")
-            m = re.search(r"bonsai\s+checkpoint\b.*--task[ =]+(\S+)", cmd)
-            other = m.group(1).strip("'\"") if m else ""
-            if other and other != self.task_id and (
-                    self.finished_at is not None or self._task_status() in ("done", "blocked")):
-                return f"{self.task_id} is finished and the agent started {other}"
-            return ""
-        if kind != "step_finish":
-            return ""
-        self.steps += 1
-        if self.finished_at is None:
-            if self._task_status() in ("done", "blocked"):
-                self.finished_at = self.steps
-            return ""
-        if self.steps - self.finished_at >= self.grace:
-            return f"{self.task_id} is finished; the next task gets a fresh session"
-        return ""
-
-
-class ContextGuard:
-    """Ends a session when its context is nearly full, instead of letting the harness compact it.
-
-    A compaction summary written by the local model is lossy and slow; the
-    checkpoint in .bonsai/ is exact. So `bonsai task` never compacts: the
-    session ends while there is room for one more step (Harness.context_limit), and the
-    next session resumes the task from its newest checkpoint. A compaction that happens
-    anyway or a request the server refuses as too long ends the session too.
-    """
-
-    def __init__(self, limit: int = 0, resume: bool = True):
-        self.limit = limit      # tokens; 0: only compactions and refused requests end the session
-        self.resume = resume    # a task session (the next one resumes), not a single session
-        self.fired = False
-
-    def __call__(self, ev: dict) -> str:
-        reason = ""
-        if ev.get("type") == "step_finish" and self.limit:
-            total = int(((ev.get("part") or {}).get("tokens") or {}).get("total") or 0)
-            if total >= self.limit:
-                reason = f"the context is nearly full ({ui.tokens(total)})"
-        elif ev.get("type") == "text" and events.is_compaction(ev):
-            reason = "the harness compacted the context"
-        elif ev.get("type") == "error" and harnesses.is_overflow(events.error_message(ev)):
-            reason = "the context is full (the model server refused the next request)"
-        if reason:
-            self.fired = True
-            return reason + ("; the next session resumes from the checkpoint" if self.resume else "")
-        return ""
-
-
-class MemoryGuard:
-    """Ends a session when the Mac is about to run out of memory.
-
-    The model's memory is wired: macOS can't swap it out, and past the wired limit it stalls
-    and can panic instead of slowing down. A moving wallpaper's video buffers took two runs
-    to 14.4-15.1 GB wired on a 16 GB Mac, and f16 at 64K crashed one. The guard acts when
-    the kernel reports critical pressure, or wired memory comes within MEMORY_HEADROOM_GB of
-    the physical memory, for MEMORY_STRIKES readings in a row. The loop then stops the model
-    server for MEMORY_PAUSE_SECS and resumes the task from its checkpoint (_memory_pause).
-    """
-
-    def __init__(self, headroom_gb: float = MEMORY_HEADROOM_GB, strikes: int = MEMORY_STRIKES,
-                 resume: bool = True):
-        self.headroom, self.need = int(headroom_gb * 2**30), strikes
-        self.resume = resume    # a task session (the server pauses, the next one resumes)
-        self.strikes = 0
-        self.fired = False
-
-    def __call__(self, mem) -> str:
-        if mem is None or not getattr(mem, "total", 0):
-            return ""
-        why = ("memory pressure is critical" if mem.pressure == "critical" else
-               f"wired memory is at {mem.wired / 2**30:.1f} of {mem.total / 2**30:.0f} GB"
-               if mem.wired >= mem.total - self.headroom else "")
-        self.strikes = self.strikes + 1 if why else 0
-        if self.strikes < self.need:
-            return ""
-        self.fired = True
-        return why + ("; the model server pauses and the next session resumes from the checkpoint"
-                      if self.resume else "")
-
-
 def _memory_pause(settings: Settings, pauses: int) -> None:
     """After MemoryGuard ended a session: who holds memory, then stop the model server, wait
     MEMORY_PAUSE_SECS and let the next session start it again. Freeing the model's memory and
     starting over usually brings a stalled Mac back."""
     hogs = [(n, gb) for n, gb in server.memory_hogs(6) if gb >= 0.3]
-    ui.warn(f"the Mac is running out of memory (pause {pauses} of {MEMORY_PAUSES_MAX}); "
+    ui.warn(f"the Mac is running out of memory (pause {pauses} of {rules.MEMORY_PAUSES_MAX}); "
             f"stopping the model server for {MEMORY_PAUSE_SECS} s")
     if hogs:
         ui.hint("largest programs now: " + ", ".join(f"{n} {gb:.1f} GB" for n, gb in hogs))
@@ -254,78 +132,6 @@ def _memory_pause(settings: Settings, pauses: int) -> None:
     if mem is not None:
         ui.info(f"after the pause: {ui.gib(mem.wired)} wired, {ui.gib(mem.free)} available"
                 + (f", pressure {mem.pressure}" if mem.pressure else ""))
-
-
-NUDGE_SHARE = 0.8   # of a session's context limit: past it, the agent is told to wrap up (ContextNudge)
-
-
-class ContextNudge:
-    """Tells the agent, once, that its session is about to end at a full context.
-
-    The agent can't see how full its context is. Past NUDGE_SHARE of the limit the
-    runner sends one steering message (Pi only, run_session's `nudge`): if the task is
-    finished and verify passes, mark it done; otherwise checkpoint the exact next step.
-
-    In the 16g-breadth and 16g-all passes the agent mostly finished the check it was in
-    first, and that checking found real bugs verify couldn't see, so the message no
-    longer says "mark it done, later tasks test the rest". A steering message is a user
-    message: the server then drops the reasoning of every earlier step
-    (--no-reasoning-preserve) and reads the session again, 6-7 minutes at 25K, which
-    frees about 8K tokens.
-
-    Known limitation: Bonsai 2.5 has not checkpointed after the message in any run (0 of
-    the 9 nudged sessions that went on to fill their context, check round for 0.6.0). It
-    stays for the room it frees; the next session resumes from the committed work.
-    """
-
-    def __init__(self, limit: int, plan: Plan, task_id: str, share: float = NUDGE_SHARE):
-        self.limit, self.plan, self.task_id = limit, plan, task_id
-        self.at = int(limit * share) if limit else 0
-        self.sent = False
-        self.note = ""      # the message, once one was due
-
-    def _tasks(self) -> list[Task]:
-        try:
-            return Plan.tasks(self.plan.load())
-        except PlanError:
-            return []
-
-    def __call__(self, ev: dict) -> str:
-        if self.sent or not self.at or ev.get("type") != "step_finish":
-            return ""
-        total = int(((ev.get("part") or {}).get("tokens") or {}).get("total") or 0)
-        if total < self.at:
-            return ""
-        self.sent = True
-        tasks = self._tasks()
-        i = next((i for i, t in enumerate(tasks) if t.id == self.task_id), None)
-        if i is None or tasks[i].status in ("done", "blocked"):
-            return ""
-        self.note = self._message(tasks[i], total)
-        return self.note
-
-    def _message(self, task: Task, total: int) -> str:
-        tid = self.task_id
-        head = (f"{events.RUNNER_NOTE} Your context holds {ui.tokens(total)} tokens; this session ends at "
-                f"about {ui.tokens(self.limit)}. ")
-        if tid == "T0":
-            return head + "As soon as possible, write the tasks to state.json and mark T0 done."
-        verify = str(task.raw.get("verify") or "").strip()
-        check = f"`{verify}`" if verify else "its verify command"
-        return (head + f"If {tid} is finished and {check} passes, mark it done; otherwise record the exact "
-                f"next step now with `bonsai checkpoint --task {tid} --next \"<exact next step>\" --done \"…\" "
-                "--files \"…\"` so the next session continues from there.")
-
-
-def first_of(*guards):
-    """Combine `should_end` callbacks: the first one that answers wins."""
-    def check(ev: dict) -> str:
-        for g in guards:
-            why = g(ev)
-            if why:
-                return why
-        return ""
-    return check
 
 
 def next_iteration_number(plan: Plan) -> int:
@@ -632,142 +438,79 @@ def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, t
             caffeinate.terminate()
 
 
-@dataclass
-class Earlier:
-    """What _loop had counted after a run's earlier sessions."""
-    sessions: int = 0
-    cut_off: int = 0        # sessions an interruption ended: they don't count for max_iter
-    fails: int = 0
-    full_task: str = ""
-    full_count: int = 0
-    replan_for: str = ""
-    replan_why: str = ""
-    replanned: set = field(default_factory=set)
-    tries: dict = field(default_factory=dict)
-    memory_pauses: int = 0
-    resume_task: str = ""
-    resume_why: str = ""
-    retried: set = field(default_factory=set)
+def _next(opts: TaskOptions, plan: Plan, progress: Progress, started: float,
+          max_sessions: int) -> tuple[dict, Task | None, int, str]:
+    """(the plan's state, the next session's task, 0, ""), or without a task: the exit code and why
+    the run ends."""
+    state = plan.normalize()
+    if state["status"] == "blocked" and (again := Plan.to_retry(state)):
+        ui.info(f"{again.id} was set aside; other tasks are done since, so it gets a second try")
+        plan.retry(again.id)
+        progress.retry(again.id)
+        progress.resume = (again.id, "aside", "")
+        state = plan.normalize()
+    if state["status"] == "done":
+        return state, None, 0, "plan complete"
+    if state["status"] == "blocked":
+        return state, None, 2, f"only blocked tasks are left: {Plan.why_blocked(state)}"
+    if progress.sessions >= max_sessions:
+        return state, None, 2, f"reached --max-sessions {max_sessions}"
+    if time.monotonic() - started >= opts.max_minutes * 60:
+        return state, None, 2, f"reached --max-minutes {opts.max_minutes:g}"
+    task = Plan.next_task(state)
+    return state, task, 1, "" if task else "no pending task, but the plan is not done"
 
 
-def earlier(records: list[dict]) -> Earlier:
-    """_loop's counts after these sessions (iterations.jsonl), for a run that goes on after an
-    interruption. A session the interruption ended counts like one the memory guard ended: it
-    was the Mac, not the task. Not known from the records: whether the last session changed
-    nothing (`stalls`), so that starts at 0."""
-    e = Earlier(sessions=len(records))
-    for r in records:
-        tid, result = str(r.get("task") or ""), summary.session_result(r)
-        if e.replan_for != tid:
-            e.replan_for = ""
-        if r.get("retry") and tid not in e.retried:      # its second try counts from 0, without a re-plan
-            e.retried.add(tid)
-            e.replanned.add(tid)
-            e.tries[tid] = 0
-            e.full_task, e.full_count = "", 0
-        if result == "interrupted":
-            e.cut_off += 1
-            e.resume_task, e.resume_why = tid, "interrupted"
-            continue
-        if result == "failed":
-            e.fails += 1
-            continue
-        e.fails = 0
-        unfinished = r.get("task_status") not in ("done", "split", "blocked")
-        full, memory = bool(r.get("context_full")), bool(r.get("memory_full"))
-        e.memory_pauses += memory
-        e.resume_task, e.resume_why = "", ""
-        if r.get("replan"):
-            e.replan_for, e.full_task, e.full_count = "", "", 0
-            e.replanned.add(tid)
-            e.tries[tid] = 0
-            continue
-        if full and unfinished:
-            e.full_count = e.full_count + 1 if e.full_task == tid else 1
-            e.full_task = tid
-            if e.full_count >= CONTEXT_FULL_REPLAN and tid != "T0":
-                e.replan_for, e.replan_why = tid, f"filled its context {CONTEXT_FULL_REPLAN} sessions in a row"
-        else:
-            e.full_task, e.full_count = "", 0
-        if unfinished and not memory:
-            e.tries[tid] = e.tries.get(tid, 0) + 1
-            if (tid not in e.replanned and tid != "T0" and e.tries[tid] >= TASK_SESSIONS_REPLAN
-                    and e.replan_for != tid):
-                e.replan_for, e.replan_why = tid, f"is not done after {e.tries[tid]} sessions"
-        if unfinished and (full or memory):
-            e.resume_task, e.resume_why = tid, "context" if full else "memory"
-    return e
+def _message(task: Task, progress: Progress, settings: Settings) -> str:
+    """What the session is asked to do, without the brief."""
+    due, why = progress.replan
+    if due == task.id:
+        ui.info(f"{task.id} {why}: this session only re-plans it (done if its check passes, else split)")
+        return replan_message(task, why)
+    tid, why, hung = progress.resume
+    return session_message(task, resumed=why if tid == task.id else "", hung=hung,
+                           limit=session.tool_limit(settings))
 
 
-def session_records(plan: Plan) -> list[dict]:
-    try:
-        return [json.loads(x) for x in (plan.logs / "iterations.jsonl").read_text().splitlines() if x.strip()]
-    except (OSError, ValueError):
-        return []
+def _report(outcome: str, result: session.RunResult, target: preflight.Target,
+            log_path: Path, commit: str = "") -> None:
+    """A session's outcome and numbers, on the terminal and at the end of its log."""
+    details = summary.session_details(result.stats, target.context)
+    if result.failed:
+        ui.fail(outcome)
+    else:
+        ui.say(outcome)
+    ui.kv(details)
+    if commit:
+        (ui.hint if commit == "committed" else ui.warn)(commit)
+    session.log_end(log_path, outcome, details, result, lines=[commit] if commit else [])
 
 
 def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, target: preflight.Target) -> int:
+    """Sessions until the plan is done or a rule (rules.py) stops the run."""
     h = harnesses.current()
     started = time.monotonic()
     identity = folder_identity(plan.project)
-    iterations = stalls = fails = 0
-    full_task, full_count = "", 0   # the same task filling the context session after session
-    replan_for, replanned = "", set()   # a task due for a re-plan session; tasks that had one
-    replan_why = ""                     # why it is due, as the re-plan message says it
-    tries: dict = {}                    # sessions on each task since the run (or its re-plan) started
-    memory_pauses = 0
-    resume_task, resume_why = "", ""   # the last session on this task was ended early, and why
-    hung_tool = ""                     # resume_why "tool": the call that ran too long
-    exit_code, reason = 1, ""
+    progress = Progress()
     # The agent can edit the project's .git/config. Remember how it was before it ran, and
     # check again after every session (see gitsafe).
     git_baseline = gitsafe.snapshot(plan.project)   # accepted by check_git_config in run_task
     if opts.resumed:
-        past = earlier(session_records(plan))
         started -= opts.time_used
-        iterations, fails, memory_pauses = past.sessions, past.fails, past.memory_pauses
-        opts.max_iter += past.cut_off
-        full_task, full_count, tries = past.full_task, past.full_count, past.tries
-        replan_for, replan_why, replanned = past.replan_for, past.replan_why, past.replanned
-        resume_task, resume_why = past.resume_task, past.resume_why
-        for t in Plan.tasks(plan.load()):        # a second try whose first session a crash cut off
-            if t.retried and t.id not in past.retried:
-                replanned.add(t.id)
-                tries[t.id] = 0
+        for r in summary.read_records(plan.logs):
+            progress.add(r)
+        for t in Plan.tasks(plan.load()):           # a second try whose first session a crash cut off
+            if t.retried and t.id not in progress.retried:
+                progress.retry(t.id)
     elif plan.reopen_stuck():
         ui.info("tasks that were set aside get a fresh start")
+    max_sessions = opts.max_iter + progress.cut_off
 
     while True:
         if folder_moved(plan.project, identity):
-            ui.fail(f"{ui.home_path(plan.project)} was moved, replaced or deleted while the task ran")
-            ui.hint("run `bonsai task` again from the folder's new location to resume")
-            return 1
-        state = plan.normalize()
-        status = state.get("status")
-        if status == "done":
-            exit_code, reason = 0, "plan complete"
-            break
-        if status == "blocked":
-            again = Plan.to_retry(state)
-            if again is None:
-                exit_code, reason = 2, f"only blocked tasks are left: {Plan.why_blocked(state)}"
-                break
-            ui.info(f"{again.id} was set aside; other tasks are done since, so it gets a second try")
-            plan.retry(again.id)
-            replanned.add(again.id)     # two sessions, without another re-plan
-            tries[again.id] = 0
-            full_task, full_count = "", 0
-            resume_task, resume_why = again.id, "aside"
-            continue
-        if iterations >= opts.max_iter:
-            exit_code, reason = 2, f"reached --max-sessions {opts.max_iter}"
-            break
-        if time.monotonic() - started >= opts.max_minutes * 60:
-            exit_code, reason = 2, f"reached --max-minutes {opts.max_minutes}"
-            break
-        task = Plan.next_task(state)
-        if task is None:  # only possible with a malformed plan
-            exit_code, reason = 1, "no pending task, but the plan is not done"
+            return _moved(plan)
+        state, task, exit_code, reason = _next(opts, plan, progress, started, max_sessions)
+        if task is None:
             break
 
         n = next_iteration_number(plan)
@@ -775,27 +518,17 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
         ui.say(task_header(task, n))
         for note in preflight_notes(task, plan, target):
             ui.warn(note)
-
         if target.profile is not None and not server.is_up(settings):
             ui.warn("the model server stopped; starting it again")
             preflight.ensure_server(settings, target.profile)
         elif target.cloud is not None:
             preflight.ensure_target(settings, target)       # its gateway, should it have ended
 
-        title = f"{project} #{n:02d} {task.id}: {task.title}"[:100]
-        if replan_for != task.id:
-            replan_for = ""      # the plan moved on (the agent finished or split it some other way)
-        replanning = bool(replan_for)
-        if replanning:
-            ui.info(f"{task.id} {replan_why}: this session only re-plans it (done if its check passes, "
-                    "else split)")
-            message = replan_message(task, replan_why)
-        else:
-            message = session_message(task, resumed=resume_why if resume_task == task.id else "",
-                                      hung=hung_tool, limit=session.tool_limit(settings))
-        message += "\n\n" + brief(plan, state, task)
+        replanning = progress.replan[0] == task.id
+        message = _message(task, progress, settings) + "\n\n" + brief(plan, state, task)
         try:
-            launch = h.task_session(plan.project, settings, target, variant=opts.variant, title=title,
+            launch = h.task_session(plan.project, settings, target, variant=opts.variant,
+                                    title=f"{project} #{n:02d} {task.id}: {task.title}"[:100],
                                     message=message, n=n, unsafe=opts.unsafe_no_sandbox,
                                     local_ports=opts.local_ports)
         except (harnesses.HarnessError, sandbox.SandboxError) as exc:
@@ -804,21 +537,19 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             break
         before = plan.fingerprint()
         log_path = plan.logs / f"iter-{n:02d}.jsonl"
-        cguard = ContextGuard(h.context_limit(target.window))
-        nudge = ContextNudge(cguard.limit, plan, task.id)
-        mguard = MemoryGuard() if target.profile is not None else None
-        result = session.run_session(launch, log_path, root=str(plan.project), context_limit=target.context,
-                          verbose=opts.verbose, label=f"{task.id} · {ui.shorten(task.title, 40)}",
-                          should_end=first_of(OneTaskGuard(plan, task.id), cguard),
-                          deadline=started + opts.max_minutes * 60,
-                          log_root=plan.project, status_every=session.status_interval(settings),
-                          memory_log=plan.logs / f"memory-{n:02d}.jsonl", nudge=nudge,
-                          memory_guard=mguard, ends_at=cguard.limit, tool_limit=session.tool_limit(settings))
-        iterations += 1
+        full = rules.ContextGuard(h.context_limit(target.window))
+        nudge = rules.ContextNudge(full.limit, plan, task.id)
+        memory = rules.MemoryGuard() if target.profile is not None else None
+        result = session.run_session(
+            launch, log_path, root=str(plan.project), context_limit=target.context, ends_at=full.limit,
+            verbose=opts.verbose, label=f"{task.id} · {ui.shorten(task.title, 40)}",
+            should_end=rules.first_of(rules.OneTaskGuard(plan, task.id), full), nudge=nudge, memory_guard=memory,
+            deadline=started + opts.max_minutes * 60, tool_limit=session.tool_limit(settings),
+            log_root=plan.project, status_every=session.status_interval(settings),
+            memory_log=plan.logs / f"memory-{n:02d}.jsonl")
+
         if folder_moved(plan.project, identity):
-            ui.fail(f"{ui.home_path(plan.project)} was moved, replaced or deleted during this session")
-            ui.hint("run `bonsai task` again from the folder's new location to resume")
-            return 1
+            return _moved(plan)
         planted = gitsafe.new_risky(git_baseline, gitsafe.snapshot(plan.project))
         if planted:
             ui.fail(f"this session changed git settings that make git run programs, or moved .git: "
@@ -828,28 +559,28 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             exit_code, reason = 1, "the agent changed the project's git configuration"
             break
         try:
-            after_state = plan.normalize()
+            state = plan.normalize()
         except PlanError as exc:
             ui.fail(str(exc))
             exit_code, reason = 1, "the agent left an invalid state.json"
             break
-        after_task = next((t for t in Plan.tasks(after_state) if t.id == task.id), None)
-        nxt = Plan.next_task(after_state)
-        s = result.stats
-
-        record_iteration(plan, {
+        after = next((t for t in Plan.tasks(state) if t.id == task.id), None)
+        status = after.status if after else "split"
+        following = Plan.next_task(state)
+        record = {
             "n": n, "task": task.id, "title": task.title, "model": target.model,
             "profile": target.profile.name if target.profile else None, "harness": h.name,
             "started": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - result.seconds)),
             "seconds": round(result.seconds, 1), "rc": result.rc, "failed": result.failed,
-            "interrupted": result.interrupted,
-            "ended_early": result.ended_early, "timed_out": result.timed_out, "context_full": cguard.fired,
-            "replan": replanning, "retry": task.retried,
-            "memory_full": bool(mguard and mguard.fired), "nudged": bool(nudge.note and launch.steer_inbox),
-            "task_status": after_task.status if after_task else "split",
-            "plan_status": after_state.get("status"), "next": nxt.id if nxt else None,
-            **s.as_dict(),
-        })
+            "interrupted": result.interrupted, "ended_early": result.ended_early, "timed_out": result.timed_out,
+            "context_full": full.fired, "memory_full": bool(memory and memory.fired),
+            "hung_tool": result.hung_tool, "changed": plan.fingerprint() != before,
+            "replan": replanning, "retry": task.retried, "nudged": bool(nudge.note and launch.steer_inbox),
+            "task_status": status, "plan_status": state.get("status"),
+            "next": following.id if following else None, **result.stats.as_dict(),
+        }
+        record_iteration(plan, record)
+        stuck = progress.add(record)
 
         if result.timed_out:
             exit_code, reason = 2, f"reached --max-minutes {opts.max_minutes:g} during {task.id}"
@@ -859,129 +590,56 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             ui.hint("resume with: bonsai task")
             return 130
 
-        took = summary.session_summary(result.seconds, s.compactions, cguard.fired, ended=datetime.now())
-
+        took = summary.session_summary(result.seconds, result.stats.compactions, full.fired, ended=datetime.now())
         if result.failed:
-            fails += 1
-            why = s.errors[-1] if s.errors else (result.stderr_tail[-1] if result.stderr_tail else f"exit {result.rc}")
-            fail_text = f"{task.id} failed: {ui.shorten(ui.safe(ui.strip_ansi(str(why))), 100)}  {ui.muted(took)}"
-            ui.fail(fail_text)
-            details = summary.session_details(s, target.context)
-            ui.kv(details)
-            session.log_event(log_path, {
-                "type": "session_end", "timestamp": int(time.time() * 1000), "failed": True,
-                "outcome": ui.strip_ansi(fail_text).lstrip(),
-                "rows": [[k, ui.strip_ansi(v)] for k, v in details],
-                "seconds": round(result.seconds, 1)})
-            if target.profile is not None and preflight.SERVER_GONE in str(why):
+            why = str((result.stats.errors or result.stderr_tail or [f"exit {result.rc}"])[-1])
+            _report(f"{task.id} failed: {ui.shorten(ui.safe(ui.strip_ansi(why)), 100)}  {ui.muted(took)}",
+                    result, target, log_path)
+            if target.profile is not None and preflight.SERVER_GONE in why:
                 preflight.explain_server_failure()
             ui.hint(f"log: {ui.home_path(log_path)}")
-            if s.session_id and h.delete_session(plan.project, s.session_id):
+            if h.delete_session(plan.project, result.stats.session_id):
                 ui.hint(f"removed the failed {h.title} session (the log above keeps it)")
-            if fails >= 2:
+            if progress.failed >= rules.FAILED_IN_A_ROW:
                 exit_code, reason = 1, "two failed sessions in a row"
                 break
             continue
-        fails = 0
 
-        done_now = after_task is not None and after_task.status == "done"
-        d, t = Plan.counts(after_state)
-        outcome = outcome_line(task.id, after_task.status if after_task else "split", took,
-                               nxt.id if nxt else None, d, t)
-        ui.say(outcome)
-        details = summary.session_details(s, target.context)
-        ui.kv(details)
-
-        if task.id == "T0" and done_now:
-            for note in plan_quality_notes(after_state):
+        committed = git_commit(plan.project, f"bonsai: #{n:02d} {task.id} {task.title}"[:72]) if opts.commit else ""
+        _report(outcome_line(task.id, status, took, following.id if following else None, *Plan.counts(state)),
+                result, target, log_path,
+                commit="committed" if committed == "ok" else f"--commit: {committed}" if committed else "")
+        if task.id == "T0" and status == "done":
+            for note in plan_quality_notes(state):
                 ui.warn(note)
-
-        commit_line = ""
-        if opts.commit:
-            res = git_commit(plan.project, f"bonsai: #{n:02d} {task.id} {task.title}"[:72])
-            if res == "ok":
-                ui.hint("committed")
-                commit_line = "committed"
-            elif res:
-                ui.warn(f"--commit: {res}")
-                commit_line = f"--commit: {res}"
-        session.log_event(log_path, {
-            "type": "session_end", "timestamp": int(time.time() * 1000),
-            "outcome": ui.strip_ansi(outcome).lstrip(),
-            "rows": [[k, ui.strip_ansi(v)] for k, v in details],
-            "lines": [commit_line] if commit_line else [],
-            "seconds": round(result.seconds, 1)})
-
-        memory_full = bool(mguard and mguard.fired)
-        unfinished = after_task is not None and after_task.status not in ("done", "blocked")
-        stuck = ""         # why the task is set aside now
-        if after_task is not None and after_task.status == "blocked":
-            plan.set_aside(task.id, str(after_task.progress.get("result") or ""))
-        if replanning:     # its own context doesn't count; what it left starts a fresh streak
-            replan_for, full_task, full_count = "", "", 0
-            replanned.add(task.id)
-            tries[task.id] = 0
-        elif cguard.fired and unfinished:
-            full_count = full_count + 1 if full_task == task.id else 1
-            full_task = task.id
-            if full_count >= CONTEXT_FULL_REPLAN and task.id in replanned:
-                stuck = f"filled the context {full_count} sessions in a row after it was re-planned"
-            elif full_count >= CONTEXT_FULL_REPLAN and task.id != "T0":
-                replan_for = task.id
-                replan_why = f"filled its context {CONTEXT_FULL_REPLAN} sessions in a row"
-        else:
-            full_task, full_count = "", 0
-        # However the sessions end, a task that doesn't get done is set aside in the end. Sessions
-        # ended by the memory guard don't count: that was the Mac, not the task.
-        if not replanning and unfinished and not memory_full:
-            tries[task.id] = tries.get(task.id, 0) + 1
-            if task.id in replanned and tries[task.id] >= TASK_SESSIONS_AFTER_REPLAN:
-                stuck = stuck or (f"is still not done after {tries[task.id]} more sessions" if task.retried
-                                  else f"is still not done {tries[task.id]} sessions after it was re-planned")
-            elif task.id == "T0" and tries["T0"] >= TASK_SESSIONS_REPLAN:     # a plan can't be re-planned
-                stuck = f"is not done after {tries['T0']} sessions"
-            elif task.id not in replanned and tries[task.id] >= TASK_SESSIONS_REPLAN and replan_for != task.id:
-                replan_for = task.id
-                replan_why = f"is not done after {tries[task.id]} sessions"
-        if replanning:
-            resume_task, resume_why = "", ""
-        elif (cguard.fired or memory_full or result.hung_tool) and unfinished:
-            resume_task = task.id
-            resume_why = "context" if cguard.fired else "memory" if memory_full else "tool"
-            hung_tool = result.hung_tool
-        else:
-            resume_task, resume_why = "", ""
-        if memory_full:
-            memory_pauses += 1
-            if memory_pauses > MEMORY_PAUSES_MAX:
-                exit_code, reason = 2, (f"the Mac ran out of memory {memory_pauses} times: close other apps "
+        if status == "blocked":
+            plan.set_aside(task.id, str(after.progress.get("result") or ""))
+        if record["memory_full"]:
+            if progress.memory_pauses > rules.MEMORY_PAUSES_MAX:
+                exit_code, reason = 2, (f"the Mac ran out of memory {progress.memory_pauses} times: close other apps "
                                         "(and a moving wallpaper), or use a profile that wires less")
                 break
-            _memory_pause(settings, memory_pauses)
-            continue      # the model server is down: no progress to judge, the next session starts it
-
-        if plan.fingerprint() == before:
-            stalls += 1
+            _memory_pause(settings, progress.memory_pauses)
+        elif not record["changed"]:
             ui.warn("this session changed nothing in the plan or the files")
-            if stalls >= 2:
-                stuck = "made no progress in the plan, journal or files for two sessions"
-        else:
-            stalls = 0
-
         if stuck:
-            stalls = 0
-            resume_task, resume_why, replan_for = "", "", ""
             plan.set_aside(task.id, stuck)
             ui.warn(f"{task.id} {stuck}; it is set aside")
             row = plan.stuck_in_a_row()
-            if len(row) >= STUCK_IN_A_ROW:
+            if len(row) >= rules.STUCK_IN_A_ROW:
                 exit_code, reason = 2, (f"{', '.join(row)} got stuck in a row. Blocked now: "
                                         f"{Plan.why_blocked(plan.load())}")
                 break
 
     opts.stop_reason = reason
-    _final(plan, started, iterations, exit_code, reason, target.context)
+    _final(plan, started, progress.sessions, exit_code, reason, target.context)
     return exit_code
+
+
+def _moved(plan: Plan) -> int:
+    ui.fail(f"{ui.home_path(plan.project)} was moved, replaced or deleted while the task ran")
+    ui.hint("run `bonsai task` again from the folder's new location to resume")
+    return 1
 
 
 def _final(plan: Plan, started: float, iterations: int, code: int, reason: str, window: int = 0) -> None:
@@ -991,15 +649,7 @@ def _final(plan: Plan, started: float, iterations: int, code: int, reason: str, 
     except PlanError:
         state = {}
     done, total = Plan.counts(state)
-    all_seconds, all_sessions, records = 0.0, 0, []
-    try:
-        for line in (plan.logs / "iterations.jsonl").read_text().splitlines():
-            rec = json.loads(line)
-            records.append(rec)
-            all_seconds += float(rec.get("seconds") or 0)
-            all_sessions += 1
-    except (OSError, ValueError):
-        pass
+    records = summary.read_records(plan.logs)
     this_run = records[-iterations:] if iterations else []
     summary.print_run_report(this_run, window)
     ui.say("")
@@ -1008,8 +658,9 @@ def _final(plan: Plan, started: float, iterations: int, code: int, reason: str, 
     rows = [("plan", f"{ui.num(done)}/{ui.num(total)} tasks done · status {state.get('status', '?')}")]
     totals = summary.run_summary(this_run, window, time.monotonic() - started)
     rows += totals or [("this run", f"no sessions · {ui.duration(time.monotonic() - started)}")]
-    if all_sessions > iterations:
-        rows.append(("all runs", f"{all_sessions} sessions, {ui.duration(all_seconds)} of agent time"))
+    if len(records) > iterations:
+        seconds = sum(float(r.get("seconds") or 0) for r in records)
+        rows.append(("all runs", f"{len(records)} sessions, {ui.duration(seconds)} of agent time"))
     rows.append(("logs", ui.home_path(plan.logs)))
     ui.kv(rows)
     if code != 0:

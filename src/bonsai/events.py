@@ -24,7 +24,7 @@ ICONS = {
     "todowrite": "☐", "todoread": "☐", "webfetch": "⇣", "websearch": "⇣", "task": "◆",
 }
 
-RUNNER_NOTE = "[bonsai]"   # starts a steering message the runner sent itself (task.ContextNudge)
+RUNNER_NOTE = "[bonsai]"   # starts a steering message the runner sent itself (rules.ContextNudge)
 
 
 def parse(line: str) -> dict | None:

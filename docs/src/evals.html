@@ -120,7 +120,7 @@ different at the next start, the problem starts over.</p>
     <code>bonsai eval report &lt;run&gt;</code> checks the run as it is, and then it can't go on
     ([[evals.interrupted.close]]).</li>
   <li><strong>Task loop.</strong> [[task.run_task]] resumes the plan. The task that was cut off gets a new session with a
-    note, and [[task.earlier]] restores the loop's counts (sessions, tries, failures) from
+    note, and [[rules.Progress.add]] restores the loop's counts (sessions, tries, failures) from
     <code>iterations.jsonl</code>.</li>
   <li><strong>Single session.</strong> Pi reopens its session file ([[harness.saved_session]]), and
     [[evals.interrupted.CONTINUE]] is the next message. The answer or command it was in is lost.</li>

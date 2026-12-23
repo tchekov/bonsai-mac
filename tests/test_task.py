@@ -187,7 +187,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual([t.split(":")[0] for t in self.titles()], ["proj #01 T0", "proj #02 T1", "proj #03 T2"])
 
     def test_grace_steps_after_done(self):
-        from bonsai.task import OneTaskGuard
+        from bonsai.rules import OneTaskGuard
         p = Plan(self.project)
         p.create("g")
         guard = OneTaskGuard(p, "T0", grace_steps=2)
@@ -199,7 +199,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("fresh session", guard(finish))
 
     def test_context_guard(self):
-        from bonsai.task import ContextGuard
+        from bonsai.rules import ContextGuard
         pi = harness.current()
         long = self.settings.profile("long")                      # 96K, 2K reasoning and 2K answer reserved
         self.assertEqual(pi.context_limit(long), 98304 - (2048 + 2048) - 2048)
@@ -223,7 +223,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertTrue(refused.fired)
 
     def test_context_nudge_once_past_its_share_with_the_verify_command(self):
-        from bonsai.task import ContextNudge
+        from bonsai.rules import ContextNudge
         p = Plan(self.project)
         p.create("g")
         d = json.loads(p.state_path.read_text())
@@ -272,7 +272,7 @@ class TaskLoopTests(IsolatedTest):
 
     def test_memory_guard_needs_strikes_in_a_row(self):
         from bonsai.server import Memory
-        from bonsai.task import MemoryGuard
+        from bonsai.rules import MemoryGuard
         gb = 2 ** 30
         guard = MemoryGuard()
         ok = Memory(wired=13 * gb, total=16 * gb, pressure="warn")

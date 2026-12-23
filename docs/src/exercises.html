@@ -15,7 +15,7 @@ the start-up prefill of Pi's prompt (~4K tokens). See <a href="concepts.html#why
 and [[plan.Plan.next_task]] picks the in-progress task or else the first pending one.</p></details>
 
 <details><summary>3. A session finishes its task, then starts on the next one. Who stops it, and when?</summary>
-<p>[[task.OneTaskGuard]]. After the task is marked done it allows two more steps for a summary; a checkpoint for a
+<p>[[rules.OneTaskGuard]]. After the task is marked done it allows two more steps for a summary; a checkpoint for a
 different task ends the session immediately.</p></details>
 
 <details><summary>4. Why is a session the runner ended not counted as a failure?</summary>
@@ -45,7 +45,7 @@ a reused pid). [[server.is_own_process]] limits signals to llama-swap and llama-
 
 <details><summary>9. The <code>fast</code> profile decodes faster but has under half the window of <code>long</code>.
 What does that cost in a task run?</summary>
-<p>More sessions end at full context ([[task.ContextGuard]]), so tasks get split more and each extra session pays a
+<p>More sessions end at full context ([[rules.ContextGuard]]), so tasks get split more and each extra session pays a
 start-up (under a minute with a warm prompt cache, minutes without). Whether speed wins depends on the task; that is what the eval suites measure.</p></details>
 
 <details><summary>10. An eval run shows a perfect score but "Possible access to hidden checks". What does that mean?</summary>
@@ -68,7 +68,7 @@ it's your file ([[install.verify_model]], [[install.setup]]).</p></details>
     marks the compaction, then check your answer against [[events.is_compaction]].</li>
   <li><strong>Trace one decision.</strong> In [[task._loop]], find every place where the loop can end and write down
     the exit code for each. Compare with <a href="tour-task.html#exit">Exit codes</a>.</li>
-  <li><strong>Break a guard.</strong> Change [[task.OneTaskGuard]]'s grace from 2 steps to 20, run
+  <li><strong>Break a guard.</strong> Change [[rules.OneTaskGuard]]'s grace from 2 steps to 20, run
     <code>python3 -m unittest discover -s tests -k grace</code>, and see which test explains why the grace is short.
     Revert.</li>
   <li><strong>Write an attack test.</strong> In <code>tests/test_task.py</code>, script a session that writes

@@ -11,6 +11,7 @@ import json
 
 from . import harness as harnesses
 from .plan import Plan, write_text_safe
+from .summary import read_records
 
 
 def tidy(plan: Plan, keep: int = 1) -> int:
@@ -18,16 +19,7 @@ def tidy(plan: Plan, keep: int = 1) -> int:
     one that can't be deleted stays for the next run's turn. Returns how many went.
     Pi's settings folders of projects that no longer exist go too."""
     harnesses.prune_config_roots()
-    path = plan.logs / "iterations.jsonl"
-    records = []
-    try:
-        for line in path.read_text().splitlines():
-            try:
-                records.append(json.loads(line))
-            except ValueError:
-                pass
-    except OSError:
-        return 0
+    records = read_records(plan.logs)
     sessions = [r for r in records if r.get("session_id") and not r.get("session_deleted")]
     deleted = set()
     for r in sessions[:-keep] if keep > 0 else sessions:
@@ -37,5 +29,5 @@ def tidy(plan: Plan, keep: int = 1) -> int:
         for r in records:
             if r.get("session_id") in deleted:
                 r["session_deleted"] = True
-        write_text_safe(path, plan.project, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
+        write_text_safe(plan.logs / "iterations.jsonl", plan.project, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records))
     return len(deleted)

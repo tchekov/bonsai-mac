@@ -7,7 +7,7 @@ checks haven't run (they write into the working copy, where the agent could read
 the suite's next start goes on with it instead of starting the problem again.
 
 - Task loop: the plan carries it. The task that was cut off gets a fresh session, told that
-  the last one was interrupted (task.RESUME_NOTE), and the loop's counts go on (task.earlier).
+  the last one was interrupted (task.RESUME_NOTE), and the loop's counts go on (rules.Progress).
 - Single session: Pi reopens the same conversation (harness.saved_session), less the answer
   or command it was in.
 

@@ -2,9 +2,29 @@
 and the table and trend lines over all sessions of a run (also used in eval reports)."""
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from . import events, ui
+
+
+def read_records(logs: Path) -> list[dict]:
+    """The sessions' records in a logs folder (iterations.jsonl), oldest first. The agent can write
+    there, so a line that isn't a record is passed over."""
+    records = []
+    try:
+        for line in (logs / "iterations.jsonl").read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(rec, dict):
+                records.append(rec)
+    except OSError:
+        pass
+    return records
+
 
 def memory_bits(stats: events.Stats) -> list[str]:
     """'wired peak 12.9 GB', 'available ≥ 1.1 GB', 'swap +0.4 GB', 'model server 1.2 GB',

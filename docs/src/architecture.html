@@ -105,6 +105,7 @@ bonsai leaves it out, and in a clone installed with <code>--editable</code>, [[c
 <tr><td>[[task.py]]</td><td><code>bonsai task</code>: the session loop and its guards</td><td>[[task.run_task]], [[task._loop]]</td></tr>
 <tr><td>[[harness.py]]</td><td>Pi: its settings and sandbox, where a session ends, the command for a session, its event adapter</td><td>[[harness.Harness]], [[harness.ensure_pi_config]], [[harness.PiAdapter]]</td></tr>
 <tr><td>[[preflight.py]]</td><td>before a run: target model known, server up and loaded, or a cloud model's gateway up</td><td>[[preflight.resolve_target]], [[preflight.ensure_server]]</td></tr>
+<tr><td>[[rules.py]]</td><td>what ends a session, and what the loop does next; who keeps which count</td><td>[[rules.Progress.add]], [[rules.ContextGuard]]</td></tr>
 <tr><td>[[session.py]]</td><td>one agent session: live view, log, statistics, ending it on request</td><td>[[session.run_session]]</td></tr>
 <tr><td>[[steer.py]]</td><td><code>bonsai steer</code>: the inbox a running Pi session reads</td><td>[[steer.inbox]]</td></tr>
 <tr><td>[[summary.py]]</td><td>the numbers after a session and at the end of a run</td><td>[[summary.session_details]], [[summary.print_run_report]]</td></tr>

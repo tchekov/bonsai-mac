@@ -23,9 +23,10 @@ from bonsai import harness as harnesses
 from bonsai.config import Settings
 from bonsai.preflight import ensure_target, memory_notes, require_cloud, resolve_target
 from bonsai.proc import keep_awake
-from bonsai.session import log_event, run_session, status_interval, tool_limit
+from bonsai.session import log_end, run_session, status_interval, tool_limit
 from bonsai.summary import session_details, session_summary
-from bonsai.task import ContextGuard, MemoryGuard, TaskOptions, run_task
+from bonsai.rules import ContextGuard, MemoryGuard
+from bonsai.task import TaskOptions, run_task
 from . import interrupted, names
 from .collection import (BUILD_NOISE, BUILD_NOISE_FILES, EvalError, _write_info, git, load_problem,
                          problems_version)
@@ -206,11 +207,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
             ui.say(f"  {ui.muted('session ended')}  " + summary_text)
             details = session_details(st, target.context)
             ui.kv(details)
-            log_event(log, {
-                "type": "session_end", "timestamp": int(time.time() * 1000),
-                "outcome": ui.strip_ansi(f"session ended  {summary_text}").lstrip(),
-                "rows": [[k, ui.strip_ansi(v)] for k, v in details],
-                "seconds": round(result.seconds, 1)})
+            log_end(log, f"session ended  {summary_text}", details, result)
             _append_iteration(rdir, 1, result, target)
     except KeyboardInterrupt:
         status = "interrupted"
