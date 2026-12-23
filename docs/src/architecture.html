@@ -55,7 +55,7 @@ below, so you can read from the bottom up.</p>
 <tr><td><strong>command line</strong></td><td>[[cli.py]] has one <code>cmd_…</code> function per command. [[clihelp.py]]
   prints the help, [[completion.py]] does Tab completion.</td><td>[[cli.main]]</td></tr>
 <tr><td><strong>commands</strong></td><td>[[task.py]] is <code>bonsai task</code>. [[watch.py]], [[bench.py]],
-  [[install.py]] (setup and uninstall) and [[profileedit.py]] are the others that need more than a few lines.</td>
+  [[install.py]] (setup and uninstall), [[doctor.py]] and [[profileedit.py]] are the others that need more than a few lines.</td>
   <td>[[task.run_task]]</td></tr>
 <tr><td><strong>one session</strong></td><td>[[session.py]] runs a session, [[rules.py]] decides when it ends and what
   follows, and [[events.py]] understands its events. [[taskview.py]] is the live view of <code>bonsai task</code>.
@@ -66,7 +66,8 @@ below, so you can read from the bottom up.</p>
   now.</td><td>[[server.swap_config]]</td></tr>
 <tr><td><strong>the plan</strong></td><td>[[plan.py]] reads and writes <code>.bonsai/</code>. [[brief.py]] picks what a
   session needs to know from it.</td><td>[[plan.Plan]]</td></tr>
-<tr><td><strong>protection</strong></td><td>[[sandbox.py]] builds the fence, [[gitsafe.py]] runs git without trusting the
+<tr><td><strong>protection</strong></td><td>[[sandbox.py]] builds the fence, [[sandboxcheck.py]] tries to get out of
+  it for <code>bonsai doctor --sandbox</code>, [[gitsafe.py]] runs git without trusting the
   project, [[secretscan.py]] looks for keys in files.</td><td>[[sandbox.seatbelt_profile]]</td></tr>
 <tr><td><strong>basics</strong></td><td>[[models.py]] is the table of models and profiles, [[config.py]] knows paths and
   your settings, [[machine.py]] reads the Mac's memory and power. [[ui.py]] prints everything you see, [[proc.py]] deals

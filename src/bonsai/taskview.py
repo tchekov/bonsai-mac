@@ -110,15 +110,19 @@ class TaskView(ui.Screen):
                 self._thread.join(timeout=1)
         finally:        # also when a second Ctrl-C comes just now
             self.leave()
+        self.print_tasks()
+        if self._kept:
+            ui.heading("Messages")
+            for when, line in self._kept:
+                ui.say(f"{line}  {ui.muted(ui.clock(when))}")
+
+    def print_tasks(self) -> None:
+        """The whole list, on no screen: when the view closes, and for `bonsai task --dry-run`."""
         self._look()
         self._records, self._current = summary.read_records(self.plan.logs), ""
         ui.heading("Tasks")
         for line in self._task_lines():
             ui.say(line)
-        if self._kept:
-            ui.heading("Messages")
-            for when, line in self._kept:
-                ui.say(f"{line}  {ui.muted(ui.clock(when))}")
 
     # -- what the loop and the session tell
     def message(self, line: str, kind: str) -> None:

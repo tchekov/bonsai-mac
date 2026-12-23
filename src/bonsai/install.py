@@ -258,13 +258,13 @@ def install_prismml(assume_yes: bool) -> Path | None:
     if not _unpack(models.PRISMML_URL, models.PRISMML_SHA256, models.PRISMML_SIZE, dest, "llama-server"):
         return None
     server = dest / "llama-server"
-    if not _runs(server):
+    if not runs(server):
         # Gatekeeper or a missing signature: the release's binaries are built in CI, unsigned
         subprocess.run(["xattr", "-cr", str(dest)], capture_output=True)
         for f in dest.iterdir():
             if f.is_file() and not f.is_symlink() and (f.name.startswith(("llama-", "lib")) or f.suffix == ".dylib"):
                 subprocess.run(["codesign", "--force", "-s", "-", str(f)], capture_output=True)
-    if not _runs(server):
+    if not runs(server):
         ui.fail(f"{ui.home_path(server)} does not start on this Mac")
         ui.hint("see `" + ui.home_path(server) + " --version`; macOS may ask to allow it in "
                 "System Settings > Privacy & Security")
@@ -306,13 +306,13 @@ def install_splash(assume_yes: bool) -> Path | None:
     if not _unpack(models.SPLASH_URL, models.SPLASH_SHA256, models.SPLASH_SIZE, cfg.splash_dir(), "install/launcher.py"):
         return None
     python = cfg.splash_dir() / "python" / "bin" / "python3"
-    if not _runs(python):
+    if not runs(python):
         ui.fail(f"{ui.home_path(python)} does not start on this Mac")
         return None
     return python
 
 
-def _runs(path: Path) -> bool:
+def runs(path: Path) -> bool:
     try:
         return subprocess.run([str(path), "--version"], capture_output=True, timeout=30).returncode == 0
     except (OSError, subprocess.SubprocessError):
@@ -351,6 +351,67 @@ def install_pi(assume_yes: bool) -> bool:
     return run_logged(command, " ".join(command)) and harness.executable() is not None
 
 
+# --------------------------------------------------------------------------
+# What `bonsai setup` and `bonsai doctor` both look at. Each says what it finds; False: something to fix
+
+def check_machine() -> None:
+    chip, mem = machine.machine_summary()
+    facts = chip + (f" · {mem:.0f} GB" if mem else "")
+    if machine.is_mac() and chip and ("Apple" in chip or chip == "arm64"):
+        ui.ok(facts + (f" · macOS {machine.macos_version()}" if machine.macos_version() else ""))
+    else:
+        ui.warn(f"{facts}: bonsai is built for Apple Silicon Macs; other systems are untested")
+    if mem and mem < 15.5:
+        ui.warn("less than 16 GB of memory: the 7 GB model plus its cache will not fit comfortably")
+
+
+def check_llama_server(path: Path, files: list[str]) -> bool:
+    """Is it new enough for the models of these files (keys of FILES)?"""
+    build, commit = server.llama_build(path)
+    source, fine = source_label(path), True
+    extra = f" build {build}" if build else (f" {commit}" if commit else "")
+    ui.ok(f"llama-server{extra} {ui.muted('(' + source + ')')}")
+    for m in {FILES[k].model: MODELS[FILES[k].model] for k in files if FILES[k].runtime == "upstream"}.values():
+        if build and build < m.min_build:
+            fine = False
+            ui.warn(f"{m.name} needs llama.cpp build {m.min_build} or later; "
+                    + ("run `brew upgrade llama.cpp`" if source == "Homebrew" else
+                       "update this one, or `brew install llama.cpp` and take \"llama_server\" out of config.json"))
+    return fine
+
+
+def check_prismml(path: Path) -> None:
+    where = models.PRISMML_RELEASE if path.parent == cfg.prismml_dir() else ui.home_path(path)
+    ui.ok(f"PrismML's llama-server {where}")
+
+
+def check_llama_swap(path: Path) -> bool:
+    release = llama_swap_release(path)
+    ui.ok(f"llama-swap{f' v{release}' if release else ''} {ui.muted('(' + source_label(path) + ')')}")
+    if release and release < MIN_LLAMA_SWAP:
+        ui.warn(f"this llama-swap is older than v{MIN_LLAMA_SWAP} and does not check the server's API key, "
+                "so any program on this Mac can use the model; run `brew upgrade llama-swap`")
+        return False
+    return True
+
+
+def check_model(path: Path, gguf: models.File) -> bool:
+    verified = verify_model(path, gguf)
+    if verified is False:
+        ui.warn(f"{ui.home_path(path)} is not the file that bonsai was measured with "
+                f"(SHA-256 {gguf.sha256[:12]}…)")
+        ui.hint("to get that one, delete yours and rerun `bonsai setup`; yours may be slower or not load")
+        return False
+    ui.ok(f"{path.name} {ui.muted(ui.home_path(path.parent))}"
+          + (f" {ui.muted('· checksum matches')}" if verified else ""))
+    return True
+
+
+def show_settings() -> None:
+    ui.ok("settings " + ui.muted(ui.home_path(Settings.path())
+                                 + ("" if Settings.path().exists() else " (none yet, so everything is at its default)")))
+
+
 def check_pi_sandbox(settings: Settings) -> bool:
     """Pi has no sandbox of its own; bonsai wraps it in Seatbelt. Does that work here?"""
     import tempfile
@@ -380,14 +441,7 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
 
     # -- system ------------------------------------------------------------
     ui.heading("System")
-    chip, mem = machine.machine_summary()
-    mem_txt = f" · {mem:.0f} GB" if mem else ""
-    if machine.is_mac() and chip and ("Apple" in chip or chip == "arm64"):
-        ui.ok(f"{chip}{mem_txt}")
-    else:
-        ui.warn(f"{chip}{mem_txt}: bonsai is built for Apple Silicon Macs; other systems are untested")
-    if mem and mem < 15.5:
-        ui.warn("less than 16 GB of memory: the 7 GB model plus its cache will not fit comfortably")
+    check_machine()
 
     # -- runtime -----------------------------------------------------------
     ui.heading("Runtime")
@@ -397,15 +451,7 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
     if not server_bin and "upstream" in runtimes and brew_install("llama-server", assume_yes):
         server_bin = cfg.find_llama_server(settings)
     if server_bin:
-        build, commit = server.llama_build(server_bin)
-        source = source_label(server_bin)
-        extra = f" build {build}" if build else (f" {commit}" if commit else "")
-        ui.ok(f"llama-server{extra} {ui.muted('(' + source + ')')}")
-        for m in {FILES[k].model: MODELS[FILES[k].model] for k in wanted if FILES[k].runtime == "upstream"}.values():
-            if build and build < m.min_build:
-                ui.warn(f"{m.name} needs llama.cpp build {m.min_build} or later; "
-                        + ("run `brew upgrade llama.cpp`" if source == "Homebrew" else
-                           "update this one, or `brew install llama.cpp` and take \"llama_server\" out of config.json"))
+        check_llama_server(server_bin, wanted)
     elif "upstream" in runtimes:
         problems += 1
     else:
@@ -415,8 +461,7 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
     if "prismml" in runtimes:
         prism = cfg.find_llama_server(settings, "prismml") or install_prismml(assume_yes)
         if prism:
-            where = models.PRISMML_RELEASE if prism.parent == cfg.prismml_dir() else ui.home_path(prism)
-            ui.ok(f"PrismML's llama-server {where}")
+            check_prismml(prism)
         else:
             problems += 1
 
@@ -430,11 +475,7 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
     if not swap_bin and brew_install("llama-swap", assume_yes):
         swap_bin = cfg.find_llama_swap(settings)
     if swap_bin:
-        release = llama_swap_release(swap_bin)
-        ui.ok(f"llama-swap{f' v{release}' if release else ''} {ui.muted('(' + source_label(swap_bin) + ')')}")
-        if release and release < MIN_LLAMA_SWAP:
-            ui.warn(f"this llama-swap is older than v{MIN_LLAMA_SWAP} and does not check the server's API key, "
-                    "so any program on this Mac can use the model; run `brew upgrade llama-swap`")
+        check_llama_swap(swap_bin)
     else:
         problems += 1
 
@@ -454,14 +495,7 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
         m = FILES[key]
         found = cfg.find_model(settings, key)
         if found:
-            verified = verify_model(found, m)
-            if verified is False:
-                ui.warn(f"{ui.home_path(found)} is not the file that bonsai was measured with "
-                        f"(SHA-256 {m.sha256[:12]}…)")
-                ui.hint("to get that one, delete yours and rerun `bonsai setup`; yours may be slower or not load")
-            else:
-                ui.ok(f"{found.name} {ui.muted(ui.home_path(found.parent))}"
-                      + (f" {ui.muted('· checksum matches')}" if verified else ""))
+            check_model(found, m)
         elif skip_model:
             ui.warn(f"{m.name} not downloaded (--skip-model)")
             problems += 1
@@ -486,8 +520,7 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
 
     # -- configuration -------------------------------------------------------
     ui.heading("Configuration")
-    ui.ok("settings " + ui.muted(ui.home_path(Settings.path())
-                                 + ("" if Settings.path().exists() else " (none yet, so everything is at its default)")))
+    show_settings()
     if harness.executable():
         check_pi_sandbox(settings)
     shell = os.path.basename(os.environ.get("SHELL", ""))

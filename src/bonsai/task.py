@@ -20,10 +20,11 @@ from datetime import datetime
 from pathlib import Path
 
 from . import config as cfg
-from . import gitsafe, harness, machine, preflight, proc, rules, runners
+from . import cloud, gitsafe, harness, machine, preflight, proc, rules, runners
 from . import sandbox, server, session, steer, summary, taskview, ui
 from .brief import brief
 from .config import Settings
+from .models import Profile
 from .plan import MAX_PCT, Plan, PlanError, Task, ensure_dir, open_for_write, write_text_safe
 from .rules import Progress
 
@@ -46,6 +47,7 @@ class TaskOptions:
     unsafe_no_sandbox: bool = False
     local_ports: tuple[int, ...] = ()   # open in the agent's sandbox for its own servers (an eval problem's)
     assume_yes: bool = False        # start even if another local run uses the model server
+    dry_run: bool = False           # check everything and say what would happen, but start nothing
     quiet_preflight: bool = False   # the caller (bonsai eval) already showed these checks
     label: str = ""                 # names the sessions (default: the project folder's name)
     stop_reason: str = ""           # set by the loop: why the run ended (bonsai eval records it)
@@ -208,6 +210,9 @@ def print_banner(plan: Plan, state: dict, target: preflight.Target, opts: TaskOp
            ("session", f"ends near {ui.tokens(harness.context_limit(target.window))} tokens of context; "
                        "the next one goes on from its checkpoint"),
            ("limit", f"{ui.time_limit(opts.max_minutes)}, or {opts.max_iter} sessions")])
+
+
+def print_other_terminal() -> None:
     ui.say("")
     ui.hint("from another terminal: `bonsai watch` follows it, `bonsai steer \"…\"` tells the agent something")
 
@@ -300,6 +305,12 @@ def check_git_config(project: Path) -> dict | None:
     return current
 
 
+def new_git_programs(project: Path) -> list[str]:
+    """The settings that check_git_config would ask about."""
+    known = trusted_git_config(project)
+    return gitsafe.new_risky(known, gitsafe.snapshot(project)) if known is not None else []
+
+
 def run_task(opts: TaskOptions, settings: Settings) -> int:
     plan = Plan(opts.directory)
     project = opts.label or plan.project.name
@@ -308,7 +319,7 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
     if opts.goal:
         if plan.exists() and not opts.restart:
             try:
-                state = plan.normalize()
+                state = plan.load()
             except PlanError as exc:
                 ui.fail(str(exc))
                 return 1
@@ -336,11 +347,13 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
     preflight.require_cloud(settings, target)
     profile = target.profile
 
-    if not runners.local_model_free(target, exclusive=False, assume_yes=opts.assume_yes):
+    if not runners.local_model_free(target, exclusive=False, assume_yes=opts.assume_yes or opts.dry_run):
         return 1
     check_dir = plan.project if plan.project.exists() else Path.cwd()
     if not harness.check_sandbox(check_dir, settings, opts.unsafe_no_sandbox, quiet=opts.quiet_preflight):
         return 1
+    if opts.dry_run:
+        return _dry_run(opts, settings, plan, target)
     if check_git_config(plan.project) is None:
         return 1
     if not opts.quiet_preflight:     # bonsai eval shows them itself
@@ -352,6 +365,64 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
         return _run_plan(opts, settings, plan, project, target)
     finally:
         target.close()
+
+
+def _dry_run(opts: TaskOptions, settings: Settings, plan: Plan, target: preflight.Target) -> int:
+    """The rest of run_task without starting or writing anything: the checks that are left, the
+    plan as the run would find it, and what it would do first. 1 if the run would stop."""
+    try:
+        plan.check_links()
+        state = {"goal": opts.goal} if opts.goal else plan.load()
+        old = Plan.counts(plan.load()) if opts.goal and plan.exists() else None
+        if target.cloud is not None:
+            cloud.Gateway(settings, target.cloud).program()
+        elif not server.is_up(settings):
+            server.require_swap(settings)
+    except (PlanError, cloud.CloudError, server.ServerError) as exc:
+        ui.fail(str(exc))
+        return 1
+    if target.profile is not None and (why := server.unavailable(settings, target.profile)):
+        ui.fail(why)
+        return 1
+    for key in new_git_programs(plan.project):
+        ui.warn(f"a run would first ask if you trust a new git setting that runs a program: {ui.safe(key)}")
+    preflight.memory_notes(target.profile)
+    if target.profile is not None and target.profile.experimental:
+        preflight.warn_experimental(target.profile)
+    print_banner(plan, state, target, opts)
+    following = "" if opts.goal else _what_next(plan, state)
+    ui.say("")
+    if old:
+        ui.info(f"the plan that is here now, with {old[0]} of {old[1]} tasks done, would be archived")
+    if target.profile is not None:
+        ui.info(_server_note(settings, target.profile))
+    if following:
+        ui.info(following)
+    ui.say("")
+    ui.hint("this was a dry run: nothing was started, and nothing in the project was changed")
+    ui.say("")
+    return 0
+
+
+def _what_next(plan: Plan, state: dict) -> str:
+    """The tasks as they are, and what a run would do with them (_loop and _next decide the same way)."""
+    taskview.TaskView(plan, started=0, minutes=0, ends_at=0).print_tasks()
+    reopened = Plan.reopen(state)
+    again = Plan.to_retry(state) if Plan.overall_status(state) == "blocked" else None
+    task = again or Plan.next_task(state)
+    if task is None:
+        return ("the plan is complete, so a run would do nothing" if Plan.overall_status(state) == "done" else
+                f"only blocked tasks are left, so a run would stop at once: {ui.safe(Plan.why_blocked(state))}")
+    return (f"the first session would work on {task.id}, {ui.safe(task.title)}"
+            + (", its second try" if again else ", which gets a fresh start" if task.id in reopened else ""))
+
+
+def _server_note(settings: Settings, profile: Profile) -> str:
+    if not server.is_up(settings):
+        return f"the model server is stopped; a run would start it and load {profile.tag}"
+    if any(r.get("model") == profile.model_id for r in server.running_models(settings)):
+        return f"the model server is running, with {profile.tag} loaded"
+    return f"the model server is running; a run would load {profile.tag}"
 
 
 def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, target: preflight.Target) -> int:
@@ -376,6 +447,7 @@ def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, t
     try:
         state = plan.normalize()
         print_banner(plan, state, target, opts)
+        print_other_terminal()
         started = time.monotonic() - (opts.time_used if opts.resumed else 0)
         with taskview.TaskView(plan, started=started, minutes=opts.max_minutes,
                                ends_at=harness.context_limit(target.window),

@@ -34,6 +34,7 @@ COMMANDS = [
         ("cloud", "use cloud models too: the service and its key"),
     ]),
     ("More", [
+        ("doctor", "check the installation, the model server and the sandbox"),
         ("completion zsh|bash", "complete commands with Tab (setup offers it)"),
         ("uninstall", "remove what setup installed (asks first)"),
     ]),
@@ -87,6 +88,11 @@ def cmd_setup(a, s: Settings) -> int:
     from .install import setup
     return setup(s, assume_yes=a.yes, model_dir=a.model_dir or "", skip_model=a.skip_model,
                  download=tuple(a.download or ()))
+
+
+def cmd_doctor(a, s: Settings) -> int:
+    from . import doctor
+    return doctor.try_sandbox() if a.sandbox else doctor.doctor()
 
 
 def cmd_uninstall(a, s: Settings) -> int:
@@ -440,7 +446,7 @@ def cmd_task(a, s: Settings) -> int:
         variant=a.variant, max_iter=a.max_iter,
         max_minutes=a.max_minutes,
         commit=a.commit, view=possible() and not (a.steps or a.verbose), verbose=a.verbose,
-        unsafe_no_sandbox=a.unsafe_no_sandbox, assume_yes=a.yes,
+        unsafe_no_sandbox=a.unsafe_no_sandbox, assume_yes=a.yes, dry_run=a.dry_run,
     )
     if opts.goal.startswith("@") and Path(opts.goal[1:]).expanduser().is_file():
         opts.goal = Path(opts.goal[1:]).expanduser().read_text().strip()
@@ -601,6 +607,12 @@ def build_parser() -> argparse.ArgumentParser:
              "its own profiles.")
     sp.add_argument("name", nargs="?", choices=list(MODELS), help=_MODELS)
 
+    sp = add("doctor", cmd_doctor, "Look at what bonsai needs: this Mac, the programs, the model, the settings, the model "
+             "server and the agent's sandbox. It changes nothing, and names the command that fixes a problem.")
+    sp.add_argument("--sandbox", action="store_true",
+                    help="instead, try every way out of the agent's sandbox that bonsai knows, one by one (one or two "
+                         "minutes; worth it after a macOS update)")
+
     sp = add("uninstall", cmd_uninstall, "Remove what setup installed: the server, the settings and, if you agree, the models.")
     sp.add_argument("-y", "--yes", action="store_true", help="answer yes to every question")
     sp.add_argument("--keep-model", action="store_true", help="keep the downloaded models")
@@ -684,6 +696,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--max-minutes", type=float, default=cfg.TASK_MAX_MINUTES,
                     help=f"stop after N minutes, even in the middle of a session (default {cfg.TASK_MAX_MINUTES:g}: 12 h)")
     sp.add_argument("--commit", action="store_true", help="commit to git after every session")
+    sp.add_argument("--dry-run", action="store_true",
+                    help="only check that a run could start, and show the plan so far, the limits and the next task")
     sp.add_argument("--effort", dest="variant", metavar="LEVEL", default="high", help=EFFORT_HELP)
     sp.add_argument("-v", dest="steps", action="store_true",
                     help="print every step instead of the live view, as `bonsai watch` does")
@@ -903,7 +917,7 @@ def main(argv: list[str] | None = None) -> int:
             settings = Settings.load()
         except cfg.ConfigError as exc:
             # The agent's checkpoint needs none of them, and what ends or removes bonsai must work
-            if args.func not in (cmd_checkpoint, cmd_version, cmd_completion, cmd_stop, cmd_uninstall):
+            if args.func not in (cmd_checkpoint, cmd_version, cmd_completion, cmd_stop, cmd_uninstall, cmd_doctor):
                 raise
             settings = Settings()
             if args.func in (cmd_stop, cmd_uninstall):

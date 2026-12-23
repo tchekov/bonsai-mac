@@ -9,6 +9,14 @@
   [community port](https://github.com/paperniuk/splash) for these chips (0.14 GB) and a draft model
   (0.79 GB), and the suite `16g-splash` compares it with llama.cpp. Not measured yet. No profile uses it
   unless you write one.
+- **`bonsai doctor` looks for what is wrong.** It checks this Mac, the programs, the model file, your settings,
+  the model server and the agent's sandbox, changes nothing, and names the command that fixes each problem.
+  `bonsai doctor --sandbox` tries 19 ways out of the sandbox one by one, which is worth it after a macOS
+  update. It replaces `tools/check_sandbox.py`.
+- **`bonsai task --dry-run` checks that a run could start, and starts nothing.** It shows the goal, the model and
+  the limits. If the folder has a plan, it also shows the tasks and which one is next. It can't show a plan for
+  a new goal, because the model makes that in the first session.
+- `bonsai setup` names the macOS version next to the chip.
 
 ### Fixed
 

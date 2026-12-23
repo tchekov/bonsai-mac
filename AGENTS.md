@@ -20,8 +20,8 @@ The first leaves out the tests of eval problems that are as on origin/main. GitH
 and publishes the docs once its Linux tests have passed. A branch named `try/…` runs the tests on
 GitHub's Macs without touching main.
 
-After a change to src/bonsai/sandbox.py, also run `python3 tools/check_sandbox.py` on a Mac: it
-tries the ways out one by one.
+After a change to src/bonsai/sandbox.py, also run `bonsai doctor --sandbox` on a Mac, from this
+checkout: it tries the ways out one by one (src/bonsai/sandboxcheck.py).
 
 The code runs on macOS with the Command Line Tools' Python 3.9 and the standard
 library only.

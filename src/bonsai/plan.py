@@ -592,15 +592,21 @@ class Plan:
         """The user started the loop again: tasks the runner set aside get a fresh start. What the
         agent marked blocked needs an answer, so it stays."""
         state = self.load()
+        ids = self.reopen(state)
+        if ids:
+            self._note({"event": "tasks_reopened", "tasks": ids, "time": now()})
+            self._save(state)
+        return ids
+
+    @classmethod
+    def reopen(cls, state: dict) -> list[str]:
+        """What reopen_stuck does, to `state` alone."""
         ids = []
-        for t in self.tasks(state):
+        for t in cls.tasks(state):
             if t.status == "blocked" and t.aside.get("stuck"):
                 t.raw["status"] = "pending"
                 del t.raw["set_aside"]
                 ids.append(t.id)
-        if ids:
-            self._note({"event": "tasks_reopened", "tasks": ids, "time": now()})
-            self._save(state)
         return ids
 
     def retry(self, task_id: str) -> None:

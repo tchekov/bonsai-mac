@@ -429,13 +429,18 @@ def unavailable(settings: Settings, profile: Profile) -> str:
     return ""
 
 
-def prepare(settings: Settings, only: Profile | None = None) -> list[str]:
-    """Write llama-swap's config for the profiles that can run here (`only`: for that one), and
-    return the command that starts it. Raises ServerError."""
+def require_swap(settings: Settings) -> Path:
     llama_swap = cfg.find_llama_swap(settings)
     if not llama_swap:
         raise ServerError("llama-swap not found; run `bonsai setup` "
                           "(or `brew install mostlygeek/llama-swap/llama-swap`)")
+    return llama_swap
+
+
+def prepare(settings: Settings, only: Profile | None = None) -> list[str]:
+    """Write llama-swap's config for the profiles that can run here (`only`: for that one), and
+    return the command that starts it. Raises ServerError."""
+    llama_swap = require_swap(settings)
     profiles = [only] if only else settings.every_profile()
     servable = [p for p in profiles if not unavailable(settings, p)]
     if not servable:
