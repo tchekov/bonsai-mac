@@ -981,6 +981,9 @@ def build(out: Path, figures: bool = False) -> None:
         for file, place in re.findall(r'href="([^"#:]+\.html|)(?:#([^"]*))?"', p.body):
             if place not in places.get(file or p.file, ()):
                 raise SystemExit(f"{p.file}: link to {file}{'#' + place if place else ''}, which doesn't exist")
+        for file in re.findall(r'href="https://github\.com/tchekov/bonsai-mac/(?:tree|blob)/main/([^"#]+)', p.body):
+            if not (ROOT / file).exists():
+                raise SystemExit(f"{p.file}: link to {file}, which isn't in the repository")
     if out.exists():
         if any(out.iterdir()) and not (out / "search-index.js").exists():
             raise SystemExit(f"{out} has other files in it, and building the docs would delete them")

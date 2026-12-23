@@ -4,7 +4,7 @@
 one of these pages, read this one: the rest of the program exists to make this loop work.</p>
 
 <p>The example is a real run, <a
-href="https://github.com/tchekov/bonsai-mac/tree/main/evals/runs/2026-12-21-0153-m1pro-16g-parson-json-pointer-multi-pi-bonsai-fast">2026-12-21-0153</a>.
+href="https://github.com/tchekov/bonsai-mac/tree/main/evals/runs/legacy/2026-12-21-0153-m1pro-16g-parson-json-pointer-multi-pi-bonsai-fast">2026-12-21-0153</a>.
 Its goal was to add JSON Pointer, a small standard for addressing values in JSON, to a C library. Bonsai needed six
 sessions and 94 minutes, and passed all 44 hidden tests.</p>
 
@@ -121,12 +121,12 @@ to you and asks its <em>guards</em> after each one whether the session should go
   <li>Does the plan make sense? The model sometimes forgets to update a field, so [[plan.Plan.normalize]] works out the
     plan's status and the next task from the list of tasks.</li>
 </ol>
-<p>It then adds the session to <code>logs/iterations.jsonl</code>, prints its summary, commits if you asked for that, and
+<p>It then adds the session to <code>logs/iterations.jsonl</code>, prints one line about it, commits if you asked for that, and
 goes back to step 3. In our run this happened six times, and then the plan was done.</p>
 
 <h2 id="stuck">6. When a task doesn't fit</h2>
 <p>JSON Pointer is a job where everything goes well. JSON Patch, which builds on it, is not. This is Bonsai's run <a
-href="https://github.com/tchekov/bonsai-mac/tree/main/evals/runs/2026-12-18-1810-m1pro-16g-parson-json-patch-multi-pi-bonsai-fast">2026-12-18-1810</a>:
+href="https://github.com/tchekov/bonsai-mac/tree/main/evals/runs/legacy/2026-12-18-1810-m1pro-16g-parson-json-patch-multi-pi-bonsai-fast">2026-12-18-1810</a>:
 ten sessions, six and a half hours, and all 124 hidden tests passed in the end.</p>
 
 <div class="scroll"><svg class="diagram" viewBox="0 0 900 250" role="img" aria-label="Context use over the six and a half hours of the run: ten sessions, three of which end at a full context">

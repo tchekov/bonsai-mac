@@ -73,8 +73,8 @@ limits and when a run stops.
 
 <img src="docs/images/task-end.svg" alt="The end of a bonsai task run: a table of its sessions, trends per session, and the plan-complete summary" width="820">
 
-<sub>An illustrative run: the numbers are close to those of overnight runs of the
-parson-json-pointer eval, and bonsai's own code prints every line.</sub>
+<sub>A recorded run of the parson-json-pointer eval with Bonsai on the profile `fast`: six sessions in
+an hour and a half. The docs [follow it step by step](https://tchekov.github.io/bonsai-mac/tour-task.html).</sub>
 
 ## Why it works this way
 
