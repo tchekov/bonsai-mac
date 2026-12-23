@@ -10,10 +10,9 @@ python3 tools/figures/figures.py --no-extract           # draw again from the sa
 python3 tools/figures/extract.py                        # only the tables: build/figures/data/*.csv (about 10 seconds)
 ```
 
-`extract.py` flattens every run (those in `legacy/` too) and benchmark into tables keyed by run id:
-`runs.csv` (setup, status, score, metrics, what came before the first edit), `decode.csv` (speed by context
-depth), `sessions.csv`, `steps.csv` (one row per model step), `memory.csv` (the 60 s
-samples), `benches.csv`, `tasks.csv` (the tasks T0 planned), `calls.csv` (one row per tool
+`extract.py` flattens every run (the older ones in `legacy/` too) and benchmark into tables keyed by run id:
+`runs.csv` (setup, status, score, metrics, what came before the first edit), `sessions.csv`,
+`steps.csv` (one row per model step), `benches.csv`, `tasks.csv` (the tasks T0 planned), `calls.csv` (one row per tool
 call and what it was for), `tests.csv` (every time the model ran the project's own tests),
 `phases.csv` (a task-loop run's model time by phase), `words.csv` (how often a word comes up in the reasoning) and `checks.csv` (every check
 line, ok or failed, with an empty `label` column for sorting failures by hand). Its
@@ -148,6 +147,8 @@ and in the code, not by accident.
   older setups too. Energy counts runs since power logging began (17 December) as measured and
   fills in older ones, and benchmarks, from each model's measured average draw. A run past
   midnight counts for both days.
+- **An interrupted run that went on later:** the calendar and the energy have the hours it was at work,
+  and in the figures of single runs the pause is left out.
 
 ## The write-up
 

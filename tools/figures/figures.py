@@ -158,7 +158,7 @@ class Data:
 
     def jobs(self, mode: str, least: int = 1) -> list[str]:
         """The problems that at least so many of the models ran in this mode."""
-        ran = {k[:3] for k in self.cells()}
+        ran = self.cells()
         return [p for p in self.round.problems if sum((p, mode, m) in ran for m in self.models) >= least]
 
     def shared(self, fits=lambda r: True) -> dict[tuple[str, str], dict[str, list[dict]]]:
@@ -175,8 +175,7 @@ class Data:
 
     def latest(self, problem: str, model: str) -> dict | None:
         """The task loop's latest complete run on `fast`."""
-        runs = [r for r in self.cells().get((problem, LOOP, model), [])
-                if r["profile"] == "fast" and r["status"] == "complete"]
+        runs = [r for r in self.cells().get((problem, LOOP, model), []) if finished(r)]
         return runs[-1] if runs else None
 
 
@@ -399,7 +398,7 @@ def speed_or_tokens(d: Data) -> str:
     first, *others = d.models
     done = defaultdict(list)
     for key_, runs in d.cells().items():
-        done[key_] = [r for r in runs if r["status"] == "complete" and r["profile"] == "fast"]
+        done[key_] = [r for r in runs if finished(r)]
     names = [("generates faster or slower", PURPLE), ("writes fewer or more tokens", CREAM), ("the rest: reading prompts, tools", GREY)]
     jobs = [(mode, p) for mode in MODES for p in d.round.problems
             if done[(p, mode, first)] and any(done[(p, mode, m)] for m in others)]
@@ -528,7 +527,7 @@ VAGUE_RUNS = 2       # at most as many for each model
 def vague_request(d: Data) -> str:
     """The checks of the vague request, a column per model, joined from its latest runs in the
     task loop (in one session where the round has no loop run of it)."""
-    mode = LOOP if d.jobs(LOOP) and VAGUE in d.jobs(LOOP) else ONE
+    mode = LOOP if VAGUE in d.jobs(LOOP) else ONE
     runs = {m: [r for r in d.cells().get((VAGUE, mode, m), []) if r["status"] == "complete"][-VAGUE_RUNS:] for m in d.models}
     runs = {m: rs for m, rs in runs.items() if rs}
     results: dict[str, dict[str, dict[str, bool]]] = defaultdict(lambda: defaultdict(dict))      # group, check, run
@@ -942,10 +941,9 @@ def thinking_out_loud(d: Data) -> str:
 
 # -- single runs -----------------------------------------------------------------------
 def starts(d: Data, run: str) -> dict[int, float]:
-    """When each session began, in hours since the run did."""
+    """When each session began, in hours of work since the first one did: a run's pauses don't count."""
     sessions = d.sessions_of[run]
-    zero = datetime.fromisoformat(sessions[0]["started"])
-    return {int(s["n"]): (datetime.fromisoformat(s["started"]) - zero).total_seconds() / 3600 for s in sessions}
+    return {int(s["n"]): (num(s["at"]) - num(sessions[0]["at"])) / 3600 for s in sessions}
 
 
 # A task session ends this many tokens before its window is full (2K each for the reasoning
@@ -1026,8 +1024,11 @@ STUCK = {"2026-12-20-0225": "a mistake in that test"}
 
 def test_runs(d: Data) -> str:
     """Every result of the project's own tests during the runs of context_use."""
-    results = {r["run"]: [(num(t["t"]) / 3600, num(t["tests"]), t["passed"] == "1") for t in d.t.tests if t["run"] == r["run"]]
-               for r in long_runs(d)}
+    results = {}
+    for r in long_runs(d):
+        begin = starts(d, r["run"])
+        results[r["run"]] = [(begin[int(t["session"])] + num(t["t"]) / 3600, num(t["tests"]), t["passed"] == "1")
+                             for t in d.t.tests if t["run"] == r["run"] and int(t["session"]) in begin]
     picks = [r for r in long_runs(d) if results[r["run"]]]
     if not picks:
         return ""
@@ -1362,25 +1363,26 @@ def speed_and_tokens(d: Data) -> str:
         plot.html(), "" if named else model_key(d, old_setup=True))
 
 
-def by_day(started: str, secs: float):
-    """(day, from, to) in hours for each day a run touches."""
-    at, end = datetime.fromisoformat(started), datetime.fromisoformat(started) + timedelta(seconds=secs)
-    while at < end:
-        midnight = datetime(at.year, at.month, at.day)
-        stop = min(end, midnight + timedelta(days=1))
-        yield f"{at:%Y-%m-%d}", (at - midnight).total_seconds() / 3600, (stop - midnight).total_seconds() / 3600
-        at = stop
+def by_day(stretches: str):
+    """(day, from, to) in hours for each day a run was at work, from the column of that name in runs.csv."""
+    for start, secs in (part.rsplit("+", 1) for part in stretches.split(";") if part):
+        at = datetime.fromisoformat(start)
+        end = at + timedelta(seconds=float(secs))
+        while at < end:
+            midnight = datetime(at.year, at.month, at.day)
+            stop = min(end, midnight + timedelta(days=1))
+            yield f"{at:%Y-%m-%d}", (at - midnight).total_seconds() / 3600, (stop - midnight).total_seconds() / 3600
+            at = stop
 
 
 def calendar(d: Data) -> str:
     scale, days = Scale(0, 24), defaultdict(str)
     runs = [r for r in d.history if num(r["hours"], 0) * 3600 >= 120]
     for r in runs:
-        secs = num(r["hours"]) * 3600
         name, color, k = setup(r)
-        about = tip(name, {"job": d.round.problems.get(r["problem"], r["problem"]), "time": hours_text(secs / 3600), "status": r["status"],
+        about = tip(name, {"job": d.round.problems.get(r["problem"], r["problem"]), "time": hours_text(num(r["hours"])), "status": r["status"],
                            "started": when(r["started"])})
-        for day, start, stop in by_day(r["started"], secs):
+        for day, start, stop in by_day(r["stretches"]):
             days[day] += bar(scale(start), scale(stop), color, about, cls="day", model=k)
     if not days:
         return ""
@@ -1410,20 +1412,17 @@ def energy(d: Data) -> str:
     usual = sum(watts.values()) / len(watts)          # for a model without a measured run
     days: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(lambda: [0.0, 0.0]))     # [measured, estimated] Wh
 
-    def add(started: str, hours: float, wh: float, k: str, estimated: int) -> None:
-        for day, start, stop in by_day(started, hours * 3600):
-            days[day][k][estimated] += wh * (stop - start) / hours
+    def add(row: dict, stretches: str, hours: float, measured: float | None = None) -> None:
+        watt = measured / hours if measured and hours else watts.get(row["model"], usual)
+        for day, start, stop in by_day(stretches):
+            days[day][setup(row)[2]][0 if measured else 1] += watt * (stop - start)
 
     for r in d.history:
-        hours = num(r["hours"], 0)
-        if num(r["energy_wh"]):
-            add(r["started"], hours, num(r["energy_wh"]), setup(r)[2], 0)
-        else:
-            add(r["started"], hours, hours * watts.get(r["model"], usual), setup(r)[2], 1)
+        add(r, r["stretches"], num(r["hours"], 0), num(r["energy_wh"]))
     for b in d.t.benches:
         if b["model"] in d.models and b["started"]:
-            hours = (num(b["wall_s"], 0) + num(b["load_s"], 0)) / 3600
-            add(b["started"], hours, hours * watts.get(b["model"], usual), setup(b)[2], 1)
+            secs = num(b["wall_s"], 0) + num(b["load_s"], 0)
+            add(b, f"{b['started']}+{secs}", secs / 3600)
     days = {day: by for day, by in days.items() if sum(map(sum, by.values())) >= 5}        # not a day with one benchmark
     order = {OLD_SETUP: (OLD_NAME, DARK_BLUE), **{k: (m.name, m.color) for k, m in d.models.items()}}
     dates = sorted(days)
@@ -1558,9 +1557,7 @@ def main(argv: list[str] | None = None) -> int:
         subprocess.run([sys.executable, str(HERE / "extract.py")], check=True)
     tables = Tables()
     text, count = page(Data(tables, models, a.round))
-    if a.out.exists():
-        shutil.rmtree(a.out)
-    shutil.copytree(FONTS, a.out / "fonts")
+    shutil.copytree(FONTS, a.out / "fonts", dirs_exist_ok=True)
     (a.out / "index.html").write_text(text)
     rest = Counter(r["model"] for r in tables.runs if r["model"] not in MODELS)
     if rest:

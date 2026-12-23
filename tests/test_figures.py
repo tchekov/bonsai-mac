@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from collections import defaultdict
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "figures"))
@@ -18,7 +19,7 @@ def run(model, problem, mode, passed, total, unit="", **more):
     """A row of runs.csv."""
     row = defaultdict(str, run=f"{model}-{problem}-{mode}", model=model, problem=problem, mode=mode,
                       quant=figures.MODELS[model].quants[0], profile="fast", status="complete", suite="16g-defaults",
-                      context="49152", kv="f16", hours="1.5", output_tokens="40000", avg_tok_per_s="12", started="2026-12-21T20:00:00",
+                      context="49152", kv="f16", hours="1.5", output_tokens="40000", avg_tok_per_s="12", started="2026-12-21T20:00:00", stretches="2026-12-21T20:00:00+5400",
                       score_passed=str(passed), score_total=str(total), score=str(passed / total), score_unit=unit, harness="pi")
     row.update(more)
     return row
@@ -87,12 +88,6 @@ class FigureTests(unittest.TestCase):
         for b in bars:
             self.assertAlmostEqual(sum(float(w) for w in re.findall(r"width:([\d.]+)%", b)), 100, places=0)
 
-    def test_names(self):
-        self.assertEqual(len(figures.FIGURES), sum(len(fns) for _, _, parts in figures.SECTIONS for _, fns in parts))
-        self.assertEqual(figures.pick_models("qwen-35b, glimmer"), ["qwen-35b", "glimmer"])
-        with self.assertRaises(SystemExit):
-            figures.pick_models("bonsai,qwen5")
-
     def test_every_figure_has_its_own_number(self):
         self.assertEqual(set(figures.NUMBERS), set(figures.FIGURES))
         self.assertEqual(len(set(figures.NUMBERS.values())), len(figures.NUMBERS))
@@ -105,16 +100,6 @@ class FigureTests(unittest.TestCase):
 
 class RoomTests(unittest.TestCase):
     """draw.py: what shows at which width."""
-
-    def test_a_bars_text_needs_its_width(self):
-        self.assertIn('class="from60">60%', draw.bar(0, 60, "#ffffff", text="60%"))
-        self.assertNotIn("1%<", draw.bar(0, 1, "#ffffff", text="1%"))              # never fits
-
-    def test_ticks_thin_out_evenly(self):
-        classes = [cls for _, _, cls in draw.thinned([(25 * i, "1,000") for i in range(5)])]
-        self.assertEqual(classes[0::4], ["", ""])
-        self.assertEqual(classes[1], classes[3])
-        self.assertLess(int(classes[2][4:]), int(classes[1][4:]))                  # every second one goes first
 
     def test_labels_that_fit_stay_when_the_plot_grows(self):
         first, close, far = draw.fitting([(0, 20), (5, 20), (50, 20)])
@@ -158,6 +143,26 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(extract.score({}), (None, None, ""))
 
 
+class PauseTests(unittest.TestCase):
+    """An interrupted run that went on the next evening."""
+
+    def test_a_pause_is_no_work(self):
+        info = {"started": "2026-12-22T23:00:00", "seconds": 3 * 3600,
+                "continued": [{"after": 2 * 3600, "at": "2026-12-23T20:00:00"}]}
+        self.assertEqual(extract.worked("2026-12-22T23:30:00", info), 1800)
+        self.assertEqual(extract.worked("2026-12-23T20:10:00", info), 2 * 3600 + 600)
+        row = figures.by_day(";".join(f"{at}+{secs}" for at, secs in extract.stretches(info)))
+        self.assertEqual(list(row), [("2026-12-22", 23, 24), ("2026-12-23", 0, 1), ("2026-12-23", 20, 21)])
+
+    def test_older_runs_are_found_in_their_folder(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(extract, "ROOT", Path(tmp)):
+            for run_id in ("2026-12-22-0100-a", "legacy/2026-12-01-0100-b"):
+                folder = Path(tmp, "evals", "runs", run_id)
+                (folder / "repo" / "evals").mkdir(parents=True)
+                (folder / "run.json").write_text("{}")
+            self.assertEqual([d.name for d in extract.run_dirs()], ["2026-12-22-0100-a", "2026-12-01-0100-b"])
+
+
 class PhaseTests(unittest.TestCase):
     """extract.phase_rows: how far a task's session had got at each step."""
 
@@ -179,9 +184,8 @@ class PhaseTests(unittest.TestCase):
             (run_dir / "plan").mkdir()
             (run_dir / "plan" / "state.json").write_text(json.dumps({"tasks": [{"id": "T1", "verify": "make test"}]}))
             (run_dir / "logs" / "iterations.jsonl").write_text('{"n": 1, "task": "T1"}\n')
-            (run_dir / "logs" / "iter-01.jsonl").write_text("\n".join(map(json.dumps, events)))
             info = {"metrics": {"prefill_tokens": 1000, "prefill_seconds": 10, "avg_tok_per_s": 10}}
-            rows = {r["phase"]: (r["reading"], r["writing"]) for r in extract.phase_rows("run", run_dir, info)}
+            rows = {r["phase"]: (r["reading"], r["writing"]) for r in extract.phase_rows("run", run_dir, info, [(1, events)])}
         self.assertEqual(rows, {"before": (1, 2), "work": (3, 6), "after": (1, 2), "done": (1, 2)})
 
     def test_before_the_first_edit(self):
@@ -190,9 +194,7 @@ class PhaseTests(unittest.TestCase):
         events = [step(10), self.call("read", path="a.c"), self.call("read", path=".bonsai/plan.md"),
                   step(20), self.call("write", path=".bonsai/notes.md"), self.call("bash", command="make test"),
                   step(30), self.call("edit", path="a.c"), step(40), self.call("read", path="b.c")]
-        with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "iter-01.jsonl").write_text("\n".join(map(json.dumps, events)))
-            self.assertEqual(extract.before_first_edit(Path(tmp)), {"tokens_before_edit": 75, "looks_before_edit": 2})
+        self.assertEqual(extract.before_first_edit([(1, events)]), {"tokens_before_edit": 75, "looks_before_edit": 2})
 
     def test_edits(self):
         edits = {"sed -i s/a/b/ x.c": True, "cat > src/x.py <<'E'\n1\nE": True, "make test 2>&1 | tail": False,

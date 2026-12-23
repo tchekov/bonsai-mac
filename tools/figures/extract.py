@@ -4,12 +4,12 @@
     python3 tools/figures/extract.py              # writes build/figures/data/*.csv
     python3 tools/figures/extract.py --out DIR
 
-Reads evals/runs (legacy/ too), evals/benches and the runs' logs; writes one table per
-level, each row keyed by the run id (`run`):
+Reads evals/runs, evals/benches (the older ones in a folder of their own too) and the runs'
+logs; writes one table per level, each row keyed by the run id (`run`):
 
   runs.csv           one row per run: setup, status, score on the hidden checks, metrics, the size
-                     of its diff and what came before its first edit (see before_first_edit())
-  decode.csv         generation speed by context depth (run.json's decode_by_context)
+                     of its diff, what came before its first edit (see before_first_edit()) and
+                     when it was at work (see stretches())
   sessions.csv       one row per session (logs/iterations.jsonl)
   steps.csv          one row per model step (logs/iter-NN.jsonl): context, tokens, tools,
                      characters of reasoning, text and tool arguments,
@@ -20,7 +20,6 @@ level, each row keyed by the run id (`run`):
   words.csv          how often each of WORDS comes up in a run's reasoning; the row
                      without a word has the number of all words
   phases.csv         a task-loop run's model time by phase (see phase_rows())
-  memory.csv         the 60 s memory samples (logs/memory-NN.jsonl)
   benches.csv        one row per benchmark size (evals/benches)
   checks.csv         each result line of a hidden check (checks/*.txt): every FAIL, and
                      the `ok` lines where a check lists them; or each milestone, level or
@@ -39,22 +38,15 @@ import csv
 import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from bonsai_evals import names, scoring  # noqa: E402
+from bonsai_evals import names, scoring, timing  # noqa: E402
 
 SCORE = re.compile(r"(\d+) passed, (\d+) failed")
-CAUGHT = re.compile(r"(\d+) of (\d+)")
-
-RUN_FIELDS = [
-    "run", "legacy", "date", "started", "finished", "suite", "suite_run", "problem", "mode",
-    "harness", "model", "model_name", "quant", "profile", "setup", "context", "kv", "variant",
-    "spec", "cpu_moe", "bonsai", "llama_server", "status", "stop_reason", "hours",
-    "score_passed", "score_total", "score", "score_unit", "check_name", "check_summary", "all_checks_passed",
-]
 METRICS = [
     "sessions", "failed_sessions", "tasks_done", "steps", "requests", "tools", "tool_errors",
     "input_tokens", "cache_read_tokens", "output_tokens", "reasoning_chars", "reasoning_share",
@@ -63,29 +55,36 @@ METRICS = [
     "tool_seconds", "avg_tok_per_s", "peak_wired_gb", "min_available_gb", "swap_growth_gb",
     "peak_swap_gb", "peak_server_footprint_gb", "memory_pressure", "peak_power_w", "avg_power_w", "energy_wh",
 ]
-SESSION_FIELDS = [
-    "run", "n", "task", "title", "started", "seconds", "rc", "task_status", "plan_status",
-    "next", "interrupted", "ended_early", "timed_out", "context_full", "replan", "nudged",
-    "memory_full", "steps", "tools", "tool_errors", "context", "peak_context", "input_tokens",
-    "cache_read_tokens", "output_tokens", "tok_per_s", "avg_tok_per_s", "first_step_s",
-    "compactions", "peak_wired_gb", "min_available_gb", "peak_swap_gb", "swap_growth_gb",
-    "peak_server_footprint_gb", "memory_pressure", "peak_power_w", "avg_power_w", "energy_wh", "files_edited",
-]
-STEP_FIELDS = [
-    "run", "session", "step", "t", "context", "input", "output", "cache_read", "tok_per_s",
-    "reasoning_chars", "text_chars", "tool_chars", "tools", "tool_errors", "commands", "finish",
-]
-MEMORY_FIELDS = [
-    "run", "session", "s", "step", "context", "wired_gb", "available_gb", "swap_gb",
-    "compressed_gb", "server_gb", "pressure", "power_w", "power_from",
-]
-BENCH_FIELDS = [
-    "bench", "legacy", "suite", "suite_run", "started", "model", "quant", "profile", "setup",
-    "llama_server", "spec", "cpu_moe", "context", "kv", "ubatch", "target_tokens",
-    "prompt_tokens", "prefill_tps", "decode_tps", "decode_tokens", "wall_s", "load_s",
-    "peak_wired_gb", "min_free_gb", "swap_growth_gb", "peak_swap_gb", "peak_server_footprint_gb",
-    "paged_in_gb", "pressure", "draft_tokens", "draft_accepted", "error", "idle_wired_gb",
-]
+FIELDS = {      # each table's columns
+    "runs": [
+        "run", "date", "started", "finished", "stretches", "suite", "suite_run", "problem", "mode",
+        "harness", "model", "model_name", "quant", "profile", "setup", "context", "kv", "variant",
+        "spec", "cpu_moe", "bonsai", "llama_server", "status", "stop_reason", "hours",
+        "score_passed", "score_total", "score", "score_unit", "check_name", "check_summary", "all_checks_passed",
+        *METRICS, "diff_lines", "diff_chars", "tokens_before_edit", "looks_before_edit"],
+    "sessions": [
+        "run", "n", "task", "title", "started", "at", "seconds", "rc", "task_status", "plan_status",
+        "next", "interrupted", "ended_early", "timed_out", "context_full", "replan", "nudged",
+        "memory_full", "steps", "tools", "tool_errors", "context", "peak_context", "input_tokens",
+        "cache_read_tokens", "output_tokens", "tok_per_s", "avg_tok_per_s", "first_step_s",
+        "compactions", "peak_wired_gb", "min_available_gb", "peak_swap_gb", "swap_growth_gb",
+        "peak_server_footprint_gb", "memory_pressure", "peak_power_w", "avg_power_w", "energy_wh", "files_edited"],
+    "steps": [
+        "run", "session", "step", "t", "context", "input", "output", "cache_read", "tok_per_s",
+        "reasoning_chars", "text_chars", "tool_chars", "tools", "tool_errors", "commands", "finish"],
+    "calls": ["run", "session", "kind"],
+    "tests": ["run", "session", "t", "passed", "tests"],
+    "words": ["run", "word", "count"],
+    "phases": ["run", "phase", "reading", "writing"],
+    "benches": [
+        "bench", "suite", "suite_run", "started", "model", "quant", "profile", "setup",
+        "llama_server", "spec", "cpu_moe", "context", "kv", "ubatch", "target_tokens",
+        "prompt_tokens", "prefill_tps", "decode_tps", "decode_tokens", "wall_s", "load_s",
+        "peak_wired_gb", "min_free_gb", "swap_growth_gb", "peak_swap_gb", "peak_server_footprint_gb",
+        "paged_in_gb", "pressure", "draft_tokens", "draft_accepted", "error", "idle_wired_gb"],
+    "checks": ["run", "check_file", "result", "group", "check", "label"],
+    "tasks": ["run", "task", "title", "status", "effort", "estimate_pct", "files"],
+}
 
 
 def read_json(path: Path) -> dict | None:
@@ -134,23 +133,50 @@ def score(info: dict) -> tuple[int | None, int | None, str]:
     return 0, None, ""
 
 
-def run_dirs():
+def run_dirs() -> list[Path]:
+    """Every run's folder: those in runs/, and in a folder there (legacy/, which was dev/)."""
     base = ROOT / "evals" / "runs"
-    for d in sorted(base.iterdir()):
-        if d.name == "legacy":
-            for dd in sorted(d.iterdir()):
-                if (dd / "run.json").is_file():
-                    yield dd, True
-        elif (d / "run.json").is_file():
-            yield d, False
+    return [p.parent for p in sorted([*base.glob("*/run.json"), *base.glob("*/*/run.json")])]
 
 
-def run_row(rdir: Path, legacy: bool, info: dict) -> dict:
+def session_logs(logs: Path) -> list[tuple[int, list[dict]]]:
+    """The events of each session, by its number."""
+    return [(int(p.stem[5:]), list(read_jsonl(p))) for p in sorted(logs.glob("iter-*.jsonl")) if p.stem[5:].isdigit()]
+
+
+def stretches(info: dict) -> list[tuple[str, float]]:
+    """When the run was at work: (start, seconds), more than one if it was interrupted and went on later."""
+    out, start, done = [], info.get("started") or "", 0
+    for gap in info.get("continued") or []:
+        out.append((start, gap["after"] - done))
+        start, done = gap["at"], gap["after"]
+    return [*out, (start, (info.get("seconds") or 0) - done)]
+
+
+def worked(when: str, info: dict) -> float:
+    """How many seconds a run had worked by then: its pauses don't count."""
+    at, before, out = datetime.fromisoformat(when), 0.0, 0.0
+    for start, secs in stretches(info):
+        began = datetime.fromisoformat(start)
+        if at < began:
+            break
+        out, before = before + (at - began).total_seconds(), before + secs
+    return out
+
+
+def since(first: float | None, event: dict) -> float | None:
+    """Seconds from an event's timestamp `first` (in ms) to this event."""
+    ts = event.get("timestamp")
+    return round((ts - first) / 1000, 1) if first and isinstance(ts, (int, float)) else None
+
+
+def run_row(rdir: Path, info: dict) -> dict:
     check = hidden_check(info)
     passed, total, unit = score(info)
     checks = info.get("checks") or []
     row = {
-        "run": info.get("id") or rdir.name, "legacy": int(legacy),
+        "run": info.get("id") or rdir.name,
+        "stretches": ";".join(f"{start}+{secs}" for start, secs in stretches(info)),
         "date": (info.get("started") or "")[:10],
         "harness": info.get("harness") or "kilo",       # runs from before Pi recorded none
         "model": names.model_of(info), "model_name": names.model_name_of(info),
@@ -183,19 +209,11 @@ def fill_totals(rows: list[dict]) -> None:
             r["score"] = round(r["score_passed"] / r["score_total"], 4)
 
 
-def decode_rows(run_id: str, info: dict):
-    for item in (info.get("metrics") or {}).get("decode_by_context") or []:
-        if len(item) < 4:
-            continue
-        start, tokens, seconds, requests = item[:4]
-        yield {"run": run_id, "context_from": start, "tokens": tokens, "seconds": seconds,
-               "requests": requests, "tok_per_s": round(tokens / seconds, 3) if seconds else None}
-
-
-def session_rows(run_id: str, logs: Path):
+def session_rows(run_id: str, logs: Path, info: dict):
+    """`at`: when the session began, in seconds the run had worked by then."""
     for s in read_jsonl(logs / "iterations.jsonl"):
-        row = {k: s.get(k) for k in SESSION_FIELDS}
-        row["run"] = run_id
+        row = {k: s.get(k) for k in FIELDS["sessions"]}
+        row.update(run=run_id, at=worked(s["started"], info) if s.get("started") else None)
         row["files_edited"] = len(s.get("files_edited") or [])
         yield row
 
@@ -211,25 +229,19 @@ SKIP = {    # builtins and syntax whose whole simple command runs no program: `c
 }
 PREFIX = {"if", "then", "else", "elif", "do", "while", "until", "!", "time", "{", "exec", "eval"}   # then a command
 WRAPPERS = {"timeout", "xargs", "env", "nohup", "nice", "sudo", "stdbuf"}    # programs that run another
-HEREDOC_START = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
+HEREDOC = re.compile(r"(<<-?\s*['\"]?(\w+)['\"]?[^\n]*)(?=\n).*?(?:\n\s*\2\b|\Z)", re.S)
+
+
+def without_heredocs(command: str) -> str:
+    """A command without the bodies of its here-documents, which are not shell."""
+    return HEREDOC.sub(r"\1", command)
 
 
 def _segments(command: str) -> list[str]:
     """The simple commands of a bash call: split at unquoted |, ||, &&, ;, & and newlines,
     with here-document bodies left out."""
-    lines, end = [], None
-    for line in (command or "").split("\n"):
-        if end is not None:
-            if line.strip() == end:
-                end = None
-            continue
-        lines.append(line)
-        m = HEREDOC_START.search(line)
-        if m:
-            end = m.group(1)
     out, cur, quote, escaped = [], [], "", False
-    text = "\n".join(lines)
-    for ch in text:
+    for ch in without_heredocs(command or ""):
         if escaped or (ch == "\\" and quote != "'"):        # the character after a backslash means itself
             cur.append(ch)
             escaped = not escaped
@@ -318,30 +330,20 @@ def test_result(output: str) -> tuple[bool, int] | None:
     return None
 
 
-def call_rows(run_id: str, logs: Path) -> tuple[list[dict], list[dict]]:
-    """The run's tool calls, and the test results among them. `t`: seconds since the run's
-    first event."""
+def call_rows(run_id: str, sessions: list[tuple[int, list[dict]]]) -> tuple[list[dict], list[dict]]:
+    """The run's tool calls, and the test results among them. `t`: seconds since the session's first event."""
     calls, tests = [], []
-    t0 = None
-    for path in sorted(logs.glob("iter-*.jsonl")):
-        m = re.match(r"iter-(\d+)\.jsonl$", path.name)
-        if not m:
-            continue
-        n = 0
-        for ev in read_jsonl(path):
-            ts = ev.get("timestamp")
-            if t0 is None and isinstance(ts, (int, float)):
-                t0 = ts
+    for session, events in sessions:
+        t0 = next((ev["timestamp"] for ev in events if isinstance(ev.get("timestamp"), (int, float))), None)
+        for ev in events:
             if ev.get("type") != "tool_use":
                 continue
             part = ev.get("part") or {}
-            t = round((ts - t0) / 1000, 1) if isinstance(ts, (int, float)) and t0 else None
-            calls.append({"run": run_id, "session": int(m.group(1)), "n": n, "t": t, "kind": call_kind(part)})
-            n += 1
+            calls.append({"run": run_id, "session": session, "kind": call_kind(part)})
             result = test_result(str((part.get("state") or {}).get("output") or ""))
             if result:
-                tests.append({"run": run_id, "session": int(m.group(1)), "t": t, "passed": int(result[0]),
-                              "tests": result[1]})
+                tests.append({"run": run_id, "session": session, "t": since(t0, ev),
+                              "passed": int(result[0]), "tests": result[1]})
     return calls, tests
 
 
@@ -355,51 +357,27 @@ WORDS = {
 }
 
 
-def word_rows(run_id: str, logs: Path) -> list[dict]:
-    texts = [str((ev.get("part") or {}).get("text") or "") for path in sorted(logs.glob("iter-*.jsonl"))
-             for ev in read_jsonl(path) if ev.get("type") == "reasoning"]
-    rows = [{"run": run_id, "word": "", "count": sum(len(t.split()) for t in texts)}]
-    for word, pattern in WORDS.items():
-        rx = re.compile(rf"\b{pattern}\b", re.I)
-        rows.append({"run": run_id, "word": word, "count": sum(len(rx.findall(t)) for t in texts)})
-    return rows
+def word_rows(run_id: str, sessions: list[tuple[int, list[dict]]]) -> list[dict]:
+    text = "\n".join(str((ev.get("part") or {}).get("text") or "") for _, events in sessions
+                     for ev in events if ev.get("type") == "reasoning").lower()
+    return [{"run": run_id, "word": "", "count": len(text.split())},
+            *({"run": run_id, "word": word, "count": len(re.findall(rf"\b{pattern}\b", text))}
+              for word, pattern in WORDS.items())]
 
 
 # -- phases of the task loop --------------------------------------------------------------
-PROMPT_TIME = re.compile(r"prompt eval time =\s*([\d.]+) ms /\s*(\d+) tokens")
-DECODE_TIME = re.compile(r"  eval time =\s*([\d.]+) ms /\s*(\d+) tokens")
 WRITES = re.compile(r"sed -i|perl -[a-z]*i|\bgit (checkout|stash|apply|restore)|open\([^)]*['\"][wa]['\"]|write_text|"
                     r"writeFileSync|\btee\b")
 REDIRECT = re.compile(r"(?:^|[^0-9&<>=-])>{1,2}\s*([\w./\"-]+\.\w+\"?)(?=[\s&;|)]|$)")
-HEREDOC = re.compile(r"(<<-?\s*['\"]?(\w+)['\"]?[^\n]*)\n.*?(?:\n\s*\2\b|\Z)", re.S)
 QUOTED = re.compile(r"(?<!>)(?<!> )(['\"]).*?\1", re.S)
 DONE = re.compile(r"bonsai\s+checkpoint.*--status[ =]+[\"']?done", re.S)
-
-
-def server_requests(logs: Path) -> list[tuple[int, float, int, float]]:
-    """(prompt tokens, seconds, output tokens, seconds) of each request in server.log."""
-    try:
-        lines = (logs / "server.log").read_text(errors="replace").splitlines()
-    except OSError:
-        return []
-    out, prompt = [], None
-    for line in lines:
-        m = PROMPT_TIME.search(line)
-        if m:
-            prompt = (int(m.group(2)), float(m.group(1)) / 1000)
-            continue
-        m = DECODE_TIME.search(line)
-        if m and prompt:
-            out.append((*prompt, int(m.group(2)), float(m.group(1)) / 1000))
-            prompt = None
-    return out
 
 
 def redirects(command: str) -> list[str]:
     """The files a command writes to with > or >>. Scripts and quoted text are skipped, where >
     means something else, and so is the > of <repo>, which stands for the project's folder in
     the published logs."""
-    return REDIRECT.findall(QUOTED.sub(" ", HEREDOC.sub(r"\1", command.replace("<repo>/", ""))))
+    return REDIRECT.findall(QUOTED.sub(" ", without_heredocs(command.replace("<repo>/", ""))))
 
 
 def is_edit(part: dict) -> bool:
@@ -426,7 +404,7 @@ def passes(part: dict, verify: str) -> bool:
     return verify in command or any(len(p) > 6 and p in command for p in last)
 
 
-def phase_rows(run_id: str, rdir: Path, info: dict):
+def phase_rows(run_id: str, rdir: Path, info: dict, sessions: list[tuple[int, list[dict]]]):
     """A task-loop run's model time by phase: `reading` (prompts) and `writing` seconds. The
     phases of a task session are `before` its first edit, `work` from there until the task's
     verify command passes, `after` that, and `done` after the task was checked off; `planning`
@@ -439,28 +417,25 @@ def phase_rows(run_id: str, rdir: Path, info: dict):
               for t in (read_json(rdir / "plan" / "state.json") or {}).get("tasks") or [] if isinstance(t, dict)}
     read_speed = (metrics.get("prefill_tokens") or 0) / (metrics.get("prefill_seconds") or 1) or 100
     write_speed = metrics.get("avg_tok_per_s") or 10
-    requests, at = server_requests(logs), 0
+    requests, at = timing.server_requests(logs / "server.log"), 0
     total: dict[str, list[float]] = {}
-    for path in sorted(logs.glob("iter-*.jsonl")):
-        m = re.match(r"iter-(\d+)\.jsonl$", path.name)
-        if not m:
-            continue
+    for session, events in sessions:
         steps, parts = [], []           # (reading, writing, the step's tool calls)
-        for ev in read_jsonl(path):
+        for ev in events:
             part = ev.get("part") or {}
             if ev.get("type") == "step_finish":
                 tok = part.get("tokens") or {}
-                wrote = int(tok.get("output") or 0) + int(tok.get("reasoning") or 0)
-                took = (int(tok.get("input") or 0) / read_speed, wrote / write_speed)
-                for i in range(at, min(at + 5, len(requests))):
-                    if abs(requests[i][2] - wrote) <= 2 and abs(requests[i][0] - int(tok.get("input") or 0)) <= 2:
-                        took, at = (requests[i][1], requests[i][3]), i + 1
+                read, wrote = int(tok.get("input") or 0), int(tok.get("output") or 0) + int(tok.get("reasoning") or 0)
+                took = (read / read_speed, wrote / write_speed)
+                for i, r in enumerate(requests[at:at + 5], at):
+                    if abs(r.gen_tokens - wrote) <= 2 and abs(r.prompt_tokens - read) <= 2:
+                        took, at = (r.prompt_s, r.gen_s), i + 1
                         break
                 parts = []              # Pi reports a step's tool calls after its end
                 steps.append((*took, parts))
             elif ev.get("type") == "tool_use":
                 parts.append(part)
-        task = tasks.get(int(m.group(1)))
+        task = tasks.get(session)
         if task == "T0":
             phase = "planning"
         else:
@@ -481,13 +456,13 @@ def phase_rows(run_id: str, rdir: Path, info: dict):
         yield {"run": run_id, "phase": phase, "reading": round(reading, 1), "writing": round(writing, 1)}
 
 
-def before_first_edit(logs: Path) -> dict:
+def before_first_edit(sessions: list[tuple[int, list[dict]]]) -> dict:
     """What a run did before it first changed a file of the project, planning included: the tokens it
     wrote, with the step that made the change, and how often it opened a file, searched or ran a
     command. Empty for a run that changed nothing."""
     tokens = looks = 0
-    for path in sorted(logs.glob("iter-*.jsonl")):
-        for ev in read_jsonl(path):
+    for _, events in sessions:
+        for ev in events:
             part = ev.get("part") or {}
             if ev.get("type") == "step_finish":
                 tok = part.get("tokens") or {}
@@ -511,20 +486,15 @@ def diff_size(rdir: Path) -> dict:
     return {"diff_lines": len(added), "diff_chars": sum(map(len, added))}
 
 
-def step_rows(run_id: str, logs: Path):
+def step_rows(run_id: str, sessions: list[tuple[int, list[dict]]]):
     """One row per step_finish. Reasoning, text and tool calls before it belong to its step
     (Kilo reports tool calls before the step's end), and so do tool calls reported after it
     until the next step starts (Pi reports them after). Counted as bonsai.events counts."""
-    for path in sorted(logs.glob("iter-*.jsonl")):
-        m = re.match(r"iter-(\d+)\.jsonl$", path.name)
-        if not m:
-            continue
-        session = int(m.group(1))
-        t0 = None
-        step = None
+    for session, events in sessions:
+        t0 = step = None
         pending = _fresh()
         n = 0
-        for ev in read_jsonl(path):
+        for ev in events:
             kind = ev.get("type")
             ts = ev.get("timestamp")
             if t0 is None and isinstance(ts, (int, float)):
@@ -544,7 +514,7 @@ def step_rows(run_id: str, logs: Path):
                 gen = (part.get("metrics") or {}).get("generation")
                 step = {
                     "run": run_id, "session": session, "step": n,
-                    "t": round((ts - t0) / 1000, 1) if isinstance(ts, (int, float)) and t0 else None,
+                    "t": since(t0, ev),
                     "context": tok.get("total"), "input": tok.get("input"),
                     "output": int(tok.get("output") or 0) + int(tok.get("reasoning") or 0),
                     "cache_read": (tok.get("cache") or {}).get("read"),
@@ -564,21 +534,6 @@ def step_rows(run_id: str, logs: Path):
                     into["commands"] = ";".join(filter(None, [into["commands"], ran]))
         if step is not None:
             yield step
-            step = None
-
-
-def memory_rows(run_id: str, logs: Path):
-    for path in sorted(logs.glob("memory-*.jsonl")):
-        m = re.match(r"memory-(\d+)\.jsonl$", path.name)
-        if not m:
-            continue
-        for s in read_jsonl(path):
-            yield {"run": run_id, "session": int(m.group(1)), "s": s.get("s"), "step": s.get("step"),
-                   "context": s.get("context"), "wired_gb": s.get("wired_gb"),
-                   "available_gb": s.get("available_gb"), "swap_gb": s.get("swap_gb"),
-                   "compressed_gb": s.get("compressed_gb"), "server_gb": s.get("server_gb"),
-                   "pressure": s.get("pressure"), "power_w": s.get("power_w"),
-                   "power_from": s.get("power_from")}
 
 
 CHECK_LINE = re.compile(r"^(ok|FAIL)\b:?\s+(?:(visible|inferred|safety|hygiene)\s+)?(.*)$")
@@ -621,13 +576,12 @@ def bench_rows():
         if info is None:
             continue
         info.setdefault("kind", "bench")
-        legacy = int("legacy" in path.relative_to(base).parts[:1])
         for r in info.get("results") or []:
             if not isinstance(r, dict):
                 continue
             rec = dict(info, profile=r.get("profile") or info.get("profile"))
-            row = {k: r.get(k) for k in BENCH_FIELDS}
-            row.update({"bench": path.stem, "legacy": legacy, "suite": info.get("suite"),
+            row = {k: r.get(k) for k in FIELDS["benches"]}
+            row.update({"bench": path.stem, "suite": info.get("suite"),
                         "suite_run": info.get("suite_run"), "started": info.get("started"),
                         "model": names.model_of(rec), "quant": names.quant_of(rec),
                         "profile": names.profile_of(rec), "setup": names.setup(rec),
@@ -637,16 +591,11 @@ def bench_rows():
             yield row
 
 
-def write(out: Path, name: str, fields: list[str], rows) -> int:
-    path = out / f"{name}.csv"
-    n = 0
-    with path.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+def write(out: Path, name: str, rows: list[dict]) -> None:
+    with (out / f"{name}.csv").open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS[name], extrasaction="ignore")
         w.writeheader()
-        for row in rows:
-            w.writerow(row)
-            n += 1
-    return n
+        w.writerows(rows)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -655,52 +604,33 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
 
-    runs, decode, sessions, steps, memory, failed, tasks = [], [], [], [], [], [], []
-    calls, tests, words, phases = [], [], [], []
-    for rdir, legacy in run_dirs():
+    tables: dict[str, list[dict]] = {name: [] for name in FIELDS}
+    for rdir in run_dirs():
         info = read_json(rdir / "run.json")
         if info is None:
             continue
-        row = run_row(rdir, legacy, info)
-        rid = row["run"]
-        row.update(diff_size(rdir), **before_first_edit(rdir / "logs"))
-        runs.append(row)
-        decode.extend(decode_rows(rid, info))
-        logs = rdir / "logs"
-        sessions.extend(session_rows(rid, logs))
-        steps.extend(step_rows(rid, logs))
-        memory.extend(memory_rows(rid, logs))
-        run_calls, run_tests = call_rows(rid, logs)
-        calls.extend(run_calls)
-        tests.extend(run_tests)
-        words.extend(word_rows(rid, logs))
-        if info.get("mode") == "multi" and row["harness"] == "pi":
-            phases.extend(phase_rows(rid, rdir, info))
-        failed.extend(check_rows(rid, rdir, info))
-        tasks.extend(task_rows(rid, rdir))
-    fill_totals(runs)
+        row = run_row(rdir, info)
+        rid, logs = row["run"], rdir / "logs"
+        sessions = session_logs(logs)
+        row.update(diff_size(rdir), **before_first_edit(sessions))
+        calls, tests = call_rows(rid, sessions)
+        for name, rows in {
+            "runs": [row], "sessions": session_rows(rid, logs, info), "steps": step_rows(rid, sessions),
+            "calls": calls, "tests": tests, "words": word_rows(rid, sessions),
+            "phases": phase_rows(rid, rdir, info, sessions) if info.get("mode") == "multi" and row["harness"] == "pi" else (),
+            "checks": check_rows(rid, rdir, info), "tasks": task_rows(rid, rdir),
+        }.items():
+            tables[name].extend(rows)
+    tables["benches"].extend(bench_rows())
+    fill_totals(tables["runs"])
 
-    counts = {
-        "runs": write(a.out, "runs", RUN_FIELDS + METRICS + ["diff_lines", "diff_chars", "tokens_before_edit", "looks_before_edit"], runs),
-        "decode": write(a.out, "decode", ["run", "context_from", "tokens", "seconds", "requests", "tok_per_s"],
-                        decode),
-        "sessions": write(a.out, "sessions", SESSION_FIELDS, sessions),
-        "steps": write(a.out, "steps", STEP_FIELDS, steps),
-        "calls": write(a.out, "calls", ["run", "session", "n", "t", "kind"], calls),
-        "tests": write(a.out, "tests", ["run", "session", "t", "passed", "tests"], tests),
-        "words": write(a.out, "words", ["run", "word", "count"], words),
-        "phases": write(a.out, "phases", ["run", "phase", "reading", "writing"], phases),
-        "memory": write(a.out, "memory", MEMORY_FIELDS, memory),
-        "benches": write(a.out, "benches", BENCH_FIELDS, bench_rows()),
-        "checks": write(a.out, "checks", ["run", "check_file", "result", "group", "check", "label"], failed),
-        "tasks": write(a.out, "tasks", ["run", "task", "title", "status", "effort", "estimate_pct", "files"],
-                       tasks),
-    }
+    for name, rows in tables.items():
+        write(a.out, name, rows)
     try:
         shown = a.out.relative_to(ROOT)
     except ValueError:
         shown = a.out
-    print(f"wrote {shown}/: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
+    print(f"wrote {shown}/: " + ", ".join(f"{k} {len(v)}" for k, v in tables.items()))
     return 0
 
 
