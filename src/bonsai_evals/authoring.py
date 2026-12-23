@@ -31,10 +31,14 @@ and pass when they exit 0. Print a summary line such as `12 passed, 0 failed`
 last: it is shown in the report.
 
 Put a known-good solution here as reference.patch (`git diff` in a solved copy).
-Then validate before the first real run:
+Then validate before the first real run. This checks the baseline, and the baseline with
+reference.patch:
 
-    bonsai eval check {name}                    # baseline, and baseline + reference.patch
-    bonsai eval check {name} --against <dir>    # any other working copy
+    bonsai eval check {name}
+
+And this any other working copy:
+
+    bonsai eval check {name} --against <dir>
 
 On the baseline, regression checks (the project's own tests) should pass and
 checks for the new feature must fail. With the reference, everything passes.
