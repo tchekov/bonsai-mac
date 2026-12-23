@@ -93,7 +93,7 @@ def stop_listeners(ports: tuple[int, ...], folders: list[Path], wait: float = 3)
 
 
 def keep_awake() -> subprocess.Popen | None:
-    """Prevent idle sleep while this process runs (macOS). Terminate the result when done."""
+    """Prevent idle sleep while this process runs (macOS), until `allow_sleep`."""
     if not is_mac():
         return None
     try:
@@ -101,3 +101,10 @@ def keep_awake() -> subprocess.Popen | None:
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         return None
+
+
+def allow_sleep(caffeinate: subprocess.Popen | None) -> None:
+    """Undo `keep_awake`. Waited for, or Python warns about a process that's still running."""
+    if caffeinate:
+        caffeinate.terminate()
+        caffeinate.wait()

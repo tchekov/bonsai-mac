@@ -112,9 +112,9 @@ class ScreenTests(IsolatedTest):
 class RunTests(TaskLoopTests):
     """Runs with the view, driven by the fake `pi`."""
 
-    SCRIPT = (step("add T1 T2", "bonsai checkpoint --task T0 --status done"),
+    SCRIPT = (step("add T1 T2", "bonsai checkpoint --task T0 --status done", sleep=0.1),   # else its time is 0
               step(error="Connection refused"),
-              step("bonsai checkpoint --task T1 --status done"),
+              step("bonsai checkpoint --task T1 --status done", sleep=0.1),
               step("bonsai checkpoint --task T2 --status done", sleep=0.5))
 
     def after(self, out: str) -> str:

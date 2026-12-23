@@ -227,8 +227,7 @@ def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int 
     except KeyboardInterrupt:
         ui.warn("interrupted; showing what was measured")
     finally:
-        if awake:
-            awake.terminate()
+        proc.allow_sleep(awake)
     server.unload_all(settings)
 
     ui.say("")

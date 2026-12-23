@@ -22,7 +22,7 @@ from bonsai import config as cfg
 from bonsai import harness
 from bonsai.config import Settings
 from bonsai.preflight import ensure_target, memory_notes, require_cloud, resolve_target
-from bonsai.proc import keep_awake
+from bonsai.proc import allow_sleep, keep_awake
 from bonsai.session import report as report_session, run_session, status_interval, tool_limit
 from bonsai.summary import session_summary
 from bonsai.rules import ContextGuard, MemoryGuard
@@ -184,8 +184,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
                                          memory_guard=mguard, should_end=cguard,
                                          tool_limit=tool_limit(settings))
             finally:
-                if caffeinate:
-                    caffeinate.terminate()
+                allow_sleep(caffeinate)
             status = ("timeout" if result.timed_out else "interrupted" if result.interrupted
                       else "failed" if result.failed else "complete")
             if cguard and cguard.fired:     # --no-compact: the window, not the clock, ended it

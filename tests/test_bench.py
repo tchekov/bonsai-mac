@@ -1,10 +1,11 @@
 """`bonsai bench`: what it measures, and what it can't."""
 import json
+import subprocess
 from unittest import mock
 
 from helpers import IsolatedTest, flat, terminal, too_wide
 
-from bonsai import bench, machine, models, server
+from bonsai import bench, machine, models, proc, server
 from bonsai import config as cfg
 
 
@@ -49,9 +50,11 @@ class BenchBannerTests(IsolatedTest):
         for cols in (60, 80):
             with terminal(cols), mock.patch.object(server, "is_up", return_value=True), \
                     mock.patch.object(machine, "memory", return_value=None), mock.patch.object(server, "unload_all"), \
+                    mock.patch.object(proc, "keep_awake", return_value=subprocess.Popen(["sleep", "60"])) as awake, \
                     mock.patch.object(bench, "bench_profile", return_value=[sample]):
                 rc, out = self.capture(bench.run, s, ["fast"], [4000])
             self.assertEqual(rc, 0, out)
+            self.assertIsNotNone(awake.return_value.returncode)     # ended and waited for: no warning from Python
             self.assertEqual(too_wide(out, cols), [], out)
             self.assertIn(f"model       {models.MODELS['qwen-35b'].name} · {s.profile('fast').quant}", out)
         saved = json.loads(sorted((cfg.state_dir() / "bench").glob("*.json"))[-1].read_text())

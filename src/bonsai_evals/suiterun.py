@@ -20,7 +20,7 @@ from bonsai import config as cfg
 from bonsai.config import Settings
 from bonsai.models import MODELS
 from bonsai.preflight import ensure_server
-from bonsai.proc import keep_awake
+from bonsai.proc import allow_sleep, keep_awake
 from . import costs, interrupted, listing, suitereport, suites
 from . import run as eval_run
 from .collection import EvalError
@@ -189,8 +189,7 @@ def _work(suite: Suite, unsafe: bool, verbose: bool) -> int:
         ui.warn(f"suite {name} stopped; `bonsai eval run {name}` continues it")
         return 130
     finally:
-        if caffeinate:
-            caffeinate.terminate()
+        allow_sleep(caffeinate)
     _close(suite)
     ui.say("")
     listing.show(suites.parse(root, name, suite.settings, p))
@@ -310,8 +309,7 @@ def queue(root: Path, kinds: dict[str, str], settings: Settings, start, assume_y
             if results[name] == 130:
                 break
     finally:
-        if caffeinate:
-            caffeinate.terminate()
+        allow_sleep(caffeinate)
     ui.say("")
     for name, kind in kinds.items():
         rc = results.get(name)

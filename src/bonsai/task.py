@@ -391,8 +391,7 @@ def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, t
             pass
         plan.release_lock()
         runners.unregister()
-        if caffeinate:
-            caffeinate.terminate()
+        proc.allow_sleep(caffeinate)
 
 
 def _next(opts: TaskOptions, plan: Plan, progress: Progress, started: float,
