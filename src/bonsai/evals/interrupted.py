@@ -172,6 +172,13 @@ def close(rdir: Path) -> None:
         _write_info(rdir, info)
 
 
+def give_up(rdir: Path) -> None:
+    """The run's suite starts the problem over, so this run waits for nothing any more."""
+    info = effective_info(rdir)
+    info.pop(KEY, None)
+    _write_info(rdir, info)
+
+
 def report_lines(info: dict) -> list[str]:
     """For report.md: each interruption, and what else was different afterwards."""
     lines = []

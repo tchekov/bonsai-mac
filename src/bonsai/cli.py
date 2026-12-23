@@ -634,7 +634,11 @@ def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
             done = suites.complete_pass(root, name, s) if kinds[name] == "suite" and not a.new else ""
             if done:    # run again, the same queue carries on where it stopped
                 ui.ok(f"pass {done} is complete, so {name} is skipped; --new starts another")
-            rc = 0 if done else one(name, True)
+            try:
+                rc = 0 if done else one(name, True)
+            except (EvalError, cfg.ConfigError) as exc:     # e.g. no key for a cloud suite: the next one can run
+                ui.fail(str(exc))
+                rc = 1
             results.append((name, rc))
             if rc == 130:
                 break

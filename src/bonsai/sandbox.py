@@ -24,6 +24,7 @@ from __future__ import annotations
 import os
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -177,15 +178,24 @@ class Sandbox:
     def run(self, command: str, cwd: Path, timeout: int, extra_env: dict | None = None) -> tuple[int, str]:
         env = self.env()
         env.update(extra_env or {})
-        try:
-            # No terminal: stdin from /dev/null and a new session, so nothing can be typed
-            # into the user's shell (TIOCSTI) or read from it.
-            res = subprocess.run(self.wrap(["/bin/sh", "-c", command]), cwd=cwd, env=env,
-                                 stdin=subprocess.DEVNULL, start_new_session=True,
-                                 capture_output=True, text=True, timeout=timeout)
-            return res.returncode, res.stdout + res.stderr
-        except subprocess.TimeoutExpired as exc:
-            return 124, f"timed out after {exc.timeout}s"
+        # No terminal: stdin from /dev/null and a new session, so nothing can be typed
+        # into the user's shell (TIOCSTI) or read from it. What the command printed need
+        # not be UTF-8: a check may show a file the agent wrote.
+        with subprocess.Popen(self.wrap(["/bin/sh", "-c", command]), cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True,
+                              text=True, errors="replace") as proc:
+            try:
+                out, err = proc.communicate(timeout=timeout)
+                return proc.returncode, out + err
+            except subprocess.TimeoutExpired:
+                return 124, f"timed out after {timeout}s"
+            finally:
+                # Seatbelt has no process namespace: a server the command started would live on
+                # and hold its port, so the next check would talk to the wrong one.
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except OSError:         # nothing left
+                    pass
 
     def verify(self) -> list[str]:
         """Try to break out. Returns the list of problems (empty = the fence holds)."""

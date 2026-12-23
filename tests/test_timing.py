@@ -48,6 +48,11 @@ class TimingTests(unittest.TestCase):
         self.assertIn("generation speed by context (t/s): 16–24K 6.0, 40–48K 4.0",
                       "\n".join(timing.time_lines(st)))
 
+    def test_a_restarted_server_counts_its_tasks_from_zero_again(self):
+        (self.rdir / "logs" / "server.log").write_text(SERVER_LOG + SERVER_LOG.replace("task 11", "task 12"))
+        reqs = timing.server_requests(self.rdir / "logs" / "server.log")
+        self.assertEqual([r.gen_tokens for r in reqs], [300, 400, 300, 400])
+
     def test_old_kilo_logs_have_a_step_start(self):
         self.log("iter-01.jsonl", [
             {"type": "step_start"},

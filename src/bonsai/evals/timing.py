@@ -40,7 +40,15 @@ class Request:
 
 def server_requests(path: Path) -> list[Request]:
     """The finished requests in a llama-server log, in order (empty if there is no log)."""
-    found: dict[str, Request] = {}
+    found: list[Request] = []
+    current: dict[str, Request] = {}
+
+    def request(task: str) -> Request:
+        # A server that was restarted counts its tasks from 0 again: an ended one is another request's
+        if task not in current or current[task].context:
+            current[task] = Request()
+            found.append(current[task])
+        return current[task]
     try:
         lines = path.read_text(errors="replace").splitlines()
     except OSError:
@@ -48,18 +56,18 @@ def server_requests(path: Path) -> list[Request]:
     for line in lines:
         m = _PROMPT.search(line)
         if m:
-            r = found.setdefault(m[1], Request())
+            r = request(m[1])
             r.prompt_s, r.prompt_tokens = float(m[2]) / 1000, int(m[3])
             continue
         m = _EVAL.search(line)
         if m:
-            r = found.setdefault(m[1], Request())
+            r = request(m[1])
             r.gen_s, r.gen_tokens = float(m[2]) / 1000, int(m[3])
             continue
         m = _RELEASE.search(line)
-        if m and m[1] in found:
-            found[m[1]].context = int(m[2])
-    return [r for r in found.values() if r.gen_s > 0 and r.context]
+        if m and m[1] in current:
+            current[m[1]].context = int(m[2])
+    return [r for r in found if r.gen_s > 0 and r.context]
 
 
 def band(tokens: int) -> int:

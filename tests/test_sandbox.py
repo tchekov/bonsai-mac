@@ -2,8 +2,10 @@
 import os
 import socket
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from helpers import IsolatedTest
 
@@ -49,6 +51,34 @@ class ProfileTests(unittest.TestCase):
         env = check_env({"PATH": "/bin", "LC_ALL": "C", "GH_TOKEN": "ghp_x", "AWS_SECRET_ACCESS_KEY": "y",
                          "SSH_AUTH_SOCK": "/tmp/agent", "OPENAI_API_KEY": "sk-z", "CC": "clang"})
         self.assertEqual(env, {"PATH": "/bin", "LC_ALL": "C", "CC": "clang"})
+
+
+class CommandTests(IsolatedTest):
+    """Sandbox.run without a fence: what macOS's doesn't do itself (bwrap ends every process inside)."""
+
+    def run_sh(self, command, timeout=20):
+        with mock.patch.object(Sandbox, "wrap", lambda sb, argv: argv):
+            return Sandbox(writable=[self.tmp], tmp=self.tmp).run(command, self.tmp, timeout)
+
+    def test_no_program_outlives_its_check(self):
+        for end, rc in (("true", 0), ("wait", 124)):         # the check ends, or it times out
+            started = self.tmp / "pid"
+            self.assertEqual(self.run_sh(f"sleep 60 >/dev/null 2>&1 & echo $! > {started}; {end}", 2)[0], rc)
+            pid = int(started.read_text())
+            for _ in range(100):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    break
+                if Path(f"/proc/{pid}/stat").exists() and " Z " in Path(f"/proc/{pid}/stat").read_text():
+                    break           # killed; in a container nothing may collect it
+                time.sleep(0.05)
+            else:
+                self.fail(f"still running after a check that ends with `{end}`")
+
+    def test_output_that_is_not_utf_8(self):
+        rc, out = self.run_sh("printf 'caf\\351 1 passed\\n'")
+        self.assertEqual((rc, out), (0, "caf\ufffd 1 passed\n"))
 
 
 class RealSandboxTests(IsolatedTest):

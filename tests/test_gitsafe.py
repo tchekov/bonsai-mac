@@ -17,6 +17,11 @@ class GitSafeTests(IsolatedTest):
     def config(self, *args):
         subprocess.run(["git", "-C", str(self.repo), "config", *args], check=True)
 
+    def test_a_diff_need_not_be_utf_8(self):
+        (self.repo / "a.txt").write_bytes(b"caf\xe9\n")
+        gitsafe.run(self.repo, "add", "-A")
+        self.assertIn("+caf\ufffd", gitsafe.run(self.repo, "diff", "--cached").stdout)
+
     def test_risky_config_lists_local_programs_only(self):
         self.assertEqual(gitsafe.risky_config(self.repo), {})
         self.config("core.fsmonitor", "touch x")

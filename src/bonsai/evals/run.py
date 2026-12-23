@@ -59,6 +59,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
     if resume and interrupted.changed(resume, setup):
         ui.warn(f"{resume.name} was interrupted, but its {' and '.join(interrupted.changed(resume, setup))} "
                 "changed since: starting over")
+        interrupted.give_up(resume)
         resume = None
     # A local run: model and profile ("qwen-35b-fast", "bonsai-fast"); else the cloud model's id.
     slug = target.profile.slug if target.profile else cloud.slug(target.name)
@@ -216,8 +217,9 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
     finally:
         target.close()
         runners.unregister()
-    info.pop("pid", None)   # only a run that is going on keeps it
-    if status != "interrupted":
+    if status == "interrupted":
+        info.pop("pid", None)
+    else:       # its checks run now, so it keeps the pid (report() drops it)
         info.pop(interrupted.KEY, None)
     info.update(status=status, finished=datetime.now().isoformat(timespec="seconds"),
                 seconds=round(time.monotonic() - start))

@@ -55,7 +55,7 @@ RISKY_KEYS = re.compile(
 def run(repo: Path, *args: str, timeout: float | None = None) -> subprocess.CompletedProcess:
     """`git -C repo <args>` with the overrides above; raises OSError/SubprocessError like subprocess."""
     return subprocess.run(["git", "-C", str(repo), *SAFE_ARGS, *args], capture_output=True, text=True,
-                          timeout=timeout)
+                          errors="replace", timeout=timeout)      # a diff has the bytes of the files
 
 
 def risky_config(repo: Path) -> dict[str, str]:

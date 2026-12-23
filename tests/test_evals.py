@@ -1352,6 +1352,17 @@ class SuiteTests(_EvalBase):
                 self.assertEqual(rc, 1, words)
                 self.assertIn(why, flat(out), words)
 
+    def test_one_broken_line_or_suite_does_not_end_the_night(self):
+        from bonsai import cli
+        (self.root / "suites" / "two.txt").write_text("hello -p long\nhello -p fast\n")
+        (self.root / "suites" / "paid.txt").write_text("hello -m prov/x\n")            # there is no key
+        with mock.patch.object(evals.run, "run", side_effect=[ValueError("a bug"), mock.DEFAULT],
+                               return_value=0) as fake, mock.patch("traceback.print_exc"):
+            rc, out = self.capture(cli.main, ["eval", "--evals", str(self.root), "run", "paid", "two", "-y"])
+        self.assertEqual((rc, fake.call_count), (1, 2), out)
+        self.assertIn("no key for openrouter.ai", flat(out))
+        self.assertIn("suite two: exit 1", out)
+
     def test_lines_takes_a_pass_through_its_first_lines_only(self):
         from bonsai import cli
         from bonsai.config import Settings

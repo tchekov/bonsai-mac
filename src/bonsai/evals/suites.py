@@ -46,6 +46,7 @@ import re
 import shlex
 import sys
 import time
+import traceback
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -59,9 +60,9 @@ from ..proc import keep_awake
 from . import interrupted, scoring
 from . import run as eval_run
 from .collection import (LEGACY_DIR, EvalError, effective_info, is_live, load_problem, read_info, run_dirs,
-                         short_ref)
+                         run_path, short_ref)
 from .names import harness_of, model_of
-from .report import token_volume
+from .report import checking, finalize, token_volume, unchecked
 
 DONE = ("complete", "timeout", "stopped")   # a run that took the entry
 FAILED = ("failed",)                        # a terminal failure: attempted, not done
@@ -371,9 +372,9 @@ def live_pass(root: Path, name: str) -> str:
             info = read_info(r)
         except (OSError, ValueError):
             continue
-        if info.get("status") != "running" or effective_info(r, info, live).get("status") != "running":
+        if info.get("suite") != name:
             continue
-        if info.get("suite") == name:
+        if effective_info(r, info, live).get("status") == "running" or checking(r, info):
             return info.get("suite_run") or LEGACY
     return ""
 
@@ -1145,6 +1146,23 @@ def run_bench(root: Path, suite: Suite, e: Entry) -> int:
     return 0 if ok else 1
 
 
+def _check_ended(root: Path, suite: Suite, unsafe: bool) -> bool:
+    """Check the pass's runs that ended without their checks: bonsai was stopped, or the Mac
+    restarted, while they ran. True if there were any."""
+    found = False
+    for rid, info in [x for e in suite.entries if e.kind == "run" for x in e.runs + e.failed]:
+        rdir = run_path(root, rid)
+        if not unchecked(rdir, info):
+            continue
+        found = True
+        ui.info(f"{rid} ended without its checks: they run now")
+        try:
+            finalize(rdir, root, unsafe)
+        except (OSError, EvalError) as exc:
+            ui.warn(f"{rid}: {exc}")
+    return found
+
+
 def run(root: Path, name: str, settings: Settings, list_only: bool = False, assume_yes: bool = False,
         unsafe: bool = False, fresh: bool = False,
         run_ref: str = "", verbose: bool = False, model_flag: str = "", lines: int = 0) -> int:
@@ -1194,6 +1212,10 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
             cloud.look_up(settings, model_id)
     except cloud.CloudError as exc:
         raise EvalError(f"{exc}" + (f" ({exc.hint})" if exc.hint else "")) from None
+    busy = live_pass(root, name)
+    if not busy and _check_ended(root, suite, unsafe):
+        suite = parse(root, name, settings, suite_run=target.id)
+        suite.lines, entries = lines, suite.entries
     est = estimates(root, suite)
     show(suite, about=True, est=est)
     todo = suite.todo
@@ -1210,7 +1232,6 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
         write_pass(root, target)
 
     paid = [e for e in todo if is_cloud(suite, e)]
-    busy = live_pass(root, name)
     if busy:
         ui.fail(f"suite {name} is already going on (pass {busy}); `bonsai eval list {name}` shows it")
         return 1
@@ -1290,6 +1311,9 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
                 rc = 1
             except SystemExit as exc:      # e.g. an unknown --model: skip that entry
                 rc = exc.code if isinstance(exc.code, int) else 1
+            except Exception:              # a bug in bonsai costs this line, not the night
+                traceback.print_exc()
+                rc = 1
             if rc == 130:
                 finish("stopped")
                 ui.warn(f"suite {name} stopped; `bonsai eval run {name}` continues it")

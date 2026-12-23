@@ -81,7 +81,7 @@ class Checker:
         else:
             try:
                 res = subprocess.run(command, shell=True, cwd=self.repo, env=dict(os.environ, **self.env),
-                                     capture_output=True, text=True, timeout=timeout)
+                                     capture_output=True, text=True, errors="replace", timeout=timeout)
                 out, rc = res.stdout + res.stderr, res.returncode
             except subprocess.TimeoutExpired as exc:
                 out, rc = f"timed out after {exc.timeout}s", 124

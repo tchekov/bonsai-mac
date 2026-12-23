@@ -11,7 +11,7 @@ from pathlib import Path
 from .. import ui
 from . import interrupted
 from .collection import LEGACY_DIR, WORK_FOLDERS, EvalError, _tracked, effective_info, resolve_run
-from .report import _run_sessions
+from .report import _run_sessions, unchecked
 
 
 CLEAN_STATUSES = ("failed", "interrupted")   # what `bonsai eval clean` removes without being told
@@ -149,11 +149,12 @@ def _repo_candidates(root: Path, refs: list[str]) -> list[tuple[Path, str]]:
         if not repo.is_dir() or repo.is_symlink():
             continue
         try:
-            status = effective_info(rdir).get("status", "?")
+            info = effective_info(rdir)
         except (OSError, ValueError):
             continue
+        status = info.get("status", "?")
         if status in KEEP_REPO_STATUSES or is_live(rdir) or not (rdir / "report.md").exists() \
-                or interrupted.waiting(effective_info(rdir)):
+                or interrupted.waiting(info) or unchecked(rdir, info):
             continue
         out.append((rdir, status))
     return out

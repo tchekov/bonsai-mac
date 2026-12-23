@@ -9,6 +9,7 @@ from .. import ui
 from . import interrupted, names, scoring
 from ..cloud import OPENROUTER
 from ..plan import Plan
+from ..proc import pid_alive
 from ..secretscan import scan_tree
 from ..summary import power_text, power_totals, session_result, session_table
 from .checks import hidden_access, progress_stretch, score
@@ -182,6 +183,7 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
             require_clean_git(repo)
             export_changes(rdir, repo, info)
         score(rdir, root, info, unsafe)
+        info.pop("pid", None)           # only a run that is going on, or being checked, has one
     _, spec = load_problem(root, info["problem"])
     allowed = spec.get("allowed_files")
     outside = [f for f in info.get("changed_files", []) if allowed and not is_allowed(f, allowed)]
@@ -312,6 +314,18 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
     return 0 if scoring.full(checks) else 1
 
 
+def unchecked(rdir: Path, info: dict) -> bool:
+    """Has this run ended without its checks, though they can still run? (bonsai was stopped, or the
+    Mac restarted, while they ran.)"""
+    return "checks" not in info and (rdir / "repo" / ".git").is_dir()
+
+
+def checking(rdir: Path, info: dict) -> bool:
+    """Are this run's checks going on right now? Until they are done it keeps its process's pid."""
+    pid = info.get("pid")
+    return isinstance(pid, int) and pid_alive(pid, (rdir / "run.json").stat().st_mtime)
+
+
 def report_cmd(root: Path, ref: str, unsafe: bool = False) -> int:
     return _report_one(root, resolve_run(root, ref), unsafe)
 
@@ -342,7 +356,7 @@ def report_all(root: Path, force: bool = False, unsafe: bool = False) -> int:
             running.append(rdir.name)
         elif interrupted.waiting(info):     # its suite goes on with it; named, it is checked as it is
             waits.append(rdir.name)
-        elif (rdir / "report.md").exists() and not force:
+        elif (rdir / "report.md").exists() and not (unchecked(rdir, info) or force):
             have.append(rdir.name)
         else:
             todo.append(rdir)
@@ -384,7 +398,7 @@ def report_all(root: Path, force: bool = False, unsafe: bool = False) -> int:
     return 1 if broken else 0
 
 
-PATCH_LIMIT = 80_000
+FINAL_REF = "refs/bonsai/final"      # in the working copy: the run's last state, as it was before the checks
 
 
 def finalize(rdir: Path, root: Path, unsafe: bool = False) -> None:
@@ -397,9 +411,11 @@ def finalize(rdir: Path, root: Path, unsafe: bool = False) -> None:
     if repo.is_dir():
         require_clean_git(repo)
         with ui.Spinner("collecting results") as sp:
-            if not waits and git(repo, "status", "--porcelain", check=False).strip():
+            # Once: after that, what is new in the working copy is what the checks left there
+            if not waits and not git(repo, "rev-parse", "-q", "--verify", FINAL_REF, check=False):
                 git(repo, "add", "-A", check=False)
                 git(repo, "commit", "-q", "-m", "eval: final working tree", check=False)
+                git(repo, "update-ref", FINAL_REF, "HEAD", check=False)
             changed = export_changes(rdir, repo, info)
             # Logs and plan from a multi-session run live inside the repo. A single run writes
             # its logs to rdir/logs, and with Pi its working copy has a .bonsai/ folder too

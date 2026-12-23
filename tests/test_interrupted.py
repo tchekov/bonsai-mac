@@ -238,6 +238,36 @@ class LoopTests(_Base):
         self.assertIn("its prompt changed since: starting over", flat(out))
         self.assertEqual(len(self.runs()), 2)
         self.assertEqual(self.info(first)["status"], "interrupted")
+        self.assertFalse(interrupted.waiting(self.info(first)))         # nothing goes on with it any more
+
+    def test_checks_that_were_interrupted_run_at_the_next_start(self):
+        self.script({"shell": ["echo hello > hello.txt"]})
+        plain, stops = Sandbox.run, [KeyboardInterrupt]
+
+        def stopped(sb, command, cwd, timeout, env=None):       # Ctrl-C once the check has written a file
+            plain(sb, command, cwd, timeout, env)
+            raise stops[0]
+        with mock.patch.object(Sandbox, "run", stopped):
+            self.assertEqual(self.start("one")[0], 130)
+        rdir, = self.runs()
+        self.assertEqual(self.info()["status"], "complete")
+        self.assertNotIn("checks", self.info())
+        self.assertEqual(suites.live_pass(self.root, "one"), self.info()["suite_run"])     # this process checks it
+        self.assertEqual(self.start("one")[0], 1)                                          # … so no second start does
+        info = {**self.info(), "pid": 2 ** 22 + 1}
+        (rdir / "run.json").write_text(json.dumps(info))                                   # its process has ended
+        (rdir / "report.md").write_text("from before it was continued")
+        self.capture(clean.clean_repos, self.root, [], assume_yes=True)
+        self.assertTrue((rdir / "repo").is_dir())               # the checks still need it
+        for start in (lambda: self.start("one"), lambda: self.capture(report.report_all, self.root)):
+            (rdir / "run.json").write_text(json.dumps(info))
+            rc, out = start()
+            self.assertEqual(rc, 0, out)
+            self.assertEqual(self.runs(), [rdir])
+            done = self.info()
+            self.assertEqual([c["passed"] for c in done["checks"]], [True])
+            self.assertEqual(done["changed_files"], ["hello.txt"])      # not what the checks left there
+            self.assertNotIn("pid", done)
 
     def test_clean_keeps_it_and_report_ends_it(self):
         rdir = self.interrupt_loop()
