@@ -139,7 +139,7 @@ def render(src: Path) -> str:
     byline = pub + (f" · updated {upd}" if upd else "")
     footer = f"Published {pub}" + (f", updated {upd}" if upd else "")
     modified = f'\n<meta property="article:modified_time" content="{updated}">' if updated else ""
-    return (PAGE.replace("{title}", html.escape(title)).replace("{title_attr}", html.escape(title, quote=True))
+    return (PAGE.replace("{title}", html.escape(title))
             .replace("{desc}", desc).replace("{published}", str(published)).replace("{modified}", modified)
             .replace("{byline}", byline).replace("{footer}", footer).replace("{repo}", REPO)
             .replace("{figure_css}", draw.css("fonts")).replace("{figure_js}", draw.JS).replace("{body}", body))
@@ -182,7 +182,7 @@ PAGE = """<!doctype html>
 <meta name="description" content="{desc}">
 <meta name="author" content="bonsai-mac">
 <meta property="og:type" content="article">
-<meta property="og:title" content="{title_attr}">
+<meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="article:published_time" content="{published}">{modified}
 <meta name="theme-color" content="#1e1e2e">

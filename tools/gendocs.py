@@ -2,7 +2,6 @@
 """Build bonsai-mac's HTML documentation in docs/html/ (stdlib only).
 
     python3 tools/gendocs.py            # write docs/html/ (not in git), then open docs/html/index.html
-    python3 tools/gendocs.py --check    # build in a temporary folder: fails on a broken reference or link
 
 Two kinds of pages:
 
@@ -30,7 +29,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -317,7 +315,7 @@ class Page:
     nav: str          # section in the sidebar
     order: int
     body: str
-    summary: str = ""
+    entries: list = field(default_factory=list)     # for the search; empty: made from the body's headings
 
 
 NAV_SECTIONS = ("Start", "Learn", "Guides", "Reference", "API")
@@ -506,7 +504,7 @@ def load_fragments(targets) -> list[Page]:
             return link(targets, key, text_)
         body = REF.sub(sub, body)
         pages.append(Page(f"{path.stem}.html", meta["title"], meta.get("nav", "Learn"),
-                          int(meta.get("order", 50)), body, meta.get("summary", "")))
+                          int(meta.get("order", 50)), body))
     if errors:
         raise SystemExit("unresolved references:\n  " + "\n  ".join(errors))
     return pages
@@ -519,11 +517,7 @@ def cli_page(targets) -> Page:
     from bonsai import cli
     parser = cli.build_parser()
     sub = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
-    summary = {name.split()[0]: (name, desc) for _, rows in cli.COMMANDS for name, desc in rows}
-    handlers = {}
-    for name, sp in sub.choices.items():
-        func = sp.get_default("func")
-        handlers[name] = func.__name__ if func else ""
+    summary = {name.split()[0]: desc for _, rows in cli.COMMANDS for name, desc in rows}
 
     def args_table(sp) -> str:
         rows = []
@@ -531,9 +525,7 @@ def cli_page(targets) -> Page:
             if isinstance(a, (argparse._HelpAction, argparse._SubParsersAction)) or a.help == argparse.SUPPRESS:
                 continue
             flags = ", ".join(a.option_strings) or a.dest
-            if a.choices and not a.option_strings:
-                flags += " {" + ",".join(map(str, a.choices)) + "}"
-            elif a.choices:
+            if a.choices:
                 flags += " {" + ",".join(map(str, a.choices)) + "}"
             if a.nargs in ("*", "?") and not a.option_strings:
                 flags = f"[{flags}]" + ("…" if a.nargs == "*" else "")
@@ -551,11 +543,10 @@ def cli_page(targets) -> Page:
              f'function in {link(targets, "cli.py")}.</p>',
              "<table><thead><tr><th>command</th><th>what it does</th><th>handler</th></tr></thead><tbody>"]
     for name, sp in sub.choices.items():
-        shown = summary.get(name, (name, sp.description or ""))
-        h = handlers[name]
+        handler = "cli." + getattr(sp.get_default("func"), "__name__", "")
         parts.append(f'<tr><td><a href="#cmd-{name}"><code>bonsai {esc(name)}</code></a></td>'
-                     f"<td>{esc(sp.description or shown[1])}</td>"
-                     f"<td>{link(targets, 'cli.' + h) if 'cli.' + h in targets else ''}</td></tr>")
+                     f"<td>{esc(sp.description or summary.get(name, ''))}</td>"
+                     f"<td>{link(targets, handler) if handler in targets else ''}</td></tr>")
     parts.append("</tbody></table>")
     parts.append('<div class="note"><p><code>bonsai checkpoint</code> is the one command meant for the agent: '
                  'it is how an agent session records progress in <code>.bonsai/</code>. '
@@ -566,8 +557,7 @@ def cli_page(targets) -> Page:
         if sp.epilog:
             parts.append(f"<pre><code>{esc(sp.epilog)}</code></pre>")
         parts.append(args_table(sp))
-        inner = [a for a in sp._actions if isinstance(a, argparse._SubParsersAction)]
-        for group in inner:
+        for group in (a for a in sp._actions if isinstance(a, argparse._SubParsersAction)):
             for sname, ssp in group.choices.items():
                 parts.append(f'<h3 id="cmd-{name}-{sname}"><code>bonsai {esc(name)} {esc(sname)}</code></h3>')
                 desc = ssp.description or next((c.help for c in group._choices_actions if c.dest == sname), "")
@@ -608,7 +598,6 @@ def config_page(mods, targets) -> Page:
         for var, line in m.env:
             env.setdefault(var, []).append((m.name, line))
     env_meaning = {
-        "HOME": "your home folder (all default paths hang off it)",
         "XDG_CONFIG_HOME": "base for ~/.config (bonsai-mac's config)",
         "XDG_STATE_HOME": "base for ~/.local/state (bonsai-mac's state)",
         "XDG_DATA_HOME": "base for ~/.local/share (the downloaded model)",
@@ -619,17 +608,22 @@ def config_page(mods, targets) -> Page:
         "BONSAI_MODEL": "the model for this shell: " + " or ".join(cfg.FAMILIES) + " (setting model, `bonsai model`)",
         "BONSAI_LLAMA_SERVER": "llama-server binary to use",
         "BONSAI_LLAMA_SWAP": "llama-swap binary to use",
+        "BONSAI_PRISMML_SERVER": "PrismML's llama-server binary to use (setting prismml_server)",
         "BONSAI_HEARTBEAT_SECS": "seconds between status lines in a session; overrides status_minutes (0 = off)",
         "BONSAI_COLOR": "1 forces colour",
         "NO_COLOR": "turns colour off",
         "FORCE_COLOR": "turns colour on even without a terminal",
         "TERM": "dumb turns colour off",
+        "SHELL": "your shell: which completion script `bonsai setup` writes",
         "BONSAI_CLOUD_URL": "address of the cloud models' service (setting cloud_url)",
         "BONSAI_CLOUD_KEY": "the key for that service, whichever it is",
         "OPENROUTER_API_KEY": "the key for OpenRouter; only sent there",
     }
+    if set(env) != set(env_meaning):
+        raise SystemExit("env_meaning in tools/gendocs.py doesn't match the variables the code reads: "
+                         + ", ".join(sorted(set(env) ^ set(env_meaning))))
     env_rows = "".join(
-        f"<tr><td><code>{v}</code></td><td>{esc(env_meaning.get(v, ''))}</td><td>"
+        f"<tr><td><code>{v}</code></td><td>{esc(env_meaning[v])}</td><td>"
         + ", ".join(f'<a href="{REPO_URL}/{mods[mod].source}#L{line}">{mods[mod].file}:{line}</a>' for mod, line in locs)
         + "</td></tr>" for v, locs in sorted(env.items()))
     consts = "".join(f"<tr><td>{link(targets, 'config.' + n, n)}</td><td><code>{esc(v)}</code></td><td>{esc(c)}</td></tr>"
@@ -640,7 +634,7 @@ generated from {link(targets, 'config.py')}, so they match the code.</p>
 
 <h2 id="settings">~/.config/bonsai/config.json</h2>
 <p>All keys are optional. {link(targets, 'config.Settings.load')} reads the file, then lets environment variables
-override <code>port</code>, <code>llama_server</code>, <code>llama_swap</code> and <code>model</code>.
+override some of them (<a href="#env">below</a>).
 {link(targets, 'config.Settings.save')} (run by <code>bonsai setup</code>) writes the scalar settings back but never
 the values that came from the environment, and keeps keys it doesn't know, such as <code>profiles</code>.</p>
 <table><thead><tr><th>key</th><th>default</th><th>note</th></tr></thead><tbody>{''.join(rows)}
@@ -662,9 +656,7 @@ values given)</td></tr></tbody></table>
 }}</code></pre>
 <p>Profile names must match <code>[a-z0-9][a-z0-9-]*</code>; others are ignored. A name is a profile of one model:
 <code>default_profile</code> and <code>task_profile</code> name one of the chosen model's (<code>model</code>, or
-<code>-m</code> for one command). Entries in the older flat form (<code>"qwen-35b-fast": {{…}}</code>) are still read
-into their model's, and <code>bonsai profile</code> rewrites them. Changes reach the server at the next
-<code>bonsai start --restart</code>.</p>
+<code>-m</code> for one command). Changes reach the server at the next <code>bonsai start --restart</code>.</p>
 
 <h2 id="profiles">Built-in profiles</h2>
 <p>From {link(targets, 'config.PROFILES')}, each model's apart: <code>-m qwen-35b -p fast</code> is Qwen4's fast,
@@ -692,7 +684,7 @@ tokens.</p>
 <tr><td><code>~/.local/state/bonsai/bench/</code></td><td><code>bonsai bench</code> results</td><td>{link(targets, 'bench.run')}</td></tr>
 <tr><td><code>~/Library/Logs/bonsai/</code> (macOS) or <code>~/.local/state/bonsai/logs/</code></td><td><code>server.log</code>, <code>cloud.log</code>, <code>setup.log</code></td><td>{link(targets, 'config.log_dir')}</td></tr>
 <tr><td><code>~/.local/share/bonsai/models/</code></td><td>the downloaded GGUF</td><td><code>bonsai setup</code></td></tr>
-<tr><td><code>~/Library/LaunchAgents/{esc('dev.bonsai.server')}.plist</code></td><td>login item (before 0.6.0)</td><td>{link(targets, 'server.autostart_off')}</td></tr>
+<tr><td><code>~/Library/LaunchAgents/dev.bonsai.server.plist</code></td><td>login item (before 0.6.0)</td><td>{link(targets, 'server.autostart_off')}</td></tr>
 <tr><td><code>~/.local/state/bonsai/pi/</code></td><td>Pi's settings, one folder per project, written again before every session; <code>bonsai code</code>'s sessions</td><td>{link(targets, 'harness.ensure_pi_config')}</td></tr>
 <tr><td><code>~/.local/state/bonsai/cloud-key.json</code></td><td>the key for cloud models, readable only by you</td><td>{link(targets, 'cloud.save_key')}</td></tr>
 <tr><td><code>~/.local/state/bonsai/cloud-models.json</code></td><td>window and price of the cloud models asked about last</td><td>{link(targets, 'cloud.look_up')}</td></tr>
@@ -708,7 +700,7 @@ tokens.</p>
 # --------------------------------------------------------------------------
 # Reference: API
 
-def _doc_html(doc: str, targets) -> str:
+def _doc_html(doc: str) -> str:
     if not doc:
         return ""
     text = esc(doc)
@@ -730,7 +722,7 @@ def _func_html(mod: Module, f: Func, targets) -> str:
     if f.called_by:
         meta.append("used by " + ", ".join(link(targets, c) for c in sorted(f.called_by) if c in targets))
     return (f'<div class="api-item" id="{anchor(f.qual)}"><h3>{esc(f.qual)}<span class="sig">{esc(sig)}</span>'
-            f"{badges}</h3>{_doc_html(f.doc, targets)}<div class=\"meta\">{' · '.join(meta)}</div></div>")
+            f"{badges}</h3>{_doc_html(f.doc)}<div class=\"meta\">{' · '.join(meta)}</div></div>")
 
 
 def api_pages(mods: dict[str, Module], targets) -> list[Page]:
@@ -742,7 +734,7 @@ def api_pages(mods: dict[str, Module], targets) -> list[Page]:
     for m in mods.values():
         parts = [f"<h1>{m.file}</h1>",
                  f'<p class="lede"><a href="{REPO_URL}/{m.source}">{m.source}</a> · '
-                 f"{m.lines} lines</p>", _doc_html(m.doc, targets)]
+                 f"{m.lines} lines</p>", _doc_html(m.doc)]
         deps = sorted(i for i in m.imports if i in mods)
         users = sorted(imported_by.get(m.name, ()))
         parts.append("<p>" + ("imports " + ", ".join(link(targets, d) for d in deps) if deps else "imports no other bonsai module")
@@ -768,7 +760,7 @@ def api_pages(mods: dict[str, Module], targets) -> list[Page]:
             parts.append(f'<div class="api-item" id="{anchor(c.name)}"><h3>class {esc(c.name)}'
                          f'<span class="sig">{esc(bases)}</span>'
                          + ('<span class="badge">dataclass</span>' if c.dataclass else "")
-                         + f"</h3>{_doc_html(c.doc, targets)}"
+                         + f"</h3>{_doc_html(c.doc)}"
                          f'<div class="meta"><a href="{REPO_URL}/{m.source}#L{c.line}">'
                          f"{m.file}:{c.line}</a></div>")
             if c.fields:
@@ -791,8 +783,21 @@ def api_pages(mods: dict[str, Module], targets) -> list[Page]:
         if m.env:
             parts.append("<h2>Environment variables read here</h2><p>"
                          + ", ".join(f"<code>{v}</code> (line {line})" for v, line in m.env) + "</p>")
-        pages.append(Page(f"api-{m.name}.html", m.file, "API", 0, "\n".join(parts)))
+        pages.append(Page(f"api-{m.name}.html", m.file, "API", 0, "\n".join(parts), api_entries(m)))
     return pages
+
+
+def api_entries(m: Module) -> list[list]:
+    """What the search finds of a module: its classes, functions, constants and itself."""
+    items = []
+    for c in m.classes:
+        items.append((c.name, f"({', '.join(c.bases)}) {c.doc}" if c.bases else c.doc))
+        items += [(f.qual, f.doc if f.kind == "property" else f"{f.signature} {f.doc}") for f in c.methods]
+    items += [(f.qual, f"{f.signature} {f.doc}") for f in m.funcs]
+    items += [(name, value) for name, value, *_ in m.constants]
+    page = f"api-{m.name}.html"
+    return [[f"{m.file[:-3]}.{name}", m.file, f"{page}#{anchor(name)}", _plain(text)[:1200], 1] for name, text in items] + [
+        [m.file, "API", page, _plain(m.doc)[:1200], 0]]
 
 
 def api_index(mods: dict[str, Module], targets) -> Page:
@@ -824,9 +829,11 @@ command modules sit on top.</p>
 
 
 # --------------------------------------------------------------------------
-
-# --------------------------------------------------------------------------
 # Search: a static index loaded as a script (works from file:// too, unlike fetch)
+
+def _plain(doc: str) -> str:
+    return " ".join(doc.replace("`", "").split())
+
 
 def _text(fragment: str) -> str:
     fragment = re.sub(r"<svg.*?</svg>|<pre>.*?</pre>", " ", fragment, flags=re.S)
@@ -837,21 +844,10 @@ def search_index(pages: list[Page]) -> list[list]:
     """[[title, page title, url, text, kind], …]; kind 0 = page or section, 1 = API item."""
     entries = []
     for p in sorted(pages, key=lambda q: q.file):
-        body = p.body
-        if p.nav == "API":
-            module = p.title[:-3]
-            for m in re.finditer(r'<div class="api-item" id="([^"]+)"><h3>(.*?)<span class="sig">(.*?)</span>'
-                                 r'.*?</h3>(.*?)<div class="meta">', body, re.S):
-                name = _text(m.group(2)).replace("class ", "")
-                doc = _text(m.group(4))
-                entries.append([f"{module}.{name}", p.title, f"{p.file}#{m.group(1)}",
-                                (_text(m.group(3)) + " " + doc).strip()[:1200], 1])
-            for m in re.finditer(r'<tr id="([^"]+)"><td><code>([^<]+)</code></td><td><code>(.*?)</code>', body, re.S):
-                entries.append([f"{module}.{m.group(2)}", p.title, f"{p.file}#{m.group(1)}",
-                                _text(m.group(3))[:300], 1])
-            first = re.search(r'<div class="doc">(.*?)</div>', body, re.S)
-            entries.append([p.title, "API", p.file, _text(first.group(1))[:1200] if first else "", 0])
+        if p.entries:
+            entries += p.entries
             continue
+        body = p.body
         heads = list(re.finditer(r'<h([23])[^>]*\bid="([^"]+)"[^>]*>(.*?)</h\1>', body, re.S))
         top = body[:heads[0].start()] if heads else body
         entries.append([p.title, p.nav, p.file, _text(top)[:2000], 0])
@@ -946,12 +942,14 @@ def build(out: Path, figures: bool = False) -> None:
     pages = load_fragments(targets)
     pages += [cli_page(targets), config_page(mods, targets), api_index(mods, targets)]
     pages += api_pages(mods, targets)
-    files = {p.file for p in pages}
-    for p in pages:   # internal links must point at a page that exists
-        for href in re.findall(r'href="([^"#:]+\.html)(?:#[^"]*)?"', p.body):
-            if href not in files:
-                raise SystemExit(f"{p.file}: link to missing page {href}")
+    places = {p.file: {"", *re.findall(r'\bid="([^"]+)"', p.body)} for p in pages}
+    for p in pages:   # internal links must point at a page, and a place on it, that exists
+        for file, place in re.findall(r'href="([^"#:]+\.html|)(?:#([^"]*))?"', p.body):
+            if place not in places.get(file or p.file, ()):
+                raise SystemExit(f"{p.file}: link to {file}{'#' + place if place else ''}, which doesn't exist")
     if out.exists():
+        if any(out.iterdir()) and not (out / "search-index.js").exists():
+            raise SystemExit(f"{out} has other files in it, and building the docs would delete them")
         shutil.rmtree(out)
     out.mkdir(parents=True)
     (out / "style.css").write_text(CSS.lstrip())
@@ -959,8 +957,7 @@ def build(out: Path, figures: bool = False) -> None:
     shutil.copytree(ROOT / "docs" / "images", out / "images")   # the guide shows bonsai's own output
     blog.build(out / "blog")       # the write-up, a page of its own, from docs/blog/post.md
     if figures:                    # every figure, drawn from evals/ as it is now; the write-up links it
-        subprocess.run([sys.executable, str(ROOT / "tools" / "figures" / "figures.py")], check=True)
-        shutil.copytree(ROOT / "build" / "figures" / "site", out / "figures")
+        subprocess.run([sys.executable, str(ROOT / "tools" / "figures" / "figures.py"), "--out", str(out / "figures")], check=True)
     index = json.dumps(search_index(pages), ensure_ascii=False, separators=(",", ":"))
     (out / "search-index.js").write_text(f"window.SEARCH_INDEX = {index};\n")
     for p in pages:
@@ -969,17 +966,10 @@ def build(out: Path, figures: bool = False) -> None:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--check", action="store_true",
-                    help="build in a temporary folder and only report problems (used by the tests)")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--figures", action="store_true",
                     help="also draw the page with all figures (tools/figures/figures.py) and publish it at figures/")
     a = ap.parse_args(argv)
-    if a.check:
-        with tempfile.TemporaryDirectory() as tmp:
-            build(Path(tmp) / "html")
-        print("the docs build: every reference and link resolves")
-        return 0
     out = a.out.resolve()
     build(out, figures=a.figures)
     shown = out.relative_to(ROOT) if out.is_relative_to(ROOT) else out
