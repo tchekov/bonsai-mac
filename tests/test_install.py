@@ -11,7 +11,7 @@ from unittest import mock
 from helpers import IsolatedTest, flat
 
 from bonsai import config as cfg
-from bonsai import install, models, server
+from bonsai import harness, install, models, server
 from bonsai.models import FILES, File
 
 
@@ -35,14 +35,14 @@ class PiInstallTests(IsolatedTest):
         run.assert_not_called()
         self.assertIn("Node.js 22.19", out)
 
-    def test_pi_is_installed_with_npm_without_install_scripts(self):
+    def test_pi_is_installed_in_the_tested_version_without_install_scripts(self):
         with mock.patch.object(install.harness, "node_version", return_value=(24, 1)), \
                 mock.patch.object(install, "run_logged", return_value=True) as run, \
                 mock.patch.object(install.harness, "executable", return_value=Path("/bin/pi")):
             ok, out = self.capture(install.install_pi, True)
         self.assertTrue(ok)
         self.assertEqual(run.call_args.args[0], ["npm", "install", "-g", "--ignore-scripts",
-                                                 "@earendil-works/pi-coding-agent"])
+                                                 f"@earendil-works/pi-coding-agent@{harness.PI_VERSION}"])
 
 
 class SetupTests(IsolatedTest):

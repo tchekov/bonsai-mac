@@ -111,6 +111,10 @@ repository itself doesn't contain anything that looks like a real key.</p>
 <p>Users with the old file get a warning from <code>bonsai setup</code> ([[install.verify_model]]) until they delete it
 and download again.</p>
 
+<h2 id="pi-version">Move to a newer Pi</h2>
+<p><code>npm install -g</code> the new version yourself, run a task and a suite on it, then set [[harness.PI_VERSION]]:
+<code>bonsai setup</code> installs that version, and leaves a newer one alone.</p>
+
 <h2 id="docs">Update these docs</h2>
 <ul>
   <li>Learning pages: edit <code>docs/src/&lt;page&gt;.html</code>. The first line sets title, sidebar section and

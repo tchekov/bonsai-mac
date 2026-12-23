@@ -32,7 +32,8 @@ from .models import PROVIDER, Profile
 CONTEXT_MARGIN = 2048         # tokens: end a session this far before its limit
 
 NAME = "pi"                   # as runs record it
-INSTALL_COMMAND = ("npm", "install", "-g", "--ignore-scripts", "@earendil-works/pi-coding-agent")
+PI_VERSION = "1.11.0"         # what `bonsai setup` installs: the one bonsai's own runs used last
+INSTALL_COMMAND = ("npm", "install", "-g", "--ignore-scripts", f"@earendil-works/pi-coding-agent@{PI_VERSION}")
 PI_MIN_NODE = (22, 19)
 PI_TOOLS = "bash,read,grep,find,ls,edit,write"
 PI_THINKING = ("off", "minimal", "low", "medium", "high", "xhigh", "max")

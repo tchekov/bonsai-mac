@@ -14,7 +14,7 @@ bonsai setup</code></pre>
     needs: Bonsai runs on <a href="#prismml">PrismML's build</a>, which setup downloads as a pinned release; Qwen 35B on
     Homebrew's llama.cpp (or the one on your <code>PATH</code>, or named in <code>config.json</code>).</li>
   <li><strong>Agent.</strong> <a href="https://pi.dev">Pi</a>, if it is missing (<code>npm install -g
-    --ignore-scripts @earendil-works/pi-coding-agent</code>, with Node.js 22.19 or newer from Homebrew first if
+    --ignore-scripts @earendil-works/pi-coding-agent</code>, in the version bonsai was tested with, and Node.js 22.19 or newer from Homebrew first if
     needed). See <a href="#agent">the agent</a>.</li>
   <li><strong>Model.</strong> Downloads the model's file (Bonsai: 6.0 GB) from a pinned commit and checks its
     SHA-256; <code>--model qwen-35b</code> sets up the other <a href="#models">model</a> instead. Every model
