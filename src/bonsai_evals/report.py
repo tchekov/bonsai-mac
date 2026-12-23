@@ -457,18 +457,17 @@ def drop_sessions(rdir: Path) -> None:
     """Delete the run's agent sessions once its logs are collected: logs/ keeps
     everything that happened in them, and the run has ended. A Pi run's
     settings folder goes too."""
-    from bonsai import harness as harnesses
+    from bonsai import harness
     try:
         if names.harness_of(read_info(rdir)) == "kilo":
             return      # an old run's: Kilo keeps its sessions in a list of its own
     except (OSError, ValueError):
         return
-    harnesses.forget_project(rdir / "repo")
+    harness.forget_project(rdir / "repo")
     sessions = _run_sessions(rdir)
     if not sessions:
         return
-    h = harnesses.current()
-    deleted = {sid for sid in sessions if h.delete_session(rdir / "repo", sid)}
+    deleted = {sid for sid in sessions if harness.delete_session(rdir / "repo", sid)}
     path = rdir / "logs" / "iterations.jsonl"
     if deleted and path.exists():
         recs = session_records(rdir)
@@ -477,7 +476,7 @@ def drop_sessions(rdir: Path) -> None:
                 r["session_deleted"] = True
         path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs))
     if deleted:
-        ui.ok(f"deleted the run's {len(deleted)} {h.title} session{'s' if len(deleted) != 1 else ''} "
+        ui.ok(f"deleted the run's {len(deleted)} Pi session{'s' if len(deleted) != 1 else ''} "
               f"{ui.muted('(logs/ keeps them)')}")
 
 

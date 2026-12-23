@@ -324,7 +324,7 @@ class Profile:
 
     @property
     def model_id(self) -> str:
-        """The id the model server and the harnesses know it by: "bonsai-fast" for Bonsai's
+        """The id the model server and Pi know it by: "bonsai-fast" for Bonsai's
         fast, "bonsai-qwen-35b-fast" for Qwen4's (the app's name, then the model's unless it is
         the same)."""
         return f"{APP}-{self.name}" if self.family == APP else f"{APP}-{self.family}-{self.name}"
@@ -723,7 +723,7 @@ class Settings:
         return self.profiles.get(model or self.model, {})
 
     def every_profile(self) -> list[Profile]:
-        """Every model's profiles: what the model server and the harnesses list."""
+        """Every model's profiles: what the model server and Pi list."""
         return [p for table in self.profiles.values() for p in table.values()]
 
     def on(self, model: str) -> "Settings":

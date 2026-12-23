@@ -288,12 +288,14 @@ class GatewayTests(CloudTest):
         self.assertEqual((model["contextWindow"], model["maxTokens"]), (262_144, 8_000))
         self.assertEqual(model["compat"], {"openRouterRouting": {"only": ["alibaba"], "allow_fallbacks": False}})
         self.assertEqual(model["cost"]["cacheRead"], 0.5)           # no cache price: billed like any other
-        with mock.patch.object(harness.PI, "require", return_value=Path("/bin/pi")), \
+        fences = []
+        with mock.patch.object(harness, "require", return_value=Path("/bin/pi")), \
                 mock.patch.object(harness.sandbox.Sandbox, "kind", new_callable=mock.PropertyMock,
                                   return_value="seatbelt"), \
-                mock.patch.object(harness.sandbox.Sandbox, "wrap", lambda s, argv: argv):
-            _, env, _, sb = harness.build_argv(project, self.settings, target, "high", "t", "s1", "go")
-        self.assertEqual(sb.network, ("localhost:4321",))           # the gateway, not the model server
+                mock.patch.object(harness.sandbox.Sandbox, "wrap",
+                                  lambda s, argv: fences.append(s) or argv):
+            env = harness.task_session(project, self.settings, target, variant="high", title="t", message="go", n=1).env
+        self.assertEqual(fences[0].network, ("localhost:4321",))           # the gateway, not the model server
         self.assertEqual(env["BONSAI_PI_API_KEY"], "sk-bonsai-x")
         self.assertNotIn("sk-service", json.dumps(env))
 

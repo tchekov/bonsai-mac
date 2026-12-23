@@ -20,12 +20,12 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(cfg.PROFILES["qwen-35b"]["long"].model_id, "bonsai-qwen-35b-long")   # ids stay unique
         self.assertEqual(len({p.model_id for p in EVERY}), len(EVERY))
         from bonsai import harness
-        self.assertEqual(harness.current().room(long), long.context - 4096 - 2048 - harness.PI_PROMPT_TOKENS)
+        self.assertEqual(harness.room(long), long.context - 4096 - 2048 - harness.PI_PROMPT_TOKENS)
 
     def test_every_profile_fits_the_agents_prompt(self):
         from bonsai import harness
         for p in EVERY:
-            self.assertGreater(harness.current().room(p), 20_000, p.name)
+            self.assertGreater(harness.room(p), 20_000, p.name)
             self.assertLess(p.wired_gb, 13.8, f"{p.name} would cross the measured wired-memory cliff")
 
     def test_every_description_fits_its_column(self):
@@ -44,7 +44,7 @@ class ProfileTests(unittest.TestCase):
         s = cfg.Settings()
         self.assertEqual(s.default_task_profile(), cfg.DEFAULT_TASK_PROFILE)
         for table in cfg.PROFILES.values():
-            self.assertGreater(harness.current().room(table[s.default_task_profile()]), 30_000)
+            self.assertGreater(harness.room(table[s.default_task_profile()]), 30_000)
         s.task_profile = "max"          # config.json's "task_profile" wins
         self.assertEqual(s.default_task_profile(), "max")
 

@@ -53,7 +53,7 @@ from pathlib import Path
 
 from bonsai import __version__, bench, cloud, runners, server, ui
 from bonsai import config as cfg
-from bonsai import harness as harnesses
+from bonsai import harness
 from bonsai.cloud import Price
 from bonsai.config import Settings
 from bonsai.proc import keep_awake
@@ -96,7 +96,7 @@ def pass_harness(p: "Pass | None") -> str:
     started; Kilo for passes from before Pi (their runs were Kilo's); Pi for a new one. An
     entry only counts runs of its own harness, so old passes keep matching their runs."""
     if p is None or p.new:
-        return harnesses.current().name
+        return harness.NAME
     return p.harness if p.id != LEGACY and p.harness else "kilo"
 
 
@@ -1248,9 +1248,8 @@ def run(root: Path, name: str, settings: Settings, list_only: bool = False, assu
         return 0
     # Problems every run would hit: report them once instead of failing each run.
     if any(e.kind != "bench" for e in todo):
-        h = harnesses.current()
-        h.require()
-        if not h.check_sandbox(root, settings, unsafe):
+        harness.require()
+        if not harness.check_sandbox(root, settings, unsafe):
             return 1
     for line in plan_summary(root, suite, est):
         if line.startswith("  "):

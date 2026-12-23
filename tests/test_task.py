@@ -200,23 +200,22 @@ class TaskLoopTests(IsolatedTest):
 
     def test_context_guard(self):
         from bonsai.rules import ContextGuard
-        pi = harness.current()
         long = self.settings.profile("long")                      # 96K, 2K reasoning and 2K answer reserved
-        self.assertEqual(pi.context_limit(long), 98304 - (2048 + 2048) - 2048)
+        self.assertEqual(harness.context_limit(long), 98304 - (2048 + 2048) - 2048)
         # nothing caps a cloud model's reasoning: a whole answer has to fit
-        self.assertEqual(pi.context_limit(cloud.CloudModel("a/b", context=128000, output=32000)),
+        self.assertEqual(harness.context_limit(cloud.CloudModel("a/b", context=128000, output=32000)),
                          128000 - 32000 - 2048)
-        guard = ContextGuard(pi.context_limit(long))
+        guard = ContextGuard(harness.context_limit(long))
         finish = lambda total: {"type": "step_finish", "part": {"tokens": {"total": total}}}
         self.assertEqual(guard(finish(60000)), "")
         self.assertFalse(guard.fired)
         self.assertIn("context is nearly full (92.2K)", guard(finish(92160)))
         self.assertTrue(guard.fired)
         # a single session has no next one to resume
-        single = ContextGuard(pi.context_limit(long), resume=False)
+        single = ContextGuard(harness.context_limit(long), resume=False)
         self.assertEqual(single(finish(92160)), "the context is nearly full (92.2K)")
         # a request the server refused as too long counts as full, another error doesn't
-        refused = ContextGuard(pi.context_limit(long))
+        refused = ContextGuard(harness.context_limit(long))
         self.assertEqual(refused({"type": "error", "error": {"data": {"message": "fetch failed"}}}), "")
         self.assertIn("the context is full", refused({"type": "error", "error": {"data": {"message":
                       "400 the request exceeds the available context size, try increasing it"}}}))
@@ -1050,7 +1049,7 @@ class ActiveRunTests(IsolatedTest):
         other.acquire_lock()                 # held by this (live) process
         runners.register(other.project, local=True)
         try:
-            with mock.patch.object(harness.PI, "require", return_value=Path("/bin/false")):
+            with mock.patch.object(harness, "require", return_value=Path("/bin/false")):
                 rc, out = self.capture(task.run_task, task.TaskOptions(directory=self.tmp / "p", goal="g"),
                                        Settings.load())
             # a run on another model doesn't use the local server: it doesn't count
@@ -1065,8 +1064,8 @@ class ActiveRunTests(IsolatedTest):
         self.assertFalse(Plan(self.tmp / "p").exists())
 
     def test_registry_is_cleared_after_a_run(self):
-        with mock.patch.object(harness.PI, "require", return_value=Path("/bin/false")), \
-                mock.patch.object(harness.PI, "check_sandbox", return_value=True), \
+        with mock.patch.object(harness, "require", return_value=Path("/bin/false")), \
+                mock.patch.object(harness, "check_sandbox", return_value=True), \
                 mock.patch.object(preflight, "ensure_server"), mock.patch.object(proc, "keep_awake"), \
                 mock.patch.object(task, "_loop", side_effect=lambda *a: (self.assertIsNotNone(runners.active_project()), 0)[1]):
             rc, out = self.capture(task.run_task, task.TaskOptions(directory=self.tmp / "p", goal="g"),
@@ -1083,7 +1082,7 @@ class CleanTests(IsolatedTest):
         p.logs.mkdir(parents=True)
         recs = [{"n": i, "task": f"T{i}", "title": "t", "session_id": f"ses_{i}"} for i in range(3)]
         (p.logs / "iterations.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
-        with mock.patch.object(harness.PI, "delete_session", return_value=True) as delete:
+        with mock.patch.object(harness, "delete_session", return_value=True) as delete:
             self.assertEqual(clean.tidy(p), 2)
             self.assertEqual(clean.tidy(p), 0)                        # recorded: not asked again
         self.assertEqual([c.args[1] for c in delete.call_args_list], ["ses_0", "ses_1"])
@@ -1229,7 +1228,7 @@ class WatchTests(IsolatedTest):
         self.assertIn("ended", out)
         self.assertIn("bonsai task", out)
 
-    def test_verbose_shows_full_thinking_tool_output_and_raw_lines(self):
+    def test_verbose_shows_full_thinking_and_tool_output(self):
         from bonsai import watch
         project = self.tmp / "proj"
         Plan(project).create("g")
@@ -1247,8 +1246,7 @@ class WatchTests(IsolatedTest):
             json.dumps({"type": "reasoning", "part": {"text": thought}}) + "\n"
             + json.dumps(status) + "\n"
             + json.dumps(tool) + "\n"
-            + json.dumps(end) + "\n"
-            + "warning: a raw harness line\n")
+            + json.dumps(end) + "\n")
         rc, out = self.capture(watch.watch, project, Settings.load(), verbose=True, replay=200)
         self.assertEqual(rc, 0, out)
         self.assertIn("thought 5", out)
@@ -1258,7 +1256,6 @@ class WatchTests(IsolatedTest):
         self.assertIn("T0 done", out)
         self.assertIn("16 steps", out)
         self.assertIn("committed", out)
-        self.assertIn("warning: a raw harness line", out)
         rc, out = self.capture(watch.watch, project, Settings.load(), replay=200)
         self.assertNotIn("thought 5", out)
         self.assertIn("more lines", out)
@@ -1266,7 +1263,6 @@ class WatchTests(IsolatedTest):
         self.assertNotIn("Tests passed: 427", out)
         self.assertIn("T0 done", out)                 # the session summary is in both views
         self.assertIn("16 steps", out)
-        self.assertNotIn("warning: a raw harness line", out)
 
     def test_shows_every_session_or_the_last_lines_of_them(self):
         import re

@@ -204,7 +204,7 @@ def check(p: Profile) -> list[str]:
     """Warnings about a profile whose values each fit but which may not work well together."""
     from . import harness
     out = []
-    room = harness.current().room(p)
+    room = harness.room(p)
     if room < 16_000:
         out.append(f"a task session would have only {ui.tokens(room)} tokens for its work")
     if p.wired_gb >= WIRED_CLIFF_GB and not p.experimental:

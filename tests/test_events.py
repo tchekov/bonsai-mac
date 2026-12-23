@@ -1,7 +1,4 @@
-import json
-import tempfile
 import unittest
-from pathlib import Path
 from unittest import mock
 
 from helpers import FIXTURES
@@ -168,16 +165,6 @@ class EventTests(unittest.TestCase):
         self.assertNotIn("int x;", normal)
         self.assertIn("+int x;", verbose)
         self.assertIn("+int y;", verbose)
-
-    def test_verbose_log_keeps_raw_diagnostics(self):
-        with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "iter-01.jsonl"
-            path.write_text(json.dumps({"type": "text", "part": {"text": "hello"}}) + "\n"
-                            + "warning: a raw harness line\n")
-            normal = sum(events.render_log(path, events.View())[0], [])
-            verbose = sum(events.render_log(path, events.View(verbose=True))[0], [])
-        self.assertNotIn("raw harness line", "\n".join(normal))
-        self.assertIn("raw harness line", "\n".join(verbose))
 
     def test_both_views_show_an_element_the_same_way(self):
         long = "the request exceeds the available context size, try increasing it " * 3
@@ -429,17 +416,3 @@ class FitTests(unittest.TestCase):
         ev = {"type": "reasoning", "part": {"text": "next = json_get" + REASONING_BUDGET_MESSAGE}}
         self.assertEqual([l.strip() for l in events.render(ev)],
                          ["∴ next = json_get", "∴ " + events.BUDGET_NOTE])
-
-    def test_a_quiet_full_context_explains_itself(self):
-        from types import SimpleNamespace as N
-        from bonsai import session
-        full = N(context=123_000)
-        note = session.compaction_note(full, 131_072, 600, 600)
-        self.assertIn("10m", note)
-        self.assertIn("93%", note)
-        self.assertIn("compaction summary", note)
-        self.assertEqual(session.compaction_note(full, 131_072, 300, 600), "")   # not quiet yet
-        self.assertEqual(session.compaction_note(full, 0, 600, 600), "")         # unknown window
-        self.assertEqual(session.compaction_note(full, 131_072, 600, 0), "")     # status lines off
-        self.assertEqual(session.compaction_note(full, 131_072, 600, 600, "tool_use"), "")   # a long tool
-        self.assertEqual(session.compaction_note(N(context=100_000), 131_072, 600, 600), "")

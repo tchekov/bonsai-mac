@@ -103,7 +103,7 @@ bonsai leaves it out, and in a clone installed with <code>--editable</code>, [[c
 <tr><td>[[cli.py]]</td><td>argument parsing and dispatch; each command is a small <code>cmd_*</code> function</td><td>[[cli.main]], [[cli.build_parser]]</td></tr>
 <tr><td>[[clihelp.py]]</td><td>every <code>--help</code>, and what an incomplete command shows</td><td>[[clihelp.help_lines]]</td></tr>
 <tr><td>[[task.py]]</td><td><code>bonsai task</code>: the session loop and its guards</td><td>[[task.run_task]], [[task._loop]]</td></tr>
-<tr><td>[[harness.py]]</td><td>Pi: its settings and sandbox, where a session ends, the command for a session, its event adapter</td><td>[[harness.Harness]], [[harness.ensure_pi_config]], [[harness.PiAdapter]]</td></tr>
+<tr><td>[[harness.py]]</td><td>Pi: its settings and sandbox, where a session ends, the command for a session, its event adapter</td><td>[[harness.task_session]], [[harness.ensure_pi_config]], [[harness.PiAdapter]]</td></tr>
 <tr><td>[[preflight.py]]</td><td>before a run: target model known, server up and loaded, or a cloud model's gateway up</td><td>[[preflight.resolve_target]], [[preflight.ensure_server]]</td></tr>
 <tr><td>[[rules.py]]</td><td>what ends a session, and what the loop does next; who keeps which count</td><td>[[rules.Progress.add]], [[rules.ContextGuard]]</td></tr>
 <tr><td>[[session.py]]</td><td>one agent session: live view, log, statistics, ending it on request</td><td>[[session.run_session]]</td></tr>
@@ -145,7 +145,7 @@ task, fills its context, or runs past the time limit.</p>
 
 <h3>Fail closed</h3>
 <p>Where safety is concerned, bonsai-mac refuses rather than guesses: no auto-approved session without the harness's
-sandbox ([[harness.Harness.check_sandbox]]), no eval checks unless the check sandbox proves it holds ([[sandbox.Sandbox.verify]]), no
+sandbox ([[harness.check_sandbox]]), no eval checks unless the check sandbox proves it holds ([[sandbox.Sandbox.verify]]), no
 model file that doesn't match the pinned hash ([[install.download]]), no git run after a session planted settings
 that execute programs ([[gitsafe.risky_config]]).</p>
 

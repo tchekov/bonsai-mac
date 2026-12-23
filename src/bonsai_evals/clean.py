@@ -130,8 +130,8 @@ def clean(root: Path, refs: list[str], force: bool = False, assume_yes: bool = F
                 failed += 1
                 ui.warn(f"{folder.name}: {exc}")
         sp.update(text=f"deleted {gone} run{'s' if gone != 1 else ''}, {ui.size(sum(sizes.values()))}")
-    from bonsai import harness as harnesses
-    harnesses.prune_config_roots()      # the Pi settings folders of the clones just deleted
+    from bonsai import harness
+    harness.prune_config_roots()      # the Pi settings folders of the clones just deleted
     if tracked:
         ui.hint(f"{tracked} of them were committed to git; commit the deletion too: "
                 f"git add -A {ui.home_path(runs_dir)}")
@@ -185,18 +185,18 @@ def clean_repos(root: Path, refs: list[str], assume_yes: bool = False) -> int:
     if not ui.confirm(f"Delete {'them' if len(found) != 1 else 'it'}?", assume_yes=assume_yes):
         ui.info("nothing deleted" + ("" if sys.stdin.isatty() else " (-y deletes without asking)"))
         return 0
-    from bonsai import harness as harnesses
+    from bonsai import harness
     failed = 0
     for rdir, _ in found:
         try:
-            harnesses.forget_project(rdir / "repo")
+            harness.forget_project(rdir / "repo")
             for name in WORK_FOLDERS:
                 if (rdir / name).is_dir():
                     _remove_tree(rdir / name)
         except OSError as exc:
             failed += 1
             ui.warn(f"{rdir.name}: {exc}")
-    harnesses.prune_config_roots()
+    harness.prune_config_roots()
     ui.ok(f"deleted {len(found) - failed} working cop{'ies' if len(found) - failed != 1 else 'y'}, "
           f"{ui.size(sum(sizes[r] for r, _ in found))}")
     return 1 if failed else 0

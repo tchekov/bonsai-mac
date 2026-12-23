@@ -264,11 +264,10 @@ STATUS_WITH_TREE = 100      # columns from which the tree fits beside the rows
 
 
 def _agent_text() -> str:
-    from . import harness as harnesses
-    h = harnesses.current()
-    if h.problem():
-        return f"{ui.warn_text(f'! {h.title} is not installed')}  {ui.accent('bonsai setup')} {ui.muted('gets it')}"
-    return f"{h.title} {h.version() or ''}".rstrip()
+    from . import harness
+    if harness.executable() is None:
+        return f"{ui.warn_text('! Pi is not installed')}  {ui.accent('bonsai setup')} {ui.muted('gets it')}"
+    return f"Pi {harness.version() or ''}".rstrip()
 
 
 def status_lines(s: Settings, agent: str) -> list[str]:
@@ -316,21 +315,20 @@ def cmd_status(a, s: Settings) -> int:
 
 
 def cmd_profiles(a, s: Settings) -> int:
-    from . import harness as harnesses
-    h = harnesses.current()
+    from . import harness
     ui.title(f"Profiles of {s.family.name}")
     rows = []
     for p in s.profiles_of().values():
         default = [cmd for cmd, name in (("code", s.default_profile), ("task", s.default_task_profile())) if name == p.name]
         use = (ui.warn_text("experimental") + ": " if p.experimental else "") + (p.runs_on + "; " if p.runs_on else "") + p.use
         rows.append([ui.accent(p.name), ui.ctx(p.context), p.kv, f"{p.wired_gb:.1f} GB", p.decode.replace(" tok/s", ""),
-                     ui.tokens(h.room(p)), ", ".join(default), use])
+                     ui.tokens(harness.room(p)), ", ".join(default), use])
     ui.table(["name", "context", "KV", "wired", "t/s", "room", "used by", "use"], rows, align="lrlrlrll",
              indent=4, wrap_last=True)
     ui.say("")
     ui.kv([("wired", ui.muted("memory with the model loaded; keep it under ~13 GB on a 16 GB Mac")),
            ("t/s", ui.muted("tokens a second, with an empty and a full context, on an M1 Pro")),
-           ("room", ui.muted(f"tokens a task session has for its work, next to {h.title}'s prompt"))])
+           ("room", ui.muted("tokens a task session has for its work, next to Pi's prompt"))])
     ui.say("")
     others = ", ".join(f"`-m {key}`" for key in cfg.FAMILIES if key != s.model)
     ui.hint(f"measure them here: `bonsai bench` · make your own: `bonsai profile add` · other models: {others}")
@@ -376,28 +374,27 @@ def cmd_profile(a, s: Settings) -> int:
 
 
 def cmd_code(a, s: Settings) -> int:
-    from . import harness as harnesses
+    from . import harness
     from .preflight import ensure_target, require_cloud, resolve_target
     from .sandbox import SandboxError
-    h = harnesses.current()
-    h.require()
+    harness.require()
     target = resolve_target(s, a.profile or "", a.model or "", default_profile=s.default_profile)
     require_cloud(s, target)
     directory = Path(a.dir).expanduser().resolve()
     if not directory.is_dir():
         ui.fail(f"no directory {ui.home_path(directory)}")
         return 2
-    if not harnesses.require_pi_sandbox(directory, s, a.unsafe_no_sandbox, kind="code"):
+    if not harness.check_sandbox(directory, s, a.unsafe_no_sandbox, kind="code"):
         return 1
     ensure_target(s, target)
     try:
-        launch = h.code(directory, s, target, variant=a.variant or "", unsafe=a.unsafe_no_sandbox,
-                        extra=a.extra_args)
-    except (harnesses.HarnessError, SandboxError) as exc:
+        launch = harness.code_session(directory, s, target, variant=a.variant or "", unsafe=a.unsafe_no_sandbox,
+                                      extra=a.extra_args)
+    except (harness.HarnessError, SandboxError) as exc:
         target.close()
         ui.fail(str(exc))
         return 1
-    ui.info(f"opening {h.title} with {target.profile.tag if target.profile else target.name} in {ui.home_path(directory)}")
+    ui.info(f"opening Pi with {target.profile.tag if target.profile else target.name} in {ui.home_path(directory)}")
     if not a.unsafe_no_sandbox:
         ui.hint("Pi acts without asking; its sandbox keeps writes in this folder and the network "
                 + ("local" if target.profile else "to this model"))

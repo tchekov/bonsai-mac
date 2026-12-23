@@ -37,7 +37,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from . import events, harness as harnesses, ui
+from . import events, harness, ui
 from .plan import Plan, PlanError, Task
 from .summary import session_result
 
@@ -126,7 +126,7 @@ class ContextGuard:
                 reason = f"the context is nearly full ({ui.tokens(total)})"
         elif ev.get("type") == "text" and events.is_compaction(ev):
             reason = "the harness compacted the context"
-        elif ev.get("type") == "error" and harnesses.is_overflow(events.error_message(ev)):
+        elif ev.get("type") == "error" and harness.is_overflow(events.error_message(ev)):
             reason = "the context is full (the model server refused the next request)"
         if reason:
             self.fired = True

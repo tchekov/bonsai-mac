@@ -5,18 +5,18 @@ conversation. bonsai runs on <a href="https://pi.dev">Pi</a>. This page shows wh
 how Pi is wired in, and how a cloud model takes the local one's place. Code: [[harness]] and [[cloud]].</p>
 
 <h2 id="interface">What bonsai needs from a harness</h2>
-<p>[[harness.Harness]] is the whole interface. The task loop, eval runs, suites,
-<code>clean</code>, <code>watch</code> and <code>setup</code> only talk to it:</p>
+<p>[[harness.py]] is the only module that knows Pi. The task loop, eval runs, suites and <code>setup</code> call it
+for:</p>
 <ul>
-  <li><strong>Is it there and set up?</strong> [[harness.Harness.installed]], [[harness.Harness.problem]] and
-    [[harness.Harness.require]], which stops with what to do.</li>
-  <li><strong>Its fence.</strong> [[harness.Harness.check_sandbox]]: bonsai approves every action, so a run refuses to
+  <li><strong>Is it there and set up?</strong> [[harness.executable]], [[harness.version]] and
+    [[harness.require]], which stops with what to do.</li>
+  <li><strong>Its fence.</strong> [[harness.check_sandbox]]: bonsai approves every action, so a run refuses to
     start without one unless you pass <code>--unsafe-no-sandbox</code>.</li>
-  <li><strong>Where a task session ends.</strong> [[harness.Harness.context_limit]], used by [[rules.ContextGuard]];
-    [[harness.Harness.room]] is that limit less the harness's own prompt.</li>
-  <li><strong>The command for a session.</strong> [[harness.Harness.task_session]],
-    [[harness.Harness.single_session]] (an eval run in single mode) and
-    [[harness.Harness.code]] (<code>bonsai code</code>). Each returns a [[harness.Launch]]: argv, environment, folder. [[session.run_session]] starts it.</li>
+  <li><strong>Where a task session ends.</strong> [[harness.context_limit]], used by [[rules.ContextGuard]];
+    [[harness.room]] is that limit less Pi's own prompt.</li>
+  <li><strong>The command for a session.</strong> [[harness.task_session]],
+    [[harness.single_session]] (an eval run in single mode) and
+    [[harness.code_session]] (<code>bonsai code</code>). Each returns a [[harness.Launch]]: argv, environment, folder. [[session.run_session]] starts it.</li>
   <li><strong>Events in one shape.</strong> [[harness.PiAdapter]] translates Pi's events into the shape [[events]]
     reads, so logs, statistics, guards, reports and <code>bonsai watch</code> know nothing of Pi. The shape is that
     of Kilo's event stream, the harness bonsai started on, so its old logs read the same.</li>
@@ -53,7 +53,7 @@ way, as a full context rather than a failure.</p>
     <code>APPEND_SYSTEM.md</code> for tasks, and for <code>bonsai code</code> and single eval sessions a few lines
     instead ([[harness.session_rules]]: check a file's size before reading it, the scratch folder, <code>sed -i ''</code>). Inside the project, a cloned repository could have shipped an extension there, and a
     session could plant one for the next.</li>
-  <li><strong>A lean session.</strong> [[harness.build_argv]] runs Pi in RPC mode (see <a href="#steering">steering</a>)
+  <li><strong>A lean session.</strong> [[harness._session]] runs Pi in RPC mode (see <a href="#steering">steering</a>)
     and adds <code>--offline --no-approve --no-extensions
     --no-mcp --no-skills --no-prompt-templates --no-context-files</code>, a session id bonsai chooses (so
     the run can delete the file when it ends) and the task title as the session name. Task sessions are
@@ -63,7 +63,7 @@ way, as a full context rather than a failure.</p>
     folder only for what Pi and <code>bonsai checkpoint</code> need ([[harness._pi_paths]]), network only to
     <code>localhost:&lt;port&gt;</code> of the model server (or a cloud model's gateway), and <code>.git/config</code> and <code>.git/hooks</code>
     read-only. The environment is filtered ([[sandbox.check_env]]); the API key comes in its own variable.
-    [[harness.require_pi_sandbox]] tries the fence before a run. Linux has no loopback-only fence here, so Pi there
+    [[harness.check_sandbox]] tries the fence before a run. Linux has no loopback-only fence here, so Pi there
     needs <code>--unsafe-no-sandbox</code>.</li>
   <li><strong>One process.</strong> Ending it ends the session. There is no second view to attach to a running one:
     <code>bonsai watch --verbose</code> shows everything.</li>
@@ -93,17 +93,17 @@ its requests to the service.</p>
 </ul>
 
 <h2 id="steering">Steering a running session</h2>
-<p>Pi runs task and eval sessions in its RPC mode ([[harness.build_argv]] with <code>rpc=True</code>): bonsai sends the
+<p>Pi runs task and eval sessions in its RPC mode ([[harness._session]]): bonsai sends the
 first message as a <code>prompt</code> record on stdin ([[harness.Launch]]) and keeps stdin open. <code>bonsai
 steer</code> appends a message to an inbox in bonsai's state folder ([[steer.inbox]]), outside the project, so the agent
 can't steer itself. [[session.run_session]] looks there five times a second and passes each message on as a
 <code>steer</code> record; Pi delivers it after the current step's tool calls, before the next request. When Pi reports
 <code>agent_settled</code>, bonsai closes stdin and Pi exits. A message that comes too late for a session is put back
-for the next one. The events are the same as in JSON mode, except that there is no session header (the id is bonsai's,
-so the adapter supplies it) and a user message after the first is the steering message, shown as <code>↪ you:</code>.</p>
+for the next one. Pi doesn't name the session in this mode (the id is bonsai's,
+so the adapter supplies it), and a user message after the first is the steering message, shown as <code>↪ you:</code>.</p>
 
 <h2 id="others">Other harnesses</h2>
-<p>Another harness is a subclass of [[harness.Harness]] and an adapter like [[harness.PiAdapter]]. What makes one a good fit for a 2-bit 27B model in a 48K window: a small prompt, a JSON event
+<p>Another harness would need these functions and an adapter like [[harness.PiAdapter]]. What makes one a good fit for a 2-bit 27B model in a 48K window: a small prompt, a JSON event
 stream for unattended runs, a way to fence it in, and enough users that people already have it.</p>
 <p>What each one sends at the start of a session, with bonsai's worker prompt, measured in December 2026 against a
 local server that logged the request (characters of system prompt plus tool definitions; Linux, clean home):</p>

@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 from . import config as cfg
-from . import harness as harnesses
+from . import harness
 from . import ui
 from .config import Settings
 
@@ -354,11 +354,10 @@ def other_models(settings: Settings) -> list[cfg.Family]:
 
 def install_pi(assume_yes: bool) -> bool:
     """Offer to install Pi with npm, and Node.js with Homebrew when Pi needs a newer one."""
-    pi = harnesses.current()
-    command = list(pi.install_command)
-    want = ".".join(map(str, harnesses.PI_MIN_NODE))
-    node = harnesses.node_version()
-    if node is None or node < harnesses.PI_MIN_NODE:
+    command = list(harness.INSTALL_COMMAND)
+    want = ".".join(map(str, harness.PI_MIN_NODE))
+    node = harness.node_version()
+    if node is None or node < harness.PI_MIN_NODE:
         what = "is not installed" if node is None else f"is {'.'.join(map(str, node))}"
         ui.info(f"Pi needs Node.js {want} or newer, which {what}")
         if not shutil.which("brew"):
@@ -374,19 +373,19 @@ def install_pi(assume_yes: bool) -> bool:
     if not ui.confirm(f"Install Pi with `{' '.join(command)}`?", default=True, assume_yes=assume_yes):
         ui.hint(f"install it yourself: {' '.join(command)}")
         return False
-    return run_logged(command, " ".join(command)) and pi.installed()
+    return run_logged(command, " ".join(command)) and harness.executable() is not None
 
 
 def check_pi_sandbox(settings: Settings) -> bool:
     """Pi has no sandbox of its own; bonsai wraps it in Seatbelt. Does that work here?"""
     import tempfile
     with tempfile.TemporaryDirectory(prefix="bonsai-setup-") as d:
-        sb = harnesses.sandbox_for(Path(d), settings.port)
+        sb = harness.sandbox_for(Path(d), settings.port)
         if sb is None:
             ui.warn("no sandbox for Pi on this system (bonsai uses Seatbelt on macOS): task runs need "
                     "--unsafe-no-sandbox, so only use them in a VM or a throwaway account")
             return False
-        return harnesses.require_pi_sandbox(Path(d), settings)
+        return harness.check_sandbox(Path(d), settings)
 
 
 def setup(assume_yes: bool = False, model_dir: str = "", skip_model: bool = False, model: str = "",
@@ -471,9 +470,8 @@ def setup(assume_yes: bool = False, model_dir: str = "", skip_model: bool = Fals
 
     # -- agent ---------------------------------------------------------------
     ui.heading("Agent")
-    pi = harnesses.current()
-    if pi.installed() or install_pi(assume_yes):
-        ui.ok(f"{pi.title} {pi.version() or ''}".rstrip())
+    if harness.executable() or install_pi(assume_yes):
+        ui.ok(f"Pi {harness.version() or ''}".rstrip())
     else:
         ui.fail("no agent: bonsai needs Pi")
         problems += 1
@@ -520,7 +518,7 @@ def setup(assume_yes: bool = False, model_dir: str = "", skip_model: bool = Fals
     ui.heading("Configuration")
     path = settings.save()
     ui.ok(f"settings {ui.muted(ui.home_path(path))}")
-    if pi.installed():
+    if harness.executable():
         check_pi_sandbox(settings)
     shell = os.path.basename(os.environ.get("SHELL", ""))
     from . import completion

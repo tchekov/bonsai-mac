@@ -44,7 +44,7 @@ class ModelDirHintTests(IsolatedTest):
 
 class PiInstallTests(IsolatedTest):
     def test_old_node_without_homebrew_only_says_what_to_do(self):
-        with mock.patch.object(install.harnesses, "node_version", return_value=(20, 1)), \
+        with mock.patch.object(install.harness, "node_version", return_value=(20, 1)), \
                 mock.patch.object(install.shutil, "which", return_value=None), \
                 mock.patch.object(install, "run_logged") as run:
             ok, out = self.capture(install.install_pi, True)
@@ -53,9 +53,9 @@ class PiInstallTests(IsolatedTest):
         self.assertIn("Node.js 22.19", out)
 
     def test_pi_is_installed_with_npm_without_install_scripts(self):
-        with mock.patch.object(install.harnesses, "node_version", return_value=(24, 1)), \
+        with mock.patch.object(install.harness, "node_version", return_value=(24, 1)), \
                 mock.patch.object(install, "run_logged", return_value=True) as run, \
-                mock.patch.object(install.harnesses.Pi, "installed", return_value=True):
+                mock.patch.object(install.harness, "executable", return_value=Path("/bin/pi")):
             ok, out = self.capture(install.install_pi, True)
         self.assertTrue(ok)
         argv = run.call_args.args[0]

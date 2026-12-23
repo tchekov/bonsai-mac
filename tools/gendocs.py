@@ -586,7 +586,7 @@ def config_page(mods, targets) -> Page:
         profile_rows.append(
             f"<tr><td><code>{p.family}</code></td><td><code>{p.name}</code></td><td>{p.context:,}</td><td>{p.kv}</td><td>{p.output:,}</td>"
             f"<td>{p.reasoning_budget:,}</td><td>~{p.wired_gb:.1f} GB</td><td>{esc(p.decode)}</td>"
-            f"<td>{harness.current().room(p):,}</td>"
+            f"<td>{harness.room(p):,}</td>"
             f"<td>{'<em>experimental</em>; ' if p.experimental else ''}"
             f"{esc(p.use)}</td></tr>")
     pfields = [f for c in mods["config"].classes if c.name == "Profile" for f in c.fields]
@@ -660,8 +660,8 @@ values given)</td></tr></tbody></table>
 
 <h2 id="profiles">Built-in profiles</h2>
 <p>From {link(targets, 'config.PROFILES')}, each model's apart: <code>-m qwen-35b -p fast</code> is Qwen4's fast,
-<code>-p fast</code> the chosen model's. <em>room</em> is {link(targets, 'harness.Harness.room')}: where a
-task session ends ({link(targets, 'harness.Harness.context_limit')}) minus Pi's own prompt, ~{harness.PI_PROMPT_TOKENS:,}
+<code>-p fast</code> the chosen model's. <em>room</em> is {link(targets, 'harness.room')}: where a
+task session ends ({link(targets, 'harness.context_limit')}) minus Pi's own prompt, ~{harness.PI_PROMPT_TOKENS:,}
 tokens.</p>
 <table><thead><tr><th>model</th><th>name</th><th>context</th><th>KV</th><th>output</th><th>reasoning cap</th><th>wired</th>
 <th>decode</th><th>room</th><th>use</th></tr></thead><tbody>{''.join(profile_rows)}</tbody></table>

@@ -19,7 +19,7 @@ from pathlib import Path
 
 from bonsai import __version__, cloud, runners, server, ui
 from bonsai import config as cfg
-from bonsai import harness as harnesses
+from bonsai import harness
 from bonsai.config import Settings
 from bonsai.preflight import ensure_target, memory_notes, require_cloud, resolve_target
 from bonsai.proc import keep_awake
@@ -51,8 +51,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         raise EvalError("--mode must be single or multi")
     if no_compact and mode != "single":
         raise EvalError("--no-compact is for --mode single: task sessions never compact")
-    h = harnesses.current()
-    h.require()
+    harness.require()
     target = resolve_target(settings, profile_name, model,
                             default_profile=spec.get("profile") or settings.default_task_profile())
     prompt = (pdir / spec.get("prompt", "PROMPT.md")).read_text()
@@ -66,7 +65,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
     slug = target.profile.slug if target.profile else cloud.slug(target.name)
     slug = slug[:MODEL_SLUG_MAX].rstrip("-.")
     tag = cfg.machine_tag()
-    run_id = f"{datetime.now():%Y-%m-%d-%H%M}-{tag}-{problem}-{mode}-{h.name}-{slug}"
+    run_id = f"{datetime.now():%Y-%m-%d-%H%M}-{tag}-{problem}-{mode}-{harness.NAME}-{slug}"
     rdir = root / "runs" / run_id
     n = 2
     while rdir.exists():  # two runs of the same setup within a minute (e.g. one failed right away)
@@ -80,7 +79,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
     ports = tuple(spec.get("local_ports") or ())
     limit = float(max_minutes or spec.get("max_minutes") or cfg.EVAL_MAX_MINUTES)
     ui.title(f"eval {problem}")
-    ui.kv([("run", run_id), ("mode", mode), ("harness", h.name), *target.banner_rows(),
+    ui.kv([("run", run_id), ("mode", mode), ("harness", harness.NAME), *target.banner_rows(),
            ("time limit", ui.time_limit(limit) + " for the whole run (--max-minutes)"),
            ("source", f"{spec['repo']} @ {spec['commit']}"),
            *([("local ports", f"{names.port_list(ports)}, open for the agent's own server")] if ports else []),
@@ -92,7 +91,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         ui.hint("dry run: nothing cloned or started")
         return 0
     require_cloud(settings, target)
-    if not h.check_sandbox(root, settings, unsafe):
+    if not harness.check_sandbox(root, settings, unsafe):
         return 1
     if not runners.local_model_free(target, exclusive=True):
         return 1
@@ -107,7 +106,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
 
     (rdir / "prompt.md").write_text(prompt)
     info = {
-        "id": run_id, "problem": problem, "mode": mode, "harness": h.name,
+        "id": run_id, "problem": problem, "mode": mode, "harness": harness.NAME,
         # model: short ("bonsai", "qwen-35b"; a cloud model's id), model_name in full,
         # quant the file's quantization ("PTQ1_0"), profile without the model ("fast"). Before 0.7, model was the harness's provider/model
         # (bonsai/bonsai-qwen-35b-fast) and profile the full name (qwen-35b-fast): evals/info.py reads both.
@@ -121,7 +120,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         "repo": spec["repo"], "commit": spec["commit"], "baseline": baseline,
         "started": datetime.now().isoformat(timespec="seconds"), "status": "running",
         "pid": os.getpid(), "bonsai": __version__,
-        h.name: h.version(),
+        harness.NAME: harness.version(),
         "machine": _machine(), "machine_tag": tag, "macos": cfg.macos_version() or None,
         "llama_server": llama_version(settings, target.profile) if target.profile else None,
     }
@@ -176,15 +175,15 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
             log = rdir / "logs" / "iter-01.jsonl"
             if resume:
                 prompt = interrupted.message(repo, prompt, log)
-            launch = h.single_session(repo, settings, target, variant=variant, title=f"eval {run_id}",
+            launch = harness.single_session(repo, settings, target, variant=variant, title=f"eval {run_id}",
                                       prompt=prompt, unsafe=unsafe, compact=not no_compact,
                                       local_ports=ports)
-            cguard = ContextGuard(h.context_limit(target.window), resume=False) if no_compact else None
+            cguard = ContextGuard(harness.context_limit(target.window), resume=False) if no_compact else None
             caffeinate = keep_awake()
             mguard = MemoryGuard(resume=False) if target.profile is not None else None
             try:
                 with copies:
-                    result = run_session(launch, log, root=str(repo), context_limit=target.context,
+                    result = run_session(launch, log, context_limit=target.context,
                                          label="single session", deadline=start + limit * 60,
                                          status_every=status_interval(settings), verbose=verbose,
                                          memory_log=log.with_name("memory-01.jsonl"),

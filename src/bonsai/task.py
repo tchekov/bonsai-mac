@@ -20,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import config as cfg
-from . import gitsafe, harness as harnesses, preflight, proc, rules, runners
+from . import gitsafe, harness, preflight, proc, rules, runners
 from . import sandbox, server, session, steer, summary, ui
 from .brief import brief
 from .config import Settings
@@ -153,7 +153,7 @@ def preflight_notes(task: Task, plan: Plan, target: preflight.Target) -> list[st
     if task.effort in ("medium", "large") or (task.estimate_pct or 0) > MAX_PCT:
         notes.append(f"{task.id} is planned bigger than one session should take; the agent will split it first")
     big = []
-    room = harnesses.current().room(target.window)
+    room = harness.room(target.window)
     for name, tok in planned_reads(task, plan.project):
         pct = tok * 100 // max(1, room)
         if pct >= MAX_PCT:
@@ -361,8 +361,7 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
         ui.hint("follow it with: bonsai watch")
         return 1
 
-    h = harnesses.current()
-    h.require()
+    harness.require()
     target = preflight.resolve_target(settings, opts.profile, opts.model, announce=not opts.quiet_preflight)
     preflight.require_cloud(settings, target)
     profile = target.profile
@@ -379,13 +378,13 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
             return 1
 
     check_dir = plan.project if plan.project.exists() else Path.cwd()
-    if not h.check_sandbox(check_dir, settings, opts.unsafe_no_sandbox, quiet=opts.quiet_preflight):
+    if not harness.check_sandbox(check_dir, settings, opts.unsafe_no_sandbox, quiet=opts.quiet_preflight):
         return 1
     if check_git_config(plan.project) is None:
         return 1
     if profile is not None and profile.context < 90_000:
         ui.info(f"profile {profile.tag} has a {profile.context // 1024}K window: a session ends near "
-                f"{ui.tokens(h.context_limit(profile))} tokens and the next resumes from the checkpoint")
+                f"{ui.tokens(harness.context_limit(profile))} tokens and the next resumes from the checkpoint")
     if not opts.quiet_preflight:     # bonsai eval shows them itself
         preflight.memory_notes(profile)
 
@@ -488,7 +487,6 @@ def _report(outcome: str, result: session.RunResult, target: preflight.Target,
 
 def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, target: preflight.Target) -> int:
     """Sessions until the plan is done or a rule (rules.py) stops the run."""
-    h = harnesses.current()
     started = time.monotonic()
     identity = folder_identity(plan.project)
     progress = Progress()
@@ -527,21 +525,21 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
         replanning = progress.replan[0] == task.id
         message = _message(task, progress, settings) + "\n\n" + brief(plan, state, task)
         try:
-            launch = h.task_session(plan.project, settings, target, variant=opts.variant,
+            launch = harness.task_session(plan.project, settings, target, variant=opts.variant,
                                     title=f"{project} #{n:02d} {task.id}: {task.title}"[:100],
                                     message=message, n=n, unsafe=opts.unsafe_no_sandbox,
                                     local_ports=opts.local_ports)
-        except (harnesses.HarnessError, sandbox.SandboxError) as exc:
+        except (harness.HarnessError, sandbox.SandboxError) as exc:
             ui.fail(str(exc))
-            exit_code, reason = 1, f"{h.title} could not start"
+            exit_code, reason = 1, "Pi could not start"
             break
         before = plan.fingerprint()
         log_path = plan.logs / f"iter-{n:02d}.jsonl"
-        full = rules.ContextGuard(h.context_limit(target.window))
+        full = rules.ContextGuard(harness.context_limit(target.window))
         nudge = rules.ContextNudge(full.limit, plan, task.id)
         memory = rules.MemoryGuard() if target.profile is not None else None
         result = session.run_session(
-            launch, log_path, root=str(plan.project), context_limit=target.context, ends_at=full.limit,
+            launch, log_path, context_limit=target.context, ends_at=full.limit,
             verbose=opts.verbose, label=f"{task.id} · {ui.shorten(task.title, 40)}",
             should_end=rules.first_of(rules.OneTaskGuard(plan, task.id), full), nudge=nudge, memory_guard=memory,
             deadline=started + opts.max_minutes * 60, tool_limit=session.tool_limit(settings),
@@ -569,13 +567,13 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
         following = Plan.next_task(state)
         record = {
             "n": n, "task": task.id, "title": task.title, "model": target.model,
-            "profile": target.profile.name if target.profile else None, "harness": h.name,
+            "profile": target.profile.name if target.profile else None, "harness": harness.NAME,
             "started": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - result.seconds)),
             "seconds": round(result.seconds, 1), "rc": result.rc, "failed": result.failed,
             "interrupted": result.interrupted, "ended_early": result.ended_early, "timed_out": result.timed_out,
             "context_full": full.fired, "memory_full": bool(memory and memory.fired),
             "hung_tool": result.hung_tool, "changed": plan.fingerprint() != before,
-            "replan": replanning, "retry": task.retried, "nudged": bool(nudge.note and launch.steer_inbox),
+            "replan": replanning, "retry": task.retried, "nudged": bool(nudge.note),
             "task_status": status, "plan_status": state.get("status"),
             "next": following.id if following else None, **result.stats.as_dict(),
         }
@@ -598,8 +596,8 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             if target.profile is not None and preflight.SERVER_GONE in why:
                 preflight.explain_server_failure()
             ui.hint(f"log: {ui.home_path(log_path)}")
-            if h.delete_session(plan.project, result.stats.session_id):
-                ui.hint(f"removed the failed {h.title} session (the log above keeps it)")
+            if harness.delete_session(plan.project, result.stats.session_id):
+                ui.hint("removed the failed Pi session (the log above keeps it)")
             if progress.failed >= rules.FAILED_IN_A_ROW:
                 exit_code, reason = 1, "two failed sessions in a row"
                 break

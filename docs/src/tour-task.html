@@ -20,13 +20,13 @@ command-like single words (<code>bonsai task list</code> is a mistake, not a goa
     <code>bonsai task</code>, or <code>--new</code>); no goal and no plan is refused too.</li>
   <li><strong>Lock.</strong> [[plan.Plan.lock_owner]] reads the pid in <code>.bonsai/lock</code> and checks the
     process is alive. A live owner means another runner is working here.</li>
-  <li><strong>Agent.</strong> [[harness.Harness.require]] stops if Pi isn't installed.</li>
+  <li><strong>Agent.</strong> [[harness.require]] stops if Pi isn't installed.</li>
   <li><strong>Target.</strong> [[preflight.resolve_target]] turns <code>--profile</code> or <code>--model</code> into a
     [[preflight.Target]]: a local profile, or a cloud model, whose window and price
     [[cloud.look_up]] asks the service for. Without a key, [[preflight.require_cloud]] stops here.</li>
   <li><strong>One local run at a time.</strong> Runs on the local server share it, so a second one asks first
     ([[runners.active_project]] reads the registry in the state folder).</li>
-  <li><strong>Sandbox.</strong> [[harness.require_pi_sandbox]] tries bonsai's Seatbelt fence and refuses to go on
+  <li><strong>Sandbox.</strong> [[harness.check_sandbox]] tries bonsai's Seatbelt fence and refuses to go on
     without it.</li>
   <li><strong>git settings.</strong> [[task.check_git_config]] lists repository settings that make git run
     programs and compares them with what bonsai-mac accepted last time in this project (see
@@ -61,7 +61,7 @@ the registry entry removed, <code>caffeinate</code> stopped and a cloud model's 
     sessions or <code>--max-minutes</code> → exit 2.</li>
   <li><strong>Pick the task.</strong> [[plan.Plan.next_task]]: the <code>in_progress</code> task, else the first
     <code>pending</code> one. [[task.preflight_notes]] warns if it looks too big for the window.</li>
-  <li><strong>Start a session.</strong> [[harness.build_argv]] writes Pi's settings again and builds the command, which
+  <li><strong>Start a session.</strong> [[harness._launch]] writes Pi's settings again and builds the command, which
     runs inside Seatbelt:
 <pre><code>pi --mode rpc --offline --no-approve --no-extensions … --model bonsai/bonsai-fast --thinking high \
   --session-id &lt;id&gt; --name "proj #04 T3: write the token decoder"</code></pre>
@@ -133,7 +133,7 @@ Eval reports get the same sessions table.</p>
         <code>state.json</code>, the agent gets two more steps for its summary; a checkpoint for a different task
         means it started the next one, and the session ends at once.</li>
       <li>[[rules.ContextGuard]]: ends the session when a step's total tokens reach the limit
-        ([[harness.Harness.context_limit]]): Pi's compaction is off, so that is the window less room for one more
+        ([[harness.context_limit]]): Pi's compaction is off, so that is the window less room for one more
         step. A compaction that happens anyway, or a request the server refuses as too long, ends the session
         too.</li>
     </ul></li>
@@ -165,12 +165,10 @@ Eval reports get the same sessions table.</p>
     compressed, and the model server's footprint, [[server.model_footprint]]: RSS would leave
     out what is compressed or swapped). Every
     <code>status_minutes</code> ([[session.status_interval]]) it prints a [[session.status_line]] that stays in the output,
-    in a terminal or a log file alike. If such a tick follows a whole interval without events while the context
-    is at least 90% full, it adds [[session.compaction_note]]: a single eval session is likely writing its compaction
-    summary, which takes several minutes at local speed.</li>
-  <li>Ending a session: [[session._terminate]] sends SIGTERM to the process group, and SIGKILL if it hasn't gone after
+    in a terminal or a log file alike.</li>
+  <li>Ending a session: [[session._Agent.stop]] sends SIGTERM to the process group, and SIGKILL if it hasn't gone after
     five seconds.</li>
-  <li>A Ctrl-C during cleanup is ignored on purpose: a half-done cleanup could leave the agent running
+  <li>A second Ctrl-C, or closing the terminal, is ignored during cleanup ([[session._undisturbed]]): a half-done cleanup could leave the agent running
     unattended.</li>
 </ul>
 <p>The result is a [[session.RunResult]]. Note the distinction it draws: a session the runner ended

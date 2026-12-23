@@ -74,7 +74,7 @@ when each was first reached.</p>
   <li><strong>Name and folder.</strong> [[evals.run.run]] picks the target like <code>bonsai task</code> does and names the
     run <code>&lt;date-time&gt;-&lt;machine&gt;-&lt;problem&gt;-&lt;mode&gt;-&lt;harness&gt;-&lt;model&gt;-&lt;profile&gt;</code>
     ([[evals.names]]); a cloud model's id takes the place of model and profile.</li>
-  <li><strong>Sandbox required.</strong> The harness's sandbox must hold ([[harness.Harness.check_sandbox]]).</li>
+  <li><strong>Sandbox required.</strong> The harness's sandbox must hold ([[harness.check_sandbox]]).</li>
   <li><strong>The local model to itself.</strong> [[runners.local_model_free]] refuses to start while another run uses
     the local model ([[runners.running_tasks]]): two profiles would be loaded in turn, each load ending the other run's
     request, and even one shared model skews the measurement. A plain <code>bonsai task</code> may share a model with

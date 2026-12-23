@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 
-from . import harness as harnesses
+from . import harness
 from .plan import Plan, write_text_safe
 from .summary import read_records
 
@@ -18,12 +18,12 @@ def tidy(plan: Plan, keep: int = 1) -> int:
     """Delete the sessions of this project's task runs but the newest `keep`, quietly:
     one that can't be deleted stays for the next run's turn. Returns how many went.
     Pi's settings folders of projects that no longer exist go too."""
-    harnesses.prune_config_roots()
+    harness.prune_config_roots()
     records = read_records(plan.logs)
     sessions = [r for r in records if r.get("session_id") and not r.get("session_deleted")]
     deleted = set()
     for r in sessions[:-keep] if keep > 0 else sessions:
-        if harnesses.current().delete_session(plan.project, r["session_id"]):
+        if harness.delete_session(plan.project, r["session_id"]):
             deleted.add(r["session_id"])
     if deleted:
         for r in records:

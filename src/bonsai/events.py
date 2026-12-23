@@ -535,13 +535,6 @@ def render(ev: dict, root: str = "", verbose: bool = False) -> list[str]:
     return []
 
 
-def raw_line(line: str, verbose: bool = False) -> list[str]:
-    """A line of the harness's output that is not an event: a diagnostic, shown with `verbose`."""
-    if not verbose or not line.strip():
-        return []
-    return [f"{PAD}{ui.faint(ui.safe(line.rstrip()))}"]
-
-
 STEP_RULE = "┄" * 3        # between one step's tool calls and the next step
 
 
@@ -571,9 +564,6 @@ class View:
         new_step = self._after_tool and (self._boundary or kind != "tool_use")
         self._after_tool, self._boundary = kind == "tool_use", False
         return ([f"{PAD}{ui.faint(STEP_RULE)}"] if new_step else []) + out
-
-    def raw(self, line: str) -> list[str]:
-        return raw_line(line, self.verbose)
 
 
 def live_detail(stats: Stats, context_limit: int = 0) -> str:
@@ -620,5 +610,5 @@ def render_log(path: str | os.PathLike, view: View, growing: bool = False) -> tu
         ev = parse(raw)
         if ev:
             stats.add(ev)
-        shown.append(view.lines(ev) if ev else view.raw(raw))
+            shown.append(view.lines(ev))
     return shown, stats, pos

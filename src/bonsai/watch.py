@@ -166,12 +166,10 @@ def watch(directory: Path, settings: Settings, replay: int | None = None, follow
         cut = chunk.rfind(b"\n") + 1
         for line in chunk[:cut].decode("utf-8", errors="replace").splitlines():
             ev = events.parse(line)
-            if ev:
-                st.add(ev)
-                out = view.lines(ev)
-            else:
-                out = view.raw(line)
-            for text in out:
+            if not ev:
+                continue
+            st.add(ev)
+            for text in view.lines(ev):
                 ui.say(text)
         return pos + cut
 

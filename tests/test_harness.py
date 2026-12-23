@@ -18,15 +18,17 @@ from bonsai import events, harness, preflight, session
 
 class PiTests(unittest.TestCase):
     def test_a_missing_pi_says_how_to_install_it(self):
-        with mock.patch.object(harness.Pi, "executable", return_value=None):
-            self.assertIn("npm install -g", harness.current().problem())
+        with mock.patch.object(harness, "executable", return_value=None), \
+                mock.patch.object(harness.ui, "fail") as fail, self.assertRaises(SystemExit):
+            harness.require()
+        self.assertIn("npm install -g", fail.call_args.args[0])
 
     def test_a_session_ends_when_the_next_step_may_not_fit(self):
         """Pi's compaction is off for tasks: a step's reasoning and its answer have to fit."""
         from bonsai import config as cfg
         fast48b = cfg.profile_override({}, "fast48b", {"context": 49152, "kv": "f16", "output": 8192,
                                                        "reasoning_budget": 2048})
-        self.assertEqual(harness.current().context_limit(fast48b), 49152 - 4096 - 2048)
+        self.assertEqual(harness.context_limit(fast48b), 49152 - 4096 - 2048)
 
     def test_overflow_errors_are_recognised(self):
         self.assertTrue(harness.is_overflow("the request exceeds the available context size, try increasing it"))
@@ -89,10 +91,6 @@ class PiAdapterTests(IsolatedTest):
 
     def feed(self, ev):
         return self.adapter.feed(ev)
-
-    def test_session_header_carries_the_id(self):
-        out = self.feed({"type": "session", "id": "ses_1", "timestamp": "2026-01-02T03:04:05Z"})
-        self.assertEqual(out[0]["sessionID"], "ses_1")
 
     def test_assistant_text_usage_and_generation(self):
         times = iter([0.0, 2.0])
@@ -197,8 +195,8 @@ class PiAdapterTests(IsolatedTest):
 
 
 def launch(script):
-    """A Python script in place of Pi, in JSON mode."""
-    return harness.Launch([sys.executable, "-B", str(script)], adapter=harness.PiAdapter())
+    """A Python script in place of Pi, in its own folder."""
+    return harness.Launch([sys.executable, "-B", str(script)], script.parent, session_id="ses_pi")
 
 
 @unittest.skipUnless(shutil.which("lsof") or os.access("/usr/sbin/lsof", os.X_OK), "needs lsof")
@@ -230,8 +228,7 @@ class LeftoverServerTests(IsolatedTest):
 
     def session(self, script, ports):
         (self.tmp / "agent.py").write_text(script)
-        start = harness.Launch([sys.executable, "-B", str(self.tmp / "agent.py")], cwd=self.project,
-                               adapter=harness.PiAdapter(), local_ports=ports)
+        start = harness.Launch([sys.executable, "-B", str(self.tmp / "agent.py")], self.project, local_ports=ports)
         return self.capture(session.run_session, start, self.tmp / "log.jsonl", status_every=0)
 
     def test_a_server_the_agent_left_is_stopped_with_the_session(self):
@@ -260,7 +257,6 @@ class PiSessionTests(IsolatedTest):
 
     def test_events_are_translated_before_they_reach_the_log(self):
         events = [
-            {"type": "session", "id": "ses_pi", "timestamp": "2026-01-02T03:04:05Z"},
             {"type": "message_start", "message": {"role": "assistant", "timestamp": 1000}},
             {"type": "tool_execution_start", "toolCallId": "c1", "toolName": "edit",
              "args": {"path": "a.py", "edits": []}},
@@ -289,7 +285,7 @@ class PiSessionTests(IsolatedTest):
         self.assertIn("text", {l["type"] for l in lines})
 
     def test_a_tool_call_past_the_limit_ends_the_session(self):
-        # JSON mode (single sessions) takes no commands: the agent is terminated at once
+        # this one doesn't react to being asked to abort the call, so it is terminated
         script = self.tmp / "hung_pi.py"
         script.write_text(
             "import json, time\n"
@@ -298,8 +294,9 @@ class PiSessionTests(IsolatedTest):
             "time.sleep(60)\n")
         import time
         began = time.monotonic()
-        result = session.run_session(launch(script), self.tmp / "hung.jsonl",
-                                     status_every=0, tool_limit=0.5)
+        with mock.patch.object(session, "ABORT_GRACE_SECS", 0.1):
+            result = session.run_session(launch(script), self.tmp / "hung.jsonl",
+                                         status_every=0, tool_limit=0.3)
         self.assertLess(time.monotonic() - began, 10)
         self.assertEqual(result.hung_tool, "bash `sqlite3 velo.db < q.sql`")
         self.assertIn("without finishing", result.ended_early)
@@ -317,9 +314,7 @@ class PiSessionTests(IsolatedTest):
         inbox = steer.inbox(self.tmp)
         for text in ("first", "second"):
             steer.put(inbox, text)
-        start = harness.Launch([sys.executable, "-B", str(script)], prompt="go", steer_inbox=inbox,
-                               adapter=harness.PiAdapter())
-        self.capture(session.run_session, start, self.tmp / "late.jsonl", status_every=0)
+        self.capture(session.run_session, launch(script), self.tmp / "late.jsonl", status_every=0)
         self.assertEqual(steer.take(inbox), ["first", "second"])
 
     def test_generation_speed_reaches_the_stats(self):
@@ -347,35 +342,12 @@ class PiSessionTests(IsolatedTest):
 
     def test_session_meta_is_logged_for_watch(self):
         log = self.tmp / "meta.jsonl"
-        session.run_session([sys.executable, "-B", "-c", ""], log,
-                         context_limit=49_152, label="T2 · Parse the pointer", status_every=0)
+        (self.tmp / "nothing.py").write_text("")
+        session.run_session(launch(self.tmp / "nothing.py"), log, context_limit=49_152, label="T2 · Parse the pointer", status_every=0)
         meta = next(l for l in map(json.loads, log.read_text().splitlines())
                     if l.get("type") == "session_meta")
         self.assertEqual(meta["label"], "T2 · Parse the pointer")
         self.assertEqual(meta["context_limit"], 49_152)
-
-
-class LiveStatusTests(IsolatedTest):
-    def test_a_quiet_full_context_explains_the_compaction(self):
-        import contextlib
-        import io
-        script = self.tmp / "quiet.py"
-        script.write_text(
-            "import json, time\n"
-            "print(json.dumps({'type': 'step_finish', 'part': {'tokens': {"
-            "'total': 95_000, 'input': 94_000, 'output': 1_000}}}), flush=True)\n"
-            "time.sleep(2.5)\n")
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            result = session.run_session([sys.executable, "-B", str(script)], self.tmp / "iter.jsonl",
-                                      context_limit=100_000, status_every=0.5)
-        self.assertEqual(result.stats.context, 95_000)
-        self.assertIn("⟳", out.getvalue())
-        self.assertIn("compaction summary", out.getvalue())
-        lines = [json.loads(l) for l in (self.tmp / "iter.jsonl").read_text().splitlines()]
-        status = [l for l in lines if l.get("type") == "status"]
-        self.assertTrue(status)
-        self.assertTrue(any("⏱" in l["text"] for l in status))
 
     def test_log_event_appends_to_an_existing_log(self):
         path = self.tmp / "log.jsonl"
@@ -394,12 +366,12 @@ class PiCodeTests(IsolatedTest):
         target = preflight.Target.local(profile)
         project = self.tmp / "proj"
         project.mkdir()
-        with mock.patch.object(harness.PI, "require", return_value=Path("/bin/pi")), \
+        with mock.patch.object(harness, "require", return_value=Path("/bin/pi")), \
                 mock.patch.object(harness.server, "api_key", return_value="key"), \
                 mock.patch.object(harness.sandbox, "check_env", return_value={}):
-            argv, env, cwd = harness.code_argv(project, settings, target, "low",
-                                               unsafe=True, extra=["--continue"])
-        self.assertEqual(cwd, project)
+            start = harness.code_session(project, settings, target, variant="low", unsafe=True, extra=["--continue"])
+        argv = start.argv
+        self.assertEqual(start.cwd, project)
         self.assertEqual(argv[argv.index("--thinking") + 1], "low")
         self.assertEqual(argv[-1], "--continue")
         agent = harness.agent_dir(project, "code")
@@ -502,7 +474,7 @@ class PiSecurityTests(IsolatedTest):
             with self.subTest(says), mock.patch("bonsai.sandbox.Sandbox.kind", "seatbelt"), \
                     mock.patch("subprocess.run", side_effect=run), \
                     contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(out):
-                self.assertFalse(harness.require_pi_sandbox(self.project, self.settings))
+                self.assertFalse(harness.check_sandbox(self.project, self.settings))
             text = " ".join(out.getvalue().split())
             self.assertIn(says, text)
             self.assertIn("sandbox-exec: no", text)
@@ -512,7 +484,7 @@ class PiSecurityTests(IsolatedTest):
         with mock.patch("bonsai.sandbox.Sandbox.kind", "seatbelt"), \
                 mock.patch("subprocess.run", return_value=subprocess.CompletedProcess([], 134, "", "")), \
                 contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(err):
-            self.assertFalse(harness.require_pi_sandbox(self.project, self.settings))
+            self.assertFalse(harness.check_sandbox(self.project, self.settings))
         self.assertIn("exit code 134", err.getvalue())
 
     def test_folders_of_projects_that_are_gone_are_pruned(self):

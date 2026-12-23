@@ -1,6 +1,6 @@
 """`bonsai steer`: tell the agent of a running Pi session something, from any terminal.
 
-Pi runs task and eval sessions in RPC mode (harness.build_argv), which takes a
+Pi runs task and eval sessions in RPC mode (harness.py), which takes a
 `steer` command while the agent works: Pi delivers the message after the tool
 calls of the current step, before the model's next request. `bonsai steer`
 appends the message to an inbox for the project; the runner (session.run_session)

@@ -234,7 +234,7 @@ class EvalTests(_EvalBase):
         (rdir / "logs").mkdir(parents=True)
         (rdir / "run.json").write_text(json.dumps({"id": rdir.name, "status": "complete"}))
         (rdir / "logs" / "iterations.jsonl").write_text(json.dumps({"n": 1, "session_id": "ses_one"}) + "\n")
-        with mock.patch.object(harness.PI, "delete_session") as delete:
+        with mock.patch.object(harness, "delete_session") as delete:
             evals.report.drop_sessions(rdir)
         delete.assert_not_called()
 
@@ -1168,7 +1168,7 @@ class SuiteTests(_EvalBase):
         self.assertIn("two runs in a row failed", out)
 
     def test_setup_problems_stop_before_the_first_run(self):
-        with mock.patch.object(harness.PI, "require", side_effect=SystemExit(1)), \
+        with mock.patch.object(harness, "require", side_effect=SystemExit(1)), \
                 mock.patch.object(evals.run, "run") as fake:
             with self.assertRaises(SystemExit):
                 self.capture(self.suites.run, self.root, "nightly", Settings.load())
@@ -1379,7 +1379,7 @@ class SuiteTests(_EvalBase):
             (rdir / "run.json").write_text(json.dumps(info))
             return 0
         with mock.patch.object(evals.run, "run", side_effect=fake), \
-                mock.patch.multiple(self.suites.harnesses.Pi, require=mock.Mock(),
+                mock.patch.multiple(harness, require=mock.Mock(),
                                     check_sandbox=mock.Mock(return_value=True)):
             for lines, ran, said in (("1", ["long"], ""), ("1", ["long"], "nothing left to run in the first 1 line"),
                                      ("2", ["long", "fast"], ""), ("2", ["long", "fast"], "is complete")):

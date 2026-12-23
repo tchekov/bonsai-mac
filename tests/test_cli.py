@@ -101,15 +101,16 @@ class CliTests(IsolatedTest):
 
     def test_code_pi_uses_the_pi_tui_and_its_own_config(self):
         from types import SimpleNamespace as N
+        from bonsai.harness import Launch
         target = N(profile=mock.Mock(), cloud=None, gateway=None, model_ref="bonsai/bonsai-lite")
         a = N(dir=".", profile=None, model="", variant="low",
               unsafe_no_sandbox=False, extra_args=[])
         cwd = Path(".").resolve()
-        with mock.patch("bonsai.harness.Pi.require", return_value=Path("/bin/pi")), \
+        with mock.patch("bonsai.harness.require", return_value=Path("/bin/pi")), \
                 mock.patch("bonsai.preflight.resolve_target", return_value=target), \
-                mock.patch("bonsai.harness.require_pi_sandbox", return_value=True) as sandbox, \
+                mock.patch("bonsai.harness.check_sandbox", return_value=True) as sandbox, \
                 mock.patch("bonsai.preflight.ensure_target") as ensure, \
-                mock.patch("bonsai.harness.code_argv", return_value=(["/bin/pi"], {"X": "1"}, cwd)) as code, \
+                mock.patch("bonsai.harness.code_session", return_value=Launch(["/bin/pi"], cwd, {"X": "1"})) as code, \
                 mock.patch.object(cli.os, "chdir") as chdir, \
                 mock.patch.object(cli.os, "execve") as run:
             self.capture(cli.cmd_code, a, cli.Settings.load())
