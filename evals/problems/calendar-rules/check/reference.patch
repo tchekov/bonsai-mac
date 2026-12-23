@@ -1,0 +1,2256 @@
+diff --git a/src/apoint.c b/src/apoint.c
+index b481e53..2617cda 100644
+--- a/src/apoint.c
++++ b/src/apoint.c
+@@ -97,7 +97,7 @@ static int apoint_cmp(struct apoint *a, struct apoint *b)
+ 	if (!(a->state & APOINT_NOTIFY) && (b->state & APOINT_NOTIFY))
+ 		return 1;
+ 
+-	return strcmp(a->mesg, b->mesg);
++	return mesg_cmp(a->mesg, b->mesg);
+ }
+ 
+ struct apoint *apoint_new(char *mesg, char *note, time_t start, long dur,
+@@ -165,7 +165,7 @@ char *apoint_tostr(struct apoint *o)
+ 	string_catf(&s, " -> %02u/%02u/%04u @ %02u:%02u", lt.tm_mon + 1,
+ 		lt.tm_mday, 1900 + lt.tm_year, lt.tm_hour, lt.tm_min);
+ 
+-	if (o->note)
++	if (shown_note(o->mesg, o->note))
+ 		string_catf(&s, ">%s ", o->note);
+ 
+ 	if (o->state & APOINT_NOTIFY)
+@@ -173,7 +173,7 @@ char *apoint_tostr(struct apoint *o)
+ 	else
+ 		string_catf(&s, "%c", '|');
+ 
+-	string_catf(&s, "%s", o->mesg);
++	string_catf(&s, "%s", shown_mesg(o->mesg));
+ 
+ 	return string_buf(&s);
+ }
+@@ -237,7 +237,8 @@ char *apoint_scan(FILE * f, struct tm start, struct tm end,
+ 		    (filter->start_from != -1 && tstart < filter->start_from) ||
+ 		    (filter->start_to != -1 && tstart > filter->start_to) ||
+ 		    (filter->end_from != -1 && tend < filter->end_from) ||
+-		    (filter->end_to != -1 && tend > filter->end_to)
++		    (filter->end_to != -1 && tend > filter->end_to) ||
++		    !filter_tags_match(filter, buf)
+ 		);
+ 		if (filter->hash) {
+ 			apt = apoint_new(
+diff --git a/src/args.c b/src/args.c
+index 8b4176f..09d0ef3 100644
+--- a/src/args.c
++++ b/src/args.c
+@@ -71,6 +71,13 @@ enum {
+ 	OPT_FILTER_PRIORITY,
+ 	OPT_FILTER_COMPLETED,
+ 	OPT_FILTER_UNCOMPLETED,
++	OPT_FILTER_TAG,
++	OPT_FREE,
++	OPT_HOURS,
++	OPT_CONFLICTS,
++	OPT_MASK,
++	OPT_MOVE,
++	OPT_UNDO,
+ 	OPT_FROM,
+ 	OPT_TO,
+ 	OPT_DAYS,
+@@ -405,6 +412,11 @@ int parse_args(int argc, char **argv)
+ 	/* Command-line flags - NOTE that read_only is global */
+ 	int grep = 0, grep_filter = 0, purge = 0, query = 0, next = 0;
+ 	int status = 0, gc = 0, import = 0, export = 0, daemon = 0;
++	int free_time = 0, conflicts = 0, move = 0, undo = 0;
++	/* Options of the above */
++	int hours = 0, first = 0, last = DAYINMIN;
++	long min_len = 0;
++	const char *move_spec = NULL;
+ 	/* Command line invocation */
+ 	int filter_opt = 0, format_opt = 0, query_range = 0, cmd_line = 0;
+ 	int start_from = 0, start_to = 0, end_from = 0, end_to = 0;
+@@ -482,6 +494,13 @@ int parse_args(int argc, char **argv)
+ 		{"filter-priority", required_argument, NULL, OPT_FILTER_PRIORITY},
+ 		{"filter-completed", no_argument, NULL, OPT_FILTER_COMPLETED},
+ 		{"filter-uncompleted", no_argument, NULL, OPT_FILTER_UNCOMPLETED},
++		{"filter-tag", required_argument, NULL, OPT_FILTER_TAG},
++		{"free", required_argument, NULL, OPT_FREE},
++		{"hours", required_argument, NULL, OPT_HOURS},
++		{"conflicts", no_argument, NULL, OPT_CONFLICTS},
++		{"mask", no_argument, NULL, OPT_MASK},
++		{"move", required_argument, NULL, OPT_MOVE},
++		{"undo", no_argument, NULL, OPT_UNDO},
+ 		{"from", required_argument, NULL, OPT_FROM},
+ 		{"to", required_argument, NULL, OPT_TO},
+ 		{"days", required_argument, NULL, OPT_DAYS},
+@@ -792,6 +811,35 @@ int parse_args(int argc, char **argv)
+ 			filter.uncompleted = 1;
+ 			filter_opt = 1;
+ 			break;
++		case OPT_FILTER_TAG:
++			LLIST_ADD(&filter.tags, mem_strdup(optarg));
++			filter_opt = 1;
++			break;
++		case OPT_FREE:
++			min_len = is_all_digit(optarg) && strlen(optarg) < 10 ?
++				  atol(optarg) : 0;
++			EXIT_IF(min_len < 1, _("invalid number of minutes: %s"), optarg);
++			free_time = 1;
++			break;
++		case OPT_HOURS:
++			EXIT_IF(!parse_hours(optarg, &first, &last),
++				_("invalid hours: %s"), optarg);
++			hours = 1;
++			break;
++		case OPT_CONFLICTS:
++			conflicts = 1;
++			break;
++		case OPT_MASK:
++			mask_opt = 1;
++			break;
++		case OPT_MOVE:
++			EXIT_IF(move, _("only one move at a time"));
++			move_spec = optarg;
++			move = 1;
++			break;
++		case OPT_UNDO:
++			undo = 1;
++			break;
+ 		case OPT_FROM:
+ 			from = parse_datetimearg(optarg, &type);
+ 			EXIT_IF(from == -1 || type != ARG_DATE,
+@@ -870,11 +918,15 @@ int parse_args(int argc, char **argv)
+ 	if (filter.type_mask == 0)
+ 		filter.type_mask = TYPE_MASK_ALL;
+ 
+-	if (status + grep + query + next + gc + import + export + daemon > 1 ||
++	if (status + grep + query + next + gc + import + export + daemon +
++	    free_time + conflicts + move + undo > 1 ||
++	    (hours && !free_time) ||
++	    (mask_opt && (!(grep + query + export + free_time + conflicts) ||
++			  purge || grep_filter)) ||
+ 	    optind < argc ||
+-	    (filter_opt && !(grep + query + export)) ||
++	    (filter_opt && !(grep + query + export + free_time + conflicts)) ||
+ 	    (format_opt && !(grep + query + dump_imported)) ||
+-	    (query_range && !query) ||
++	    (query_range && !(query + free_time + conflicts)) ||
+ 	    (purge && !filter.invert)
+ 	   )
+ 		EXIT(_("invalid argument combination"));
+@@ -901,12 +953,16 @@ int parse_args(int argc, char **argv)
+ 		io_check_file(path_apts);
+ 		io_check_file(path_todo);
+ 		io_check_file(path_conf);
++		if (purge || grep_filter)
++			undo_begin();
+ 		io_load_data(&filter, FORCE);
++		mask = mask_opt;
+ 		if (purge || grep_filter) {
+ 			EXIT_IF(!io_save_todo(path_todo),
+ 				_("Could not save %s."), path_todo);
+ 			EXIT_IF(!io_save_apts(path_apts),
+ 				_("Could not save %s."), path_apts);
++			undo_commit();
+ 		} else {
+ 			/*
+ 			 * Use default values for non-specified format strings.
+@@ -925,6 +981,7 @@ int parse_args(int argc, char **argv)
+ 		io_check_file(path_todo);
+ 		io_check_file(path_conf);
+ 		io_load_data(&filter, FORCE);
++		mask = mask_opt;
+ 
+ 		/* Use default values for non-specified format strings. */
+ 		fmt_apt = fmt_apt ? fmt_apt : " - %S -> %E\n\t%m\n";
+@@ -936,6 +993,28 @@ int parse_args(int argc, char **argv)
+ 		int add_line = todo_arg(fmt_todo, &limit, &filter);
+ 		date_arg_from_to(from, to, add_line, fmt_apt, fmt_rapt, fmt_ev,
+ 				 fmt_rev, &limit);
++	} else if (free_time || conflicts) {
++		io_check_file(path_apts);
++		io_check_file(path_todo);
++		io_load_data(&filter, FORCE);
++		mask = mask_opt;
++		if (free_time)
++			print_free(from, to, min_len, first, last);
++		else
++			print_conflicts(from, to);
++	} else if (move) {
++		io_check_file(path_apts);
++		io_check_file(path_todo);
++		undo_begin();
++		io_load_data(NULL, FORCE);
++		move_occurrence(move_spec);
++		EXIT_IF(!io_save_apts(path_apts),
++			_("Could not save %s."), path_apts);
++		EXIT_IF(!io_save_todo(path_todo),
++			_("Could not save %s."), path_todo);
++		undo_commit();
++	} else if (undo) {
++		undo_last();
+ 	} else if (next) {
+ 		io_check_file(path_apts);
+ 		io_load_app(&filter);
+@@ -948,6 +1027,7 @@ int parse_args(int argc, char **argv)
+ 	} else if (import) {
+ 		io_check_file(path_apts);
+ 		io_check_file(path_todo);
++		undo_begin();
+ 		io_load_data(NULL, FORCE);
+ 		if (dump_imported) {
+ 			/*
+@@ -971,12 +1051,14 @@ int parse_args(int argc, char **argv)
+ 			_("Could not save %s."), path_apts);
+ 		EXIT_IF(!io_save_todo(path_todo),
+ 			_("Could not save %s."), path_todo);
++		undo_commit();
+ 		if (!ret)
+ 			exit_calcurse(EXIT_FAILURE);
+ 	} else if (export) {
+ 		io_check_file(path_apts);
+ 		io_check_file(path_todo);
+ 		io_load_data(&filter, FORCE);
++		mask = mask_opt;
+ 		io_export_data(xfmt, export_uid);
+ 	} else if (daemon) {
+ 		dmon_stop();
+diff --git a/src/calcurse.h b/src/calcurse.h
+index f5ed962..5403b2e 100644
+--- a/src/calcurse.h
++++ b/src/calcurse.h
+@@ -410,6 +410,12 @@ struct rpt {
+ 	llist_t exc;		/* EXDATE's */
+ };
+ 
++/* An occurrence that takes place at another time than the rule says. */
++struct moved {
++	time_t day;		/* day on which the rule places it */
++	time_t start;		/* its new start */
++};
++
+ /* Types of integers in rrule lists. */
+ typedef enum {
+ 	BYMONTH,
+@@ -424,6 +430,7 @@ typedef enum {
+ struct recur_apoint {
+ 	struct rpt *rpt;	/* recurrence rule */
+ 	llist_t exc;		/* recurrence exceptions (NOT rpt->exc) */
++	llist_t moves;		/* moved occurrences, sorted by day */
+ 	time_t start;		/* start time */
+ 	long dur;		/* duration */
+ 	char state;		/* item state */
+@@ -435,6 +442,7 @@ struct recur_apoint {
+ struct recur_event {
+ 	struct rpt *rpt;	/* recurrence rule */
+ 	llist_t exc;		/* recurrence exceptions (NOT rpt->exc) */
++	llist_t moves;		/* moved occurrences, sorted by day */
+ 	int id;			/* event type */
+ 	time_t day;		/* day of the event */
+ 	char *mesg;		/* description */
+@@ -493,6 +501,7 @@ struct item_filter {
+ 	int priority;
+ 	int completed;
+ 	int uncompleted;
++	llist_t tags;		/* names, all needed */
+ };
+ 
+ /* Generic item description (to hold appointments, events...). */
+@@ -1091,9 +1100,15 @@ char recur_def2char(enum recur_type);
+ int recur_char2def(char);
+ char *recur_apoint_scan(FILE *, struct tm, struct tm, char,
+ 				       char *, struct item_filter *,
+-				       struct rpt *);
++				       struct rpt *, llist_t *);
+ char *recur_event_scan(FILE *, struct tm, int, char *,
+-				     struct item_filter *, struct rpt *);
++				     struct item_filter *, struct rpt *, llist_t *);
++void recur_free_move_list(llist_t *);
++void recur_move_dup(llist_t *, llist_t *);
++struct moved *recur_find_move(llist_t *, time_t);
++void recur_set_move(llist_t *, time_t, time_t, time_t);
++void recur_move_scan(llist_t *, int, FILE *);
++int recur_starts_on(time_t, long, struct rpt *, llist_t *, time_t, time_t *);
+ char *recur_apoint_tostr(struct recur_apoint *);
+ char *recur_apoint_hash(struct recur_apoint *);
+ void recur_apoint_write(struct recur_apoint *, FILE *);
+@@ -1125,6 +1140,28 @@ int recur_nth_occurrence(time_t, long, struct rpt *, llist_t *, int, time_t *);
+ int recur_prev_occurrence(time_t, long, struct rpt *, llist_t *, time_t, time_t *);
+ 
+ 
++/* rules.c */
++extern int mask, mask_opt;
++int mesg_cmp(char *, char *);
++int has_tag(const char *, const char *);
++char *shown_mesg(char *);
++char *shown_note(char *, char *);
++char *tag_names(char *);
++int filter_tags_match(struct item_filter *, const char *);
++void closed_reset(void);
++void closed_add_event(time_t);
++void closed_add_recur_event(struct recur_event *);
++int occurrence_dropped(const char *, long, llist_t *, time_t);
++int parse_hours(const char *, int *, int *);
++void print_free(time_t, time_t, long, int, int);
++void print_conflicts(time_t, time_t);
++void move_occurrence(const char *);
++
++/* undo.c */
++void undo_begin(void);
++void undo_commit(void);
++void undo_last(void);
++
+ /* sigs.c */
+ void sigs_init(void);
+ unsigned sigs_set_hdlr(int, void (*)(int));
+diff --git a/src/day.c b/src/day.c
+index 42dc222..1b9c4a7 100644
+--- a/src/day.c
++++ b/src/day.c
+@@ -174,10 +174,10 @@ static int day_cmp(struct day_item **pa, struct day_item **pb)
+ 		if (!(a_state & APOINT_NOTIFY) && (b_state & APOINT_NOTIFY))
+ 			return 1;
+ 
+-		return strcmp(day_item_get_mesg(a), day_item_get_mesg(b));
++		return mesg_cmp(day_item_get_mesg(a), day_item_get_mesg(b));
+ 	} else if ((a->type == EVNT || a->type == RECUR_EVNT) &&
+ 		   (b->type == EVNT || b->type == RECUR_EVNT)) {
+-		return strcmp(day_item_get_mesg(a), day_item_get_mesg(b));
++		return mesg_cmp(day_item_get_mesg(a), day_item_get_mesg(b));
+ 	}
+ 
+ 	return a->type - b->type;
+@@ -351,6 +351,47 @@ static int day_store_events(time_t date)
+ 	return e_nb;
+ }
+ 
++/*
++ * Store the occurrences of a recurrent item on the selected day; the duration
++ * is -1 for an event. As before moves existed, at most one occurrence follows
++ * from the rule: the latest. Moved occurrences are stored in addition.
++ * For occurrences continuing from the previous day, order is set to midnight to
++ * sort them before appointments of the day.
++ */
++static int day_store_occurrences(int type, union aptev_ptr p, const char *mesg,
++				 time_t start, long dur, struct rpt *rpt,
++				 llist_t *exc, llist_t *moves, time_t date)
++{
++	llist_item_t *i;
++	time_t occ, day;
++	int found, nb = 0;
++
++	found = recur_item_find_occurrence(start, dur, rpt, exc, date, &occ);
++	if (found && occurrence_dropped(mesg, dur, moves, DAY(occ))) {
++		found = 0;
++		for (day = PREVDAY(DAY(occ)); !found && dur > 0 &&
++		     NEXTDAY(day) + dur > date; day = PREVDAY(day))
++			found = recur_starts_on(start, dur, rpt, exc, day, &occ) &&
++				occ + dur > date &&
++				!occurrence_dropped(mesg, dur, moves, day);
++	}
++	if (found) {
++		day_add_item(type, occ, occ < date ? date : occ, p);
++		nb++;
++	}
++	LLIST_FOREACH(moves, i) {
++		struct moved *m = LLIST_GET_DATA(i);
++		if ((DAY(m->start) == date ||
++		     (m->start < date && m->start + dur > date)) &&
++		    recur_starts_on(start, dur, rpt, exc, m->day, NULL)) {
++			day_add_item(type, m->start,
++				     m->start < date ? date : m->start, p);
++			nb++;
++		}
++	}
++	return nb;
++}
++
+ /*
+  * Store the recurrent events for the selected day in structure pointed
+  * by day_items. This is done by copying the recurrent events
+@@ -364,15 +405,13 @@ static int day_store_recur_events(time_t date)
+ 	union aptev_ptr p;
+ 	int e_nb = 0;
+ 
+-	LLIST_FIND_FOREACH(&recur_elist, &date, recur_event_inday, i) {
++	LLIST_FOREACH(&recur_elist, i) {
+ 		struct recur_event *rev = LLIST_TS_GET_DATA(i);
+ 
+ 		p.rev = rev;
+-		time_t occurrence;
+-		if (recur_event_find_occurrence(rev, date, &occurrence)) {
+-			day_add_item(RECUR_EVNT, occurrence, occurrence, p);
+-			e_nb++;
+-		}
++		e_nb += day_store_occurrences(RECUR_EVNT, p, rev->mesg, rev->day,
++					      -1, rev->rpt, &rev->exc,
++					      &rev->moves, date);
+ 	}
+ 
+ 	return e_nb;
+@@ -422,22 +461,16 @@ static int day_store_recur_apoints(time_t date)
+ {
+ 	llist_item_t *i;
+ 	union aptev_ptr p;
+-	time_t occurrence;
+ 	int a_nb = 0;
+ 
+ 	LLIST_TS_LOCK(&recur_alist_p);
+-	LLIST_TS_FIND_FOREACH(&recur_alist_p, &date, recur_apoint_inday, i) {
++	LLIST_TS_FOREACH(&recur_alist_p, i) {
+ 		struct recur_apoint *rapt = LLIST_TS_GET_DATA(i);
+ 
+ 		p.rapt = rapt;
+-		/* As for appointments */
+-		if (recur_apoint_find_occurrence(rapt, date, &occurrence)) {
+-			day_add_item(RECUR_APPT,
+-				     occurrence,
+-				     occurrence < date ? date : occurrence,
+-				     p);
+-			a_nb++;
+-		}
++		a_nb += day_store_occurrences(RECUR_APPT, p, rapt->mesg,
++					      rapt->start, rapt->dur, rapt->rpt,
++					      &rapt->exc, &rapt->moves, date);
+ 	}
+ 	LLIST_TS_UNLOCK(&recur_alist_p);
+ 
+diff --git a/src/event.c b/src/event.c
+index 7c371e4..52429d2 100644
+--- a/src/event.c
++++ b/src/event.c
+@@ -87,7 +87,7 @@ static int event_cmp(struct event *a, struct event *b)
+ 	if (a->day > b->day)
+ 		return 1;
+ 
+-	return strcmp(a->mesg, b->mesg);
++	return mesg_cmp(a->mesg, b->mesg);
+ }
+ 
+ /* Create a new event */
+@@ -124,9 +124,9 @@ char *event_tostr(struct event *o)
+ 	localtime_r(&t, &lt);
+ 	string_catf(&s, "%02u/%02u/%04u [%d] ", lt.tm_mon + 1, lt.tm_mday,
+ 		1900 + lt.tm_year, o->id);
+-	if (o->note != NULL)
++	if (shown_note(o->mesg, o->note))
+ 		string_catf(&s, ">%s ", o->note);
+-	string_catf(&s, "%s", o->mesg);
++	string_catf(&s, "%s", shown_mesg(o->mesg));
+ 
+ 	return string_buf(&s);
+ }
+@@ -181,6 +181,9 @@ char *event_scan(FILE * f, struct tm start, int id, char *note,
+ 		return _("date error in event\n");
+ 	tend = ENDOFDAY(tstart);
+ 
++	if (has_tag(buf, "closed"))
++		closed_add_event(tstart);
++
+ 	/* Filter item. */
+ 	if (filter) {
+ 		cond = (
+@@ -189,7 +192,8 @@ char *event_scan(FILE * f, struct tm start, int id, char *note,
+ 		    (filter->start_from != -1 && tstart < filter->start_from) ||
+ 		    (filter->start_to != -1 && tstart > filter->start_to) ||
+ 		    (filter->end_from != -1 && tend < filter->end_from) ||
+-		    (filter->end_to != -1 && tend > filter->end_to)
++		    (filter->end_to != -1 && tend > filter->end_to) ||
++		    !filter_tags_match(filter, buf)
+ 		);
+ 		if (filter->hash) {
+ 			ev = event_new(buf, note, tstart, id);
+diff --git a/src/ical.c b/src/ical.c
+index 926deb3..eca37d2 100644
+--- a/src/ical.c
++++ b/src/ical.c
+@@ -75,6 +75,7 @@ typedef enum {
+ 	COMMENT
+ } ical_property_e;
+ 
++static char *ical_get_value(char *);
+ static void ical_export_header(FILE *);
+ static void ical_export_recur_events(FILE *, int);
+ static void ical_export_events(FILE *, int);
+@@ -289,6 +290,53 @@ static void ical_export_footer(FILE * stream)
+ 	fputs("END:VCALENDAR\n", stream);
+ }
+ 
++/* Export the tags of an item. */
++static void ical_export_tags(FILE *stream, char *mesg)
++{
++	char *tags = tag_names(mesg);
++
++	if (*tags)
++		fprintf(stream, "CATEGORIES:%s\n", tags);
++	mem_free(tags);
++}
++
++static void ical_export_duration(FILE *stream, long dur)
++{
++	if (dur > 0)
++		fprintf(stream, "DURATION:P%ldDT%ldH%ldM%ldS\n",
++			dur / DAYINSEC,
++			(dur / HOURINSEC) % DAYINHOURS,
++			(dur / MININSEC) % HOURINMIN,
++			dur % MININSEC);
++}
++
++/* Export the moved occurrences of an item; the duration is -1 for an event. */
++static void ical_export_moves(FILE *stream, char *uid, time_t start, long dur,
++			      struct rpt *rpt, llist_t *exc, llist_t *moves,
++			      char *mesg)
++{
++	const char *param = dur == -1 ? ";VALUE=DATE" : "";
++	const char *fmt = dur == -1 ? ICALDATEFMT : ICALDATETIMEFMT;
++	char date[BUFSIZ];
++	llist_item_t *i;
++	time_t occ;
++
++	LLIST_FOREACH(moves, i) {
++		struct moved *m = LLIST_GET_DATA(i);
++		if (!recur_starts_on(start, dur, rpt, exc, m->day, &occ))
++			continue;
++		fprintf(stream, "BEGIN:VEVENT\nUID:%s\n", uid);
++		date_sec2date_fmt(occ, fmt, date);
++		fprintf(stream, "RECURRENCE-ID%s:%s\n", param, date);
++		date_sec2date_fmt(m->start, fmt, date);
++		fprintf(stream, "DTSTART%s:%s\n", param, date);
++		ical_export_duration(stream, dur);
++		ical_format_line(stream, "SUMMARY:", shown_mesg(mesg));
++		ical_export_tags(stream, mesg);
++		fputs("END:VEVENT\n", stream);
++	}
++}
++
+ /* Export recurrent events. */
+ static void ical_export_recur_events(FILE * stream, int export_uid)
+ {
+@@ -298,11 +346,9 @@ static void ical_export_recur_events(FILE * stream, int export_uid)
+ 	LLIST_FOREACH(&recur_elist, i) {
+ 		struct recur_event *rev = LLIST_GET_DATA(i);
+ 		fputs("BEGIN:VEVENT\n", stream);
+-		if (export_uid) {
+-			hash = recur_event_hash(rev);
++		hash = recur_event_hash(rev);
++		if (export_uid || LLIST_FIRST(&rev->moves))
+ 			fprintf(stream, "UID:%s\n", hash);
+-			mem_free(hash);
+-		}
+ 		date_sec2date_fmt(rev->day, ICALDATEFMT, ical_date);
+ 		fprintf(stream, "DTSTART;VALUE=DATE:%s\n", ical_date);
+ 		ical_export_rrule(stream, rev->rpt, EVENT, ical_date);
+@@ -316,10 +362,14 @@ static void ical_export_recur_events(FILE * stream, int export_uid)
+ 				fputc(LLIST_NEXT(j) ? ',' : '\n', stream);
+ 			}
+ 		}
+-		ical_format_line(stream, "SUMMARY:", rev->mesg);
+-		if (rev->note)
++		ical_format_line(stream, "SUMMARY:", shown_mesg(rev->mesg));
++		ical_export_tags(stream, rev->mesg);
++		if (shown_note(rev->mesg, rev->note))
+ 			ical_export_note(stream, rev->note);
+ 		fputs("END:VEVENT\n", stream);
++		ical_export_moves(stream, hash, rev->day, -1, rev->rpt,
++				  &rev->exc, &rev->moves, rev->mesg);
++		mem_free(hash);
+ 	}
+ }
+ 
+@@ -339,8 +389,9 @@ static void ical_export_events(FILE * stream, int export_uid)
+ 		}
+ 		date_sec2date_fmt(ev->day, ICALDATEFMT, ical_date);
+ 		fprintf(stream, "DTSTART;VALUE=DATE:%s\n", ical_date);
+-		ical_format_line(stream, "SUMMARY:", ev->mesg);
+-		if (ev->note)
++		ical_format_line(stream, "SUMMARY:", shown_mesg(ev->mesg));
++		ical_export_tags(stream, ev->mesg);
++		if (shown_note(ev->mesg, ev->note))
+ 			ical_export_note(stream, ev->note);
+ 		fputs("END:VEVENT\n", stream);
+ 	}
+@@ -371,19 +422,11 @@ static void ical_export_recur_apoints(FILE * stream, int export_uid)
+ 		date_sec2date_fmt(rapt->start, ICALDATETIMEFMT,
+ 				  ical_datetime);
+ 		fputs("BEGIN:VEVENT\n", stream);
+-		if (export_uid) {
+-			hash = recur_apoint_hash(rapt);
++		hash = recur_apoint_hash(rapt);
++		if (export_uid || LLIST_FIRST(&rapt->moves))
+ 			fprintf(stream, "UID:%s\n", hash);
+-			mem_free(hash);
+-		}
+ 		fprintf(stream, "DTSTART:%s\n", ical_datetime);
+-		if (rapt->dur > 0) {
+-			fprintf(stream, "DURATION:P%ldDT%ldH%ldM%ldS\n",
+-				rapt->dur / DAYINSEC,
+-				(rapt->dur / HOURINSEC) % DAYINHOURS,
+-				(rapt->dur / MININSEC) % HOURINMIN,
+-				rapt->dur % MININSEC);
+-		}
++		ical_export_duration(stream, rapt->dur);
+ 		ical_export_rrule(stream, &rpt, APPOINTMENT, ical_datetime);
+ 		if (LLIST_FIRST(&rapt->exc)) {
+ 			fputs("EXDATE:", stream);
+@@ -395,12 +438,16 @@ static void ical_export_recur_apoints(FILE * stream, int export_uid)
+ 				fputc(LLIST_NEXT(j) ? ',' : '\n', stream);
+ 			}
+ 		}
+-		ical_format_line(stream, "SUMMARY:", rapt->mesg);
+-		if (rapt->note)
++		ical_format_line(stream, "SUMMARY:", shown_mesg(rapt->mesg));
++		ical_export_tags(stream, rapt->mesg);
++		if (shown_note(rapt->mesg, rapt->note))
+ 			ical_export_note(stream, rapt->note);
+ 		if (rapt->state & APOINT_NOTIFY)
+ 			ical_export_valarm(stream);
+ 		fputs("END:VEVENT\n", stream);
++		ical_export_moves(stream, hash, rapt->start, rapt->dur, rapt->rpt,
++				  &rapt->exc, &rapt->moves, rapt->mesg);
++		mem_free(hash);
+ 	}
+ 	LLIST_TS_UNLOCK(&recur_alist_p);
+ }
+@@ -423,15 +470,10 @@ static void ical_export_apoints(FILE * stream, int export_uid)
+ 		date_sec2date_fmt(apt->start, ICALDATETIMEFMT,
+ 				  ical_datetime);
+ 		fprintf(stream, "DTSTART:%s\n", ical_datetime);
+-		if (apt->dur > 0) {
+-			fprintf(stream, "DURATION:P%ldDT%ldH%ldM%ldS\n",
+-				apt->dur / DAYINSEC,
+-				(apt->dur / HOURINSEC) % DAYINHOURS,
+-				(apt->dur / MININSEC) % HOURINMIN,
+-				apt->dur % MININSEC);
+-		}
+-		ical_format_line(stream, "SUMMARY:", apt->mesg);
+-		if (apt->note)
++		ical_export_duration(stream, apt->dur);
++		ical_format_line(stream, "SUMMARY:", shown_mesg(apt->mesg));
++		ical_export_tags(stream, apt->mesg);
++		if (shown_note(apt->mesg, apt->note))
+ 			ical_export_note(stream, apt->note);
+ 		if (apt->state & APOINT_NOTIFY)
+ 			ical_export_valarm(stream);
+@@ -456,8 +498,9 @@ static void ical_export_todo(FILE * stream, int export_uid)
+ 			mem_free(hash);
+ 		}
+ 		fprintf(stream, "PRIORITY:%d\n", todo->id);
+-		ical_format_line(stream, "SUMMARY:", todo->mesg);
+-		if (todo->note)
++		ical_format_line(stream, "SUMMARY:", shown_mesg(todo->mesg));
++		ical_export_tags(stream, todo->mesg);
++		if (shown_note(todo->mesg, todo->note))
+ 			ical_export_note(stream, todo->note);
+ 		if (todo->completed)
+ 			fprintf(stream, "STATUS:COMPLETED\n");
+@@ -515,6 +558,76 @@ static void ical_log(FILE * log, ical_types_e type, unsigned lineno,
+ 	fprintf(log, "%s [%d]: %s\n", typestr[type], lineno, msg);
+ }
+ 
++/*
++ * Repeating items of the import file that have a UID, and events with a
++ * RECURRENCE-ID, which are dealt with when the whole file has been read.
++ */
++struct ical_series {
++	char *uid;
++	struct recur_event *rev;	/* one of the two */
++	struct recur_apoint *rapt;
++};
++
++struct ical_override {
++	char *uid, *mesg, *note;
++	int is_event, has_alarm;
++	time_t day, start, end;		/* day: from RECURRENCE-ID */
++	long dur;
++};
++
++static llist_t ical_series_list, ical_override_list;
++
++static int ical_same_uid(struct ical_series *s, char *uid)
++{
++	return !strcmp(s->uid, uid);
++}
++
++/* Join the values of several CATEGORIES lines. */
++static void ical_collect_names(char **names, char *line)
++{
++	char *p = ical_get_value(line), *all;
++
++	if (!p)
++		return;
++	if (!*names) {
++		*names = mem_strdup(p);
++		return;
++	}
++	asprintf(&all, "%s,%s", *names, p);
++	mem_free(*names);
++	*names = all;
++}
++
++/*
++ * Append the names in a comma-separated CATEGORIES value to the description,
++ * as far as they are tags that it does not have yet. Both strings are freed.
++ */
++static char *ical_add_tags(char *mesg, char *names)
++{
++	char *p = names, *name, *q, *res;
++
++	if (!mesg)
++		mesg = mem_strdup(_("(empty)"));
++	while (p) {
++		name = p;
++		if ((p = strchr(p, ',')))
++			*p++ = '\0';
++		for (q = name; *q; q++)
++			*q = *q == ' ' ? '-' : tolower((unsigned char)*q);
++		asprintf(&res, "+%s", name);
++		if (has_tag(res, name) && !has_tag(mesg, name)) {
++			mem_free(res);
++			asprintf(&res, "%s +%s", mesg, name);
++			mem_free(mesg);
++			mesg = res;
++		} else {
++			mem_free(res);
++		}
++	}
++	mem_free(names);
++	return mesg;
++}
++
+ static void ical_store_todo(int priority, int completed, char *mesg,
+ 			    char *note, const char *fmt_todo)
+ {
+@@ -529,14 +642,14 @@ static void ical_store_todo(int priority, int completed, char *mesg,
+  * Calcurse limitation: events are one-day (all-day), and all multi-day events
+  * are turned into one-day events; a note has been added by ical_read_event().
+  */
+-static void
++static struct recur_event *
+ ical_store_event(char *mesg, char *note, time_t day, time_t end,
+ 		 struct rpt *rpt, llist_t *exc, const char *fmt_ev,
+ 		 const char *fmt_rev)
+ {
+ 	const int EVENTID = 1;
+ 	struct event *ev;
+-	struct recur_event *rev;
++	struct recur_event *rev = NULL;
+ 
+ 	if (!mesg)
+ 		mesg = mem_strdup(_("(empty)"));
+@@ -578,20 +691,22 @@ ical_store_event(char *mesg, char *note, time_t day, time_t end,
+ 	rev = recur_event_new(mesg, note, day, EVENTID, &tmp);
+ 	if (fmt_rev)
+ 		print_recur_event(fmt_rev, day, rev);
++	rev = NULL;
+ 
+ cleanup:
+ 	mem_free(mesg);
+ 	erase_note(&note);
++	return rev;
+ }
+ 
+-static void
++static struct recur_apoint *
+ ical_store_apoint(char *mesg, char *note, time_t start, long dur,
+ 		  struct rpt *rpt, llist_t *exc, int has_alarm,
+ 		  const char *fmt_apt, const char *fmt_rapt)
+ {
+ 	char state = 0L;
+ 	struct apoint *apt;
+-	struct recur_apoint *rapt;
++	struct recur_apoint *rapt = NULL;
+ 	time_t day;
+ 
+ 	if (!mesg)
+@@ -629,6 +744,44 @@ ical_store_apoint(char *mesg, char *note, time_t start, long dur,
+ 	}
+ 	mem_free(mesg);
+ 	erase_note(&note);
++	return rapt;
++}
++
++/* Turn an event with a RECURRENCE-ID into a move or a separate item. */
++static void ical_store_override(struct ical_override *o, const char *fmt_ev,
++				const char *fmt_apt)
++{
++	llist_item_t *i = LLIST_FIND_FIRST(&ical_series_list, o->uid, ical_same_uid);
++	struct ical_series *s = i ? LLIST_GET_DATA(i) : NULL;
++	time_t occ;
++	llist_t none;
++
++	if (s && s->rapt &&
++	    recur_starts_on(s->rapt->start, s->rapt->dur, s->rapt->rpt,
++			    &s->rapt->exc, o->day, &occ)) {
++		if (!o->is_event && o->mesg && !strcmp(o->mesg, s->rapt->mesg) &&
++		    o->dur == s->rapt->dur) {
++			recur_set_move(&s->rapt->moves, o->day, o->start, occ);
++			return;
++		}
++		recur_apoint_add_exc(s->rapt, o->day);
++	} else if (s && s->rev &&
++		   recur_starts_on(s->rev->day, -1, s->rev->rpt, &s->rev->exc,
++				   o->day, &occ)) {
++		if (o->is_event && o->mesg && !strcmp(o->mesg, s->rev->mesg) &&
++		    o->dur <= DAYINSEC) {
++			recur_set_move(&s->rev->moves, o->day, o->start, occ);
++			return;
++		}
++		recur_event_add_exc(s->rev, o->day);
++	}
++	LLIST_INIT(&none);
++	if (o->is_event)
++		ical_store_event(o->mesg, o->note, o->start, o->end, NULL,
++				 &none, fmt_ev, NULL);
++	else
++		ical_store_apoint(o->mesg, o->note, o->start, o->dur, NULL,
++				  &none, o->has_alarm, fmt_apt, NULL);
+ }
+ 
+ /*
+@@ -1382,6 +1535,12 @@ ical_read_event(FILE * fdi, FILE * log, unsigned *noevents,
+ 	ical_property_e property;
+ 	char *p, *note, *tzid;
+ 	char *dtstart, *dtend, *duration, *rrule;
++	char *uid, *recurid, *categories;
++	time_t recurday;
++	struct ical_series *series;
++	struct ical_override *override;
++	struct recur_event *rev;
++	struct recur_apoint *rapt;
+ 	struct string s, exdate;
+ 	struct {
+ 		llist_t exc;
+@@ -1398,6 +1557,7 @@ ical_read_event(FILE * fdi, FILE * log, unsigned *noevents,
+ 	memset(&vevent, 0, sizeof vevent);
+ 	LLIST_INIT(&vevent.exc);
+ 	note = dtstart = dtend = duration = rrule = NULL;
++	uid = recurid = categories = NULL;
+ 	skip_alarm = has_note = separator = has_exdate =0;
+ 	while (ical_readline(fdi, buf, lstore, lineno)) {
+ 		note = NULL;
+@@ -1604,9 +1764,43 @@ ical_read_event(FILE * fdi, FILE * log, unsigned *noevents,
+ 					goto skip;
+ 				}
+ 			}
++			if (categories) {
++				vevent.mesg = ical_add_tags(vevent.mesg, categories);
++				categories = NULL;
++			}
++			if (recurid && uid && !vevent.rpt) {
++				recurday = 0;
++				if ((p = ical_get_value(recurid)))
++					recurday = ical_datetime2time_t(p, NULL,
++						ical_get_type(recurid));
++				if (!recurday) {
++					ical_log(log, ICAL_VEVENT, ITEMLINE,
++						 _("invalid recurrence id."));
++					goto skip;
++				}
++				override = mem_malloc(sizeof *override);
++				override->uid = uid;
++				override->mesg = vevent.mesg;
++				override->note = vevent.note;
++				override->is_event = vevent_type == EVENT;
++				override->has_alarm = vevent.has_alarm;
++				override->day = DAY(recurday);
++				override->start = vevent.start;
++				override->end = vevent.end;
++				override->dur = vevent.dur;
++				LLIST_ADD(&ical_override_list, override);
++				if (vevent_type == EVENT)
++					(*noevents)++;
++				else
++					(*noapoints)++;
++				uid = vevent.mesg = vevent.note = NULL;
++				goto cleanup;
++			}
++			rev = NULL;
++			rapt = NULL;
+ 			switch (vevent_type) {
+ 			case APPOINTMENT:
+-				ical_store_apoint(vevent.mesg, vevent.note,
++				rapt = ical_store_apoint(vevent.mesg, vevent.note,
+ 						       vevent.start, vevent.dur,
+ 						       vevent.rpt, &vevent.exc,
+ 						       vevent.has_alarm,
+@@ -1614,7 +1808,7 @@ ical_read_event(FILE * fdi, FILE * log, unsigned *noevents,
+ 				(*noapoints)++;
+ 				break;
+ 			case EVENT:
+-				ical_store_event(vevent.mesg, vevent.note,
++				rev = ical_store_event(vevent.mesg, vevent.note,
+ 						      vevent.start, vevent.end,
+ 						      vevent.rpt, &vevent.exc,
+ 						      fmt_ev, fmt_rev);
+@@ -1629,6 +1823,14 @@ ical_read_event(FILE * fdi, FILE * log, unsigned *noevents,
+ 			/* Message, note and exceptions have been consumed. */
+ 			vevent.mesg = vevent.note = NULL;
+ 			LLIST_INIT(&vevent.exc);
++			if (uid && (rev || rapt)) {
++				series = mem_malloc(sizeof *series);
++				series->uid = uid;
++				series->rev = rev;
++				series->rapt = rapt;
++				LLIST_ADD(&ical_series_list, series);
++				uid = NULL;
++			}
+ 			goto cleanup;
+ 		}
+ 		if (starts_with_ci(buf, "DTSTART")) {
+@@ -1646,6 +1848,14 @@ ical_read_event(FILE * fdi, FILE * log, unsigned *noevents,
+ 			asprintf(&duration, "%s", buf);
+ 		} else if (starts_with_ci(buf, "RRULE")) {
+ 			asprintf(&rrule, "%s", buf);
++		} else if (starts_with_ci(buf, "UID")) {
++			if (!uid && (p = ical_get_value(buf)))
++				uid = mem_strdup(p);
++		} else if (starts_with_ci(buf, "RECURRENCE-ID")) {
++			if (!recurid)
++				recurid = mem_strdup(buf);
++		} else if (starts_with_ci(buf, "CATEGORIES")) {
++			ical_collect_names(&categories, buf);
+ 		} else if (starts_with_ci(buf, "EXDATE")) {
+ 			if (!has_exdate) {
+ 				has_exdate = 1;
+@@ -1725,6 +1935,12 @@ cleanup:
+ 		mem_free(duration);
+ 	if (rrule)
+ 		mem_free(rrule);
++	if (uid)
++		mem_free(uid);
++	if (recurid)
++		mem_free(recurid);
++	if (categories)
++		mem_free(categories);
+ 	if (has_exdate)
+ 		mem_free(exdate.buf);
+ 	if (note)
+@@ -1756,7 +1972,7 @@ ical_read_todo(FILE * fdi, FILE * log, unsigned *notodos, unsigned *noskipped,
+ {
+ 	const int ITEMLINE = *lineno - !feof(fdi);
+ 	ical_property_e property;
+-	char *p, *note;
++	char *p, *note, *categories = NULL;
+ 	struct string s;
+ 	struct {
+ 		char *mesg, *desc, *loc, *comm, *note;
+@@ -1811,6 +2027,8 @@ ical_read_todo(FILE * fdi, FILE * log, unsigned *notodos, unsigned *noskipped,
+ 				vtodo.note = generate_note(string_buf(&s));
+ 				mem_free(s.buf);
+ 			}
++			if (categories)
++				vtodo.mesg = ical_add_tags(vtodo.mesg, categories);
+ 			ical_store_todo(vtodo.priority, vtodo.completed,
+ 					vtodo.mesg, vtodo.note, fmt_todo);
+ 			(*notodos)++;
+@@ -1824,6 +2042,8 @@ ical_read_todo(FILE * fdi, FILE * log, unsigned *notodos, unsigned *noskipped,
+ 					  "(must be between 0 and 9)."));
+ 				goto skip;
+ 			}
++		} else if (starts_with_ci(buf, "CATEGORIES")) {
++			ical_collect_names(&categories, buf);
+ 		} else if (starts_with_ci(buf, "STATUS:COMPLETED")) {
+ 			vtodo.completed = 1;
+ 		} else if (starts_with_ci(buf, "SUMMARY")) {
+@@ -1911,7 +2131,10 @@ ical_import_data(const char *file, FILE * stream, FILE * log, unsigned *events,
+ {
+ 	char buf[ICAL_LINE_SIZE], lstore[ICAL_LINE_SIZE];
+ 	int major, minor;
++	llist_item_t *i;
+ 
++	LLIST_INIT(&ical_series_list);
++	LLIST_INIT(&ical_override_list);
+ 	ical_readline_init(stream, buf, lstore, lines);
+ 	RETURN_IF(!ical_chk_header
+ 		  (stream, buf, lstore, lines, &major, &minor),
+@@ -1930,6 +2153,9 @@ ical_import_data(const char *file, FILE * stream, FILE * log, unsigned *events,
+ 				       lstore, lines, fmt_todo);
+ 		}
+ 	}
++
++	LLIST_FOREACH(&ical_override_list, i)
++		ical_store_override(LLIST_GET_DATA(i), fmt_ev, fmt_apt);
+ }
+ 
+ /* Export calcurse data. */
+diff --git a/src/io.c b/src/io.c
+index a1f83c3..f7b2955 100644
+--- a/src/io.c
++++ b/src/io.c
+@@ -572,6 +572,7 @@ void io_load_app(struct item_filter *filter)
+ 	int c, is_appointment, is_event, is_recursive;
+ 	struct tm start, end, until, lt;
+ 	struct rpt rpt;
++	llist_t moves;
+ 	time_t t;
+ 	int id = 0;
+ 	char type, state = 0L;
+@@ -708,6 +709,13 @@ void io_load_app(struct item_filter *filter)
+ 				c = getc(data_file);
+ 			} else
+ 				LLIST_INIT(&rpt.exc);
++			/* Optional moved occurrences */
++			if (c == '~') {
++				ungetc(c, data_file);
++				recur_move_scan(&moves, is_event, data_file);
++				c = getc(data_file);
++			} else
++				LLIST_INIT(&moves);
+ 			/* End of recurrence rule */
+ 			if (c != '}')
+ 				io_load_error(path_apts, line,
+@@ -738,7 +746,7 @@ void io_load_app(struct item_filter *filter)
+ 
+ 			if (is_recursive)
+ 				scan_error = recur_apoint_scan(data_file, start, end, state,
+-						  notep, filter, &rpt);
++						  notep, filter, &rpt, &moves);
+ 			else
+ 				scan_error = apoint_scan(data_file, start, end, state,
+ 					    notep, filter);
+@@ -746,7 +754,7 @@ void io_load_app(struct item_filter *filter)
+ 			ungetc(c, data_file);
+ 			if (is_recursive)
+ 				scan_error = recur_event_scan(data_file, start, id, notep,
+-						 filter, &rpt);
++						 filter, &rpt, &moves);
+ 			else
+ 				scan_error = event_scan(data_file, start, id, notep, filter);
+ 		} else {
+@@ -756,6 +764,8 @@ void io_load_app(struct item_filter *filter)
+ 		}
+ 		if (scan_error)
+ 			io_load_error(path_apts, line, scan_error);
++		if (is_recursive)
++			recur_free_move_list(&moves);
+ 	}
+ 	file_close(data_file, __FILE_POS__);
+ }
+@@ -824,7 +834,8 @@ void io_load_todo(struct item_filter *filter)
+ 				(filter->regex && regexec(filter->regex, e_todo, 0, 0, 0)) ||
+ 				(filter->priority && id != filter->priority) ||
+ 				(filter->completed && !completed) ||
+-				(filter->uncompleted && completed)
++				(filter->uncompleted && completed) ||
++				!filter_tags_match(filter, e_todo)
+ 			);
+ 			if (filter->hash) {
+ 				todo = todo_add(e_todo, id, completed, note);
+@@ -872,6 +883,7 @@ int io_load_data(struct item_filter *filter, int force)
+ 		event_llist_init();
+ 		recur_apoint_llist_init();
+ 		recur_event_llist_init();
++		closed_reset();
+ 		io_load_app(filter);
+ 	}
+ 	if (force & TODO) {
+diff --git a/src/pcal.c b/src/pcal.c
+index 27b30d4..14e9835 100644
+--- a/src/pcal.c
++++ b/src/pcal.c
+@@ -160,7 +160,7 @@ static void pcal_export_recur_events(FILE * stream)
+ 						  pcal_date);
+ 				fprintf(stream,
+ 					"all day on_or_after %s  %s\n",
+-					pcal_date, rev->mesg);
++					pcal_date, shown_mesg(rev->mesg));
+ 				break;
+ 			case RECUR_WEEKLY:
+ 				date_sec2date_fmt(rev->day, "%a",
+@@ -170,19 +170,19 @@ static void pcal_export_recur_events(FILE * stream)
+ 				date_sec2date_fmt(rev->day, "%b %d",
+ 						  pcal_date);
+ 				fprintf(stream, "%s  %s\n", pcal_date,
+-					rev->mesg);
++					shown_mesg(rev->mesg));
+ 				break;
+ 			case RECUR_MONTHLY:
+ 				date_sec2date_fmt(rev->day, "%d",
+ 						  pcal_date);
+ 				fprintf(stream, "day on all %s  %s\n",
+-					pcal_date, rev->mesg);
++					pcal_date, shown_mesg(rev->mesg));
+ 				break;
+ 			case RECUR_YEARLY:
+ 				date_sec2date_fmt(rev->day, "%b %d",
+ 						  pcal_date);
+ 				fprintf(stream, "%s  %s\n", pcal_date,
+-					rev->mesg);
++					shown_mesg(rev->mesg));
+ 				break;
+ 			default:
+ 				EXIT(_("incoherent repetition type"));
+@@ -195,7 +195,7 @@ static void pcal_export_recur_events(FILE * stream)
+ 			if (rev->day < YEAR_END && rev->day > YEAR_START)
+ 				foreach_date_dump(YEAR_END, rev->rpt,
+ 						  &rev->exc, rev->day, 0,
+-						  rev->mesg,
++						  shown_mesg(rev->mesg),
+ 						  (cb_dump_t)
+ 						  pcal_dump_event, stream);
+ 		}
+@@ -209,7 +209,7 @@ static void pcal_export_events(FILE * stream)
+ 	fputs("\n# ======\n# Events\n# ======\n", stream);
+ 	LLIST_FOREACH(&eventlist, i) {
+ 		struct event *ev = LLIST_TS_GET_DATA(i);
+-		pcal_dump_event(stream, ev->day, 0, ev->mesg);
++		pcal_dump_event(stream, ev->day, 0, shown_mesg(ev->mesg));
+ 	}
+ 	fputc('\n', stream);
+ }
+@@ -239,7 +239,7 @@ static void pcal_export_recur_apoints(FILE * stream)
+ 				fprintf(stream,
+ 					"all day on_or_after %s  (%s -> %s) %s\n",
+ 					pcal_date, pcal_beg, pcal_end,
+-					rapt->mesg);
++					shown_mesg(rapt->mesg));
+ 				break;
+ 			case RECUR_WEEKLY:
+ 				date_sec2date_fmt(rapt->start, "%a",
+@@ -250,7 +250,7 @@ static void pcal_export_recur_apoints(FILE * stream)
+ 						  pcal_date);
+ 				fprintf(stream, "%s  (%s -> %s) %s\n",
+ 					pcal_date, pcal_beg, pcal_end,
+-					rapt->mesg);
++					shown_mesg(rapt->mesg));
+ 				break;
+ 			case RECUR_MONTHLY:
+ 				date_sec2date_fmt(rapt->start, "%d",
+@@ -258,14 +258,14 @@ static void pcal_export_recur_apoints(FILE * stream)
+ 				fprintf(stream,
+ 					"day on all %s  (%s -> %s) %s\n",
+ 					pcal_date, pcal_beg, pcal_end,
+-					rapt->mesg);
++					shown_mesg(rapt->mesg));
+ 				break;
+ 			case RECUR_YEARLY:
+ 				date_sec2date_fmt(rapt->start, "%b %d",
+ 						  pcal_date);
+ 				fprintf(stream, "%s  (%s -> %s) %s\n",
+ 					pcal_date, pcal_beg, pcal_end,
+-					rapt->mesg);
++					shown_mesg(rapt->mesg));
+ 				break;
+ 			default:
+ 				EXIT(_("incoherent repetition type"));
+@@ -279,7 +279,7 @@ static void pcal_export_recur_apoints(FILE * stream)
+ 			    && rapt->start > YEAR_START)
+ 				foreach_date_dump(YEAR_END, rapt->rpt,
+ 						  &rapt->exc, rapt->start,
+-						  rapt->dur, rapt->mesg,
++						  rapt->dur, shown_mesg(rapt->mesg),
+ 						  (cb_dump_t)
+ 						  pcal_dump_apoint,
+ 						  stream);
+@@ -296,7 +296,7 @@ static void pcal_export_apoints(FILE * stream)
+ 	LLIST_TS_LOCK(&alist_p);
+ 	LLIST_TS_FOREACH(&alist_p, i) {
+ 		struct apoint *apt = LLIST_TS_GET_DATA(i);
+-		pcal_dump_apoint(stream, apt->start, apt->dur, apt->mesg);
++		pcal_dump_apoint(stream, apt->start, apt->dur, shown_mesg(apt->mesg));
+ 	}
+ 	LLIST_TS_UNLOCK(&alist_p);
+ 	fputc('\n', stream);
+@@ -313,7 +313,7 @@ static void pcal_export_todo(FILE * stream)
+ 			continue;
+ 
+ 		fputs("note all  ", stream);
+-		fprintf(stream, "%d. %s\n", todo->id, todo->mesg);
++		fprintf(stream, "%d. %s\n", todo->id, shown_mesg(todo->mesg));
+ 	}
+ 	fputc('\n', stream);
+ }
+diff --git a/src/recur.c b/src/recur.c
+index d02a7e7..e621861 100644
+--- a/src/recur.c
++++ b/src/recur.c
+@@ -176,6 +176,61 @@ cleanup:
+ 	return updated;
+ }
+ 
++void recur_free_move_list(llist_t *moves)
++{
++	LLIST_FREE_INNER(moves, xfree);
++	LLIST_FREE(moves);
++}
++
++static int move_cmp(struct moved *a, struct moved *b)
++{
++	return a->day < b->day ? -1 : a->day > b->day;
++}
++
++static void recur_add_move(llist_t *moves, time_t day, time_t start)
++{
++	struct moved *m = mem_malloc(sizeof(struct moved));
++
++	m->day = day;
++	m->start = start;
++	LLIST_ADD_SORTED(moves, m, move_cmp);
++}
++
++void recur_move_dup(llist_t *out, llist_t *in)
++{
++	llist_item_t *i;
++
++	LLIST_INIT(out);
++	LLIST_FOREACH(in, i) {
++		struct moved *m = LLIST_GET_DATA(i);
++		recur_add_move(out, m->day, m->start);
++	}
++}
++
++static int move_of_day(struct moved *m, time_t *day)
++{
++	return m->day == *day;
++}
++
++/* Return the move of the occurrence on this day (midnight), or NULL. */
++struct moved *recur_find_move(llist_t *moves, time_t day)
++{
++	llist_item_t *i = LLIST_FIND_FIRST(moves, &day, move_of_day);
++
++	return i ? LLIST_GET_DATA(i) : NULL;
++}
++
++/* Set the move of a day; none is needed if the new start is the rule's. */
++void recur_set_move(llist_t *moves, time_t day, time_t start, time_t rule_start)
++{
++	llist_item_t *i;
++
++	while ((i = LLIST_FIND_FIRST(moves, &day, move_of_day)))
++		LLIST_REMOVE(moves, i);
++	if (start != rule_start)
++		recur_add_move(moves, day, start);
++}
++
+ struct recur_event *recur_event_dup(struct recur_event *in)
+ {
+ 	EXIT_IF(!in, _("null pointer"));
+@@ -196,6 +251,7 @@ struct recur_event *recur_event_dup(struct recur_event *in)
+ 	LLIST_INIT(&rev->rpt->exc);
+ 
+ 	recur_exc_dup(&rev->exc, &in->exc);
++	recur_move_dup(&rev->moves, &in->moves);
+ 
+ 	if (in->note)
+ 		rev->note = mem_strdup(in->note);
+@@ -227,6 +283,7 @@ struct recur_apoint *recur_apoint_dup(struct recur_apoint *in)
+ 	LLIST_INIT(&rapt->rpt->exc);
+ 
+ 	recur_exc_dup(&rapt->exc, &in->exc);
++	recur_move_dup(&rapt->moves, &in->moves);
+ 
+ 	if (in->note)
+ 		rapt->note = mem_strdup(in->note);
+@@ -259,6 +316,7 @@ void recur_apoint_free(struct recur_apoint *rapt)
+ 		mem_free(rapt->rpt);
+ 	}
+ 	recur_free_exc_list(&rapt->exc);
++	recur_free_move_list(&rapt->moves);
+ 	mem_free(rapt);
+ }
+ 
+@@ -275,6 +333,7 @@ void recur_event_free(struct recur_event *rev)
+ 		mem_free(rev->rpt);
+ 	}
+ 	recur_free_exc_list(&rev->exc);
++	recur_free_move_list(&rev->moves);
+ 	mem_free(rev);
+ }
+ 
+@@ -302,7 +361,7 @@ recur_apoint_cmp(struct recur_apoint *a, struct recur_apoint *b)
+ 	if (!(a->state & APOINT_NOTIFY) && (b->state & APOINT_NOTIFY))
+ 		return 1;
+ 
+-	return strcmp(a->mesg, b->mesg);
++	return mesg_cmp(a->mesg, b->mesg);
+ }
+ 
+ static int recur_event_cmp(struct recur_event *a, struct recur_event *b)
+@@ -312,7 +371,7 @@ static int recur_event_cmp(struct recur_event *a, struct recur_event *b)
+ 	if (a->day > b->day)
+ 		return 1;
+ 
+-	return strcmp(a->mesg, b->mesg);
++	return mesg_cmp(a->mesg, b->mesg);
+ }
+ 
+ /* Insert a new recursive appointment in the general linked list */
+@@ -342,6 +401,7 @@ struct recur_apoint *recur_apoint_new(char *mesg, char *note, time_t start,
+ 	recur_exc_dup(&rapt->exc, &rpt->exc);
+ 	recur_free_exc_list(&rpt->exc);
+ 	LLIST_INIT(&rapt->rpt->exc);
++	LLIST_INIT(&rapt->moves);
+ 
+ 	LLIST_TS_LOCK(&recur_alist_p);
+ 	LLIST_TS_ADD_SORTED(&recur_alist_p, rapt, recur_apoint_cmp);
+@@ -372,6 +432,7 @@ struct recur_event *recur_event_new(char *mesg, char *note, time_t day,
+ 	recur_exc_dup(&rev->exc, &rpt->exc);
+ 	recur_free_exc_list(&rpt->exc);
+ 	LLIST_INIT(&rev->rpt->exc);
++	LLIST_INIT(&rev->moves);
+ 
+ 	LLIST_ADD_SORTED(&recur_elist, rev, recur_event_cmp);
+ 
+@@ -486,11 +547,25 @@ static void recur_exc_append(struct string *s, llist_t *lexc)
+ 	}
+ }
+ 
++/* Write moved occurrences. */
++static void recur_move_append(struct string *s, llist_t *moves, int is_event)
++{
++	llist_item_t *i;
++	char day[BUFSIZ], start[BUFSIZ];
++
++	LLIST_FOREACH(moves, i) {
++		struct moved *m = LLIST_GET_DATA(i);
++		date_sec2date_fmt(m->day, "%m/%d/%Y", day);
++		date_sec2date_fmt(m->start, is_event ? "%m/%d/%Y" : "%m/%d/%Y@%H:%M", start);
++		string_catf(s, " ~%s=%s", day, start);
++	}
++}
++
+ /* Load the recursive appointment description */
+ char *recur_apoint_scan(FILE *f, struct tm start, struct tm end,
+ 				       char state, char *note,
+ 				       struct item_filter *filter,
+-				       struct rpt *rpt)
++				       struct rpt *rpt, llist_t *moves)
+ {
+ 	char buf[BUFSIZ], *nl;
+ 	time_t tstart, tend;
+@@ -541,12 +616,14 @@ char *recur_apoint_scan(FILE *f, struct tm start, struct tm end,
+ 		    (filter->start_from != -1 && tstart < filter->start_from) ||
+ 		    (filter->start_to != -1 && tstart > filter->start_to) ||
+ 		    (filter->end_from != -1 && tend < filter->end_from) ||
+-		    (filter->end_to != -1 && tend > filter->end_to)
++		    (filter->end_to != -1 && tend > filter->end_to) ||
++		    !filter_tags_match(filter, buf)
+ 		);
+ 		if (filter->hash) {
+ 			rapt = recur_apoint_new(buf, note, tstart,
+ 						 tend - tstart, state,
+ 						 rpt);
++			recur_move_dup(&rapt->moves, moves);
+ 			char *hash = recur_apoint_hash(rapt);
+ 			cond = cond || !hash_matches(filter->hash, hash);
+ 			mem_free(hash);
+@@ -558,16 +635,18 @@ char *recur_apoint_scan(FILE *f, struct tm start, struct tm end,
+ 			return NULL;
+ 		}
+ 	}
+-	if (!rapt)
++	if (!rapt) {
+ 		rapt = recur_apoint_new(buf, note, tstart, tend - tstart, state,
+ 					 rpt);
++		recur_move_dup(&rapt->moves, moves);
++	}
+ 	return NULL;
+ }
+ 
+ /* Load the recursive events from file */
+ char *recur_event_scan(FILE * f, struct tm start, int id,
+ 				     char *note, struct item_filter *filter,
+-				     struct rpt *rpt)
++				     struct rpt *rpt, llist_t *moves)
+ {
+ 	char buf[BUFSIZ], *nl;
+ 	time_t tstart, tend;
+@@ -608,6 +687,11 @@ char *recur_event_scan(FILE * f, struct tm start, int id,
+ 		return day_ins(&fmt, tstart);
+ 	}
+ 
++	rev = recur_event_new(buf, note, tstart, id, rpt);
++	recur_move_dup(&rev->moves, moves);
++	if (has_tag(buf, "closed"))
++		closed_add_recur_event(rev);
++
+ 	/* Filter item. */
+ 	if (filter) {
+ 		cond = (
+@@ -616,24 +700,20 @@ char *recur_event_scan(FILE * f, struct tm start, int id,
+ 		    (filter->start_from != -1 && tstart < filter->start_from) ||
+ 		    (filter->start_to != -1 && tstart > filter->start_to) ||
+ 		    (filter->end_from != -1 && tend < filter->end_from) ||
+-		    (filter->end_to != -1 && tend > filter->end_to)
++		    (filter->end_to != -1 && tend > filter->end_to) ||
++		    !filter_tags_match(filter, buf)
+ 		);
+ 		if (filter->hash) {
+-			rev = recur_event_new(buf, note, tstart, id,
+-					       rpt);
+ 			char *hash = recur_event_hash(rev);
+ 			cond = cond || !hash_matches(filter->hash, hash);
+ 			mem_free(hash);
+ 		}
+ 
+ 		if ((!filter->invert && cond) || (filter->invert && !cond)) {
+-			if (filter->hash)
+-				recur_event_erase(rev);
++			recur_event_erase(rev);
+ 			return NULL;
+ 		}
+ 	}
+-	if (!rev)
+-		rev = recur_event_new(buf, note, tstart, id, rpt);
+ 	return NULL;
+ }
+ 
+@@ -670,14 +750,15 @@ char *recur_apoint_tostr(struct recur_apoint *o)
+ 	bywday_append(&s, &o->rpt->bywday);
+ 	bymonth_append(&s, &o->rpt->bymonth);
+ 	recur_exc_append(&s, &o->exc);
++	recur_move_append(&s, &o->moves, 0);
+ 	string_catf(&s, "} ");
+-	if (o->note)
++	if (shown_note(o->mesg, o->note))
+ 		string_catf(&s, ">%s ", o->note);
+ 	if (o->state & APOINT_NOTIFY)
+ 		string_catf(&s, "%c", '!');
+ 	else
+ 		string_catf(&s, "%c", '|');
+-	string_catf(&s, "%s", o->mesg);
++	string_catf(&s, "%s", shown_mesg(o->mesg));
+ 
+ 	return string_buf(&s);
+ }
+@@ -734,10 +815,11 @@ char *recur_event_tostr(struct recur_event *o)
+ 	bywday_append(&s, &o->rpt->bywday);
+ 	bymonth_append(&s, &o->rpt->bymonth);
+ 	recur_exc_append(&s, &o->exc);
++	recur_move_append(&s, &o->moves, 1);
+ 	string_catf(&s, "} ");
+-	if (o->note)
++	if (shown_note(o->mesg, o->note))
+ 		string_catf(&s, ">%s ", o->note);
+-	string_catf(&s, "%s", o->mesg);
++	string_catf(&s, "%s", shown_mesg(o->mesg));
+ 
+ 	return string_buf(&s);
+ }
+@@ -1542,6 +1624,17 @@ recur_item_find_occurrence(time_t start, long dur, struct rpt *rpt, llist_t *exc
+ }
+ #undef NO_EXPANSION
+ 
++/*
++ * Return true if the rule has an occurrence that starts on this day; moves are
++ * not considered. The duration is -1 for an event.
++ */
++int recur_starts_on(time_t start, long dur, struct rpt *rpt, llist_t *exc,
++		    time_t day, time_t *occurrence)
++{
++	return recur_item_find_occurrence(start, dur == -1 ? -1 : 1, rpt, exc,
++					  day, occurrence);
++}
++
+ unsigned
+ recur_apoint_find_occurrence(struct recur_apoint *rapt, time_t day_start,
+ 			     time_t *occurrence)
+@@ -1727,6 +1820,30 @@ void recur_exc_scan(llist_t * lexc, FILE * data_file)
+ 	ungetc(c, data_file);
+ }
+ 
++/* Read moved occurrences. */
++void recur_move_scan(llist_t *moves, int is_event, FILE *data_file)
++{
++	struct date d, n;
++	unsigned hour, min;
++	int c;
++
++	LLIST_INIT(moves);
++	while ((c = getc(data_file)) == '~') {
++		hour = min = 0;
++		if (fscanf(data_file, "%u / %u / %u = %u / %u / %u", &d.mm, &d.dd,
++			   &d.yyyy, &n.mm, &n.dd, &n.yyyy) != 6 ||
++		    (!is_event && fscanf(data_file, " @ %u : %u", &hour, &min) != 2))
++			EXIT(_("syntax error in moved occurrence"));
++		EXIT_IF(!check_date(d.yyyy, d.mm, d.dd) ||
++			!check_date(n.yyyy, n.mm, n.dd) || !check_time(hour, min),
++			_("date error in moved occurrence"));
++		recur_add_move(moves, date2sec(d, 0, 0), date2sec(n, hour, min));
++		while ((c = getc(data_file)) == ' ') ;
++		ungetc(c, data_file);
++	}
++	ungetc(c, data_file);
++}
++
+ /*
+  * Look in the appointment list if we have an item which starts after start and
+  * before the item stored in the notify_app structure (which is the next item
+@@ -1796,6 +1913,11 @@ void recur_event_paste_item(struct recur_event *rev, time_t date)
+ 		struct excp *exc = LLIST_GET_DATA(i);
+ 		exc->st += time_shift;
+ 	}
++	LLIST_FOREACH(&rev->moves, i) {
++		struct moved *m = LLIST_GET_DATA(i);
++		m->day += time_shift;
++		m->start += time_shift;
++	}
+ 
+ 	LLIST_ADD_SORTED(&recur_elist, rev, recur_event_cmp);
+ }
+@@ -1822,6 +1944,11 @@ void recur_apoint_paste_item(struct recur_apoint *rapt, time_t date)
+ 		struct excp *exc = LLIST_GET_DATA(i);
+ 		exc->st = date_sec_change(exc->st, 0, days);
+ 	}
++	LLIST_FOREACH(&rapt->moves, i) {
++		struct moved *m = LLIST_GET_DATA(i);
++		m->day = date_sec_change(m->day, 0, days);
++		m->start = date_sec_change(m->start, 0, days);
++	}
+ 
+ 	LLIST_TS_LOCK(&recur_alist_p);
+ 	LLIST_TS_ADD_SORTED(&recur_alist_p, rapt, recur_apoint_cmp);
+diff --git a/src/rules.c b/src/rules.c
+new file mode 100644
+index 0000000..53d3840
+--- /dev/null
++++ b/src/rules.c
+@@ -0,0 +1,428 @@
++/*
++ * Tags, masking, closed days, moved occurrences, and what is worked out from
++ * a list of all occurrences in a range: free time and conflicts.
++ */
++
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++
++#include "calcurse.h"
++
++/*
++ * --mask was given, and items tagged "private" are shown as busy. The second
++ * is set only after loading, because filters must not see it.
++ */
++int mask_opt = 0, mask = 0;
++
++/*
++ * Tags
++ */
++
++/* Find the next tag at or after p; its name and length are returned, or NULL. */
++static const char *next_tag(const char *p, size_t *len)
++{
++	const char *word;
++
++	for (;;) {
++		while (*p == ' ')
++			p++;
++		if (!*p)
++			return NULL;
++		word = p;
++		while (*p && *p != ' ')
++			p++;
++		if (word[0] != '+' || word[1] < 'a' || word[1] > 'z')
++			continue;
++		*len = strspn(word + 1, "abcdefghijklmnopqrstuvwxyz0123456789-");
++		if (word + 1 + *len == p)
++			return word + 1;
++	}
++}
++
++int has_tag(const char *mesg, const char *name)
++{
++	size_t len;
++
++	while ((mesg = next_tag(mesg, &len))) {
++		if (strlen(name) == len && !strncmp(mesg, name, len))
++			return 1;
++		mesg += len;
++	}
++	return 0;
++}
++
++/* Compare descriptions for sorting: masked ones count as "Busy" from the start. */
++int mesg_cmp(char *a, char *b)
++{
++	return strcmp(mask_opt && has_tag(a, "private") ? "Busy" : a,
++		      mask_opt && has_tag(b, "private") ? "Busy" : b);
++}
++
++static int is_masked(const char *mesg)
++{
++	return mask && has_tag(mesg, "private");
++}
++
++/* The description and the note as they may be shown. */
++char *shown_mesg(char *mesg)
++{
++	return is_masked(mesg) ? "Busy" : mesg;
++}
++
++char *shown_note(char *mesg, char *note)
++{
++	return is_masked(mesg) ? NULL : note;
++}
++
++/* Return the tag names, each once, separated by commas, in an allocated string. */
++char *tag_names(char *mesg)
++{
++	const char *p = shown_mesg(mesg), *q, *first = p;
++	struct string s;
++	size_t len, l;
++	int n = 0;
++
++	string_init(&s);
++	while ((p = next_tag(p, &len))) {
++		for (q = first; (q = next_tag(q, &l)) && q < p; q += l)
++			if (l == len && !strncmp(p, q, len))
++				break;
++		if (q == p)
++			string_catf(&s, "%s%.*s", n++ ? "," : "", (int)len, p);
++		p += len;
++	}
++	return string_buf(&s);
++}
++
++/* Does the description have all tags of the filter? */
++int filter_tags_match(struct item_filter *filter, const char *mesg)
++{
++	llist_item_t *i;
++
++	LLIST_FOREACH(&filter->tags, i) {
++		if (!has_tag(mesg, LLIST_GET_DATA(i)))
++			return 0;
++	}
++	return 1;
++}
++
++/*
++ * Closed days. The events that close days are kept here as well, so that
++ * filters do not hide them.
++ */
++static llist_t closing;
++
++void closed_reset(void)
++{
++	LLIST_FREE_INNER(&closing, recur_event_free);
++	LLIST_FREE(&closing);
++	LLIST_INIT(&closing);
++}
++
++void closed_add_event(time_t day)
++{
++	struct recur_event *rev = mem_malloc(sizeof(struct recur_event));
++
++	memset(rev, 0, sizeof *rev);
++	rev->day = day;
++	rev->mesg = mem_strdup("");
++	LLIST_ADD(&closing, rev);
++}
++
++void closed_add_recur_event(struct recur_event *rev)
++{
++	LLIST_ADD(&closing, recur_event_dup(rev));
++}
++
++static int is_closed(time_t day)
++{
++	llist_item_t *i, *j;
++
++	LLIST_FOREACH(&closing, i) {
++		struct recur_event *rev = LLIST_GET_DATA(i);
++		if (!rev->rpt) {
++			if (rev->day == day)
++				return 1;
++			continue;
++		}
++		if (recur_find_move(&rev->moves, day) == NULL &&
++		    recur_starts_on(rev->day, -1, rev->rpt, &rev->exc, day, NULL))
++			return 1;
++		LLIST_FOREACH(&rev->moves, j) {
++			struct moved *m = LLIST_GET_DATA(j);
++			if (m->start == day &&
++			    recur_starts_on(rev->day, -1, rev->rpt, &rev->exc,
++					    m->day, NULL))
++				return 1;
++		}
++	}
++	return 0;
++}
++
++/*
++ * Return true if the occurrence that the rule places on this day does not take
++ * place there: it is moved, or an office item falls on a closed day.
++ * The duration is -1 for an event.
++ */
++int occurrence_dropped(const char *mesg, long dur, llist_t *moves, time_t day)
++{
++	if (recur_find_move(moves, day))
++		return 1;
++	if (!has_tag(mesg, "office") || (dur == -1 && has_tag(mesg, "closed")))
++		return 0;
++	return is_closed(day);
++}
++
++/*
++ * All occurrences of appointments in a range
++ */
++struct occurrence {
++	time_t start, end;
++	char *mesg;
++};
++
++static struct occurrence *occs;
++static int occs_n, occs_size;
++
++static void add_occurrence(time_t start, long dur, char *mesg, time_t from, time_t to)
++{
++	if (start >= to || start + dur <= from)
++		return;
++	if (occs_n == occs_size) {
++		occs_size = occs_size ? 2 * occs_size : 64;
++		occs = realloc(occs, occs_size * sizeof *occs);
++		EXIT_IF(!occs, _("out of memory"));
++	}
++	occs[occs_n].start = start;
++	occs[occs_n].end = start + dur;
++	occs[occs_n].mesg = shown_mesg(mesg);
++	occs_n++;
++}
++
++static int occurrence_cmp(const void *pa, const void *pb)
++{
++	const struct occurrence *a = pa, *b = pb;
++
++	if (a->start != b->start)
++		return a->start < b->start ? -1 : 1;
++	if (a->end != b->end)
++		return a->end < b->end ? -1 : 1;
++	return strcmp(a->mesg, b->mesg);
++}
++
++/* Collect, in order, what takes time between from and to (exclusive). */
++static void collect_occurrences(time_t from, time_t to)
++{
++	llist_item_t *i, *j;
++	time_t day, occ;
++
++	occs_n = 0;
++	LLIST_TS_FOREACH(&alist_p, i) {
++		struct apoint *apt = LLIST_TS_GET_DATA(i);
++		if (apt->dur > 0 && !has_tag(apt->mesg, "free"))
++			add_occurrence(apt->start, apt->dur, apt->mesg, from, to);
++	}
++	LLIST_TS_FOREACH(&recur_alist_p, i) {
++		struct recur_apoint *r = LLIST_TS_GET_DATA(i);
++		if (r->dur <= 0 || has_tag(r->mesg, "free"))
++			continue;
++		day = DAY(from - r->dur);
++		if (day < DAY(r->start))
++			day = DAY(r->start);
++		for (; day < to; day = NEXTDAY(day)) {
++			if (r->rpt->until && day > r->rpt->until)
++				break;
++			if (recur_starts_on(r->start, r->dur, r->rpt, &r->exc, day, &occ) &&
++			    !occurrence_dropped(r->mesg, r->dur, &r->moves, day))
++				add_occurrence(occ, r->dur, r->mesg, from, to);
++		}
++		LLIST_FOREACH(&r->moves, j) {
++			struct moved *m = LLIST_GET_DATA(j);
++			if (recur_starts_on(r->start, r->dur, r->rpt, &r->exc, m->day, NULL))
++				add_occurrence(m->start, r->dur, r->mesg, from, to);
++		}
++	}
++	if (occs_n)
++		qsort(occs, occs_n, sizeof *occs, occurrence_cmp);
++}
++
++/* Parse "HH:MM" at p; 24:00 is allowed as an end. Return minutes or -1. */
++static int parse_hhmm(const char *p)
++{
++	int h, m;
++
++	if (strlen(p) < 5 || strspn(p, "0123456789") != 2 || p[2] != ':' ||
++	    strspn(p + 3, "0123456789") != 2)
++		return -1;
++	h = atoi(p);
++	m = atoi(p + 3);
++	return m > 59 || h * 60 + m > DAYINMIN ? -1 : h * 60 + m;
++}
++
++int parse_hours(const char *str, int *first, int *last)
++{
++	if (strlen(str) != 11 || str[5] != '-')
++		return 0;
++	*first = parse_hhmm(str);
++	*last = parse_hhmm(str + 6);
++	return *first >= 0 && *last > *first;
++}
++
++static void print_slot(time_t day, time_t start, time_t end, long min_len)
++{
++	char date[BUFSIZ];
++	int a = (start - day) / MININSEC, b = (end - day) / MININSEC;
++
++	if (end - start < min_len * MININSEC)
++		return;
++	date_sec2date_fmt(day, "%Y-%m-%d", date);
++	printf("%s %02d:%02d-%02d:%02d\n", date, a / 60, a % 60, b / 60, b % 60);
++}
++
++/* Print the free slots of at least min_len minutes from day "from" to day "to". */
++void print_free(time_t from, time_t to, long min_len, int first, int last)
++{
++	time_t day, t, end;
++	int i;
++
++	for (day = DAY(from); day <= to; day = NEXTDAY(day)) {
++		t = day + first * MININSEC;
++		end = day + last * MININSEC;
++		collect_occurrences(t, end);
++		for (i = 0; i < occs_n; i++) {
++			if (occs[i].start > t)
++				print_slot(day, t, occs[i].start, min_len);
++			t = MAX(t, occs[i].end);
++		}
++		if (end > t)
++			print_slot(day, t, end, min_len);
++	}
++}
++
++struct conflict {
++	time_t start, end;
++	char *text;
++};
++
++static int conflict_cmp(const void *pa, const void *pb)
++{
++	const struct conflict *a = pa, *b = pb;
++
++	if (a->start != b->start)
++		return a->start < b->start ? -1 : 1;
++	if (a->end != b->end)
++		return a->end < b->end ? -1 : 1;
++	return strcmp(a->text, b->text);
++}
++
++/* Print the pairs whose overlap begins on a day from "from" to "to". */
++void print_conflicts(time_t from, time_t to)
++{
++	struct conflict *c = NULL;
++	char start[BUFSIZ], end[BUFSIZ];
++	int i, j, n = 0, size = 0;
++
++	from = DAY(from);
++	to = NEXTDAY(DAY(to));
++	collect_occurrences(from, to);
++	for (i = 0; i < occs_n; i++) {
++		for (j = i + 1; j < occs_n && occs[j].start < occs[i].end; j++) {
++			if (occs[j].start < from)
++				continue;
++			if (n == size) {
++				size = size ? 2 * size : 64;
++				c = realloc(c, size * sizeof *c);
++				EXIT_IF(!c, _("out of memory"));
++			}
++			c[n].start = occs[j].start;
++			c[n].end = MIN(occs[i].end, occs[j].end);
++			asprintf(&c[n].text, "%s | %s", occs[i].mesg, occs[j].mesg);
++			n++;
++		}
++	}
++	if (n)
++		qsort(c, n, sizeof *c, conflict_cmp);
++	for (i = 0; i < n; i++) {
++		date_sec2date_fmt(c[i].start, "%Y-%m-%d %H:%M", start);
++		date_sec2date_fmt(c[i].end, "%Y-%m-%d %H:%M", end);
++		printf("%s %s %s\n", start, end, c[i].text);
++	}
++}
++
++/*
++ * --move
++ */
++
++/* Parse "mm/dd/yyyy" at p. */
++static int parse_day(const char *p, time_t *day)
++{
++	struct date d;
++
++	if (strspn(p, "0123456789") != 2 || p[2] != '/' ||
++	    strspn(p + 3, "0123456789") != 2 || p[5] != '/' ||
++	    strspn(p + 6, "0123456789") != 4)
++		return 0;
++	d.mm = atoi(p);
++	d.dd = atoi(p + 3);
++	d.yyyy = atoi(p + 6);
++	if (!check_date(d.yyyy, d.mm, d.dd))
++		return 0;
++	*day = date2sec(d, 0, 0);
++	return 1;
++}
++
++/* Carry out "HASH~from=to[@time]"; exit with an error if that is not possible. */
++void move_occurrence(const char *spec)
++{
++	struct recur_apoint *rapt = NULL;
++	struct recur_event *rev = NULL;
++	llist_item_t *i;
++	const char *p = strchr(spec, '~');
++	char *prefix, *hash;
++	time_t from, to, occ;
++	int found = 0, minutes;
++
++	EXIT_IF(!p, _("invalid move: %s"), spec);
++	prefix = mem_strdup(spec);
++	prefix[p - spec] = '\0';
++	p++;
++	EXIT_IF(strlen(p) < 21 || p[10] != '=' || !parse_day(p, &from) || !parse_day(p + 11, &to),
++		_("invalid date in move: %s"), spec);
++
++#define COUNT(foreach, list, type, fn, found_it)			\
++	foreach(list, i) {						\
++		type *o = LLIST_GET_DATA(i);				\
++		hash = fn(o);						\
++		if (starts_with(hash, prefix)) {			\
++			found++;					\
++			found_it;					\
++		}							\
++		mem_free(hash);						\
++	}
++	COUNT(LLIST_TS_FOREACH, &alist_p, struct apoint, apoint_hash, )
++	COUNT(LLIST_FOREACH, &eventlist, struct event, event_hash, )
++	COUNT(LLIST_FOREACH, &todolist, struct todo, todo_hash, )
++	COUNT(LLIST_TS_FOREACH, &recur_alist_p, struct recur_apoint, recur_apoint_hash, rapt = o)
++	COUNT(LLIST_FOREACH, &recur_elist, struct recur_event, recur_event_hash, rev = o)
++#undef COUNT
++
++	EXIT_IF(found == 0, _("no item with this hash: %s"), prefix);
++	EXIT_IF(found > 1, _("more than one item with this hash: %s"), prefix);
++	EXIT_IF(!rapt && !rev, _("the item does not repeat: %s"), prefix);
++	p += 21;
++	if (rapt) {
++		minutes = *p == '@' && strlen(p) == 6 ? parse_hhmm(p + 1) : -1;
++		EXIT_IF(minutes < 0 || minutes == DAYINMIN, _("invalid time in move: %s"), spec);
++		to += minutes * MININSEC;
++		EXIT_IF(!recur_starts_on(rapt->start, rapt->dur, rapt->rpt, &rapt->exc, from, &occ),
++			_("the item does not occur on this day: %s"), spec);
++		recur_set_move(&rapt->moves, from, to, occ);
++	} else {
++		EXIT_IF(*p, _("an event has no time: %s"), spec);
++		EXIT_IF(!recur_starts_on(rev->day, -1, rev->rpt, &rev->exc, from, &occ),
++			_("the item does not occur on this day: %s"), spec);
++		recur_set_move(&rev->moves, from, to, occ);
++	}
++	mem_free(prefix);
++}
+diff --git a/src/todo.c b/src/todo.c
+index 9bd8f8a..d0d10ad 100644
+--- a/src/todo.c
++++ b/src/todo.c
+@@ -76,7 +76,7 @@ static int todo_cmp(struct todo *a, struct todo *b)
+ 	if (b->id > 0 && a->id == 0)
+ 		return 1;
+ 	if (a->id == b->id)
+-		return strcmp(a->mesg, b->mesg);
++		return mesg_cmp(a->mesg, b->mesg);
+ 
+ 	return a->id - b->id;
+ }
+@@ -105,11 +105,12 @@ char *todo_tostr(struct todo *todo)
+ 	char *res;
+ 	const char *cstr = todo->completed ? "-" : "";
+ 
+-	if (todo->note)
++	if (shown_note(todo->mesg, todo->note))
+ 		asprintf(&res, "[%s%d]>%s %s", cstr, todo->id, todo->note,
+-			 todo->mesg);
++			 shown_mesg(todo->mesg));
+ 	else
+-		asprintf(&res, "[%s%d] %s", cstr, todo->id, todo->mesg);
++		asprintf(&res, "[%s%d] %s", cstr, todo->id,
++			 shown_mesg(todo->mesg));
+ 
+ 	return res;
+ }
+diff --git a/src/undo.c b/src/undo.c
+new file mode 100644
+index 0000000..db9edad
+--- /dev/null
++++ b/src/undo.c
+@@ -0,0 +1,157 @@
++/*
++ * History of the data files for --undo. Every change is one numbered file in
++ * <datadir>/undo: a line with the hashes of both files after the change and
++ * their sizes before it, followed by both files as they were.
++ */
++
++#include <stdlib.h>
++#include <string.h>
++#include <dirent.h>
++#include <errno.h>
++#include <unistd.h>
++#include <sys/stat.h>
++
++#include "calcurse.h"
++#include "sha1.h"
++
++#define KEEP 1000
++
++struct content {
++	char *data;
++	size_t len;
++};
++
++static struct content apts, todo;
++
++static struct content read_file(const char *path)
++{
++	struct content c = { NULL, 0 };
++	size_t size = 0, n;
++	FILE *fp = fopen(path, "r");
++
++	do {
++		size += 65536;
++		c.data = realloc(c.data, size + 1);
++		EXIT_IF(!c.data, _("out of memory"));
++		n = fp ? fread(c.data + c.len, 1, size - c.len, fp) : 0;
++		c.len += n;
++	} while (n && c.len == size);
++	c.data[c.len] = '\0';
++	if (fp)
++		fclose(fp);
++	return c;
++}
++
++static int same(struct content a, struct content b)
++{
++	return a.len == b.len && !memcmp(a.data, b.data, a.len);
++}
++
++static void write_file(const char *path, const char *data, size_t len)
++{
++	struct io_atomic_file af;
++
++	EXIT_IF(!io_atomic_open(&af, path), _("Could not save %s."), path);
++	fwrite(data, 1, len, af.fp);
++	EXIT_IF(!io_atomic_commit(&af), _("Could not save %s."), path);
++}
++
++static void hash_file(const char *path, char *hash)
++{
++	FILE *fp = fopen(path, "r");
++
++	strcpy(hash, "-");
++	if (fp) {
++		sha1_stream(fp, hash);
++		fclose(fp);
++	}
++}
++
++static char *entry_path(int n)
++{
++	char *path;
++
++	asprintf(&path, "%sundo/%08d", path_ddir, n);
++	return path;
++}
++
++/* Return the number of the latest change, 0 if there is none. */
++static int latest(void)
++{
++	char *path;
++	struct dirent *e;
++	DIR *dir;
++	int n, max = 0;
++
++	asprintf(&path, "%sundo", path_ddir);
++	if ((dir = opendir(path))) {
++		while ((e = readdir(dir)))
++			if (strlen(e->d_name) == 8 && is_all_digit(e->d_name) &&
++			    (n = atoi(e->d_name)) > max)
++				max = n;
++		closedir(dir);
++	}
++	mem_free(path);
++	return max;
++}
++
++/* Remember the files before a command changes them. */
++void undo_begin(void)
++{
++	apts = read_file(path_apts);
++	todo = read_file(path_todo);
++}
++
++/* Add an entry if the command has changed one of the files. */
++void undo_commit(void)
++{
++	char h1[SHA1_DIGESTLEN * 2 + 1], h2[SHA1_DIGESTLEN * 2 + 1], *path;
++	struct io_atomic_file af;
++	int n;
++
++	if (same(apts, read_file(path_apts)) && same(todo, read_file(path_todo)))
++		return;
++	n = latest() + 1;
++	asprintf(&path, "%sundo", path_ddir);
++	if (mkdir(path, 0700) != 0 && errno != EEXIST)
++		EXIT(_("could not create %s"), path);
++	mem_free(path);
++	path = entry_path(n);
++	hash_file(path_apts, h1);
++	hash_file(path_todo, h2);
++	EXIT_IF(!io_atomic_open(&af, path), _("Could not save %s."), path);
++	fprintf(af.fp, "%s %s %lu %lu\n", h1, h2, (unsigned long)apts.len, (unsigned long)todo.len);
++	fwrite(apts.data, 1, apts.len, af.fp);
++	fwrite(todo.data, 1, todo.len, af.fp);
++	EXIT_IF(!io_atomic_commit(&af), _("Could not save %s."), path);
++	mem_free(path);
++	if (n > KEEP) {
++		path = entry_path(n - KEEP);
++		unlink(path);
++		mem_free(path);
++	}
++}
++
++/* Take back the latest change. */
++void undo_last(void)
++{
++	char h1[SHA1_DIGESTLEN * 2 + 1], h2[SHA1_DIGESTLEN * 2 + 1], w1[41], w2[41], *path, *data;
++	unsigned long len1, len2;
++	struct content c;
++	int n = latest();
++
++	EXIT_IF(!n, _("nothing to undo"));
++	path = entry_path(n);
++	c = read_file(path);
++	data = strchr(c.data, '\n');
++	EXIT_IF(!data || sscanf(c.data, "%40s %40s %lu %lu", w1, w2, &len1, &len2) != 4 ||
++		(size_t)(++data - c.data) + len1 + len2 != c.len, _("damaged file: %s"), path);
++	hash_file(path_apts, h1);
++	hash_file(path_todo, h2);
++	EXIT_IF(strcmp(h1, w1) || strcmp(h2, w2),
++		_("the data files have changed since, nothing undone"));
++	write_file(path_apts, data, len1);
++	write_file(path_todo, data + len1, len2);
++	unlink(path);
++	mem_free(path);
++}
+diff --git a/src/utils.c b/src/utils.c
+index 7805908..eb9810a 100644
+--- a/src/utils.c
++++ b/src/utils.c
+@@ -64,6 +64,7 @@ enum format_specifier {
+ 	FS_PRIORITY,
+ 	FS_RAW,
+ 	FS_HASH,
++	FS_TAGS,
+ 	FS_PSIGN,
+ 	FS_EOF,
+ 	FS_UNKNOWN
+@@ -1679,6 +1680,8 @@ static enum format_specifier parse_fs(const char **s, char *extformat)
+ 			return FS_RAW;
+ 		else if (!strcmp(buf, "hash"))
+ 			return FS_HASH;
++		else if (!strcmp(buf, "tags"))
++			return FS_TAGS;
+ 		else
+ 			return FS_UNKNOWN;
+ 	case '%':
+@@ -1798,7 +1801,7 @@ static void print_apoint_helper(const char *format, time_t day,
+ 				struct apoint *apt, struct recur_apoint *rapt)
+ {
+ 	const char *p;
+-	char extformat[FS_EXT_MAXLEN];
++	char extformat[FS_EXT_MAXLEN], *tags;
+ 
+ 	for (p = format; *p; p++) {
+ 		if (*p == '%') {
+@@ -1823,13 +1826,13 @@ static void print_apoint_helper(const char *format, time_t day,
+ 				               extformat);
+ 				break;
+ 			case FS_MESSAGE:
+-				printf("%s", apt->mesg);
++				printf("%s", shown_mesg(apt->mesg));
+ 				break;
+ 			case FS_NOTE:
+-				printf("%s", apt->note);
++				printf("%s", shown_note(apt->mesg, apt->note));
+ 				break;
+ 			case FS_NOTEFILE:
+-				print_notefile(stdout, apt->note, 1);
++				print_notefile(stdout, shown_note(apt->mesg, apt->note), 1);
+ 				break;
+ 			case FS_RAW:
+ 				if (rapt)
+@@ -1843,6 +1846,11 @@ static void print_apoint_helper(const char *format, time_t day,
+ 				else
+ 					printf("%s", apoint_hash(apt));
+ 				break;
++			case FS_TAGS:
++				tags = tag_names(apt->mesg);
++				printf("%s", tags);
++				mem_free(tags);
++				break;
+ 			case FS_PSIGN:
+ 				putchar('%');
+ 				break;
+@@ -1866,20 +1874,25 @@ static void print_event_helper(const char *format, time_t day, struct event *ev,
+ 			       struct recur_event *rev)
+ {
+ 	const char *p;
+-	char extformat[FS_EXT_MAXLEN];
++	char extformat[FS_EXT_MAXLEN], *tags;
+ 
+ 	for (p = format; *p; p++) {
+ 		if (*p == '%') {
+ 			p++;
+ 			switch (parse_fs(&p, extformat)) {
+ 			case FS_MESSAGE:
+-				printf("%s", ev->mesg);
++				printf("%s", shown_mesg(ev->mesg));
+ 				break;
+ 			case FS_NOTE:
+-				printf("%s", ev->note);
++				printf("%s", shown_note(ev->mesg, ev->note));
+ 				break;
+ 			case FS_NOTEFILE:
+-				print_notefile(stdout, ev->note, 1);
++				print_notefile(stdout, shown_note(ev->mesg, ev->note), 1);
++				break;
++			case FS_TAGS:
++				tags = tag_names(ev->mesg);
++				printf("%s", tags);
++				mem_free(tags);
+ 				break;
+ 			case FS_PSIGN:
+ 				putchar('%');
+@@ -1954,7 +1967,7 @@ void print_recur_event(const char *format, time_t day,
+ void print_todo(const char *format, struct todo *todo)
+ {
+ 	const char *p;
+-	char extformat[FS_EXT_MAXLEN];
++	char extformat[FS_EXT_MAXLEN], *tags;
+ 
+ 	for (p = format; *p; p++) {
+ 		if (*p == '%') {
+@@ -1964,13 +1977,13 @@ void print_todo(const char *format, struct todo *todo)
+ 				printf("%d", abs(todo->id));
+ 				break;
+ 			case FS_MESSAGE:
+-				printf("%s", todo->mesg);
++				printf("%s", shown_mesg(todo->mesg));
+ 				break;
+ 			case FS_NOTE:
+-				printf("%s", todo->note);
++				printf("%s", shown_note(todo->mesg, todo->note));
+ 				break;
+ 			case FS_NOTEFILE:
+-				print_notefile(stdout, todo->note, 1);
++				print_notefile(stdout, shown_note(todo->mesg, todo->note), 1);
+ 				break;
+ 			case FS_RAW:
+ 				todo_write(todo, stdout);
+@@ -1978,6 +1991,11 @@ void print_todo(const char *format, struct todo *todo)
+ 			case FS_HASH:
+ 				printf("%s", todo_hash(todo));
+ 				break;
++			case FS_TAGS:
++				tags = tag_names(todo->mesg);
++				printf("%s", tags);
++				mem_free(tags);
++				break;
+ 			case FS_PSIGN:
+ 				putchar('%');
+ 				break;

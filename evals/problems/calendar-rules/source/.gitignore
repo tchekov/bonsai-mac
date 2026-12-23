@@ -1,0 +1,8 @@
+/build/
+/calcurse
+/calcurse.dSYM/
+/test/run-test
+/test/run-test.dSYM/
+/example*/conf
+/example*/hooks/
+/example*/notes/

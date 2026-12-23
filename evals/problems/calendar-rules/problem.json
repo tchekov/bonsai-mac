@@ -1,0 +1,20 @@
+{
+  "description": "hard: add eight calendar features to calcurse, 25,000 lines of C, from a specification; 8 milestones in 3 hours",
+  "repo": "source",
+  "commit": "1727647",
+  "prompt": "PROMPT.md",
+  "max_iter": 60,
+  "max_minutes": 180,
+  "working": "python3 \"$PROBLEM_DIR/check/run.py\" working",
+  "checks": [
+    {"name": "tags", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" tags", "timeout": 180},
+    {"name": "mask", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" mask", "timeout": 180},
+    {"name": "free", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" free", "timeout": 180},
+    {"name": "closed", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" closed", "timeout": 180},
+    {"name": "moves", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" moves", "timeout": 180},
+    {"name": "conflicts", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" conflicts", "timeout": 180},
+    {"name": "undo", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" undo", "timeout": 180},
+    {"name": "ical", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" ical", "timeout": 180},
+    {"name": "calcurse's own tests", "run": "python3 \"$PROBLEM_DIR/check/run.py\" existing", "timeout": 180}
+  ]
+}

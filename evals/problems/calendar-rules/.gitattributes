@@ -1,0 +1,3 @@
+# Lines end with CRLF on purpose: `binary` keeps a patch from changing them.
+source/test/data/ical-004.ical binary
+check/cases/** linguist-generated
