@@ -11,7 +11,7 @@ goes through its files and says who writes what.</p>
     iter-01.jsonl     everything session 1 did
     iterations.jsonl  one line of numbers per session
   lock                the process working here now
-  archive/            older plans, moved here by task --new</code></pre>
+  archive/            older plans; bonsai task --resume lists them</code></pre>
 <p>Commit the first three with your code if you want to keep how a change came about. bonsai puts the others into a
 <code>.gitignore</code>.</p>
 
@@ -53,6 +53,9 @@ most:</p>
 <tr><td><code>set_aside</code></td><td>why a blocked task got stuck, and whether it had its second try</td></tr>
 <tr><td><code>answers</code></td><td>what the agent asked when it marked the task blocked, and what you answered</td></tr>
 </tbody></table>
+<p>After <code>bonsai task --resume 2</code>, <code>"code_changed": true</code> can stand next to the goal. It means that the
+code may have changed while another plan was the current one. bonsai tells the first session so, and then removes it
+([[plan.Plan.code_changed]]).</p>
 <p>A model edits this file by hand, so bonsai expects surprises. It skips entries that make no sense and fills in what is
 missing ([[plan.Plan.tasks]]). Only a file that isn't a JSON object with a list of tasks stops the run.</p>
 

@@ -142,7 +142,7 @@ class RunTests(TaskLoopTests):
             self.script(*self.SCRIPT)
             for name in ("pi.log", "prompts.txt"):
                 (self.fake / name).unlink(missing_ok=True)
-            self.run_task("Build it", restart=True, view=view)
+            self.run_task("Build it", assume_yes=True, view=view)
             logs = sorted((self.project / ".bonsai/logs").glob("iter-*.jsonl"))
             kinds = [[json.loads(line)["type"] for line in log.read_text().splitlines()] for log in logs]
             prompts = re.sub(r"\d{4}-\d\d-\d\dT[\d:+]+", "", "\n".join(self.prompts()))

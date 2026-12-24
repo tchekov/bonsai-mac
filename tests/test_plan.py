@@ -1,7 +1,9 @@
 import json
 import os
 import subprocess
+import time
 import unittest
+from unittest import mock
 
 from helpers import IsolatedTest
 
@@ -224,6 +226,24 @@ class PlanTests(IsolatedTest):
         dest = self.plan.archive()
         self.assertFalse(self.plan.exists())
         self.assertTrue((dest / "state.json").exists())
+        self.plan.create("another")                 # in the same second, too
+        self.assertNotEqual(self.plan.archive(), dest)
+
+    def test_commits_since_a_plan_was_worked_on_count_whatever_their_date(self):
+        def git(folder, *args, **env):
+            subprocess.run(["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                           check=True, capture_output=True, env={**os.environ, **env})
+        project, other = self.plan.project, self.tmp / "other"
+        git(project, "init", "-q", "-b", "main")
+        git(project, "commit", "-q", "--allow-empty", "-m", "start")
+        self.assertEqual(self.plan.changes_since(), (0, 0))
+        git(self.tmp, "clone", "-q", str(project), str(other))
+        git(other, "commit", "-q", "--allow-empty", "-m", "old", GIT_COMMITTER_DATE="2020-01-01T00:00:00")
+        with mock.patch.object(Plan, "last_worked_on", return_value=time.time() - 1):
+            time.sleep(1.1)                         # the reflog counts in seconds
+            git(project, "pull", "-q", "--ff-only", str(other), "main")
+            (project / "new.c").write_text("")
+            self.assertEqual(self.plan.changes_since(), (1, 1))
 
     def test_fingerprint_changes_with_files(self):
         before = self.plan.fingerprint()

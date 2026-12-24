@@ -92,6 +92,22 @@ minutes when the session is long.</p>
 command that runs for more than 10 minutes ends its session, and the next session is told which one it was
 (<code>tool_minutes</code> in <code>config.json</code> changes the limit).</p>
 
+<h3 id="plans">Several plans in one folder</h3>
+<p>Say you stopped "Add JSON Pointer" after 3 of 6 tasks, and now you run <code>bonsai task "Add JSON Patch"</code> in the
+same folder. bonsai asks first, because the old plan isn't finished. If you say yes, it keeps the old plan and starts
+the new one. <code>bonsai task --resume</code> lists both:</p>
+<pre><code>      goal                done  last worked on
+   1  Add JSON Pointer  3 of 6  22 Dec 09:16
+●  2  Add JSON Patch    1 of 4  23 Dec 15:16</code></pre>
+<p><code>bonsai task</code> goes on with the plan marked ●. <code>bonsai task --resume 1</code> switches to the other one and goes
+on with its fourth task. A plan keeps its number.</p>
+<p>Only the plan is switched, not your code. What the second plan changed is still there when the first one goes on, so its
+notes may be out of date: a function has moved, or something it lists as done is broken now. That is why bonsai asks
+before it switches, if there are commits since then or uncommitted files. It can't tell whether they matter to the plan.
+If you go on, it tells the agent in the first session that the code may have changed, and to check the notes and finished
+tasks that its task needs. If you know what changed, tell it with <code>bonsai steer "…"</code>.
+Finishing one plan before you start the next avoids all this.</p>
+
 <h3 id="overnight">Before a long run</h3>
 <ul>
   <li><strong>Reboot and close other apps.</strong> The model's memory can't be swapped out. If the Mac runs short, bonsai

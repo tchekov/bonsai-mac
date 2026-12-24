@@ -480,22 +480,32 @@ def _local_model(a) -> None:
 
 
 def cmd_task(a, s: Settings) -> int:
-    from .task import TaskOptions, run_task
+    from .plan import Plan
+    from .task import TaskOptions, list_plans, run_task
     from .taskview import possible
     opts = TaskOptions(
-        directory=Path(a.dir).expanduser(), goal=" ".join(a.goal).strip(), restart=a.restart,
+        directory=Path(a.dir).expanduser(), goal=" ".join(a.goal).strip(), resume=a.resume or 0,
         profile=a.profile or "", model=a.model or "",
         variant=a.variant, max_iter=a.max_iter,
         max_minutes=a.max_minutes,
         commit=a.commit, view=possible() and not (a.steps or a.verbose), verbose=a.verbose,
         unsafe_no_sandbox=a.unsafe_no_sandbox, assume_yes=a.yes, dry_run=a.dry_run,
     )
+    if a.resume is not None and opts.goal:
+        ui.fail("`--resume` goes on with an older plan, so it takes no goal")
+        return 2
+    if a.resume == 0:
+        return list_plans(Plan(opts.directory))
+    if a.resume and a.dry_run:
+        ui.fail("`--dry-run` changes nothing, so it can't switch to another plan")
+        return 2
     if opts.goal.startswith("@") and Path(opts.goal[1:]).expanduser().is_file():
         opts.goal = Path(opts.goal[1:]).expanduser().read_text().strip()
     elif opts.goal.lower() in TASK_LOOKALIKES:
         # `bonsai task list` would otherwise start a plan whose whole goal is "list".
         ui.fail(f"`{opts.goal}` looks like a command, not a goal")
-        ui.hint("resume the plan here: `bonsai task` · its progress: `bonsai status` · follow it: `bonsai watch`")
+        ui.hint("resume the plan here: `bonsai task` · its progress: `bonsai status` · follow it: `bonsai watch` · "
+                "list the plans here: `bonsai task --resume`")
         ui.hint('start one: `bonsai task "what to build and how to check it"`')
         return 2
     return run_task(opts, s)
@@ -729,11 +739,12 @@ def build_parser() -> argparse.ArgumentParser:
                   "a new job: what to build and how to check it"),
                  ("bonsai task", "go on with the plan in this folder"),
                  ("bonsai task @goal.md", "a long goal, from a file"),
-                 ('bonsai task --new "…"', "start over with a new goal; the old plan is archived")])
+                 ("bonsai task --resume", "list the plans in this folder"),
+                 ("bonsai task --resume 2", "switch to the second one and go on with it")])
     sp.set_defaults(local_model_ok=True)
     sp.add_argument("goal", nargs="*", help="what to build and how to check it; without it, the plan in this folder goes on")
-    sp.add_argument("--new", dest="restart", action="store_true",
-                    help="start over with this goal; the old plan is archived")
+    sp.add_argument("--resume", type=int, nargs="?", const=0, metavar="N",
+                    help="switch to plan N of this folder and go on with it; without a number, list the plans")
     sp.add_argument("-p", "--profile", help=PROFILE_HELP.format(key="task_profile", default="fast"))
     sp.add_argument("-m", "--model", help=MODEL_HELP)
     sp.add_argument("-d", "--dir", default=".", help="the project's folder (default: this one)")
@@ -748,7 +759,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="print every step instead of the live view, as `bonsai watch -v` does")
     sp.add_argument("-vv", "--verbose", action="store_true", help="print the steps in full, as `bonsai watch -vv` does")
     sp.add_argument("-y", "--yes", action="store_true",
-                    help="start even if another task is using the model server")
+                    help="don't ask: start even if another task is using the model server, the plan here isn't "
+                         "finished, or the code changed since plan N was worked on")
     sp.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE_HELP)
 
     sp = add("watch", cmd_watch, "Follow the running task or eval run, from any folder. Ctrl-C only ends the watching.")

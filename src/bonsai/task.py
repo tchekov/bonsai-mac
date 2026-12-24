@@ -34,7 +34,7 @@ from .rules import Progress
 class TaskOptions:
     directory: Path
     goal: str = ""
-    restart: bool = False
+    resume: int = 0         # switch to the plan with this number first (list_plans)
     profile: str = ""
     model: str = ""         # a cloud model instead of a local profile
     variant: str = "high"
@@ -62,6 +62,11 @@ RESUME_NOTE = {
     "aside": "got stuck, so the task was set aside while other tasks were finished. This is its second "
              "and last try",
 }
+
+# In the first session after `bonsai task --resume N`, and only if switch_plan found changes. One narrow
+# sentence, because sessions in older runs got caught up in testing.
+CODE_CHANGED = ("The code may have changed since this plan was last worked on: before you rely on a note or a "
+                "finished task that {task} needs, check briefly that it still matches the code.")
 
 MEMORY_PAUSE_SECS = 60     # the model server stays stopped this long before the next session
 
@@ -317,30 +322,15 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
     project = opts.label or plan.project.name
 
     # 1. Plan bookkeeping (cheap checks first, before touching the server).
-    if opts.goal:
-        if plan.exists() and not opts.restart:
-            try:
-                state = plan.load()
-            except PlanError as exc:
-                ui.fail(str(exc))
-                return 1
-            done, total = Plan.counts(state)
-            ui.fail(f"this directory already has a plan: {done} of {total} tasks done")
-            ui.hint("go on with it: `bonsai task`")
-            ui.hint('or start over: `bonsai task --new "new goal"`')
-            return 1
-    elif opts.restart:
-        ui.fail("`--new` needs a goal: `bonsai task --new \"…\"`")
-        return 2
-    elif not plan.exists():
-        ui.fail("no plan in this directory")
-        ui.hint('start one: `bonsai task "what to build and how to check it"`')
-        return 1
+    if not opts.goal and not opts.resume and not plan.exists():
+        return _no_plan()
 
     owner = plan.lock_owner() if plan.dir.exists() else None
     if owner and owner != os.getpid():
         ui.fail(f"a task runner is already working here (pid {owner})")
         ui.hint("follow it: `bonsai watch`")
+        return 1
+    if opts.goal and plan.exists() and not opts.dry_run and not leave_plan(plan, opts.assume_yes):
         return 1
 
     harness.require()
@@ -360,6 +350,13 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
     if not opts.quiet_preflight:     # bonsai eval shows them itself
         preflight.memory_notes(profile)
 
+    if opts.resume:
+        try:
+            if not switch_plan(plan, opts.resume, opts.assume_yes):
+                return 1
+        except PlanError as exc:
+            ui.fail(str(exc))
+            return 1
     if not opts.goal and not opts.resumed:
         try:
             plan.check_links()
@@ -381,6 +378,98 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
         return _run_plan(opts, settings, plan, project, target)
     finally:
         target.close()
+
+
+def list_plans(plan: Plan) -> int:
+    """`bonsai task --resume`: the folder's plans, with the numbers for switch_plan."""
+    try:
+        plans = plan.every()
+    except PlanError as exc:
+        ui.fail(str(exc))
+        return 1
+    if not plans:
+        return _no_plan()
+    rows = []
+    for number, p in enumerate(plans, 1):
+        state = p.load()
+        done, total = Plan.counts(state)
+        rows.append([ui.leaf("●") if p.dir == plan.dir else " ", ui.accent(str(number)), _goal(state),
+                     f"{done} of {total}", f"{datetime.fromtimestamp(p.last_worked_on()):%d %b %H:%M}"])
+    ui.title(f"Plans in {ui.home_path(plan.project)}")
+    ui.table(["", "", "goal", "done", "last worked on"], rows, align="lrlrl", shrink=(2,), keep_start=20)
+    ui.say("")
+    if any(p.dir == plan.dir for p in plans):
+        ui.hint("`bonsai task` goes on with ●")
+    ui.hint("`bonsai task --resume <number>` switches to another one and goes on with it")
+    ui.say("")
+    return 0
+
+
+def _no_plan() -> int:
+    ui.fail("no plan in this directory")
+    ui.hint('start one: `bonsai task "what to build and how to check it"`')
+    return 1
+
+
+def _goal(state: dict) -> str:
+    return ui.safe(" ".join(str(state.get("goal") or "").split()))
+
+
+def _confirm(question: str, assume_yes: bool) -> bool:
+    if ui.confirm(question, default=False, assume_yes=assume_yes):
+        return True
+    ui.info("not started" + ("" if sys.stdin.isatty() else " (`-y` starts it without asking)"))
+    return False
+
+
+def switch_plan(plan: Plan, number: int, assume_yes: bool) -> bool:
+    """Make plan `number` the current one. Only the plan is switched, the code stays as it is: so it
+    asks first if the code may have changed."""
+    plans = plan.every()
+    if not 1 <= number <= len(plans):
+        ui.fail(f"there is no plan {number} in this directory")
+        ui.hint("`bonsai task --resume` lists them")
+        return False
+    old = plans[number - 1]
+    if old.dir == plan.dir:
+        return True
+    state = old.load()
+    if Plan.overall_status(state) == "done":
+        ui.fail(f"plan {number} is complete: {_goal(state)}")
+        return False
+    changes = old.changes_since()
+    if changes is None or any(changes):
+        commits, files = changes or (0, 0)
+        found = [f"{commits} commit{'s' if commits != 1 else ''}"] if commits else []
+        found += [f"{files} uncommitted file{'s' if files != 1 else ''}"] if files else []
+        ui.warn(f"the code may have changed since plan {number} was last worked on: "
+                + (", ".join(found) or "without git, bonsai can't tell"))
+        ui.hint("its notes may be out of date, and what it lists as done may not work any more. The agent is told "
+                "to check what its next task needs")
+        if not _confirm(f"Go on with plan {number} anyway?", assume_yes):
+            return False
+    plan.bring_back(old)
+    if changes is None or any(changes):
+        plan.code_changed(True)
+    ui.ok(f"switched to plan {number}: {_goal(state)}")
+    return True
+
+
+def leave_plan(plan: Plan, assume_yes: bool) -> bool:
+    """Before a new goal: may the current plan go to the archive? Only asks if it is unfinished."""
+    try:
+        state = plan.load()
+    except PlanError as exc:
+        ui.warn(str(exc))
+    else:
+        if Plan.overall_status(state) == "done":
+            return True
+        done, total = Plan.counts(state)
+        ui.warn(f"the plan in this folder isn't finished, {done} of {total} tasks are done: {_goal(state)}")
+        ui.hint("Work on a new plan changes the code under it. When you go back to it, its notes may be out of "
+                "date, and what it lists as done may not work any more.")
+        ui.hint("`bonsai task` without a goal goes on with it")
+    return _confirm("Start a new plan anyway?", assume_yes)
 
 
 def _can_ask(opts: TaskOptions) -> bool:
@@ -406,7 +495,7 @@ def _dry_run(opts: TaskOptions, settings: Settings, plan: Plan, target: prefligh
     try:
         plan.check_links()
         state = {"goal": opts.goal} if opts.goal else plan.load()
-        old = Plan.counts(plan.load()) if opts.goal and plan.exists() else None
+        old = plan.load() if opts.goal and plan.exists() else None
         if target.cloud is not None:
             cloud.Gateway(settings, target.cloud).program()
         elif not server.is_up(settings):
@@ -426,7 +515,9 @@ def _dry_run(opts: TaskOptions, settings: Settings, plan: Plan, target: prefligh
     following = "" if opts.goal else _what_next(plan, state, _can_ask(opts))
     ui.say("")
     if old:
-        ui.info(f"the plan that is here now, with {old[0]} of {old[1]} tasks done, would be archived")
+        done, total = Plan.counts(old)
+        ui.info(f"the plan that is here now, with {done} of {total} tasks done, would be archived"
+                + ("" if Plan.overall_status(old) == "done" else "; a run would ask first"))
     if target.profile is not None:
         ui.info(_server_note(settings, target.profile))
     if following:
@@ -465,14 +556,15 @@ def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, t
     # 3. Plan creation / lock.
     try:
         plan.check_links()
-        if opts.goal:
-            if opts.restart and plan.exists():
-                dest = plan.archive()
-                ui.info(f"previous plan archived to {ui.home_path(dest)}")
-            plan.create(opts.goal)
         plan.ensure_gitignore()
         plan.acquire_lock()
+        if opts.goal:
+            if plan.exists():
+                plan.archive()
+                ui.info("the plan that was here is kept: `bonsai task --resume` lists it")
+            plan.create(opts.goal)
     except PlanError as exc:
+        plan.release_lock()
         ui.fail(str(exc))
         return 1
     used = opts.time_used if opts.resumed else 0
@@ -578,7 +670,8 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             preflight.ensure_target(settings, target)       # its gateway, should it have ended
 
         replanning = progress.replan[0] == task.id
-        message = _message(task, progress, settings) + "\n\n" + brief(plan, state, task)
+        changed = " " + CODE_CHANGED.format(task=task.id) if state.get("code_changed") else ""
+        message = _message(task, progress, settings) + changed + "\n\n" + brief(plan, state, task)
         try:
             launch = harness.task_session(plan.project, settings, target, variant=opts.variant,
                                     title=f"{project} #{n:02d} {task.id}: {task.title}"[:100],
@@ -634,6 +727,8 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
         }
         record_iteration(plan, record)
         stuck = progress.add(record)
+        if not (result.failed or result.interrupted):       # else the next session is the first to work
+            plan.code_changed(False)
         if view:
             view.ended()
 

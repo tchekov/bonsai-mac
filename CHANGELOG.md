@@ -33,6 +33,10 @@
 - `bonsai setup` names the macOS version next to the chip.
 - **`bonsai watch` shows the live view of `bonsai task`,** from any terminal: the tasks, how full the context is and
   the last steps. When its run ends, it still goes on with the next one of an eval suite, now also after a benchmark.
+- **`bonsai task --resume` lists the plans in a folder,** and `bonsai task --resume 2` goes on with the second one.
+  Only the plan is switched, not your code. So bonsai asks first if there are commits since you last worked on
+  that plan, or uncommitted files. If you go on, the first session is told to check the notes and finished tasks
+  that its task needs.
 
 ### Changed
 
@@ -69,6 +73,8 @@
 
 - **`bonsai watch` no longer prints every step by itself.** `-v` does that now, and `-vv` prints what `-v` did, as in
   `bonsai task`. In a script it still prints every step.
+- **`bonsai task --new` is gone.** `bonsai task "…"` starts a new plan without it and keeps the old one. If the old
+  one isn't finished, it asks first. In a script, add `-y`.
 
 ## 0.8.0 (2026-12-23)
 

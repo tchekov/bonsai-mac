@@ -300,9 +300,10 @@ class Task:
 
 
 class Plan:
-    def __init__(self, project: Path):
+    def __init__(self, project: Path, folder: Path | None = None):
+        """The project's current plan, or an older one in `folder`."""
         self.project = Path(project).resolve()
-        self.dir = self.project / ".bonsai"
+        self.dir = folder or self.project / ".bonsai"
         self.state_path = self.dir / "state.json"
         self.plan_path = self.dir / "PLAN.md"
         self.journal_path = self.dir / "JOURNAL.jsonl"
@@ -344,11 +345,57 @@ class Plan:
         if not gi.exists() and not gi.is_symlink():
             write_text_safe(gi, self.project, "logs/\nlock\narchive/\n")
 
+    def every(self) -> list["Plan"]:
+        """The project's plans, the current one and those in the archive, by when they were made: so a
+        plan keeps its number. One that can't be read is left out."""
+        folder = self.dir / "archive"
+        check_dirs(self.project, folder)
+        found = []
+        for plan in (self, *(Plan(self.project, d) for d in folder.glob("*"))):
+            try:
+                found.append((str(plan.load().get("created")), plan))
+            except (OSError, PlanError):
+                pass
+        return [plan for _, plan in sorted(found, key=lambda f: f[0])]
+
+    def last_worked_on(self) -> float:
+        """When bonsai last wrote to its files. That is after the last commit of `--commit`."""
+        return max((p.lstat().st_mtime for p in (self.state_path, *self.logs.glob("iter*"))), default=0)
+
+    def changes_since(self) -> tuple[int, int] | None:
+        """(commits since the plan was last worked on, files that aren't committed), None if git can't
+        tell. The reflog says where HEAD was then, so pulled commits count whatever their date, and
+        so do those that a switch to another branch took away."""
+        then = datetime.fromtimestamp(self.last_worked_on() + 1).strftime("%Y-%m-%d %H:%M:%S")
+        try:
+            commits = gitsafe.run(self.project, "rev-list", "--count", f"HEAD@{{{then}}}...HEAD", timeout=30)
+            files = gitsafe.run(self.project, "status", "--porcelain", "--", ".", ":!.bonsai", timeout=30)
+            return int(commits.stdout), len(files.stdout.splitlines())
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return None
+
     def archive(self) -> Path:
-        """Move the current plan aside (for `bonsai task --new`)."""
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        dest = self.dir / "archive" / stamp
-        src_fd = open_dir(self.project, self.dir)
+        """Move the current plan aside, for a new goal or an older plan."""
+        dest = self.dir / "archive" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        self._move(self.dir, dest)
+        return dest
+
+    def bring_back(self, old: "Plan") -> None:
+        """Make an archived plan the current one, which goes to the archive."""
+        self.acquire_lock()
+        try:
+            if self.exists():
+                self.archive()
+            self._move(old.dir, self.dir)
+        finally:
+            self.release_lock()
+        try:
+            old.dir.rmdir()
+        except OSError:         # something else is in it
+            pass
+
+    def _move(self, src: Path, dest: Path) -> None:
+        src_fd = open_dir(self.project, src)
         try:
             dest_fd = open_dir(self.project, dest, create=True)
             try:
@@ -361,7 +408,6 @@ class Plan:
                 os.close(dest_fd)
         finally:
             os.close(src_fd)
-        return dest
 
     # ------------------------------------------------------------ reading
     def load(self) -> dict:
@@ -635,6 +681,16 @@ class Plan:
         task.raw.pop("set_aside", None)
         self._note({"event": "task_answered", "task_id": task_id, "status": "answered", "time": now(),
                     "result": f"the user's answer: {text}"})
+        self._save(state)
+
+    def code_changed(self, changed: bool) -> None:
+        """Keep in state.json that the code may have changed while another plan was the current one,
+        until a session has been told (task.CODE_CHANGED). In the file, because the run can end before that."""
+        state = self.load()
+        if changed:
+            state["code_changed"] = True
+        elif not state.pop("code_changed", False):
+            return
         self._save(state)
 
     def retry(self, task_id: str) -> None:

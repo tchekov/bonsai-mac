@@ -10,7 +10,7 @@ from unittest import mock
 
 from helpers import FAKE_PI, IsolatedTest, flat, terminal, too_wide
 
-from bonsai import cloud, events, harness, machine, models, preflight, proc, rules, runners, session, summary, task
+from bonsai import cloud, events, harness, machine, models, preflight, proc, rules, runners, session, summary, task, ui
 from bonsai.config import Settings
 from bonsai.plan import Plan
 
@@ -166,8 +166,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(rc, 0, out)
         self.assertIn("1 of 3 tasks done", out)
         self.assertIn("the first session would work on T1, task 1, which gets a fresh start", out)
-        self.assertIn("with 1 of 3 tasks done, would be archived", self.dry_run("Another", restart=True)[1])
-        self.assertEqual(self.dry_run("Another")[0], 1)         # a plan is here, and no --new
+        self.assertIn("with 1 of 3 tasks done, would be archived; a run would ask first", self.dry_run("Another")[1])
         self.script(step("bonsai checkpoint --task T1 --status done"), step("bonsai checkpoint --task T2 --status done"))
         self.assertEqual(self.run_task()[0], 0)
         self.assertEqual(self.titles()[0], "proj #01 T1: task 1")
@@ -541,20 +540,142 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("limit    1s, until", out)  # announced in the banner
         self.assertTrue(self.records()[-1]["timed_out"])
 
-    def test_goal_with_existing_plan_is_refused(self):
+    def answer(self, yes: bool):
+        """Someone at the terminal, who answers a yes/no question."""
+        return mock.patch.object(ui, "confirm", side_effect=lambda q, default=False, assume_yes=False: assume_yes or yes)
+
+    def test_a_new_goal_asks_before_it_replaces_an_unfinished_plan(self):
         Plan(self.project).create("old goal")
+        for kw in ({}, {"assume_yes": True}):
+            self.script(step("bonsai checkpoint --task T0 --status done"))
+            rc, out = self.run_task("new goal", **kw)
+            self.assertIn("isn't finished, 0 of 1 tasks are done: old goal", flat(out))
+            if not kw:                              # nobody is there to answer
+                self.assertEqual((rc, self.runs()), (1, []))
+                self.assertIn("not started (`-y` starts it without asking)", flat(out))
+                self.assertEqual(Plan(self.project).load()["goal"], "old goal")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual({p.load()["goal"] for p in Plan(self.project).every()}, {"old goal", "new goal"})
+        self.assertEqual(Plan(self.project).load()["goal"], "new goal")
+
+        self.script(step("bonsai checkpoint --task T0 --status done"))     # "new goal" is finished by now
+        rc, out = self.run_task("third goal")
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("isn't finished", out)
+        self.assertEqual(len(Plan(self.project).every()), 3)
+
+    def test_a_new_goal_asks_when_the_plan_cannot_be_read(self):
+        Plan(self.project).create("old goal")
+        Plan(self.project).state_path.write_text("{")
         rc, out = self.run_task("new goal")
         self.assertEqual(rc, 1)
-        self.assertIn("already has a plan", out)
-        self.assertEqual(self.runs(), [])
+        self.assertIn("is not valid JSON", flat(out))
 
-    def test_restart_archives_old_plan(self):
-        Plan(self.project).create("old goal")
-        self.script(step("bonsai checkpoint --task T0 --status done"))
-        rc, out = self.run_task("new goal", restart=True)
+    def older_plan(self):
+        """Plan 1 has T0 and T1 done and T2 left, plan 2 is the current one, both without commits of their own."""
+        self.git("init", "-q")
+        self.git("commit", "-q", "--allow-empty", "-m", "start")
+        self.script(step("add T1 T2", "bonsai checkpoint --task T0 --status done"),
+                    step("bonsai checkpoint --task T1 --status done"))
+        self.run_task("Add JSON Pointer", max_iter=2)
+        plan = Plan(self.project)
+        self.date(plan, 2)
+        self.script(step("add T1", "bonsai checkpoint --task T0 --status done"))
+        self.run_task("Add JSON Patch", max_iter=1, assume_yes=True)
+        self.script(step("bonsai checkpoint --task T2 --status done"))
+        (self.fake / "pi.log").unlink()
+        (self.fake / "prompts.txt").unlink()
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.project), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                       check=True, capture_output=True)
+
+    def date(self, plan, hours: int):
+        """As if the plan had been made and worked on `hours` ago."""
+        then = time.time() - hours * 3600
+        state = plan.load()
+        state["created"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(then))
+        plan.state_path.write_text(json.dumps(state))
+        for p in (plan.state_path, *plan.logs.glob("iter*")):
+            os.utime(p, (then, then))
+
+    def test_resume_n_goes_on_with_an_older_plan(self):
+        self.older_plan()
+        rc, out = self.run_task(resume=1)
         self.assertEqual(rc, 0, out)
-        self.assertEqual(Plan(self.project).load()["goal"], "new goal")
-        self.assertTrue(any((self.project / ".bonsai/archive").iterdir()))
+        self.assertNotIn("the code may have changed", out)      # no commit, and only .bonsai/ isn't committed
+        self.assertEqual(self.titles(), ["proj #03 T2: task T2"])       # its third session, on what was left
+        self.assertNotIn("The code may have changed", self.prompts()[0])
+        one, two = Plan(self.project).every()
+        self.assertEqual((one.dir, one.load()["goal"], Plan.counts(one.load())),
+                         (self.project / ".bonsai", "Add JSON Pointer", (3, 3)))
+        self.assertEqual((two.load()["goal"], Plan.counts(two.load())), ("Add JSON Patch", (1, 2)))
+        self.assertEqual(two.dir.parent, self.project / ".bonsai/archive")
+        self.assertTrue((two.logs / "iter-01.jsonl").exists())
+        self.assertFalse(Plan(self.project).lock_path.exists())
+
+        self.run_task(resume=2, max_iter=0)         # and back
+        self.assertEqual(Plan(self.project).load()["goal"], "Add JSON Patch")
+        self.assertEqual(len(list((self.project / ".bonsai/archive").iterdir())), 1)
+        rc, out = self.run_task(resume=1)
+        self.assertEqual(rc, 1)
+        self.assertIn("plan 1 is complete", out)
+        self.assertIn("there is no plan 3", self.run_task(resume=3)[1])
+
+    def test_resume_n_warns_when_the_code_may_have_changed(self):
+        self.older_plan()
+        (self.project / "a.c").write_text("1")
+        self.git("add", "a.c")
+        self.git("commit", "-q", "-m", "someone else's work")
+        (self.project / "b.c").write_text("2")
+        with mock.patch.object(preflight, "ensure_target") as ensure:
+            rc, out = self.run_task(resume=1)
+        ensure.assert_not_called()
+        self.assertEqual(rc, 1)
+        self.assertIn("plan 1 was last worked on: 1 commit, 1 uncommitted file", flat(out))
+        self.assertIn("not started (`-y`", flat(out))
+        self.assertEqual(Plan(self.project).load()["goal"], "Add JSON Patch")
+        with self.answer(True):
+            rc, out = self.run_task(resume=1)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("switched to plan 1: Add JSON Pointer", out)
+        self.assertIn(task.CODE_CHANGED.format(task="T2"), self.prompts()[0])
+
+    def test_only_the_first_session_after_a_switch_hears_that_the_code_changed(self):
+        self.older_plan()
+        (self.project / "b.c").write_text("2")
+        self.run_task(resume=1, assume_yes=True, max_iter=0)        # ends before it has a session
+        self.assertTrue(Plan(self.project).load()["code_changed"])
+        self.script(step(error="Connection refused"), step(), step("bonsai checkpoint --task T2 --status done"))
+        rc, out = self.run_task()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(["The code may have changed" in p for p in self.prompts()], [True, True, False])
+        self.assertEqual([r["changed"] for r in self.records()][-2:], [False, True])    # the note is no progress
+        self.assertNotIn("code_changed", Plan(self.project).load())
+
+    def test_resume_n_warns_without_git(self):
+        Plan(self.project).create("one")
+        self.date(Plan(self.project), 2)
+        Plan(self.project).archive()
+        Plan(self.project).create("two")
+        rc, out = self.run_task(resume=1)
+        self.assertEqual(rc, 1)
+        self.assertIn("without git, bonsai can't tell", flat(out))
+
+    def test_the_list_of_plans(self):
+        self.assertEqual(self.capture(task.list_plans, Plan(self.project))[0], 1)
+        self.older_plan()
+        broken = self.project / ".bonsai/archive/broken"
+        broken.mkdir()
+        (broken / "state.json").write_text("{")
+        for columns in (60, 80):
+            with mock.patch.dict(os.environ, COLUMNS=str(columns)):
+                rc, out = self.capture(task.list_plans, Plan(self.project))
+            self.assertEqual(rc, 0)
+            self.assertLessEqual(max(map(len, out.splitlines())), columns)
+            self.assertRegex(out, r"(?m)^ +1  Add JSON Pointer +2 of 3  \d\d \w{3} \d\d:\d\d$")
+            self.assertRegex(out, r"(?m)^  ●  2  Add JSON Patch +1 of 2 ")
+            self.assertNotIn("broken", out)
 
     def test_resume_without_plan(self):
         rc, out = self.run_task()

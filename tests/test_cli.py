@@ -219,8 +219,15 @@ class CliTests(IsolatedTest):
             rc, out = self.capture(cli.main, ["task", "list", "-d", str(self.tmp)])
         self.assertEqual(rc, 2)
         self.assertIn("looks like a command", out)
+        self.assertIn("`bonsai task --resume`", " ".join(out.split()))
         run.assert_not_called()
         self.assertFalse(Plan(self.tmp).exists())
+        with mock.patch("bonsai.task.run_task", return_value=0) as run:
+            for argv, code in ((["--resume"], 1), (["--resume", "2", "--dry-run"], 2), (["--resume", "2", "goal"], 2)):
+                self.assertEqual(self.capture(cli.main, ["task", *argv, "-d", str(self.tmp)])[0], code)
+            run.assert_not_called()
+            self.assertEqual(self.capture(cli.main, ["task", "--resume", "2", "-d", str(self.tmp)])[0], 0)
+        self.assertEqual(run.call_args[0][0].resume, 2)
         with mock.patch("bonsai.task.run_task", return_value=0) as run:
             rc, _ = self.capture(cli.main, ["task", "list", "the", "files", "-d", str(self.tmp)])
         self.assertEqual(rc, 0)
