@@ -278,6 +278,22 @@ class Task:
         return noted if isinstance(noted, dict) else {}
 
     @property
+    def waits_for_answer(self) -> bool:
+        """The agent marked it blocked, not the runner (see Plan.set_aside)."""
+        return self.status == "blocked" and not self.aside.get("stuck")
+
+    @property
+    def question(self) -> str:
+        """Why it is blocked, in the agent's words or the runner's."""
+        return " ".join(_printable(self.aside.get("why") or self.progress.get("result") or "").split())
+
+    @property
+    def answers(self) -> list[dict]:
+        """What the user answered when it was blocked (Plan.answer): {"question", "answer"}."""
+        value = self.raw.get("answers")
+        return [a for a in value if isinstance(a, dict)] if isinstance(value, list) else []
+
+    @property
     def retried(self) -> bool:
         """This is its second try, or was."""
         return bool(self.aside.get("retried"))
@@ -584,7 +600,7 @@ class Plan:
         rows = []
         for t in cls.tasks(state):
             if t.status == "blocked":
-                why = " ".join(_printable(t.aside.get("why") or t.progress.get("result") or "").split())
+                why = t.question
                 rows.append(f"{t.id} ({why[:119] + '…' if len(why) > 120 else why})" if why else t.id)
         return ", ".join(rows)
 
@@ -608,6 +624,18 @@ class Plan:
                 del t.raw["set_aside"]
                 ids.append(t.id)
         return ids
+
+    def answer(self, task_id: str, text: str) -> None:
+        """The user's answer to a task that the agent marked blocked: the task goes on, as if it had
+        never been set aside. Its sessions find the answer in their first message (brief.py)."""
+        state = self.load()
+        task = next(t for t in self.tasks(state) if t.id == task_id)
+        task.raw["answers"] = [*task.answers, {"question": task.question, "answer": text}]
+        task.raw["status"] = "in_progress"
+        task.raw.pop("set_aside", None)
+        self._note({"event": "task_answered", "task_id": task_id, "status": "answered", "time": now(),
+                    "result": f"the user's answer: {text}"})
+        self._save(state)
 
     def retry(self, task_id: str) -> None:
         state = self.load()

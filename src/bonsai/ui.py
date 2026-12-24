@@ -440,6 +440,17 @@ def confirm(question: str, default: bool = False, assume_yes: bool = False) -> b
     return answer in ("y", "yes")
 
 
+def ask(question: str, note: str = "") -> str:
+    """A line typed by the user, "" if they only pressed Enter. Ask only where someone can answer."""
+    Spinner.clear_active()
+    for line in wrap(f"  {accent('?')} {question}" + (f" {muted(note)}" if note else "")):
+        print(line)
+    try:
+        return input(f"    {accent('>')} ").strip()
+    except EOFError:
+        return ""
+
+
 # --------------------------------------------------------------------------
 # Formatting helpers
 

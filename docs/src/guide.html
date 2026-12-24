@@ -80,8 +80,8 @@ minutes when the session is long.</p>
 <tr><td>it has run for 12 hours or 30 sessions (<code>--max-minutes</code>, <code>--max-sessions</code>)</td>
   <td><code>bonsai task</code> goes on</td></tr>
 <tr><td>only tasks it couldn't finish are left, or three in a row got stuck</td><td>read the reason and fix what blocks them,
-  then <code>bonsai task</code>. If the agent has a question, write the answer into <code>.bonsai/PLAN.md</code> and set
-  that task to <code>pending</code> in <code>.bonsai/state.json</code></td></tr>
+  then <code>bonsai task</code>. If the agent has a question, it asks you for the answer first and passes it on (not with
+  <code>-y</code> or in a script)</td></tr>
 <tr><td>the Mac ran out of memory for the fourth time</td><td>close other apps, or use a smaller profile</td></tr>
 <tr><td>the agent changed the project's git settings</td><td>look at <code>.git/config</code> before you run git there</td></tr>
 </tbody></table>

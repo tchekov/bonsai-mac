@@ -405,7 +405,7 @@ class CliTests(IsolatedTest):
         with mock.patch.object(server, "is_up", return_value=False), \
                 mock.patch.object(Path, "cwd", return_value=plan.project):
             for status, expect in (("pending", ["paused", "`bonsai task`"]), ("done", ["complete"]),
-                                   ("blocked", ["only blocked tasks are left", "`bonsai task`"])):
+                                   ("blocked", ["only blocked tasks are left", "answer the agent's question and go on: `bonsai task`"])):
                 state = plan.load()
                 state["tasks"][0]["status"] = status
                 plan._save(state)

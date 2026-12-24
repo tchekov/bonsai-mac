@@ -565,9 +565,61 @@ class TaskLoopTests(IsolatedTest):
         p = Plan(self.project)
         p.create("goal")
         p.checkpoint(task_id="T0", status="blocked", result="need an API key")
-        rc, out = self.run_task()
+        with mock.patch.object(preflight, "ensure_target") as ensure:
+            rc, out = self.run_task()               # nobody is there to answer
         self.assertEqual(rc, 2)
         self.assertEqual(self.runs(), [])
+        ensure.assert_not_called()                  # so the model isn't loaded for nothing
+        self.assertIn("only blocked tasks are left: T0 (need an API key)", flat(out))
+        self.assertIn("`bonsai task` in a terminal, without `-y`, asks you", flat(out))
+
+    def blocked(self):
+        """T1 is done, T2 waits for an answer, T3 got stuck."""
+        plan = Plan(self.project)
+        plan.create("goal")
+        state = plan.load()
+        state["tasks"] = [{"id": f"T{n}", "title": f"task {n}", "status": "pending"} for n in (1, 2, 3)]
+        plan._save(state)
+        plan.checkpoint("T1", status="done")
+        plan.checkpoint("T2", status="blocked", result="which port may \x07the server use?")
+        plan.set_aside("T2", "which port may \x07the server use?")
+        plan.set_aside("T3", "changed nothing twice")
+        return plan
+
+    def test_the_answer_to_a_blocked_task_reaches_its_session(self):
+        plan = self.blocked()
+        self.script(step("bonsai checkpoint --task T2 --status done"), step("bonsai checkpoint --task T3 --status done"))
+        with mock.patch.object(sys.stdin, "isatty", return_value=True), \
+                mock.patch("builtins.input", return_value=" 8080, never below 1024 ") as asked:
+            rc, out = self.run_task()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(asked.call_count, 1)                   # not about T3, which only got stuck
+        self.assertIn("the agent says: which port may the server use?", flat(out))
+        self.assertNotIn("\x07", out)
+        self.assertIn("T2 goes on with your answer", out)
+        self.assertEqual([t.split()[2] for t in self.titles()], ["T2:", "T3:"])
+        self.assertIn("the user's answer: 8080, never below 1024 (you had asked: which port may", self.prompts()[0])
+        self.assertNotIn("(you had asked", self.prompts()[1])
+        self.assertEqual(Plan.tasks(plan.load())[1].answers[0]["answer"], "8080, never below 1024")
+
+    def test_without_an_answer_it_stays_blocked(self):
+        for answer, tty, yes in (("", True, False), ("8080", True, True), ("8080", False, False)):
+            with self.subTest(answer=answer, tty=tty, yes=yes):
+                plan = self.blocked()
+                self.script(step("bonsai checkpoint --task T3 --status done"),
+                            step("bonsai checkpoint --task T2 --status blocked --result 'which port?'"))
+                with mock.patch.object(sys.stdin, "isatty", return_value=tty), \
+                        mock.patch("builtins.input", return_value=answer):
+                    rc, out = self.run_task(assume_yes=yes)
+                self.assertEqual(rc, 2, out)
+                self.assertEqual(Plan.tasks(plan.load())[1].answers, [])
+
+    def test_dry_run_names_the_question_that_a_run_would_ask(self):
+        self.blocked()
+        with mock.patch.object(sys.stdin, "isatty", return_value=True):
+            self.assertIn("a run would first ask you what the agent should know about T2 (which port may the server",
+                          self.dry_run()[1])
+        self.assertIn("the first session would work on T3", self.dry_run()[1])
 
 
     # -- the agent can write anything in the project; the runner must not trust it --

@@ -59,7 +59,9 @@ def _task(task: Task) -> str:
             ("read", _list(raw.get("read_ranges") or raw.get("read_files"))),
             ("done so far", _list(progress.get("done"))), ("remaining", _list(progress.get("remaining"))),
             ("last command", progress.get("last_command")), ("its result", progress.get("result")),
-            ("next step", task.next_action)]
+            ("next step", task.next_action),
+            *(("the user's answer", f"{a.get('answer')} (you had asked: {_cut(a.get('question'), RESULT_CHARS)})")
+              for a in task.answers)]
     return "\n".join([f"{task.id} — {task.title}", *(f"- {k}: {v}" for k, v in rows if v)])
 
 

@@ -235,7 +235,8 @@ PLAN_STATUS = {"done": "✓ complete", "blocked": "! stuck: only blocked tasks a
 
 def _plan_rows(directory: Path) -> tuple[list[str], str]:
     """What `bonsai status` says about the plan in `directory`: its lines (none without a plan),
-    and "running", "paused" or the plan's own status ("done", "blocked")."""
+    and "running", "paused", "asks" (the agent needs an answer) or the plan's own status ("done",
+    "blocked")."""
     plan = Plan(directory)
     if not plan.exists():
         return [], ""
@@ -252,6 +253,8 @@ def _plan_rows(directory: Path) -> tuple[list[str], str]:
         shown = (ui.leaf if status == "done" else ui.warn_text)(PLAN_STATUS[status])
     else:
         status, shown = "paused", ui.muted("○ paused")
+    if status == "blocked" and any(t.waits_for_answer for t in Plan.tasks(state)):
+        status = "asks"
     # The bar comes first, so that it starts where the memory bar does
     return [f"{ui.progress_bar(done / total if total else 0, 10)}  {done} of {total} tasks done",
             shown + (f"  {task.id} {ui.shorten(ui.safe(task.title), 60)}" if task else "")], status
@@ -344,7 +347,8 @@ def status_lines(s: Settings, agent: str) -> list[str]:
     out = ["", *(ui.beside_tree([head, *ui.kv_lines(rows, 2, room)]) if tree
                  else [f"  {head}", *ui.kv_lines(rows, 4)])]
     follow = {"running": "follow it: `bonsai watch` · tell the agent something: `bonsai steer \"…\"`",
-              "paused": "go on with it: `bonsai task`", "blocked": "try the blocked tasks again: `bonsai task`"}.get(status)
+              "paused": "go on with it: `bonsai task`", "blocked": "try the blocked tasks again: `bonsai task`",
+              "asks": "answer the agent's question and go on: `bonsai task`"}.get(status)
     if follow:
         out += ["", *ui.wrap(f"    {ui.marked(follow, ui.muted)}")]
     return out + [""]

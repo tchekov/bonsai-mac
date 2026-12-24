@@ -16,6 +16,9 @@
 - **`bonsai task --dry-run` checks that a run could start, and starts nothing.** It shows the goal, the model and
   the limits. If the folder has a plan, it also shows the tasks and which one is next. It can't show a plan for
   a new goal, because the model makes that in the first session.
+- **`bonsai task` asks you when the agent is blocked.** If the agent marked a task blocked because it was missing
+  something, `bonsai task` shows its question before it loads the model, and passes your answer on. Before, it
+  loaded the model, ran no session and stopped.
 - `bonsai setup` names the macOS version next to the chip.
 
 ### Changed

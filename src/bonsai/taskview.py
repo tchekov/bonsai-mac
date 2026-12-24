@@ -258,8 +258,8 @@ class TaskView(ui.Screen):
             return self._note
         if task.status != "blocked":
             return ""
-        why = ui.safe(" ".join(str(task.aside.get("why") or task.progress.get("result") or "").split()))
-        if not task.aside.get("stuck"):
+        why = ui.safe(task.question)
+        if task.waits_for_answer:
             return "the agent marked it blocked" + (f": {why}" if why else "")
         # "for now": it gets a second try once other tasks are done (Plan.to_retry)
         return f"set aside{'' if task.retried or not self.shown else ' for now'}: it {why}"

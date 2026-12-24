@@ -13,6 +13,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from contextlib import nullcontext
 from dataclasses import dataclass
@@ -359,12 +360,44 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
     if not opts.quiet_preflight:     # bonsai eval shows them itself
         preflight.memory_notes(profile)
 
+    if not opts.goal and not opts.resumed:
+        try:
+            plan.check_links()
+            if _can_ask(opts):
+                ask_blocked(plan)
+            state = plan.load()
+        except PlanError as exc:
+            ui.fail(str(exc))
+            return 1
+        Plan.reopen(state)
+        if Plan.overall_status(state) == "blocked" and not Plan.to_retry(state):    # no session would run
+            opts.stop_reason = f"only blocked tasks are left: {Plan.why_blocked(state)}"
+            _final(plan, time.monotonic(), 0, 2, opts.stop_reason)
+            return 2
+
     # 2. Server and model.
     try:
         preflight.ensure_target(settings, target)
         return _run_plan(opts, settings, plan, project, target)
     finally:
         target.close()
+
+
+def _can_ask(opts: TaskOptions) -> bool:
+    return sys.stdin.isatty() and not (opts.assume_yes or opts.quiet_preflight)
+
+
+def ask_blocked(plan: Plan) -> None:
+    """A task that the agent marked blocked usually needs something only the user knows."""
+    for task in Plan.tasks(plan.load()):
+        if not task.waits_for_answer:
+            continue
+        ui.warn(f"{task.id} is blocked: {ui.safe(task.title)}")
+        ui.hint(f"the agent says: {ui.safe(task.question) or 'nothing about why'}")
+        text = ui.safe(ui.ask("What should the agent know?", "(empty: leave it blocked)"))
+        if text:
+            plan.answer(task.id, text)
+            ui.ok(f"{task.id} goes on with your answer")
 
 
 def _dry_run(opts: TaskOptions, settings: Settings, plan: Plan, target: preflight.Target) -> int:
@@ -390,7 +423,7 @@ def _dry_run(opts: TaskOptions, settings: Settings, plan: Plan, target: prefligh
     if target.profile is not None and target.profile.experimental:
         preflight.warn_experimental(target.profile)
     print_banner(plan, state, target, opts)
-    following = "" if opts.goal else _what_next(plan, state)
+    following = "" if opts.goal else _what_next(plan, state, _can_ask(opts))
     ui.say("")
     if old:
         ui.info(f"the plan that is here now, with {old[0]} of {old[1]} tasks done, would be archived")
@@ -404,9 +437,12 @@ def _dry_run(opts: TaskOptions, settings: Settings, plan: Plan, target: prefligh
     return 0
 
 
-def _what_next(plan: Plan, state: dict) -> str:
+def _what_next(plan: Plan, state: dict, can_ask: bool) -> str:
     """The tasks as they are, and what a run would do with them (_loop and _next decide the same way)."""
     taskview.TaskView(plan, started=0, minutes=0, ends_at=0).print_tasks()
+    waiting = [f"{t.id} ({ui.safe(t.question)})" if t.question else t.id for t in Plan.tasks(state) if t.waits_for_answer]
+    if waiting and can_ask:
+        return f"a run would first ask you what the agent should know about {', '.join(waiting)}"
     reopened = Plan.reopen(state)
     again = Plan.to_retry(state) if Plan.overall_status(state) == "blocked" else None
     task = again or Plan.next_task(state)
@@ -703,5 +739,7 @@ def _final(plan: Plan, started: float, iterations: int, code: int, reason: str, 
     ui.kv(rows)
     if code != 0:
         ui.say("")
-        ui.hint("go on with it: `bonsai task`")
+        waits = any(t.waits_for_answer for t in Plan.tasks(state))
+        ui.hint("answer the agent: `bonsai task` in a terminal, without `-y`, asks you" if waits and
+                Plan.overall_status(state) == "blocked" else "go on with it: `bonsai task`")
     ui.say("")
