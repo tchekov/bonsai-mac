@@ -125,6 +125,16 @@ class EvalTests(_EvalBase):
         self.assertIn("all 13: `bonsai eval list --all`", out)
         self.assertIn("2026-01-01", self.capture(evals.listing.list_runs, self.root, Settings.load(), True)[1])
 
+    def test_a_single_session_that_fills_its_context_counts_as_full_not_failed(self):
+        self.script.write_text(json.dumps([{
+            "shell": ["echo hello > hello.txt"],
+            "turns": [{"text": "one", "total": 47_000, "input": 46_000}, {"text": "two", "total": 47_500, "input": 400}],
+        }]))
+        self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single", no_compact=True)
+        info = json.loads((next((self.root / "runs").glob("2*")) / "run.json").read_text())
+        self.assertEqual((info["status"], info["metrics"]["context_full"], info["metrics"]["failed_sessions"]),
+                         ("stopped", 1, 0))
+
     def test_check_runs_a_runs_checks_again(self):
         def check(*args):
             return self.capture(cli.main, ["eval", "--evals", str(self.root), "check", *args])
@@ -449,13 +459,15 @@ class EvalTests(_EvalBase):
         repo, f = self.tmp / "r", self.tmp / "log.txt"
         self.assertEqual(evals.collection.scrub(f"{repo}/a.c and {self.home}/x", repo), "<repo>/a.c and ~/x")
         f.write_text(f"alice staff {self.home}/a malice alices-mbp Alice\n"       # names are whole words
-                     "cc /private/var/folders/xy/_ab1_x0gn/T/kilo/a.c and /var/folders/ab/c+d-e/T\n")
+                     "cc /private/var/folders/xy/_ab1_x0gn/T/kilo/a.c and /var/folders/ab/c+d-e/T\n"
+                     "/tmp/x/-home-alice-code/a -Users-alice/b anna-alice-code -home-alicea\n")
         with mock.patch.object(evals.collection.getpass, "getuser", return_value="alice"), \
                 mock.patch.object(evals.collection.socket, "gethostname", return_value="alices-mbp.local"), \
                 mock.patch.object(evals.collection.machine, "is_mac", return_value=False):
             self.assertEqual(evals.collection.scrub_personal([f]), 1)
         self.assertEqual(f.read_text(), "<user> staff ~/a malice <computer> <user>\n"
-                                        "cc /private/var/folders/<tmp>/T/kilo/a.c and /var/folders/<tmp>/T\n")
+                                        "cc /private/var/folders/<tmp>/T/kilo/a.c and /var/folders/<tmp>/T\n"
+                                        "/tmp/x/-home-<user>-code/a -Users-<user>/b anna-alice-code -home-alicea\n")
 
     def test_integrity_markers(self):
         markers = evals.checks.integrity_markers(self.root, "hello")

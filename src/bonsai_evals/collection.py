@@ -315,7 +315,8 @@ def personal() -> list[tuple[str, re.Pattern, str]]:
     """(kind, pattern, replacement) for what names you or your Mac: the home folder,
     the per-user temp folder under /var/folders (its name is unique to your account on
     this Mac), and the user and computer names as whole words (`ls -l` output carries
-    the user name)."""
+    the user name), or in a home folder written with dashes, as some agents name their
+    scratch folders (`-Users-anna-code`)."""
     out = [("home folder", re.compile(re.escape(str(Path.home()))), "~"),
            ("temp folder", re.compile(r"/var/folders/[\w+-]{2}/[\w+-]+"), "/var/folders/<tmp>")]
     host = socket.gethostname()
@@ -331,7 +332,9 @@ def personal() -> list[tuple[str, re.Pattern, str]]:
     words = [(getpass.getuser(), "user name", "<user>")] + [(h, "computer name", "<computer>") for h in sorted(hosts)]
     for word, kind, alias in sorted(words, key=lambda w: -len(w[0])):   # the longest first: "MBP-von-Anna" before "anna"
         if len(word) >= 4 and word.lower() not in generic:
-            out.append((kind, re.compile(r"(?<![\w-])" + re.escape(word) + r"(?![\w-])", re.I), alias))
+            name = re.escape(word)
+            out.append((kind, re.compile(rf"(?<![\w-]){name}(?![\w-])|(?<=-home-){name}(?!\w)|(?<=-users-){name}(?!\w)",
+                                         re.I), alias))
     return out
 
 

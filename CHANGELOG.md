@@ -66,6 +66,10 @@
   "go on with it: `bonsai task`", because it only looked for task loops and then showed an unfinished plan in the
   current folder. Now every run comes first, and such a plan is listed below it as "here". The bars for memory and
   tasks start in the same column.
+- **Names in recorded runs.** `bonsai eval` and `bonsai eval share` also replace your user name in a home folder
+  written with dashes, such as `-Users-anna-code`. Before, such a path kept the name.
+- **Single eval sessions that fill their context.** The reports count them as "context full". Before, they
+  said "1 failed", and the column for full contexts showed 0.
 
 ### Evals
 

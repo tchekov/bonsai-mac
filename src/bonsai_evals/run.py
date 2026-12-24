@@ -199,7 +199,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
                 server.stop(settings)       # give the memory back before the next run loads a model
             took = session_summary(result.seconds, result.stats.compactions, ended=datetime.now())
             report_session(("" if result.failed else "  ") + f"session ended  {took}", result, target.context, log, verbose)
-            _append_iteration(rdir, 1, result, target)
+            _append_iteration(rdir, 1, result, target, full=bool(cguard and cguard.fired))
     except KeyboardInterrupt:
         status = "interrupted"
     finally:
@@ -352,10 +352,11 @@ def llama_version(settings: Settings, profile=None) -> str:
     return f"{runtime} {text}".strip() if runtime != "upstream" else text
 
 
-def _append_iteration(rdir: Path, n: int, result, target) -> None:
+def _append_iteration(rdir: Path, n: int, result, target, full: bool = False) -> None:
     (rdir / "logs").mkdir(parents=True, exist_ok=True)
     rec = {"n": n, "task": "single", "model": target.model,
            "profile": target.profile.name if target.profile else None, "seconds": round(result.seconds, 1),
-           "rc": result.rc, "failed": result.failed, "interrupted": result.interrupted, **result.stats.as_dict()}
+           "rc": result.rc, "failed": result.failed, "interrupted": result.interrupted,
+           "ended_early": result.ended_early, "context_full": full, **result.stats.as_dict()}
     with open(rdir / "logs" / "iterations.jsonl", "a") as fh:
         fh.write(json.dumps(rec) + "\n")
