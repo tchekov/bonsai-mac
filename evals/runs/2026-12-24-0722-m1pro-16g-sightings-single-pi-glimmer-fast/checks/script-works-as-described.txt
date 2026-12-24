@@ -1,0 +1,12 @@
+$ python3 "$PROBLEM_DIR/check/run.py" script
+(exit 0)
+
+ok    tools/prune.sh is there
+ok    it can be started as tools/prune.sh
+ok    exit code 0
+ok    everything seen before the cutoff is gone
+ok    the cutoff day and everything after it is unchanged
+ok    a complete archive stays as it was
+ok    a second run changes nothing
+ok    another exit code when there is no such file
+8 passed, 0 failed

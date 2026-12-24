@@ -1,6 +1,6 @@
 # parson-array-find · qwen-35b UD-IQ2_XXS · lite
 
-**Not checked yet after 2 min.** It was interrupted, and its suite continues it. The checks run once it has ended.
+**Not checked after 2 min.** It was interrupted.
 
 - run: `2026-12-23-1535-m1pro-16g-parson-array-find-single-pi-qwen-35b-lite`, from suite `16g-probes`
 - model: Qwen4 35B-A3B · UD-IQ2_XXS, profile `lite` (48K window, f16 KV cache, effort high)

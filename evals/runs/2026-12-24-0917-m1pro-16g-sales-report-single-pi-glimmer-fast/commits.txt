@@ -1,0 +1,7 @@
+694bc4a 09:43 eval: final working tree
+
+ analysis/analyze.py     | 203 ++++++++++++++++++++++++++++++++++++++++++++++++
+ analysis/make_report.py |  88 +++++++++++++++++++++
+ answers.json            |  61 +++++++++++++++
+ report.md               |  56 +++++++++++++
+ 4 files changed, 408 insertions(+)

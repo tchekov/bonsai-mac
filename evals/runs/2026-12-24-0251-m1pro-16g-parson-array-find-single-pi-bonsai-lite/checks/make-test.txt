@@ -1,0 +1,5 @@
+$ make test >/dev/null && out=$(./test); printf '%s\n' "$out"; printf '%s\n' "$out" | grep -q '^Tests failed: 0$'
+(exit 1)
+
+
+make: *** [test] Abort trap: 6

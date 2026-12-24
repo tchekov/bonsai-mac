@@ -1,0 +1,152 @@
+$ python3 "$PROBLEM_DIR/check/run.py" rest
+(exit 0)
+
+ok  step 1: init 2028-02-25 3 3
+ok  step 2: init 2028-02-25 3 3
+ok  step 3: board
+ok  step 4: contact Ann Example 01632 960100
+ok  step 5: contact Cy Coe 01632 960101
+ok  step 6: newdog Ada small Beagle Ann Example 2029-12-31
+ok  step 7: newdog Bob small Westie Ann Example 2029-12-31
+ok  step 8: newdog Gil large Boxer Cy Coe 2028-03-10
+ok  step 9: newdog Hob large Setter Cy Coe 2029-12-31
+ok  step 10: newdog Eve small Mixed Cy Coe 2029-12-31
+ok  step 11: newdog ada small Mixed Cy Coe 2029-12-31
+ok  step 12: newdog Ida small Mixed Nobody 2029-12-31
+ok  step 13: newdog Ida tiny Mixed Cy Coe 2029-12-31
+ok  step 14: arrive Ada 1 2028-02-28 --food 1 cup dry --morning 1 tablet
+ok  step 15: arrive Bob 1 2028-02-28
+ok  step 16: arrive Ada 2 2028-02-28
+ok  step 17: arrive Gil 2 2028-02-28
+ok  step 18: arrive Gil 4 2028-03-20
+ok  step 19: arrive Gil 4 2028-02-25
+ok  step 20: arrive Gil 9 2028-02-28
+ok  step 21: arrive Gil four 2028-02-28
+ok  step 22: arrive Gil 4 2028-02-30
+ok  step 23: arrive Gil 4
+ok  step 24: arrive Gil 4 2028-02-28 --food 3 cups dry
+ok  step 25: move Ada 3
+ok  step 26: move Ada 3
+ok  step 27: move Ada 4
+ok  step 28: move Gil 2
+ok  step 29: move Bob 2
+ok  step 30: board
+ok  step 31: free
+ok  step 32: free large
+ok  step 33: free tiny
+ok  step 34: sheet morning
+ok  step 35: sheet evening
+ok  step 36: sheet noon
+ok  step 37: due
+ok  step 38: due 2028-02-28
+ok  step 39: repair 1 latch
+ok  step 40: repair 4 latch
+ok  step 41: arrive Bob 1 2028-02-28
+ok  step 42: move Ada 1
+ok  step 43: board
+ok  step 44: free
+ok  step 45: nofood Ada 2028-02-26 morning blood test
+ok  step 46: nofood Ada 2028-02-26 morning
+ok  step 47: nofood Ada 2028-02-24 morning
+ok  step 48: arrive Bob 2 2028-02-27 --evening 5 drops
+ok  step 49: close
+ok  step 50: sheet morning
+ok  step 51: sheet evening
+ok  step 52: board
+ok  step 53: free
+ok  step 54: due 2028-02-28
+ok  step 55: extend Gil 2028-03-01
+ok  step 56: extend Gil 2028-03-11
+ok  step 57: extend Gil 2028-02-25
+ok  step 58: extend Eve 2028-03-01
+ok  step 59: due 2028-02-28
+ok  step 60: due 2028-03-01
+ok  step 61: week
+ok  step 62: ready 1
+ok  step 63: ready 1
+ok  step 64: move Bob 1
+ok  step 65: depart Bob
+ok  step 66: depart Bob
+ok  step 67: board
+ok  step 68: free
+ok  step 69: due 2028-02-27
+ok  step 70: arrive Bob 2 2028-02-29
+ok  step 71: history Bob
+ok  step 72: dog Bob
+ok  step 73: bill Bob
+ok  step 74: remark Gil afraid of thunder
+ok  step 75: book Eve 2028-02-28 2028-03-02
+ok  step 76: book Eve 2028-03-05 2028-03-06
+ok  step 77: expected 2028-02-28
+ok  step 78: weigh Gil 30.5
+ok  step 79: weigh Gil heavy
+ok  step 80: weights
+ok  step 81: close
+ok  step 82: sheet morning
+ok  step 83: move Gil 5
+ok  step 84: extend Gil 2028-03-02
+ok  step 85: board
+ok  step 86: due 2028-03-02
+ok  step 87: close
+ok  step 88: arrive Eve 1 2028-03-02
+ok  step 89: expected
+ok  step 90: close
+ok  step 91: board
+ok  step 92: free
+ok  step 93: sheet morning
+ok  step 94: due
+ok  step 95: history Ada
+ok  step 96: bill Ada
+ok  step 97: owing
+ok  step 98: pay Ada 20
+ok  step 99: pay Ada 900
+ok  step 100: letter payment Ada
+ok  step 101: letter booking Ada
+ok  step 102: extend Bob 2028-02-29
+ok  step 103: close
+ok  step 104: close
+ok  step 105: arrive Ada 2 2028-03-06
+ok  step 106: board
+ok  step 107: close
+ok  step 108: board
+ok  step 109: free
+ok  step 110: sheet evening
+ok  step 111: export 2028-02
+ok  step 112: export 2028-03
+ok  step 113: stats 2028-03
+ok  step 114: find cy coe
+ok  step 115: vaccinations 400
+ok  step 116: feed
+ok  step 117: depart Zoe
+ok  the data in wednesday: board
+ok  the data in wednesday: free
+ok  the data in wednesday: sheet morning
+ok  the data in wednesday: sheet evening
+ok  the data in wednesday: week
+ok  the data in wednesday: dog Moss
+ok  the data in wednesday: dog Bella
+ok  the data in wednesday: history Tess
+ok  the data in wednesday: bill Moss
+ok  the data in wednesday: waiting
+ok  the data in wednesday: roster
+ok  the data in wednesday: logbook
+ok  the data in wednesday: vaccinations
+ok  the data in wednesday: close
+ok  the data in wednesday: week
+ok  the data in wednesday: history Moss
+ok  the data in wednesday: dog Moss
+ok  the data in wednesday: dog Bella
+ok  the data in wednesday: bill Moss
+ok  the data in wednesday: owing
+ok  the data in wednesday: find oakshott
+ok  the data in wednesday: roster
+ok  the data in wednesday: logbook 2026-10-07
+ok  the data in wednesday: letter booking Mango
+ok  the data in wednesday: stats 2026-08
+ok  the data in wednesday: stats 2026-10
+ok  the data in wednesday: export 2026-09
+ok  the data in wednesday: expected 2026-10-16
+ok  the data in wednesday: vaccinations 60
+ok  the data in wednesday: history Hugo
+ok  a folder that does not exist
+148 passed, 0 failed

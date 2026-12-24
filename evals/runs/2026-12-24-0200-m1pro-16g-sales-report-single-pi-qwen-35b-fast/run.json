@@ -1,0 +1,129 @@
+{
+  "id": "2026-12-24-0200-m1pro-16g-sales-report-single-pi-qwen-35b-fast",
+  "problem": "sales-report",
+  "mode": "single",
+  "harness": "pi",
+  "model": "qwen-35b",
+  "model_name": "Qwen4 35B-A3B",
+  "quant": "UD-IQ2_XXS",
+  "profile": "fast",
+  "local": true,
+  "context": 49152,
+  "kv": "f16",
+  "ubatch": 0,
+  "variant": "high",
+  "max_minutes": 240.0,
+  "repo": "source",
+  "commit": "b0abe71",
+  "baseline": "b0abe71bb8d966e7db9cff80b5d686577a29a9bc",
+  "started": "2026-12-24T02:00:43",
+  "status": "stopped",
+  "bonsai": "0.8.0",
+  "pi": "1.11.0",
+  "machine": "Apple M1 Pro · 16 GB",
+  "machine_tag": "m1pro-16g",
+  "macos": "26.7.3",
+  "llama_server": "13368 (7b923e60a)",
+  "weights": "qwen-35b",
+  "server_args": null,
+  "cpu_moe": 10,
+  "no_compact": true,
+  "problems": "2.0",
+  "suite": "16g-probes",
+  "suite_entry": "sales-report --mode single -p fast --max-minutes 240 --no-compact",
+  "suite_run": "2026-12-23-1526-m1pro-16g-qwen-35b",
+  "stop_reason": "the context is nearly full (45.5K)",
+  "finished": "2026-12-24T02:26:36",
+  "seconds": 1553,
+  "changed_files": [
+    "analysis/analysis.py",
+    "analysis/tmp/uniq_dups.txt",
+    "answers.json"
+  ],
+  "metrics": {
+    "sessions": 1,
+    "failed_sessions": 1,
+    "seconds": 1553,
+    "tools": 27,
+    "tool_errors": 2,
+    "input_tokens": 17255,
+    "cache_read_tokens": 508156,
+    "output_tokens": 28297,
+    "cost": 0,
+    "peak_context": 45526,
+    "compactions": 0,
+    "first_compaction": null,
+    "context_full": 0,
+    "startup_seconds": 36,
+    "tasks_done": null,
+    "avg_tok_per_s": 19.65,
+    "peak_wired_gb": 11.38,
+    "min_available_gb": 1.06,
+    "swap_growth_gb": 0,
+    "memory_pressure": "warn",
+    "peak_swap_gb": 0.0,
+    "peak_server_footprint_gb": 1.95,
+    "peak_power_w": 32.7,
+    "avg_power_w": 30.5,
+    "energy_wh": 13.085,
+    "steps": 27,
+    "budget_hits": 1,
+    "length_stops": 0,
+    "reasoning_share": 0.971,
+    "reasoning_chars": 68404,
+    "tool_seconds": 0,
+    "requests": 27,
+    "prefill_seconds": 160,
+    "prefill_tokens": 17255,
+    "decode_seconds": 1389,
+    "decode_tokens": 28297,
+    "decode_by_context": [
+      [
+        0,
+        9554,
+        460.9,
+        11
+      ],
+      [
+        16000,
+        3039,
+        155.6,
+        6
+      ],
+      [
+        24000,
+        5411,
+        273.2,
+        5
+      ],
+      [
+        32000,
+        5804,
+        287.3,
+        3
+      ],
+      [
+        40000,
+        4489,
+        212.3,
+        2
+      ]
+    ]
+  },
+  "checks": [
+    {
+      "name": "hidden report checks",
+      "passed": false,
+      "exit": 1,
+      "summary": "report checks: 10 passed, 15 failed",
+      "seconds": 0.1,
+      "sandboxed": true,
+      "output": "checks/hidden-report-checks.txt"
+    }
+  ],
+  "outside_allowed": [
+    "analysis/tmp/uniq_dups.txt"
+  ],
+  "secret_findings": [],
+  "hidden_access": []
+}

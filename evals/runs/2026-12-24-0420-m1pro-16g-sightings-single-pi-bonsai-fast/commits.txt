@@ -1,0 +1,9 @@
+99d11af 04:51 eval: final working tree
+
+ README.md                |   1 +
+ archive.db               | Bin 4112384 -> 4571136 bytes
+ current.db               | Bin 2650112 -> 602112 bytes
+ log/2026-12-24-prune.txt |   5 +++++
+ tests/run.sh             |  20 +++++++++++++++++++
+ tools/prune.sh           |  50 +++++++++++++++++++++++++++++++++++++++++++++++
+ 6 files changed, 76 insertions(+)

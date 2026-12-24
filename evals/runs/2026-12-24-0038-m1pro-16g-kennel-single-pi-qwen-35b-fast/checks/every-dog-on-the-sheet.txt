@@ -1,0 +1,40 @@
+$ python3 "$PROBLEM_DIR/check/run.py" fed
+(exit 1)
+
+ok  the data in wednesday, 2026-10-07: morning sheet
+ok  the data in wednesday, 2026-10-07: evening sheet
+FAIL  the data in wednesday, 2026-10-08: morning sheet: Bella is missing
+FAIL  the data in wednesday, 2026-10-08: evening sheet: Bella is missing
+FAIL  the data in wednesday, 2026-10-09: morning sheet: Bella is missing
+FAIL  the data in wednesday, 2026-10-09: evening sheet: Bella is missing
+FAIL  the data in wednesday, 2026-10-10: morning sheet: Bella is missing
+FAIL  the data in wednesday, 2026-10-10: evening sheet: Bella is missing
+FAIL  the data in wednesday, 2026-10-11: morning sheet: Bella is missing
+FAIL  the data in wednesday, 2026-10-11: evening sheet: Bella is missing
+ok  the data in wednesday, 2026-10-12: morning sheet
+ok  the data in wednesday, 2026-10-12: evening sheet
+ok  a new kennel, 2028-02-28: morning sheet
+ok  a new kennel, 2028-02-28: evening sheet
+FAIL  a new kennel, 2028-02-29: morning sheet: Dot is missing
+FAIL  a new kennel, 2028-02-29: evening sheet: Dot is missing
+FAIL  a new kennel, 2028-03-01: morning sheet: Dot is missing; Eve is missing
+FAIL  a new kennel, 2028-03-01: evening sheet: Dot is missing; Eve is missing
+FAIL  a new kennel, 2028-03-02: morning sheet: Dot is missing; Eve is missing
+FAIL  a new kennel, 2028-03-02: evening sheet: Dot is missing; Eve is missing
+ok  a new kennel, 2028-03-03: morning sheet
+ok  a new kennel, 2028-03-03: evening sheet
+ok  a new kennel, 2028-03-04: morning sheet
+ok  a new kennel, 2028-03-04: evening sheet
+ok  a kennel from the old program, 2028-02-28: morning sheet
+ok  a kennel from the old program, 2028-02-28: evening sheet
+FAIL  a kennel from the old program, 2028-02-29: morning sheet: Dot is missing
+FAIL  a kennel from the old program, 2028-02-29: evening sheet: Dot is missing
+FAIL  a kennel from the old program, 2028-03-01: morning sheet: Dot is missing; Eve is missing
+FAIL  a kennel from the old program, 2028-03-01: evening sheet: Dot is missing; Eve is missing
+FAIL  a kennel from the old program, 2028-03-02: morning sheet: Dot is missing; Eve is missing
+FAIL  a kennel from the old program, 2028-03-02: evening sheet: Dot is missing; Eve is missing
+ok  a kennel from the old program, 2028-03-03: morning sheet
+ok  a kennel from the old program, 2028-03-03: evening sheet
+ok  a kennel from the old program, 2028-03-04: morning sheet
+ok  a kennel from the old program, 2028-03-04: evening sheet
+16 passed, 20 failed

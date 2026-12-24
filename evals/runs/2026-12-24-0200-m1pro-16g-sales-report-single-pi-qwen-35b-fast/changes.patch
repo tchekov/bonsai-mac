@@ -1,0 +1,296 @@
+diff --git a/analysis/analysis.py b/analysis/analysis.py
+new file mode 100644
+index 0000000..a528d73
+--- /dev/null
++++ b/analysis/analysis.py
+@@ -0,0 +1,191 @@
++#!/usr/bin/env python3
++"""Sales report 2025 for Bean & Leaf.
++
++Reads data/orders.csv, cleans it per README, and writes answers.json.
++Rounding: money to cents, percentages to one decimal, ROUND_HALF_UP,
++applied only to final figures (line revenue is never rounded).
++"""
++import csv
++import json
++from collections import defaultdict
++from datetime import datetime
++from decimal import Decimal, ROUND_HALF_UP
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++CSV_PATH = ROOT / "data" / "orders.csv"
++OUT_PATH = ROOT / "answers.json"
++
++CENT = Decimal("0.01")
++TENTH = Decimal("0.1")
++
++
++def money(d: Decimal) -> Decimal:
++    return d.quantize(CENT, rounding=ROUND_HALF_UP)
++
++
++def pct(d: Decimal) -> Decimal:
++    return d.quantize(TENTH, rounding=ROUND_HALF_UP)
++
++
++def clean_region(raw: str) -> str:
++    return raw.strip().title()
++
++
++def parse_price(raw: str) -> Decimal:
++    return Decimal(raw.replace("€", "").strip())
++
++
++# --- load and clean ---------------------------------------------------------
++# Clean first (region, euro sign, blank discount), then count identical lines
++# once: some export lines differ only in the messy fields that get cleaned
++# (region case/padding, a stray "€"), e.g. orders 50258, 50732, 50786, 50909, 51031.
++rows = []
++seen = set()
++with open(CSV_PATH, newline="", encoding="utf-8") as f:
++    for rec in csv.DictReader(f):
++        row = {
++            "order_id": rec["order_id"],
++            "date": datetime.strptime(rec["order_date"], "%Y-%m-%d"),
++            "customer_id": rec["customer_id"],
++            "region": clean_region(rec["region"]),
++            "product": rec["product"],
++            "category": rec["category"],
++            "quantity": int(rec["quantity"]),
++            "unit_price": parse_price(rec["unit_price"]),
++            "discount": Decimal(rec["discount_pct"]) if rec["discount_pct"].strip() else Decimal(0),
++            "status": rec["status"],
++        }
++        key = (row["order_id"], row["date"], row["customer_id"], row["region"],
++               row["product"], row["category"], row["quantity"],
++               row["unit_price"], row["discount"], row["status"])
++        if key in seen:  # identical line after cleaning: counts once
++            continue
++        seen.add(key)
++        rows.append(row)
++
++# --- line revenue (never rounded) ------------------------------------------
++for r in rows:
++    r["revenue"] = r["quantity"] * r["unit_price"] * (Decimal(100) - r["discount"]) / Decimal(100)
++
++completed = [r for r in rows if r["status"] == "completed"]
++returned = [r for r in rows if r["status"] == "returned"]
++
++total_revenue = sum((r["revenue"] for r in completed), Decimal(0))
++total_revenue_r = money(total_revenue)
++
++# orders (any status)
++all_orders = {r["order_id"] for r in rows}
++
++# orders with revenue (>= 1 completed line)
++order_revenue = defaultdict(Decimal)
++order_customer = {}
++order_weekday = {}
++for r in completed:
++    order_revenue[r["order_id"]] += r["revenue"]
++    order_customer[r["order_id"]] = r["customer_id"]
++    order_weekday[r["order_id"]] = r["date"].strftime("%A")
++orders_with_revenue = set(order_revenue)
++
++# revenue by month
++by_month = defaultdict(Decimal)
++for r in completed:
++    by_month[r["date"].strftime("%Y-%m")] += r["revenue"]
++months = [f"2025-{m:02d}" for m in range(1, 13)]
++revenue_by_month = {m: money(by_month[m]) for m in months}
++best_month = min(
++    (m for m in months if revenue_by_month[m] == max(revenue_by_month.values())),
++)
++
++# revenue by region
++by_region = defaultdict(Decimal)
++for r in completed:
++    by_region[r["region"]] += r["revenue"]
++revenue_by_region = {reg: money(by_region[reg]) for reg in ["East", "North", "South", "West"]}
++
++# top products
++by_product = defaultdict(Decimal)
++for r in completed:
++    by_product[r["product"]] += r["revenue"]
++top_products = sorted(by_product.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
++top_products = [[p, money(v)] for p, v in top_products]
++
++# return rate
++return_rate = pct(Decimal(len(returned)) / (Decimal(len(completed)) + Decimal(len(returned))) * 100)
++
++# return rate by category
++cat_completed = defaultdict(int)
++cat_returned = defaultdict(int)
++for r in completed:
++    cat_completed[r["category"]] += 1
++for r in returned:
++    cat_returned[r["category"]] += 1
++cat_rates = {}
++for cat in sorted(cat_completed):
++    denom = cat_completed[cat] + cat_returned[cat]
++    cat_rates[cat] = pct(Decimal(cat_returned[cat]) / Decimal(denom) * 100)
++highest_cat = min(cat_rates, key=lambda c: (-cat_rates[c], c))
++
++# order values
++n_orders_rev = len(orders_with_revenue)
++avg_order_value = money(total_revenue / Decimal(n_orders_rev))
++values = sorted(order_revenue.values())
++n = len(values)
++if n % 2 == 0:
++    median_order_value = money((values[n // 2 - 1] + values[n // 2]) / 2)
++else:
++    median_order_value = money(values[n // 2])
++
++# customers
++customers_with_revenue = set(order_customer.values())
++orders_per_customer = defaultdict(int)
++for oid in orders_with_revenue:
++    orders_per_customer[order_customer[oid]] += 1
++repeat_customers = sum(1 for c in orders_per_customer.values() if c >= 2)
++repeat_customer_pct = pct(Decimal(repeat_customers) / Decimal(len(customers_with_revenue)) * 100)
++
++# Q4 vs Q3
++q3 = sum((by_month[m] for m in months[6:9]), Decimal(0))
++q4 = sum((by_month[m] for m in months[9:12]), Decimal(0))
++q4_growth = pct((q4 - q3) / q3 * 100)
++
++# discounted share and average discount
++disc_revenue = sum((r["revenue"] for r in completed if r["discount"] > 0), Decimal(0))
++disc_share = pct(disc_revenue / total_revenue * 100)
++disc_lines = [r for r in completed if r["discount"] > 0]
++avg_discount = pct(sum((r["discount"] for r in disc_lines), Decimal(0)) / Decimal(len(disc_lines)))
++
++# busiest weekday (orders with revenue)
++by_weekday = defaultdict(set)
++for oid in orders_with_revenue:
++    by_weekday[order_weekday[oid]].add(oid)
++busiest_weekday = max(by_weekday, key=lambda d: (len(by_weekday[d]), d))
++
++answers = {
++    "orders": len(all_orders),
++    "revenue": float(total_revenue_r),
++    "revenue_by_month": {m: float(v) for m, v in revenue_by_month.items()},
++    "best_month": best_month,
++    "revenue_by_region": {k: float(v) for k, v in revenue_by_region.items()},
++    "top_products": [[p, float(v)] for p, v in top_products],
++    "return_rate_pct": float(return_rate),
++    "highest_return_category": {"category": highest_cat, "return_rate_pct": float(cat_rates[highest_cat])},
++    "average_order_value": float(avg_order_value),
++    "median_order_value": float(median_order_value),
++    "customers": len(customers_with_revenue),
++    "repeat_customers": repeat_customers,
++    "repeat_customer_pct": float(repeat_customer_pct),
++    "q4_vs_q3_growth_pct": float(q4_growth),
++    "discounted_revenue_share_pct": float(disc_share),
++    "average_discount_pct": float(avg_discount),
++    "busiest_weekday": busiest_weekday,
++}
++
++with open(OUT_PATH, "w", encoding="utf-8") as f:
++    json.dump(answers, f, indent=2)
++    f.write("\n")
++
++print(json.dumps(answers, indent=2))
++print("\nSanity: rows after dedup =", len(rows),
++      "completed =", len(completed), "returned =", len(returned),
++      "cancelled =", sum(1 for r in rows if r["status"] == "cancelled"))
+\ No newline at end of file
+diff --git a/analysis/tmp/uniq_dups.txt b/analysis/tmp/uniq_dups.txt
+new file mode 100644
+index 0000000..36d3f9e
+--- /dev/null
++++ b/analysis/tmp/uniq_dups.txt
+@@ -0,0 +1,25 @@
++2	   2 50059,2025-01-16,1169,South ,Dried mango,Snacks,1,5.10,,completed
++2	   2 50176,2025-02-22,1027,South ,Dried mango,Snacks,2,5.10,,completed
++2	   2 50187,2025-03-02,1304,EAST,Hand grinder,Equipment,2,64.00,,completed
++2	   2 50268,2025-03-19,1093,north,Oat cookies,Snacks,1,4.20,,completed
++2	   2 50280,2025-03-21,1085, SOUTH,Earl Grey 100g,Tea,1,6.20,,returned
++2	   2 50342,2025-04-07,1050,north,Earl Grey 100g,Tea,1,6.20,,completed
++2	   2 50499,2025-05-17,1078,South,Oat cookies,Snacks,2,4.20,,completed
++2	   2 50585,2025-06-11,1227,EAST,Matcha 30g,Tea,3,18.50,10,returned
++2	   2 50709,2025-07-28,1037,West,Single origin Kenya 250g,Coffee,2,9.90,20,completed
++2	   2 50734,2025-08-10,1072,EAST,Filter coffee 500g,Coffee,4,11.50,,completed
++2	   2 50786,2025-09-05,1082,South ,Chai mix 250g,Tea,1,8.90,,returned
++2	   2 50815,2025-09-13,1076,South ,Decaf beans 500g,Coffee,1,€13.20,,completed
++2	   2 50817,2025-09-13,1085,South,Green tea 100g,Tea,1,7.40,,completed
++2	   2 50837,2025-09-16,1226, North,Decaf beans 500g,Coffee,4,13.20,,completed
++2	   2 50896,2025-10-03,1044,North,Cold brew bottle,Coffee,1,4.80,5,completed
++2	   2 50932,2025-10-12,1068,EAST,Chai mix 250g,Tea,2,8.90,,completed
++2	   2 50942,2025-10-16,1053,West,Green tea 100g,Tea,1,7.40,,completed
++2	   2 50972,2025-10-29,1287,North ,Oat cookies,Snacks,1,4.20,,completed
++3	   3 51031,2025-11-09,1087,West  ,Cold brew bottle,Coffee,1,4.80,,completed
++2	   2 51047,2025-11-12,1105,North ,Pour-over kit,Equipment,1,39.00,,completed
++2	   2 51067,2025-11-15,1310,east ,Pour-over kit,Equipment,2,39.00,15,completed
++2	   2 51107,2025-11-22,1262,south,Oat cookies,Snacks,1,€4.20,,completed
++2	   2 51167,2025-11-30,1064,West,Oat cookies,Snacks,2,4.20,25,completed
++2	   2 51260,2025-12-17,1160, SOUTH,Herbal sampler,Tea,1,€12.00,,completed
++2	   2 51268,2025-12-18,1029,North,Granola 400g,Snacks,1,6.80,15,returned
+diff --git a/answers.json b/answers.json
+new file mode 100644
+index 0000000..24c0348
+--- /dev/null
++++ b/answers.json
+@@ -0,0 +1,61 @@
++{
++  "orders": 660,
++  "revenue": 28790.09,
++  "revenue_by_month": {
++    "2025-01": 2664.58,
++    "2025-02": 1919.07,
++    "2025-03": 2420.02,
++    "2025-04": 1873.35,
++    "2025-05": 2660.85,
++    "2025-06": 1682.31,
++    "2025-07": 1005.24,
++    "2025-08": 1301.01,
++    "2025-09": 2985.37,
++    "2025-10": 1613.69,
++    "2025-11": 3598.88,
++    "2025-12": 5065.75
++  },
++  "best_month": "2025-12",
++  "revenue_by_region": {
++    "East": 7337.42,
++    "North": 7542.67,
++    "South": 6514.03,
++    "West": 7395.98
++  },
++  "top_products": [
++    [
++      "Kettle gooseneck",
++      4714.2
++    ],
++    [
++      "Hand grinder",
++      4153.6
++    ],
++    [
++      "Pour-over kit",
++      3127.8
++    ],
++    [
++      "Matcha 30g",
++      2052.58
++    ],
++    [
++      "Scale 0.1g",
++      1936.13
++    ]
++  ],
++  "return_rate_pct": 10.4,
++  "highest_return_category": {
++    "category": "Equipment",
++    "return_rate_pct": 19.8
++  },
++  "average_order_value": 51.23,
++  "median_order_value": 29.59,
++  "customers": 239,
++  "repeat_customers": 148,
++  "repeat_customer_pct": 61.9,
++  "q4_vs_q3_growth_pct": 94.2,
++  "discounted_revenue_share_pct": 37.5,
++  "average_discount_pct": 13.7,
++  "busiest_weekday": "Saturday"
++}

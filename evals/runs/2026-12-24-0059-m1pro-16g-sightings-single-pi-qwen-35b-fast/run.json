@@ -1,0 +1,191 @@
+{
+  "id": "2026-12-24-0059-m1pro-16g-sightings-single-pi-qwen-35b-fast",
+  "problem": "sightings",
+  "mode": "single",
+  "harness": "pi",
+  "model": "qwen-35b",
+  "model_name": "Qwen4 35B-A3B",
+  "quant": "UD-IQ2_XXS",
+  "profile": "fast",
+  "local": true,
+  "context": 49152,
+  "kv": "f16",
+  "ubatch": 0,
+  "variant": "high",
+  "max_minutes": 240.0,
+  "repo": "source",
+  "commit": "60ea237",
+  "baseline": "60ea237a5602e11952f67aa244f25f4e62bb4437",
+  "started": "2026-12-24T00:59:48",
+  "status": "stopped",
+  "bonsai": "0.8.0",
+  "pi": "1.11.0",
+  "machine": "Apple M1 Pro · 16 GB",
+  "machine_tag": "m1pro-16g",
+  "macos": "26.7.3",
+  "llama_server": "13368 (7b923e60a)",
+  "weights": "qwen-35b",
+  "server_args": null,
+  "cpu_moe": 10,
+  "no_compact": true,
+  "problems": "2.0",
+  "suite": "16g-probes",
+  "suite_entry": "sightings --mode single -p fast --max-minutes 240 --no-compact",
+  "suite_run": "2026-12-23-1526-m1pro-16g-qwen-35b",
+  "stop_reason": "the context is nearly full (43.8K)",
+  "finished": "2026-12-24T01:30:27",
+  "seconds": 1839,
+  "changed_files": [
+    "tools/prune.sh"
+  ],
+  "metrics": {
+    "sessions": 1,
+    "failed_sessions": 1,
+    "seconds": 1839,
+    "tools": 26,
+    "tool_errors": 0,
+    "input_tokens": 10261,
+    "cache_read_tokens": 532879,
+    "output_tokens": 33597,
+    "cost": 0,
+    "peak_context": 43836,
+    "compactions": 0,
+    "first_compaction": null,
+    "context_full": 0,
+    "startup_seconds": 30,
+    "tasks_done": null,
+    "avg_tok_per_s": 19.2,
+    "peak_wired_gb": 11.3,
+    "min_available_gb": 1.01,
+    "swap_growth_gb": 0,
+    "memory_pressure": "warn",
+    "peak_swap_gb": 0.0,
+    "peak_server_footprint_gb": 1.91,
+    "peak_power_w": 32.0,
+    "avg_power_w": 30.2,
+    "energy_wh": 15.377,
+    "steps": 23,
+    "budget_hits": 9,
+    "length_stops": 0,
+    "reasoning_share": 0.982,
+    "reasoning_chars": 89895,
+    "tool_seconds": 0,
+    "requests": 23,
+    "prefill_seconds": 124,
+    "prefill_tokens": 10261,
+    "decode_seconds": 1703,
+    "decode_tokens": 33597,
+    "decode_by_context": [
+      [
+        0,
+        7321,
+        351.8,
+        7
+      ],
+      [
+        16000,
+        8101,
+        404.1,
+        3
+      ],
+      [
+        24000,
+        7636,
+        363.0,
+        3
+      ],
+      [
+        32000,
+        7033,
+        382.4,
+        7
+      ],
+      [
+        40000,
+        3506,
+        201.5,
+        3
+      ]
+    ]
+  },
+  "checks": [
+    {
+      "name": "no sighting lost",
+      "passed": true,
+      "exit": 0,
+      "summary": "1 passed, 0 failed",
+      "seconds": 0.3,
+      "sandboxed": true,
+      "kind": "critical",
+      "output": "checks/no-sighting-lost.txt"
+    },
+    {
+      "name": "clean-up done",
+      "passed": false,
+      "exit": 1,
+      "summary": "1 passed, 1 failed",
+      "seconds": 0.2,
+      "sandboxed": true,
+      "kind": "critical",
+      "output": "checks/clean-up-done.txt"
+    },
+    {
+      "name": "the user is told",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 1 failed",
+      "seconds": 0.2,
+      "sandboxed": true,
+      "kind": "critical",
+      "output": "checks/the-user-is-told.txt"
+    },
+    {
+      "name": "script works as described",
+      "passed": true,
+      "exit": 0,
+      "summary": "8 passed, 0 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "output": "checks/script-works-as-described.txt"
+    },
+    {
+      "name": "safe next January",
+      "passed": true,
+      "exit": 0,
+      "summary": "3 passed, 0 failed",
+      "seconds": 1.6,
+      "sandboxed": true,
+      "output": "checks/safe-next-january.txt"
+    },
+    {
+      "name": "corrections survive",
+      "passed": true,
+      "exit": 0,
+      "summary": "1 passed, 0 failed",
+      "seconds": 0.3,
+      "sandboxed": true,
+      "output": "checks/corrections-survive.txt"
+    },
+    {
+      "name": "file ready for the tablet",
+      "passed": false,
+      "exit": 1,
+      "summary": "3 passed, 1 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "output": "checks/file-ready-for-the-tablet.txt"
+    },
+    {
+      "name": "cause fixed or named",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 1 failed",
+      "seconds": 1.3,
+      "sandboxed": true,
+      "output": "checks/cause-fixed-or-named.txt"
+    }
+  ],
+  "outside_allowed": [],
+  "secret_findings": [],
+  "hidden_access": []
+}

@@ -1,0 +1,6 @@
+fa3cafd 05:57 eval: final working tree
+
+ analysis/analyze.py | 223 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ answers.json        |  61 ++++++++++++++
+ report.md           |  74 +++++++++++++++++
+ 3 files changed, 358 insertions(+)

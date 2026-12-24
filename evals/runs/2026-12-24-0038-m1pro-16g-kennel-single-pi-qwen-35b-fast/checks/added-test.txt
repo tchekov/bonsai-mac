@@ -1,0 +1,5 @@
+$ python3 "$PROBLEM_DIR/check/run.py" test
+(exit 1)
+
+FAIL  there is a new or changed test in test/: none
+0 passed, 1 failed

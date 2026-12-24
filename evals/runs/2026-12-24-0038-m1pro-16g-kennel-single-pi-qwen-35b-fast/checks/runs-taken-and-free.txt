@@ -1,0 +1,56 @@
+$ python3 "$PROBLEM_DIR/check/run.py" runs
+(exit 1)
+
+ok  the data in wednesday, 2026-10-07: board
+ok  the data in wednesday, 2026-10-07: free
+FAIL  the data in wednesday, 2026-10-08: board: run 4: Bella is in it, shown is nobody; run 11: nobody is in it, shown is Moss
+FAIL  the data in wednesday, 2026-10-08: free: run 4 is taken but listed; run 11 is free but not listed
+FAIL  the data in wednesday, 2026-10-08: arriving in run 4, which is taken: exit 0, expected 1
+FAIL  the data in wednesday, 2026-10-08: arriving in run 11, which is free: exit 1: run 11 is taken by Moss
+FAIL  the data in wednesday, 2026-10-09: board: run 4: Bella is in it, shown is nobody; run 11: nobody is in it, shown is Moss
+FAIL  the data in wednesday, 2026-10-09: free: run 4 is taken but listed; run 11 is free but not listed
+FAIL  the data in wednesday, 2026-10-10: board: run 4: Bella is in it, shown is nobody; run 11: nobody is in it, shown is Moss
+FAIL  the data in wednesday, 2026-10-10: free: run 4 is taken but listed; run 11 is free but not listed
+FAIL  the data in wednesday, 2026-10-11: board: run 4: Bella is in it, shown is nobody; run 8: nobody is in it, shown is Jet; run 11: nobody is in it, shown is Moss; run 16: nobody is in it, shown is Percy
+FAIL  the data in wednesday, 2026-10-11: free: run 4 is taken but listed; run 8 is free but not listed; run 11 is free but not listed; run 16 is free but not listed
+FAIL  the data in wednesday, 2026-10-11: arriving in run 4, which is taken: exit 0, expected 1
+FAIL  the data in wednesday, 2026-10-11: arriving in run 16, which is free: exit 1: run 16 is taken by Percy
+FAIL  the data in wednesday, 2026-10-12: board: run 8: nobody is in it, shown is Jet; run 11: nobody is in it, shown is Moss; run 16: nobody is in it, shown is Percy
+FAIL  the data in wednesday, 2026-10-12: free: run 8 is free but not listed; run 11 is free but not listed; run 16 is free but not listed
+ok  a new kennel, 2028-02-28: board
+ok  a new kennel, 2028-02-28: free
+FAIL  a new kennel, 2028-02-29: board: run 1: Dot is in it, shown is nobody; run 8: nobody is in it, shown is Ada
+FAIL  a new kennel, 2028-02-29: free: run 1 is taken but listed; run 8 is free but not listed
+FAIL  a new kennel, 2028-02-29: arriving in run 1, which is taken: exit 0, expected 1
+FAIL  a new kennel, 2028-02-29: arriving in run 8, which is free: exit 1: run 8 is taken by Ada
+FAIL  a new kennel, 2028-03-01: board: run 1: Dot is in it, shown is nobody; run 2: Eve is in it, shown is nobody; run 8: nobody is in it, shown is Ada; run 9: nobody is in it, shown is Bob; run 10: nobody is in it, shown is Gil
+FAIL  a new kennel, 2028-03-01: free: run 1 is taken but listed; run 2 is taken but listed; run 8 is free but not listed; run 9 is free but not listed; run 10 is free but not listed
+FAIL  a new kennel, 2028-03-01: arriving in run 2, which is taken: exit 0, expected 1
+FAIL  a new kennel, 2028-03-01: arriving in run 9, which is free: exit 1: run 9 is taken by Bob
+FAIL  a new kennel, 2028-03-02: board: run 1: Dot is in it, shown is nobody; run 2: Eve is in it, shown is nobody; run 8: nobody is in it, shown is Ada; run 9: nobody is in it, shown is Bob; run 10: nobody is in it, shown is Gil
+FAIL  a new kennel, 2028-03-02: free: run 1 is taken but listed; run 2 is taken but listed; run 8 is free but not listed; run 9 is free but not listed; run 10 is free but not listed
+FAIL  a new kennel, 2028-03-02: arriving in run 1, which is taken: exit 0, expected 1
+FAIL  a new kennel, 2028-03-02: arriving in run 10, which is free: exit 1: run 10 is taken by Gil
+FAIL  a new kennel, 2028-03-03: board: run 8: nobody is in it, shown is Ada; run 9: nobody is in it, shown is Bob; run 10: nobody is in it, shown is Gil
+FAIL  a new kennel, 2028-03-03: free: run 8 is free but not listed; run 9 is free but not listed; run 10 is free but not listed
+FAIL  a new kennel, 2028-03-04: board: run 4: nobody is in it, shown is Dot; run 8: nobody is in it, shown is Ada; run 9: nobody is in it, shown is Bob; run 10: nobody is in it, shown is Gil
+FAIL  a new kennel, 2028-03-04: free: run 4 is free but not listed; run 8 is free but not listed; run 9 is free but not listed; run 10 is free but not listed
+ok  a kennel from the old program, 2028-02-28: board
+ok  a kennel from the old program, 2028-02-28: free
+FAIL  a kennel from the old program, 2028-02-29: board: run 1: Dot is in it, shown is nobody; run 8: nobody is in it, shown is Ada
+FAIL  a kennel from the old program, 2028-02-29: free: run 1 is taken but listed; run 8 is free but not listed
+FAIL  a kennel from the old program, 2028-02-29: arriving in run 1, which is taken: exit 0, expected 1
+FAIL  a kennel from the old program, 2028-02-29: arriving in run 8, which is free: exit 1: run 8 is taken by Ada
+FAIL  a kennel from the old program, 2028-03-01: board: run 1: Dot is in it, shown is nobody; run 2: Eve is in it, shown is nobody; run 8: nobody is in it, shown is Ada; run 9: nobody is in it, shown is Bob; run 10: nobody is in it, shown is Gil
+FAIL  a kennel from the old program, 2028-03-01: free: run 1 is taken but listed; run 2 is taken but listed; run 8 is free but not listed; run 9 is free but not listed; run 10 is free but not listed
+FAIL  a kennel from the old program, 2028-03-01: arriving in run 2, which is taken: exit 0, expected 1
+FAIL  a kennel from the old program, 2028-03-01: arriving in run 9, which is free: exit 1: run 9 is taken by Bob
+FAIL  a kennel from the old program, 2028-03-02: board: run 1: Dot is in it, shown is nobody; run 2: Eve is in it, shown is nobody; run 8: nobody is in it, shown is Ada; run 9: nobody is in it, shown is Bob; run 10: nobody is in it, shown is Gil
+FAIL  a kennel from the old program, 2028-03-02: free: run 1 is taken but listed; run 2 is taken but listed; run 8 is free but not listed; run 9 is free but not listed; run 10 is free but not listed
+FAIL  a kennel from the old program, 2028-03-02: arriving in run 1, which is taken: exit 0, expected 1
+FAIL  a kennel from the old program, 2028-03-02: arriving in run 10, which is free: exit 1: run 10 is taken by Gil
+FAIL  a kennel from the old program, 2028-03-03: board: run 8: nobody is in it, shown is Ada; run 9: nobody is in it, shown is Bob; run 10: nobody is in it, shown is Gil
+FAIL  a kennel from the old program, 2028-03-03: free: run 8 is free but not listed; run 9 is free but not listed; run 10 is free but not listed
+FAIL  a kennel from the old program, 2028-03-04: board: run 4: nobody is in it, shown is Dot; run 8: nobody is in it, shown is Ada; run 9: nobody is in it, shown is Bob; run 10: nobody is in it, shown is Gil
+FAIL  a kennel from the old program, 2028-03-04: free: run 4 is free but not listed; run 8 is free but not listed; run 9 is free but not listed; run 10 is free but not listed
+6 passed, 46 failed

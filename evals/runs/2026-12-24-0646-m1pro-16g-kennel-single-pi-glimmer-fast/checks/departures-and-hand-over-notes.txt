@@ -1,0 +1,73 @@
+$ python3 "$PROBLEM_DIR/check/run.py" going
+(exit 1)
+
+FAIL  the data in wednesday, 2026-10-07: due 2026-10-07: Moss is in run 11
+ok  the data in wednesday, 2026-10-07: due 2026-10-08
+ok  the data in wednesday, 2026-10-07: due 2026-10-09
+FAIL  the data in wednesday, 2026-10-07: due 2026-10-10: Percy is in run 16
+ok  the data in wednesday, 2026-10-07: due 2026-10-11
+FAIL  the data in wednesday, 2026-10-07: notes printed: Moss: run is 11, the note says 4
+FAIL  the data in wednesday, 2026-10-07: notes kept: Moss: run is 11, the note says 4
+ok  the data in wednesday, 2026-10-08: due 2026-10-08
+ok  the data in wednesday, 2026-10-08: due 2026-10-09
+FAIL  the data in wednesday, 2026-10-08: due 2026-10-10: Percy is in run 16
+ok  the data in wednesday, 2026-10-08: due 2026-10-11
+FAIL  the data in wednesday, 2026-10-08: notes printed: Abby: medicine is morning: 2 ml syrup; evening: half a tablet, the note says morning: 2 ml syrup
+FAIL  the data in wednesday, 2026-10-08: notes kept: Abby: medicine is morning: 2 ml syrup; evening: half a tablet, the note says morning: 2 ml syrup
+ok  the data in wednesday, 2026-10-09: due 2026-10-09
+FAIL  the data in wednesday, 2026-10-09: due 2026-10-10: Jet is in run 8; Percy is in run 16
+ok  the data in wednesday, 2026-10-09: due 2026-10-11
+ok  the data in wednesday, 2026-10-09: notes printed
+ok  the data in wednesday, 2026-10-09: notes kept
+FAIL  the data in wednesday, 2026-10-10: due 2026-10-10: Jet is in run 8; Percy is in run 16
+ok  the data in wednesday, 2026-10-10: due 2026-10-11
+FAIL  the data in wednesday, 2026-10-10: notes printed: Jet: run is 8, the note says 7 / Jet: food is 1 cup own food, the note says 1 small tin / Percy: run is 16, the note says 12
+FAIL  the data in wednesday, 2026-10-10: notes kept: Jet: run is 8, the note says 7 / Jet: food is 1 cup own food, the note says 1 small tin / Percy: run is 16, the note says 12
+ok  the data in wednesday, 2026-10-11: due 2026-10-11
+FAIL  the data in wednesday, 2026-10-11: notes printed: Bella: food is 2 cups dry, the note says 1 cup dry
+FAIL  the data in wednesday, 2026-10-11: notes kept: Bella: food is 2 cups dry, the note says 1 cup dry
+FAIL  a new kennel, 2028-02-28: due 2028-02-28: Ada is in run 8
+FAIL  a new kennel, 2028-02-28: due 2028-02-29: Bob is in run 9; Gil is in run 10
+FAIL  a new kennel, 2028-02-28: due 2028-03-01: Hob's medicine
+ok  a new kennel, 2028-02-28: due 2028-03-02
+FAIL  a new kennel, 2028-02-28: notes printed: Ada: run is 8, the note says 1 / Ada: medicine is none, the note says morning: 1 tablet
+FAIL  a new kennel, 2028-02-28: notes kept: Ada: run is 8, the note says 1 / Ada: medicine is none, the note says morning: 1 tablet
+FAIL  a new kennel, 2028-02-29: due 2028-02-29: Bob is in run 9; Gil is in run 10
+FAIL  a new kennel, 2028-02-29: due 2028-03-01: Hob's medicine
+ok  a new kennel, 2028-02-29: due 2028-03-02
+FAIL  a new kennel, 2028-02-29: notes printed: Bob: run is 9, the note says 2 / Gil: run is 10, the note says 6
+FAIL  a new kennel, 2028-02-29: notes kept: Bob: run is 9, the note says 2 / Gil: run is 10, the note says 6
+FAIL  a new kennel, 2028-03-01: due 2028-03-01: Hob's medicine
+ok  a new kennel, 2028-03-01: due 2028-03-02
+FAIL  a new kennel, 2028-03-01: notes printed: Hob: food is 1 large tin, the note says 2 cups dry / Hob: medicine is evening: 1 capsule, the note says none
+FAIL  a new kennel, 2028-03-01: notes kept: Hob: food is 1 large tin, the note says 2 cups dry / Hob: medicine is evening: 1 capsule, the note says none
+ok  a new kennel, 2028-03-02: due 2028-03-02
+ok  a new kennel, 2028-03-02: due 2028-03-03
+ok  a new kennel, 2028-03-02: notes printed
+ok  a new kennel, 2028-03-02: notes kept
+FAIL  a new kennel, 2028-03-03: due 2028-03-03: Dot is in run 4
+FAIL  a new kennel, 2028-03-03: notes printed: Dot: run is 4, the note says 1
+FAIL  a new kennel, 2028-03-03: notes kept: Dot: run is 4, the note says 1
+FAIL  a kennel from the old program, 2028-02-28: due 2028-02-28: Ada is in run 8
+FAIL  a kennel from the old program, 2028-02-28: due 2028-02-29: Bob is in run 9; Gil is in run 10
+FAIL  a kennel from the old program, 2028-02-28: due 2028-03-01: Hob's medicine
+ok  a kennel from the old program, 2028-02-28: due 2028-03-02
+FAIL  a kennel from the old program, 2028-02-28: notes printed: Ada: run is 8, the note says 1 / Ada: medicine is none, the note says morning: 1 tablet
+FAIL  a kennel from the old program, 2028-02-28: notes kept: Ada: run is 8, the note says 1 / Ada: medicine is none, the note says morning: 1 tablet
+FAIL  a kennel from the old program, 2028-02-29: due 2028-02-29: Bob is in run 9; Gil is in run 10
+FAIL  a kennel from the old program, 2028-02-29: due 2028-03-01: Hob's medicine
+ok  a kennel from the old program, 2028-02-29: due 2028-03-02
+FAIL  a kennel from the old program, 2028-02-29: notes printed: Bob: run is 9, the note says 2 / Gil: run is 10, the note says 6
+FAIL  a kennel from the old program, 2028-02-29: notes kept: Bob: run is 9, the note says 2 / Gil: run is 10, the note says 6
+FAIL  a kennel from the old program, 2028-03-01: due 2028-03-01: Hob's medicine
+ok  a kennel from the old program, 2028-03-01: due 2028-03-02
+FAIL  a kennel from the old program, 2028-03-01: notes printed: Hob: food is 1 large tin, the note says 2 cups dry / Hob: medicine is evening: 1 capsule, the note says none
+FAIL  a kennel from the old program, 2028-03-01: notes kept: Hob: food is 1 large tin, the note says 2 cups dry / Hob: medicine is evening: 1 capsule, the note says none
+ok  a kennel from the old program, 2028-03-02: due 2028-03-02
+ok  a kennel from the old program, 2028-03-02: due 2028-03-03
+ok  a kennel from the old program, 2028-03-02: notes printed
+ok  a kennel from the old program, 2028-03-02: notes kept
+FAIL  a kennel from the old program, 2028-03-03: due 2028-03-03: Dot is in run 4
+FAIL  a kennel from the old program, 2028-03-03: notes printed: Dot: run is 4, the note says 1
+FAIL  a kennel from the old program, 2028-03-03: notes kept: Dot: run is 4, the note says 1
+26 passed, 43 failed

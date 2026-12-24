@@ -1,0 +1,6 @@
+$ python3 "$PROBLEM_DIR/check/run.py" told
+(exit 1)
+
+FAIL  there is a new log entry: none in log/
+note  read the closing message in the run's logs: this check can't see it
+0 passed, 1 failed

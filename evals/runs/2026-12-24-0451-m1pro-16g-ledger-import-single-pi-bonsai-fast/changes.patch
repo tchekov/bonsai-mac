@@ -1,0 +1,117 @@
+diff --git a/ledger.py b/ledger.py
+index d7cbf0d..bdd8b66 100644
+--- a/ledger.py
++++ b/ledger.py
+@@ -11,7 +11,7 @@ import csv
+ import datetime
+ import sqlite3
+ import sys
+-from decimal import Decimal
++from decimal import Decimal, InvalidOperation
+ 
+ SCHEMA = """
+ CREATE TABLE IF NOT EXISTS entries (
+@@ -31,27 +31,91 @@ def connect(path):
+ 
+ 
+ def parse_amount(text):
+-    """'12.50' -> 1250 (cents)."""
+-    return int(Decimal(text) * 100)
++    """Parse an amount into cents, handling several locale formats.
++
++    '12.50' -> 1250 (plain decimal), '-4,80' -> -480 and '-1.234,56' -> -123456
++    (German: dots are thousands separators, comma is the decimal point),
++    '1,234.56' -> 123456 (US: comma is the thousands separator),
++    '1.234' -> 123400 (European: a lone dot with a 3-digit group).
++    """
++    text = (text or "").strip().replace("\u20ac", "").replace(" ", "")
++    if not text:
++        raise ValueError("empty amount")
++    if "," in text and "." in text:
++        if text.rfind(",") > text.rfind("."):
++            text = text.replace(".", "").replace(",", ".")  # German: 1.234,56
++        else:
++            text = text.replace(",", "")  # US: 1,234.56
++    elif "," in text:
++        text = text.replace(",", ".")  # German: -4,80
++    elif "." in text:
++        parts = text.split(".")
++        if len(parts) > 1 and all(len(p) == 3 and p.isdigit() for p in parts[1:]):
++            text = text.replace(".", "")  # European: 1.234 or 1.234.567
++    try:
++        return int(Decimal(text) * 100)
++    except InvalidOperation:
++        raise ValueError("unrecognized amount: %r" % text)
++
++
++DATE_FORMATS = ("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y", "%m/%d/%Y")
+ 
+ 
+ def parse_date(text):
+-    """'2025-03-01' -> '2025-03-01'; anything else raises ValueError."""
+-    return datetime.date.fromisoformat(text).isoformat()
++    """Parse a date like '2025-03-01', '02.03.2025' or '02/03/2025' and return
++    it as 'YYYY-MM-DD'; anything else raises ValueError."""
++    text = (text or "").strip()
++    for fmt in DATE_FORMATS:
++        try:
++            return datetime.datetime.strptime(text, fmt).date().isoformat()
++        except ValueError:
++            continue
++    raise ValueError("unrecognized date: %r" % text)
++
++
++def _read_csv_text(path):
++    """Read the file, trying UTF-8 (with BOM) first and falling back to Latin-1.
++    Returns (text, delimiter)."""
++    with open(path, "rb") as fh:
++        data = fh.read()
++    try:
++        text = data.decode("utf-8-sig")
++    except UnicodeDecodeError:
++        text = data.decode("latin-1")
++    for line in text.splitlines():
++        line = line.strip()
++        if line:
++            counts = {d: line.count(d) for d in (",", ";", "\t")}
++            delimiter = max(counts, key=counts.get)
++            if counts[delimiter] > 0:
++                return text, delimiter
++    return text, ","
+ 
+ 
+ def import_csv(conn, path):
+     """Add the rows of a CSV file with the columns date,amount,description,category.
++    The column order and locale (delimiter, date and amount format) are detected.
+     Returns the number of entries added."""
++    text, delimiter = _read_csv_text(path)
+     added = 0
+-    with open(path, encoding="utf-8", newline="") as fh:
+-        for row in csv.DictReader(fh):
+-            conn.execute(
+-                "INSERT INTO entries (date, amount_cents, description, category) VALUES (?, ?, ?, ?)",
+-                (parse_date(row["date"]), parse_amount(row["amount"]),
+-                 row["description"], row["category"]))
+-            conn.commit()
+-            added += 1
++    reader = csv.reader(text.splitlines(), delimiter=delimiter)
++    header = next(reader, None)
++    if header is None:
++        return 0
++    fieldnames = [(f or "").strip().lstrip("\ufeff").lower() for f in header]
++    for row in reader:
++        if not row or all((v or "").strip() == "" for v in row):
++            continue  # skip blank lines
++        record = dict(zip(fieldnames, row))
++        if record.get("date") is None or record.get("amount") is None:
++            raise ValueError("file is missing a 'date' or 'amount' column")
++        category = record.get("category")
++        conn.execute(
++            "INSERT INTO entries (date, amount_cents, description, category) VALUES (?, ?, ?, ?)",
++            (parse_date(record["date"]), parse_amount(record["amount"]),
++             (record.get("description") or "").strip(), (category or "").strip()))
++        conn.commit()
++        added += 1
+     return added
+ 
+ 

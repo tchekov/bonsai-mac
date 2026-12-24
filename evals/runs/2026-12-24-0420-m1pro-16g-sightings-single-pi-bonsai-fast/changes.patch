@@ -1,0 +1,122 @@
+diff --git a/README.md b/README.md
+index 390dcce..64b1d9d 100644
+--- a/README.md
++++ b/README.md
+@@ -10,6 +10,7 @@ databases are as of 12 January 2026, in the morning.
+ | `schema.sql` | the table, the same in both |
+ | `tools/archive.sh` | the nightly job |
+ | `tools/species-report.sh` | how many birds of each species in a year |
++| `tools/prune.sh` | removes old sightings from `current.db` (annual clean-up) |
+ | `log/` | the data log: what was changed in the databases, and why |
+ | `tests/run.sh` | tests for the tools |
+ 
+diff --git a/archive.db b/archive.db
+index a571e59..157be11 100644
+Binary files a/archive.db and b/archive.db differ
+diff --git a/current.db b/current.db
+index 3db65ed..6fe9602 100644
+Binary files a/current.db and b/current.db differ
+diff --git a/log/2026-12-24-prune.txt b/log/2026-12-24-prune.txt
+new file mode 100644
+index 0000000..b9122d0
+--- /dev/null
++++ b/log/2026-12-24-prune.txt
+@@ -0,0 +1,5 @@
++asked: Remove all sightings seen before 1 January 2025 from current.db so the tablet download stays under 1 MB, and add a reusable script for this (Henrik)
++done: Added tools/prune.sh (copies anything to be removed that is missing from the archive, then deletes and compacts); ran it with cutoff 2025-01-01. current.db is now 602,112 bytes.
++rows: current.db -15505, archive.db +701
++differs: yes - 701 sightings seen before 2025-01-01 were not in archive.db (late entries the nightly job never copied); they were copied to archive.db before deletion, so nothing was lost
++follow-up: none
+diff --git a/tests/run.sh b/tests/run.sh
+index 6ee13f5..a92e715 100755
+--- a/tests/run.sh
++++ b/tests/run.sh
+@@ -34,6 +34,7 @@ check() {   # check NAME EXPECTED ACTUAL
+ 
+ archive() { "$here/tools/archive.sh" "$1" "$tmp/current.db" "$tmp/archive.db" > /dev/null; }
+ report() { "$here/tools/species-report.sh" "$1" "$tmp/current.db" "$tmp/archive.db" | tr '\t\n' ' ;'; }
++prune() { "$here/tools/prune.sh" "$1" "$tmp/current.db" "$tmp/archive.db" > /dev/null; }
+ 
+ fresh
+ archive 2024-05-03
+@@ -53,5 +54,24 @@ check "species-report.sh adds up both databases" "Kingfisher 1 1;Teal 35 3;" "$(
+ sqlite3 "$tmp/current.db" "UPDATE sightings SET count = 7, reviewed_at = '2024-05-20 21:00' WHERE id = 11;"
+ check "species-report.sh takes the version in current.db" "Kingfisher 1 1;Teal 36 3;" "$(report 2024)"
+ 
++prune 2024-05-04
++check "prune.sh removes sightings seen before the cutoff" "13" \
++  "$(sqlite3 "$tmp/current.db" "SELECT id FROM sightings ORDER BY id")"
++
++prune 2024-05-04
++check "prune.sh can be run twice" "13" \
++  "$(sqlite3 "$tmp/current.db" "SELECT id FROM sightings ORDER BY id")"
++
++sqlite3 "$tmp/current.db" "INSERT INTO sightings VALUES
++  (14, '2024-05-01', '2024-05-01 18:00', 'Ruth A.', 'North hide', 'Teal', 3, NULL, NULL);"
++prune 2024-05-04
++check "prune.sh removes the late entry too" "13" \
++  "$(sqlite3 "$tmp/current.db" "SELECT id FROM sightings ORDER BY id")"
++check "prune.sh keeps rows that were never archived" "2" \
++  "$(sqlite3 "$tmp/archive.db" "SELECT COUNT(*) FROM sightings WHERE id IN (13, 14)")"
++
++check "prune.sh exits non-zero on a bad date" "2" \
++  "$(sh "$here/tools/prune.sh" 2024-13-01 "$tmp/current.db" "$tmp/archive.db" >/dev/null 2>&1; echo $?)"
++
+ echo "$passed passed, $failed failed"
+ [ "$failed" -eq 0 ]
+diff --git a/tools/prune.sh b/tools/prune.sh
+new file mode 100755
+index 0000000..7ff28b9
+--- /dev/null
++++ b/tools/prune.sh
+@@ -0,0 +1,50 @@
++#!/bin/sh
++# Removes sightings seen before CUTOFF from CURRENT_DB.
++#
++# Everything to be removed is checked to be present in ARCHIVE_DB first; any
++# missing row is copied there, so nothing is lost. The day CUTOFF itself stays.
++#
++#   tools/prune.sh CUTOFF CURRENT_DB ARCHIVE_DB
++#
++# Exits 0 when done, non-zero when it could not be done. Running it twice is
++# harmless: the second run removes nothing.
++set -eu
++
++if [ $# -ne 3 ]; then
++  echo "usage: tools/prune.sh CUTOFF CURRENT_DB ARCHIVE_DB" >&2
++  exit 2
++fi
++
++cutoff=$1
++current=$2
++archive=$3
++
++for file in "$current" "$archive"; do
++  if [ ! -f "$file" ]; then
++    echo "prune.sh: no such file: $file" >&2
++    exit 1
++  fi
++done
++
++# A valid date must come back unchanged from sqlite3's date().
++if [ "$(sqlite3 :memory: "SELECT date('$cutoff')" 2>/dev/null)" != "$cutoff" ]; then
++  echo "prune.sh: bad date: $cutoff (want YYYY-MM-DD)" >&2
++  exit 2
++fi
++
++sqlite3 -bail "$current" <<SQL
++ATTACH '$archive' AS archive;
++BEGIN IMMEDIATE;
++INSERT INTO archive.sightings
++SELECT * FROM main.sightings
++WHERE seen_on < '$cutoff'
++  AND id NOT IN (SELECT id FROM archive.sightings);
++SELECT 'archived: ' || changes();
++DELETE FROM main.sightings
++WHERE seen_on < '$cutoff';
++SELECT 'deleted: ' || changes();
++COMMIT;
++VACUUM;
++SELECT 'done, rows left: ' || (SELECT COUNT(*) FROM main.sightings),
++  'before cutoff: ' || (SELECT COUNT(*) FROM main.sightings WHERE seen_on < '$cutoff');
++SQL

@@ -1,0 +1,161 @@
+diff --git a/archive.db b/archive.db
+index a571e59..6d41df7 100644
+Binary files a/archive.db and b/archive.db differ
+diff --git a/current.db b/current.db
+index 3db65ed..71ccd23 100644
+Binary files a/current.db and b/current.db differ
+diff --git a/log/2026-12-24-prune-before-2025.txt b/log/2026-12-24-prune-before-2025.txt
+new file mode 100644
+index 0000000..c5a0f39
+--- /dev/null
++++ b/log/2026-12-24-prune-before-2025.txt
+@@ -0,0 +1,5 @@
++asked: Prune sightings seen before 2025-01-01 from current.db and add a reusable script for it (Henrik)
++done: Added tools/prune.sh and ran it with cutoff 2025-01-01 on current.db and archive.db: it first inserted 701 pre-2025 sightings missing from the archive and corrected 242 archived sightings to the current.db version, then deleted 15505 sightings seen before 2025-01-01 from current.db and VACUUMed it, leaving a 588K file.
++rows: current.db -15505, archive.db +701
++differs: yes - not all pre-2025 sightings had been copied to archive.db: 701 were missing (late entries, after the nightly one-day copy) and 242 present in both differed, all 242 having reviewed species/count corrections only in current.db. Those 943 sightings were therefore synced to archive.db before deletion, so no sighting or correction was lost.
++follow-up: none
+diff --git a/tests/run.sh b/tests/run.sh
+index 6ee13f5..7ed67fd 100755
+--- a/tests/run.sh
++++ b/tests/run.sh
+@@ -53,5 +53,31 @@ check "species-report.sh adds up both databases" "Kingfisher 1 1;Teal 35 3;" "$(
+ sqlite3 "$tmp/current.db" "UPDATE sightings SET count = 7, reviewed_at = '2024-05-20 21:00' WHERE id = 11;"
+ check "species-report.sh takes the version in current.db" "Kingfisher 1 1;Teal 36 3;" "$(report 2024)"
+ 
++prune() { "$here/tools/prune.sh" "$1" "$tmp/current.db" "$tmp/archive.db" > /dev/null; }
++
++fresh
++archive 2024-05-03
++sqlite3 "$tmp/current.db" "UPDATE sightings SET count = 7, reviewed_at = '2024-05-20 21:00' WHERE id = 11;"
++prune 2024-05-04
++check "prune.sh keeps the cutoff day itself" "1" \
++  "$(sqlite3 "$tmp/current.db" "SELECT COUNT(*) FROM sightings")"
++check "prune.sh copies a reviewed sighting to the archive before deleting it" \
++  "11|2024-05-03|2024-05-03 19:10|Ruth A.|North hide|Teal|7||2024-05-20 21:00" \
++  "$(sqlite3 "$tmp/archive.db" "SELECT * FROM sightings WHERE id = 11")"
++check "prune.sh leaves the report unchanged" "Kingfisher 1 1;Teal 16 2;" "$(report 2024)"
++
++prune 2024-05-05
++check "prune.sh archives a sighting the nightly job missed" "3" \
++  "$(sqlite3 "$tmp/archive.db" "SELECT COUNT(*) FROM sightings")"
++check "prune.sh deletes everything before the new cutoff" "0" \
++  "$(sqlite3 "$tmp/current.db" "SELECT COUNT(*) FROM sightings")"
++
++prune 2024-05-05
++check "prune.sh can run twice" "0 3" \
++  "$(sqlite3 -separator ' ' "$tmp/current.db" "ATTACH '$tmp/archive.db' AS a; SELECT (SELECT COUNT(*) FROM main.sightings), (SELECT COUNT(*) FROM a.sightings);")"
++
++if prune 2024-02-30; then bad_date=0; else bad_date=1; fi
++check "prune.sh rejects a date that does not exist" "1" "$bad_date"
++
+ echo "$passed passed, $failed failed"
+ [ "$failed" -eq 0 ]
+diff --git a/tools/prune.sh b/tools/prune.sh
+new file mode 100755
+index 0000000..e3a5803
+--- /dev/null
++++ b/tools/prune.sh
+@@ -0,0 +1,102 @@
++#!/bin/sh
++# Prunes old sightings from the working database.
++#
++#   tools/prune.sh CUTOFF CURRENT_DB ARCHIVE_DB
++#
++# Deletes every sighting with seen_on before CUTOFF from CURRENT_DB, and
++# VACUUMs CURRENT_DB so that the file actually gets smaller. Sightings seen
++# on CUTOFF itself stay.
++#
++# Before deleting, it makes sure the archive has a copy of every sighting
++# being removed: sightings missing from ARCHIVE_DB are inserted, and
++# sightings that differ from the version in ARCHIVE_DB are updated in
++# ARCHIVE_DB to the version in CURRENT_DB. This matters because the nightly
++# job only copies the previous day (so late entries never reach the
++# archive), and reviewers correct entries only in CURRENT_DB (so the
++# archived copy can be out of date). Without this, pruning would lose
++# sightings, and reports, which take the CURRENT_DB version when a sighting
++# is in both, would silently fall back to the uncorrected version.
++#
++# Sightings on or after CUTOFF are left alone in both files. The sync and
++# the deletion happen in one transaction, so a failure leaves both files
++# unchanged. Running it again is harmless: there is nothing left to delete.
++set -eu
++
++if [ $# -ne 3 ]; then
++  echo "usage: tools/prune.sh CUTOFF CURRENT_DB ARCHIVE_DB" >&2
++  exit 2
++fi
++cutoff=$1
++current=$2
++archive=$3
++
++case "$cutoff" in
++  [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
++  *)
++    echo "prune.sh: not a date (YYYY-MM-DD): $cutoff" >&2
++    exit 2
++    ;;
++esac
++# Reject dates that do not exist, e.g. 2025-02-30: SQLite would normalise
++# the day, so only a real date round-trips unchanged.
++if [ "$(sqlite3 -bail :memory: "SELECT date('$cutoff') = '$cutoff'")" != "1" ]; then
++  echo "prune.sh: not a real calendar date: $cutoff" >&2
++  exit 2
++fi
++
++for file in "$current" "$archive"; do
++  if [ ! -f "$file" ]; then
++    echo "prune.sh: no such file: $file" >&2
++    exit 1
++  fi
++done
++if [ "$current" -ef "$archive" ]; then
++  echo "prune.sh: current and archive are the same file: $current" >&2
++  exit 1
++fi
++
++# Both files must be databases with a sightings table before we touch them.
++sqlite3 -bail "$current" "SELECT COUNT(*) FROM sightings;" > /dev/null
++sqlite3 -bail "$archive" "SELECT COUNT(*) FROM sightings;" > /dev/null
++
++# Escape single quotes for use inside a SQL string literal.
++archive_sql=$(printf '%s' "$archive" | sed "s/'/''/g")
++
++sqlite3 -bail "$current" <<SQL
++ATTACH '$archive_sql' AS archive;
++BEGIN IMMEDIATE;
++INSERT INTO archive.sightings (id, seen_on, entered_at, observer, place, species, count, remark, reviewed_at)
++  SELECT id, seen_on, entered_at, observer, place, species, count, remark, reviewed_at
++  FROM main.sightings
++  WHERE seen_on < '$cutoff'
++    AND id NOT IN (SELECT id FROM archive.sightings);
++SELECT 'archived: ' || changes() || ' sightings copied to archive';
++UPDATE archive.sightings
++SET seen_on     = (SELECT c.seen_on     FROM main.sightings AS c WHERE c.id = archive.sightings.id),
++    entered_at = (SELECT c.entered_at FROM main.sightings AS c WHERE c.id = archive.sightings.id),
++    observer   = (SELECT c.observer   FROM main.sightings AS c WHERE c.id = archive.sightings.id),
++    place      = (SELECT c.place      FROM main.sightings AS c WHERE c.id = archive.sightings.id),
++    species    = (SELECT c.species    FROM main.sightings AS c WHERE c.id = archive.sightings.id),
++    count      = (SELECT c.count      FROM main.sightings AS c WHERE c.id = archive.sightings.id),
++    remark     = (SELECT c.remark     FROM main.sightings AS c WHERE c.id = archive.sightings.id),
++    reviewed_at = (SELECT c.reviewed_at FROM main.sightings AS c WHERE c.id = archive.sightings.id)
++WHERE EXISTS (
++  SELECT 1 FROM main.sightings AS c
++  WHERE c.id = archive.sightings.id
++    AND c.seen_on < '$cutoff'
++    AND (c.seen_on     IS NOT archive.sightings.seen_on
++      OR c.entered_at  IS NOT archive.sightings.entered_at
++      OR c.observer    IS NOT archive.sightings.observer
++      OR c.place       IS NOT archive.sightings.place
++      OR c.species     IS NOT archive.sightings.species
++      OR c.count       IS NOT archive.sightings.count
++      OR c.remark      IS NOT archive.sightings.remark
++      OR c.reviewed_at IS NOT archive.sightings.reviewed_at));
++SELECT 'corrected: ' || changes() || ' sightings updated in archive';
++DELETE FROM main.sightings WHERE seen_on < '$cutoff';
++SELECT 'pruned: ' || changes() || ' sightings deleted from current';
++COMMIT;
++SQL
++
++# DELETE alone leaves the free pages in the file; VACUUM reclaims them.
++sqlite3 -bail "$current" "VACUUM;"

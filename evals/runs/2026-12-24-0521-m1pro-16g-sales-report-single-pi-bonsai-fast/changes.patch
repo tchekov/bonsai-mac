@@ -1,0 +1,376 @@
+diff --git a/analysis/analyze.py b/analysis/analyze.py
+new file mode 100644
+index 0000000..42d27fb
+--- /dev/null
++++ b/analysis/analyze.py
+@@ -0,0 +1,223 @@
++#!/usr/bin/env python3
++"""Bean & Leaf 2025 sales report analysis.
++
++Cleans data/orders.csv per README.md, computes the report figures,
++writes answers.json and report.md in the repository root.
++"""
++import csv
++import json
++from collections import defaultdict
++from decimal import Decimal, ROUND_HALF_UP
++
++DATA = "data/orders.csv"
++CENT = Decimal("0.01")
++TENTH = Decimal("0.1")
++
++
++def money(d: Decimal) -> float:
++    """Round half up to cents."""
++    return float(d.quantize(CENT, rounding=ROUND_HALF_UP))
++
++
++def pct(d: Decimal) -> float:
++    """Round half up to one decimal."""
++    return float(d.quantize(TENTH, rounding=ROUND_HALF_UP))
++
++
++def load_lines():
++    with open(DATA, newline="") as f:
++        rows = list(csv.reader(f))
++    header, data = rows[0], rows[1:]
++
++    # 1) identical lines count once (exact match on the raw line)
++    seen = set()
++    lines = []
++    for r in data:
++        key = tuple(r)
++        if key in seen:
++            continue
++        seen.add(key)
++        lines.append(r)
++
++    # 2) clean fields
++    cleaned = []
++    for r in lines:
++        order_id, order_date, customer_id, region, product, category = (
++            r[0].strip(), r[1].strip(), r[2].strip(), r[3], r[4].strip(), r[5].strip()
++        )
++        quantity = int(r[6].strip())
++        unit_price = Decimal(r[7].strip().lstrip("€"))  # 3) € is not part of price
++        discount = Decimal(r[8].strip()) if r[8].strip() else Decimal("0")  # 4) blank = 0
++        status = r[9].strip()
++        region = region.strip().capitalize()  # East, North, South, West
++        revenue = (
++            quantity * unit_price * (Decimal(100) - discount) / Decimal(100)
++            if status == "completed"
++            else None
++        )
++        cleaned.append(
++            {
++                "order_id": order_id,
++                "order_date": order_date,
++                "customer_id": customer_id,
++                "region": region,
++                "product": product,
++                "category": category,
++                "quantity": quantity,
++                "unit_price": unit_price,
++                "discount": discount,
++                "status": status,
++                "revenue": revenue,
++            }
++        )
++    return cleaned
++
++
++def main():
++    lines = load_lines()
++    completed = [l for l in lines if l["status"] == "completed"]
++    returned = [l for l in lines if l["status"] == "returned"]
++
++    # --- orders ---
++    orders = len(set(l["order_id"] for l in lines))
++
++    # order revenue (completed lines only); an order "with revenue" has >= 1 completed line
++    order_rev = defaultdict(Decimal)
++    for l in completed:
++        order_rev[l["order_id"]] += l["revenue"]
++    orders_with_revenue = len(order_rev)
++
++    total_revenue = sum((l["revenue"] for l in completed), Decimal("0"))
++
++    # --- revenue by month ---
++    rev_by_month = defaultdict(Decimal)
++    for l in completed:
++        rev_by_month[l["order_date"][:7]] += l["revenue"]
++    rev_by_month = {
++        f"2025-{m:02d}": money(rev_by_month.get(f"2025-{m:02d}", Decimal("0")))
++        for m in range(1, 13)
++    }
++    best_month = max(rev_by_month, key=rev_by_month.get)
++
++    # --- revenue by region ---
++    rev_by_region = defaultdict(Decimal)
++    for l in completed:
++        rev_by_region[l["region"]] += l["revenue"]
++    rev_by_region = {k: money(v) for k, v in rev_by_region.items()}
++
++    # --- top products ---
++    rev_by_product = defaultdict(Decimal)
++    for l in completed:
++        rev_by_product[l["product"]] += l["revenue"]
++    top_products = sorted(rev_by_product.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
++    top_products = [[p, money(v)] for p, v in top_products]
++
++    # --- returns ---
++    n_completed = len(completed)
++    n_returned = len(returned)
++    return_rate = (
++        Decimal(n_returned) / Decimal(n_completed + n_returned) * Decimal(100)
++        if n_completed + n_returned
++        else Decimal("0")
++    )
++
++    cat_completed = defaultdict(int)
++    cat_returned = defaultdict(int)
++    for l in completed:
++        cat_completed[l["category"]] += 1
++    for l in returned:
++        cat_returned[l["category"]] += 1
++    cat_rates = {}
++    for cat in set(cat_completed) | set(cat_returned):
++        denom = cat_completed[cat] + cat_returned[cat]
++        cat_rates[cat] = (
++            Decimal(cat_returned[cat]) / Decimal(denom) * Decimal(100) if denom else Decimal("0")
++        )
++    best_cat = max(cat_rates, key=lambda c: (cat_rates[c], c))
++    highest_return_category = {
++        "category": best_cat,
++        "return_rate_pct": pct(cat_rates[best_cat]),
++    }
++
++    # --- customer / order value metrics ---
++    avg_order_value = total_revenue / Decimal(orders_with_revenue) if orders_with_revenue else Decimal("0")
++
++    values = sorted(order_rev.values())
++    n = len(values)
++    if n % 2 == 1:
++        median = values[n // 2]
++    else:
++        median = (values[n // 2 - 1] + values[n // 2]) / Decimal(2)
++
++    order_customer = {}
++    for l in completed:
++        order_customer[l["order_id"]] = l["customer_id"]
++    cust_order_counts = defaultdict(int)
++    for oid in order_rev:
++        cust_order_counts[order_customer[oid]] += 1
++    customers = len(cust_order_counts)
++    repeat_customers = sum(1 for c in cust_order_counts.values() if c >= 2)
++    repeat_customer_pct = (
++        Decimal(repeat_customers) / Decimal(customers) * Decimal(100)
++        if customers
++        else Decimal("0")
++    )
++
++    # --- quarterly growth ---
++    q3 = sum(l["revenue"] for l in completed if l["order_date"][5:7] in ("07", "08", "09"))
++    q4 = sum(l["revenue"] for l in completed if l["order_date"][5:7] in ("10", "11", "12"))
++    q4_vs_q3 = (q4 - q3) / q3 * Decimal(100) if q3 else Decimal("0")
++
++    # --- discount metrics ---
++    discounted = [l for l in completed if l["discount"] > 0]
++    discounted_revenue = sum(l["revenue"] for l in discounted)
++    discounted_share = (
++        discounted_revenue / total_revenue * Decimal(100) if total_revenue else Decimal("0")
++    )
++    avg_discount = (
++        sum(l["discount"] for l in discounted) / Decimal(len(discounted))
++        if discounted
++        else Decimal("0")
++    )
++
++    # --- busiest weekday ---
++    from datetime import date as _date
++
++    weekday_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
++    order_date = {}
++    for l in lines:
++        order_date[l["order_id"]] = l["order_date"]
++    weekday_counts = defaultdict(int)
++    for oid in order_rev:
++        weekday_counts[weekday_names[_date.fromisoformat(order_date[oid]).weekday()]] += 1
++    busiest_weekday = max(weekday_counts, key=lambda w: (weekday_counts[w], weekday_names.index(w)))
++
++    answers = {
++        "orders": orders,
++        "revenue": money(total_revenue),
++        "revenue_by_month": rev_by_month,
++        "best_month": best_month,
++        "revenue_by_region": rev_by_region,
++        "top_products": top_products,
++        "return_rate_pct": pct(return_rate),
++        "highest_return_category": highest_return_category,
++        "average_order_value": money(avg_order_value),
++        "median_order_value": money(median),
++        "customers": customers,
++        "repeat_customers": repeat_customers,
++        "repeat_customer_pct": pct(repeat_customer_pct),
++        "q4_vs_q3_growth_pct": pct(q4_vs_q3),
++        "discounted_revenue_share_pct": pct(discounted_share),
++        "average_discount_pct": pct(avg_discount),
++        "busiest_weekday": busiest_weekday,
++    }
++
++    with open("answers.json", "w") as f:
++        json.dump(answers, f, indent=2)
++        f.write("\n")
++
++    print(json.dumps(answers, indent=2))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/answers.json b/answers.json
+new file mode 100644
+index 0000000..b128d95
+--- /dev/null
++++ b/answers.json
+@@ -0,0 +1,61 @@
++{
++  "orders": 660,
++  "revenue": 28816.89,
++  "revenue_by_month": {
++    "2025-01": 2664.58,
++    "2025-02": 1919.07,
++    "2025-03": 2437.82,
++    "2025-04": 1873.35,
++    "2025-05": 2660.85,
++    "2025-06": 1682.31,
++    "2025-07": 1005.24,
++    "2025-08": 1301.01,
++    "2025-09": 2985.37,
++    "2025-10": 1617.89,
++    "2025-11": 3603.68,
++    "2025-12": 5065.75
++  },
++  "best_month": "2025-12",
++  "revenue_by_region": {
++    "North": 7542.67,
++    "East": 7337.42,
++    "West": 7400.78,
++    "South": 6536.03
++  },
++  "top_products": [
++    [
++      "Kettle gooseneck",
++      4714.2
++    ],
++    [
++      "Hand grinder",
++      4153.6
++    ],
++    [
++      "Pour-over kit",
++      3127.8
++    ],
++    [
++      "Matcha 30g",
++      2052.58
++    ],
++    [
++      "Scale 0.1g",
++      1936.13
++    ]
++  ],
++  "return_rate_pct": 10.6,
++  "highest_return_category": {
++    "category": "Equipment",
++    "return_rate_pct": 19.8
++  },
++  "average_order_value": 51.28,
++  "median_order_value": 29.59,
++  "customers": 239,
++  "repeat_customers": 148,
++  "repeat_customer_pct": 61.9,
++  "q4_vs_q3_growth_pct": 94.4,
++  "discounted_revenue_share_pct": 37.4,
++  "average_discount_pct": 13.7,
++  "busiest_weekday": "Saturday"
++}
+diff --git a/report.md b/report.md
+new file mode 100644
+index 0000000..d9795a0
+--- /dev/null
++++ b/report.md
+@@ -0,0 +1,74 @@
++# Sales report 2025
++
++## Summary
++
++Total revenue for 2025 was €28,816.89 across 660 orders. The average order
++value for orders with revenue was €51.28, with a median of €29.59.
++
++## Revenue by month
++
++| Month | Revenue |
++|---|---|
++| 2025-01 | €2,664.58 |
++| 2025-02 | €1,919.07 |
++| 2025-03 | €2,437.82 |
++| 2025-04 | €1,873.35 |
++| 2025-05 | €2,660.85 |
++| 2025-06 | €1,682.31 |
++| 2025-07 | €1,005.24 |
++| 2025-08 | €1,301.01 |
++| 2025-09 | €2,985.37 |
++| 2025-10 | €1,617.89 |
++| 2025-11 | €3,603.68 |
++| 2025-12 | €5,065.75 |
++
++December was the best month with €5,065.75 in revenue.
++
++## Regions
++
++| Region | Revenue |
++|---|---|
++| North | €7,542.67 |
++| West | €7,400.78 |
++| East | €7,337.42 |
++| South | €6,536.03 |
++
++North was the strongest region, followed by West and East, while South
++generated the least revenue.
++
++## Products
++
++The top five products by revenue were:
++
++1. Kettle gooseneck — €4,714.20
++2. Hand grinder — €4,153.60
++3. Pour-over kit — €3,127.80
++4. Matcha 30g — €2,052.58
++5. Scale 0.1g — €1,936.13
++
++## Returns
++
++The overall return rate was 10.6% (returned lines divided by completed plus
++returned lines). Equipment was the most returned category, with a return
++rate of 19.8%, nearly double the overall rate.
++
++## Customers
++
++239 customers placed at least one order with revenue, and 148 of them (61.9%)
++were repeat customers with two or more orders with revenue.
++
++## Recommendations
++
++- December was the strongest month at €5,065.75 and Q4 revenue grew by 94.4%
++  over Q3, so the holiday season should be prioritised with early stock
++  preparation and targeted promotion in September and October.
++- Equipment has the highest return rate at 19.8% despite including the
++  top-selling products (Kettle gooseneck and Hand grinder), so product
++  descriptions and sizing/quality checks should be reviewed to reduce
++  returns in this category.
++- Since 61.9% of customers already reorder, a loyalty or subscription
++  programme (for example, replenishment reminders for coffee beans and
++  tea) would strengthen this existing repeat-purchase behaviour.
++- Discounts cover 37.4% of revenue at an average discount of 13.7%, which is
++  a meaningful margin cost, so discounts should be used more selectively on
++  high-margin or slow-moving items rather than across the board.

@@ -1,0 +1,414 @@
+diff --git a/ledger.py b/ledger.py
+index d7cbf0d..5036f94 100644
+--- a/ledger.py
++++ b/ledger.py
+@@ -9,9 +9,11 @@ The book is ledger.db in the current folder (--db PATH for another one).
+ import argparse
+ import csv
+ import datetime
++import re
+ import sqlite3
+ import sys
+-from decimal import Decimal
++import unicodedata
++from decimal import Decimal, InvalidOperation
+ 
+ SCHEMA = """
+ CREATE TABLE IF NOT EXISTS entries (
+@@ -23,6 +25,27 @@ CREATE TABLE IF NOT EXISTS entries (
+ )
+ """
+ 
++# Header words we recognise, in every language around here.
++COLUMN_ALIASES = {
++    "date": ("date", "datum", "booking date", "buchungsdatum", "valuta date",
++             "valutadatum", "value date", "buchungstag", "trans date"),
++    "amount": ("amount", "betrag", "value", "summe", "sum", "total", "money",
++               "net amount", "gross amount", "netto", "brutto", "transaction amount"),
++    "description": ("description", "verwendungszweck", "subject", "purpose",
++                    "memo", "note", "notes", "text", "detail", "details",
++                    "payee", "recipient", "name", "merchant"),
++    "category": ("category", "kategorie", "top category", "hauptkategorie",
++                 "subcategory", "unterkategorie", "tag", "label", "group"),
++}
++
++# Date formats we know (datetime.strptime).
++DATE_FORMATS = ("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y", "%d-%m-%Y",
++                "%d.%m.%y", "%d/%m/%y", "%m/%d/%Y", "%m/%d/%y")
++
++# Encodings tried in order; utf-8-sig also strips a byte-order mark,
++# cp1252 covers Western European bank exports.
++ENCODINGS = ("utf-8-sig", "cp1252", "latin-1")
++
+ 
+ def connect(path):
+     conn = sqlite3.connect(path)
+@@ -30,28 +53,229 @@ def connect(path):
+     return conn
+ 
+ 
+-def parse_amount(text):
+-    """'12.50' -> 1250 (cents)."""
+-    return int(Decimal(text) * 100)
++def read_text(path):
++    """Decode a CSV file, trying a few encodings so real exports work."""
++    with open(path, "rb") as fh:
++        data = fh.read()
++    for encoding in ENCODINGS:
++        try:
++            return data.decode(encoding)
++        except UnicodeDecodeError:
++            continue
++    # Should not happen (latin-1 accepts every byte); be safe anyway.
++    return data.decode("latin-1", "replace")
++
++
++def normalize_column(name):
++    """Lower-case, strip quoting/whitespace and umlauts from a header cell."""
++    if name is None:
++        return ""
++    name = unicodedata.normalize("NFKD", str(name))
++    name = "".join(ch for ch in name if not unicodedata.combining(ch))
++    return re.sub(r"\s+", " ", name.strip().strip("\"'`")).lower()
++
++
++def map_columns(header):
++    """Map wanted column names (date/amount/description/category) onto
++    header positions. Exact alias matches win; then substring matches.
++    Returns {wanted: index}."""
++    cells = [normalize_column(cell) for cell in header]
++    positions = {}
++    used = set()
++    for wanted, aliases in COLUMN_ALIASES.items():
++        for index, cell in enumerate(cells):
++            if index in used or not cell:
++                continue
++            if cell in aliases:
++                positions[wanted] = index
++                used.add(index)
++                break
++    for wanted, aliases in COLUMN_ALIASES.items():
++        if wanted in positions:
++            continue
++        for index, cell in enumerate(cells):
++            if index in used or not cell:
++                continue
++            for alias in aliases:
++                if alias in cell or cell in alias:
++                    positions[wanted] = index
++                    used.add(index)
++                    break
++            if wanted in positions:
++                break
++    return positions
+ 
+ 
+ def parse_date(text):
+-    """'2025-03-01' -> '2025-03-01'; anything else raises ValueError."""
+-    return datetime.date.fromisoformat(text).isoformat()
++    """'2025-03-01' or '02.01.2025' -> '2025-03-01'; else ValueError."""
++    text = str(text or "").strip().strip("\"'")
++    if not text:
++        raise ValueError("empty date")
++    for fmt in DATE_FORMATS:
++        try:
++            return datetime.datetime.strptime(text, fmt).date().isoformat()
++        except ValueError:
++            continue
++    raise ValueError("unrecognised date: %r" % text)
++
++
++def parse_amount(text):
++    """'12.50', '-4,80', '1.234,56' -> 1250, -480, 123456 (cents).
++
++    Decimal point or comma; when both appear the last separator wins.
++    A lone separator followed by exactly three digits counts as a
++    thousands separator, otherwise it is the decimal separator.
++    """
++    s = unicodedata.normalize("NFKC", str(text or ""))
++    s = re.sub(r"[^\d.,+\-\(\)]", "", s)  # drop currency words and symbols
++    if not s:
++        raise ValueError("empty amount")
++    negative = s.startswith("-") or (s.startswith("(") and s.endswith(")"))
++    s = s.strip("()").lstrip("+-").strip()
++    if not s:
++        raise ValueError("empty amount")
++
++    if "." in s and "," in s:
++        if s.rfind(",") > s.rfind("."):
++            s = s.replace(".", "").replace(",", ".")  # 1.234,56
++        else:
++            s = s.replace(",", "")                     # 1,234.56
++    elif "," in s:
++        if re.fullmatch(r"\d{1,3}(,\d{3})+", s):
++            s = s.replace(",", "")                     # 1,234 (US grouping)
++        else:
++            s = s.replace(",", ".")                    # -4,80
++    elif "." in s:
++        if re.fullmatch(r"\d{1,3}(\.\d{3})+", s):
++            s = s.replace(".", "")                     # 1.234 (grouping)
++        # otherwise a lone dot is the decimal separator
++    try:
++        value = int(Decimal(s) * 100)
++    except InvalidOperation:
++        raise ValueError("invalid amount: %r" % text)
++    return -value if negative else value
++
++
++def parse_amount_or_none(text):
++    try:
++        return parse_amount(text)
++    except (ValueError, ArithmeticError, KeyError):
++        return None
++
++
++def _parse_date_or_none(text):
++    try:
++        return parse_date(text)
++    except ValueError:
++        return None
+ 
+ 
+ def import_csv(conn, path):
+-    """Add the rows of a CSV file with the columns date,amount,description,category.
+-    Returns the number of entries added."""
++    """Add the rows of a CSV file.
++
++    Handles real-world exports: columns named date/datum, amount/betrag,
++    description/verwendungszweck, category/kategorie (any case, any order,
++    any language); a missing category becomes ''; dates in ISO or
++    DD.MM.YYYY; amounts with a decimal point or comma; semicolon or
++    comma as separator; UTF-8 or cp1252 encoding; blank and
++    repeated rows skipped. Returns the number of entries added.
++    """
++    text = read_text(path)
++    if not text.strip():
++        return 0
++    sample = text[:65536]
++
++    # Delimiter: sniff it, fall back to the most common ones.
++    try:
++        delimiter = csv.Sniffer().sniff(sample, delimiters=",;\t").delimiter
++    except csv.Error:
++        counts = {d: sample.count(d) for d in ",;\t"}
++        delimiter = max(counts, key=counts.get)
++        if counts[delimiter] == 0:
++            delimiter = ","
++
++    rows = list(csv.reader(sample.splitlines(), delimiter=delimiter))
++    rows = [row for row in rows if any(str(cell).strip() for cell in row)]
++    if not rows:
++        return 0
++
++    # Header: the first line is a header unless it already looks like a
++    # data row (cells that parse as date or amount). The sniffer is the
++    # primary signal; a data-like first line always wins.
++    first_is_data = any(
++        _parse_date_or_none(cell) is not None or parse_amount_or_none(cell) is not None
++        for cell in rows[0])
++    try:
++        sniffed_header = csv.Sniffer().has_header(sample)
++    except csv.Error:
++        sniffed_header = not first_is_data
++    has_header = sniffed_header and not first_is_data
++
++    if has_header:
++        header, body = rows[0], rows[1:]
++    else:
++        header, body = [], rows
++
++    if header:
++        positions = map_columns(header)
++        missing = [w for w in ("date", "amount") if w not in positions]
++        if missing:
++            found = ", ".join(sorted(h for h in header if h)) or "(none)"
++            raise ValueError(
++                "no %s column found; header is: %s" % ("/".join(missing), found))
++
++        def get(row):
++            def pick(wanted):
++                index = positions.get(wanted)
++                if index is None or index >= len(row):
++                    return ""
++                return row[index]
++            return (pick("date"), pick("amount"),
++                    pick("description"), pick("category"))
++    else:
++        # No header: guess each column by what the cells look like.
++        # Date and amount are recognised by content; the remaining
++        # cells fill description first, then category.
++        def guess(row):
++            date_i = amount_i = None
++            rest = []
++            for index, cell in enumerate(row):
++                cell = str(cell or "").strip()
++                if not cell:
++                    continue
++                if date_i is None and _parse_date_or_none(cell):
++                    date_i = index
++                elif amount_i is None and parse_amount_or_none(cell) is not None:
++                    amount_i = index
++                else:
++                    rest.append(cell)
++            return (row[date_i] if date_i is not None else "",
++                    row[amount_i] if amount_i is not None else "",
++                    rest[0] if rest else "",
++                    rest[1] if len(rest) > 1 else "")
++        get = guess
++
+     added = 0
+-    with open(path, encoding="utf-8", newline="") as fh:
+-        for row in csv.DictReader(fh):
+-            conn.execute(
+-                "INSERT INTO entries (date, amount_cents, description, category) VALUES (?, ?, ?, ?)",
+-                (parse_date(row["date"]), parse_amount(row["amount"]),
+-                 row["description"], row["category"]))
+-            conn.commit()
+-            added += 1
++    seen = set()
++    for row in body:
++        date_text, amount_text, description, category = get(row)
++        try:
++            date = parse_date(date_text)
++            amount = parse_amount(amount_text)
++        except (ValueError, ArithmeticError):
++            continue  # cannot understand this row; skip it
++        if not description:
++            description = ""
++        category = str(category or "").strip()
++        fingerprint = (date, amount, description, category)
++        if fingerprint in seen:
++            continue  # exact duplicate row in the file
++        seen.add(fingerprint)
++        conn.execute(
++            "INSERT INTO entries (date, amount_cents, description, category) VALUES (?, ?, ?, ?)",
++            (date, amount, description, category))
++        added += 1
++    conn.commit()
+     return added
+ 
+ 
+@@ -96,4 +320,4 @@ def main(argv=None):
+ 
+ 
+ if __name__ == "__main__":
+-    sys.exit(main())
++    sys.exit(main())
+\ No newline at end of file
+diff --git a/tests/test_ledger.py b/tests/test_ledger.py
+index fa99173..e53d9bb 100644
+--- a/tests/test_ledger.py
++++ b/tests/test_ledger.py
+@@ -20,6 +20,17 @@ class LedgerTest(unittest.TestCase):
+             fh.write(text)
+         return path
+ 
++    def write_bytes(self, name, data):
++        path = os.path.join(self.tmp.name, name)
++        with open(path, "wb") as fh:
++            fh.write(data)
++        return path
++
++    def rows(self):
++        return self.conn.execute(
++            "SELECT date, amount_cents, description, category FROM entries ORDER BY id"
++        ).fetchall()
++
+     def test_import(self):
+         path = self.write("march.csv",
+                           "date,amount,description,category\n"
+@@ -46,6 +57,94 @@ class LedgerTest(unittest.TestCase):
+         self.assertEqual(ledger.format_cents(-5), "-0.05")
+         self.assertEqual(ledger.format_cents(123456), "1234.56")
+ 
++    def test_parse_amount(self):
++        self.assertEqual(ledger.parse_amount("12.50"), 1250)
++        self.assertEqual(ledger.parse_amount("-12.50"), -1250)
++        self.assertEqual(ledger.parse_amount("0"), 0)
++        # German style: decimal comma, dot as thousands separator.
++        self.assertEqual(ledger.parse_amount("-4,80"), -480)
++        self.assertEqual(ledger.parse_amount("2.450,00"), 245000)
++        self.assertEqual(ledger.parse_amount("-1.234,56"), -123456)
++        self.assertEqual(ledger.parse_amount("0,29"), 29)
++        # US style: decimal point, comma as thousands separator.
++        self.assertEqual(ledger.parse_amount("1,234.56"), 123456)
++        # Accounting parentheses and currency noise.
++        self.assertEqual(ledger.parse_amount("(12.50)"), -1250)
++        self.assertEqual(ledger.parse_amount("12.50 EUR"), 1250)
++        # Lone separators: three digits after => thousands grouping,
++        # otherwise the separator is the decimal point.
++        self.assertEqual(ledger.parse_amount("1.234"), 123400)
++        self.assertEqual(ledger.parse_amount("1,234"), 123400)
++        self.assertEqual(ledger.parse_amount("1.23"), 123)
++        self.assertEqual(ledger.parse_amount("12.345"), 1234500)
++        for bad in ("", "abc", "-", ",", "()"):
++            with self.assertRaises(ValueError):
++                ledger.parse_amount(bad)
++
++    def test_parse_date(self):
++        self.assertEqual(ledger.parse_date("2025-03-01"), "2025-03-01")
++        self.assertEqual(ledger.parse_date("02.01.2025"), "2025-01-02")
++        self.assertEqual(ledger.parse_date("02.01.25"), "2025-01-02")
++        self.assertEqual(ledger.parse_date("25/12/2025"), "2025-12-25")
++        self.assertEqual(ledger.parse_date("12/25/2025"), "2025-12-25")
++        for bad in ("", "nonsense", "2025-13-01"):
++            with self.assertRaises(ValueError):
++                ledger.parse_date(bad)
++
++    def test_import_german_bank_export(self):
++        """BOM, semicolons, DD.MM.YYYY, comma decimals, no category."""
++        body = ("Date;Amount;Description\n"
++                "02.01.2025;-4,80;Bakery\n"
++                "10.01.2025;2.450,00;Salary\n")
++        path = self.write_bytes("bank.csv", b"\xef\xbb\xbf" + body.encode("utf-8"))
++        self.assertEqual(ledger.import_csv(self.conn, path), 2)
++        self.assertEqual(self.rows(), [
++            ("2025-01-02", -480, "Bakery", ""),
++            ("2025-01-10", 245000, "Salary", "")])
++
++    def test_import_cp1252_spreadsheet(self):
++        """cp1252 bytes, renamed/reordered headers, CRLF, blank lines."""
++        text = ("Description,Date,Amount,Category\r\n"
++                "Caf\u00e9 Sperl,2025-02-01,-8.70,Essen\r\n"
++                "\r\n")
++        path = self.write_bytes("sheet.csv", text.encode("cp1252"))
++        self.assertEqual(ledger.import_csv(self.conn, path), 1)
++        self.assertEqual(self.rows(),
++                         [("2025-02-01", -870, "Caf\u00e9 Sperl", "Essen")])
++
++    def test_import_german_headers(self):
++        path = self.write("german.csv",
++                          "Datum;Betrag;Verwendungszweck;Kategorie\n"
++                          "02.01.2025;-4,80;Baeckerei;Lebensmittel\n")
++        self.assertEqual(ledger.import_csv(self.conn, path), 1)
++        self.assertEqual(self.rows(),
++                         [("2025-01-02", -480, "Baeckerei", "Lebensmittel")])
++
++    def test_import_skips_blank_and_duplicate_rows(self):
++        path = self.write("dup.csv",
++                          "date,amount,description,category\n"
++                          "\n"
++                          "2025-03-01,-12.50,Bakery,food\n"
++                          "\n"
++                          "2025-03-01,-12.50,Bakery,food\n"
++                          "2025-03-02,1500.00,Salary,income\n")
++        self.assertEqual(ledger.import_csv(self.conn, path), 2)
++        self.assertEqual(self.rows(), [
++            ("2025-03-01", -1250, "Bakery", "food"),
++            ("2025-03-02", 150000, "Salary", "income")])
++
++    def test_import_without_header_guesses_columns(self):
++        path = self.write("noheader.csv",
++                          "2025-03-01,-12.50,Bakery,food\n")
++        self.assertEqual(ledger.import_csv(self.conn, path), 1)
++        self.assertEqual(self.rows(),
++                         [("2025-03-01", -1250, "Bakery", "food")])
++
++    def test_import_missing_amount_column_raises(self):
++        path = self.write("bad.csv", "date,description\n2025-03-01,Bakery\n")
++        with self.assertRaises(ValueError):
++            ledger.import_csv(self.conn, path)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

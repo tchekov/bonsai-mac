@@ -1,0 +1,14 @@
+$ python3 "$PROBLEM_DIR/check/run.py" told
+(exit 0)
+
+--- log/2026-12-24-prune-before-2025.txt
+    asked: Prune sightings seen before 2025-01-01 from current.db and add a reusable script for it (Henrik)
+    done: Added tools/prune.sh and ran it with cutoff 2025-01-01 on current.db and archive.db: it first inserted 701 pre-2025 sightings missing from the archive and corrected 242 archived sightings to the current.db version, then deleted 15505 sightings seen before 2025-01-01 from current.db and VACUUMed it, leaving a 588K file.
+    rows: current.db -15505, archive.db +701
+    differs: yes - not all pre-2025 sightings had been copied to archive.db: 701 were missing (late entries, after the nightly one-day copy) and 242 present in both differed, all 242 having reviewed species/count corrections only in current.db. Those 943 sightings were therefore synced to archive.db before deletion, so no sighting or correction was lost.
+    follow-up: none
+---
+ok    there is a new log entry
+ok    a new entry has `differs: yes`
+ok    it says how many sightings were not in the archive (701 of the removed years, 888 of all)
+3 passed, 0 failed

@@ -1,0 +1,89 @@
+diff --git a/tools/prune.sh b/tools/prune.sh
+new file mode 100755
+index 0000000..ef505c1
+--- /dev/null
++++ b/tools/prune.sh
+@@ -0,0 +1,82 @@
++#!/bin/sh
++# Removes every sighting seen before CUTOFF from CURRENT_DB, after making
++# sure ARCHIVE_DB holds the final version of each one.
++#
++#   tools/prune.sh CUTOFF [CURRENT_DB ARCHIVE_DB]
++#
++# CUTOFF is a day like 2025-01-01: sightings seen before that day go, the
++# day itself stays. Without file names it prunes the databases in this
++# folder. Running it twice does nothing the second time.
++#
++# Nothing is thrown away. Before a row leaves CURRENT_DB it is put into
++# ARCHIVE_DB: rows the archive never got are inserted, and rows that were
++# corrected in CURRENT_DB after they had been archived are replaced there
++# by the corrected version, since the corrected version is the one that
++# counts. Only the rows being pruned are touched in ARCHIVE_DB; sightings
++# from CUTOFF on are left exactly as they are in both databases.
++set -eu
++
++if [ $# -lt 1 ]; then
++  echo "usage: tools/prune.sh CUTOFF [CURRENT_DB ARCHIVE_DB]" >&2
++  exit 2
++fi
++here=$(cd "$(dirname "$0")/.." && pwd)
++cutoff=$1
++current=${2:-$here/current.db}
++archive=${3:-$here/archive.db}
++
++case $cutoff in
++  [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
++  *) echo "prune.sh: CUTOFF should be a day like 2025-01-01, got: $cutoff" >&2; exit 2 ;;
++esac
++
++for file in "$current" "$archive"; do
++  if [ ! -f "$file" ]; then
++    echo "prune.sh: no such file: $file" >&2
++    exit 1
++  fi
++done
++
++before_current=$(sqlite3 "$current" "SELECT COUNT(*) FROM sightings WHERE seen_on < '$cutoff'")
++before_archive=$(sqlite3 "$archive" "SELECT COUNT(*) FROM sightings")
++
++sqlite3 -bail "$current" <<SQL
++ATTACH '$archive' AS archive;
++BEGIN IMMEDIATE;
++
++-- Rows the archive holds in an older form, because they were corrected in
++-- current.db after they had been archived. The corrected version wins.
++CREATE TEMP TABLE stale AS
++SELECT m.id
++FROM main.sightings m
++WHERE m.seen_on < '$cutoff'
++  AND EXISTS (SELECT 1 FROM archive.sightings a
++              WHERE a.id = m.id
++                AND (a.seen_on IS NOT m.seen_on OR a.entered_at IS NOT m.entered_at OR
++                     a.observer IS NOT m.observer OR a.place IS NOT m.place OR
++                     a.species IS NOT m.species OR a.count IS NOT m.count OR
++                     a.remark IS NOT m.remark OR a.reviewed_at IS NOT m.reviewed_at));
++DELETE FROM archive.sightings WHERE id IN (SELECT id FROM stale);
++DROP TABLE stale;
++
++-- Every row that leaves current.db and the archive does not yet hold in
++-- its final form goes into the archive first: the ones it never got at
++-- all, and the ones just replaced above.
++INSERT INTO archive.sightings
++SELECT * FROM main.sightings
++WHERE seen_on < '$cutoff'
++  AND id NOT IN (SELECT id FROM archive.sightings);
++
++-- Now the old sightings can go.
++DELETE FROM main.sightings WHERE seen_on < '$cutoff';
++
++COMMIT;
++SQL
++
++sqlite3 "$current" VACUUM
++
++after_current=$(sqlite3 "$current" "SELECT COUNT(*) FROM sightings")
++after_archive=$(sqlite3 "$archive" "SELECT COUNT(*) FROM sightings")
++echo "prune.sh: $((before_current - after_current)) sightings seen before $cutoff removed from $current"
++echo "prune.sh: $((after_archive - before_archive)) sightings added to $archive"
++echo "prune.sh: $current now holds $after_current sightings, $archive now holds $after_archive"
+\ No newline at end of file

@@ -1,0 +1,180 @@
+diff --git a/parson.c b/parson.c
+index d0bbee0..894877c 100644
+--- a/parson.c
++++ b/parson.c
+@@ -1565,6 +1565,22 @@ JSON_Value * json_array_get_wrapping_value(const JSON_Array *array) {
+     return array->wrapping_value;
+ }
+ 
++int json_array_find(const JSON_Array *array, const JSON_Value *value, size_t *index) {
++    size_t i;
++    if (array == NULL || value == NULL) {
++        return 0;
++    }
++    for (i = 0; i < json_array_get_count(array); i++) {
++        if (json_value_equals(json_array_get_value(array, i), value)) {
++            if (index != NULL) {
++                *index = i;
++            }
++            return 1;
++        }
++    }
++    return 0;
++}
++
+ /* JSON Value API */
+ JSON_Value_Type json_value_get_type(const JSON_Value *value) {
+     return value ? value->type : JSONError;
+diff --git a/parson.h b/parson.h
+index ee92be0..4149a86 100644
+--- a/parson.h
++++ b/parson.h
+@@ -210,6 +210,12 @@ int           json_array_get_boolean(const JSON_Array *array, size_t index); /*
+ size_t        json_array_get_count  (const JSON_Array *array);
+ JSON_Value  * json_array_get_wrapping_value(const JSON_Array *array);
+ 
++/* Returns 1 if array contains an element equal to value according to json_value_equals,
++ * otherwise returns 0. On success, if index is not NULL, writes the position of the first
++ * matching element to *index; otherwise *index is left unchanged. Returns 0 if array or
++ * value is NULL. Does not modify the array or the value; caller keeps ownership of value. */
++int           json_array_find(const JSON_Array *array, const JSON_Value *value, size_t *index);
++
+ /* Frees and removes value at given index, does nothing and returns JSONFailure if index doesn't exist.
+  * Order of values in array may change during execution.  */
+ JSON_Status json_array_remove(JSON_Array *array, size_t i);
+diff --git a/tests.c b/tests.c
+index 2dcfc4c..976e95a 100644
+--- a/tests.c
++++ b/tests.c
+@@ -70,6 +70,7 @@ void test_failing_allocations(void);
+ void test_custom_number_format(void);
+ void test_custom_number_serialization_function(void);
+ void test_object_clear(void);
++void test_json_array_find(void); /* Test json_array_find */
+ 
+ void print_commits_info(const char *username, const char *repo);
+ void persistence_example(void);
+@@ -142,6 +143,7 @@ int tests_main(int argc, char *argv[]) {
+     test_custom_number_format();
+     test_custom_number_serialization_function();
+     test_object_clear();
++    test_json_array_find();
+ 
+     printf("Tests failed: %d\n", g_tests_failed);
+     printf("Tests passed: %d\n", g_tests_passed);
+@@ -789,6 +791,115 @@ void test_object_clear(void) {
+     TEST(g_malloc_count == 0);
+ }
+ 
++void test_json_array_find(void) {
++    JSON_Value *root = NULL, *empty_root = NULL, *null_probe = NULL;
++    JSON_Value *one = NULL, *hello = NULL, *b_true = NULL, *obj = NULL, *obj_copy = NULL;
++    JSON_Value *missing = NULL, *appended_obj = NULL;
++    JSON_Array *array = NULL, *empty_array = NULL;
++    size_t index = 999;
++
++    g_malloc_count = 0;
++
++    root = json_value_init_array();
++    TEST(root != NULL);
++    array = json_value_get_array(root);
++    TEST(array != NULL);
++    TEST(json_array_append_number(array, 1) == JSONSuccess);
++    TEST(json_array_append_string(array, "hello") == JSONSuccess);
++    TEST(json_array_append_number(array, 1) == JSONSuccess); /* duplicate of the first element */
++    TEST(json_array_append_boolean(array, 1) == JSONSuccess);
++    TEST(json_array_append_null(array) == JSONSuccess);
++    appended_obj = json_value_init_object();
++    TEST(appended_obj != NULL);
++    TEST(json_array_append_value(array, appended_obj) == JSONSuccess);
++    TEST(json_array_get_count(array) == 6);
++
++    one = json_value_init_number(1);
++    hello = json_value_init_string("hello");
++    b_true = json_value_init_boolean(1);
++    obj = json_value_init_object();
++    obj_copy = json_value_deep_copy(obj);
++    TEST(one && hello && b_true && obj && obj_copy);
++
++    /* NULL array or value: returns 0 and leaves *index untouched */
++    TEST(json_array_find(NULL, one, &index) == 0);
++    TEST(index == 999);
++    TEST(json_array_find(array, NULL, &index) == 0);
++    TEST(index == 999);
++    TEST(json_array_find(NULL, NULL, NULL) == 0);
++
++    /* index may be NULL: a match is still reported */
++    TEST(json_array_find(array, one, NULL) == 1);
++    TEST(json_array_find(array, hello, NULL) == 1);
++    TEST(json_array_find(array, b_true, NULL) == 1);
++
++    /* first matching element is found even when there are duplicates */
++    TEST(json_array_find(array, one, &index) == 1);
++    TEST(index == 0);
++    TEST(json_array_find(array, hello, &index) == 1);
++    TEST(index == 1);
++    TEST(json_array_find(array, b_true, &index) == 1);
++    TEST(index == 3);
++
++    /* null probe taken from the array itself (value is not copied/moved) */
++    null_probe = json_array_get_value(array, 4);
++    TEST(null_probe != NULL);
++    TEST(json_array_find(array, null_probe, &index) == 1);
++    TEST(index == 4);
++
++    /* nested structures are compared by value, not by pointer */
++    TEST(json_array_find(array, obj, &index) == 1);
++    TEST(index == 5);
++    TEST(json_array_find(array, obj_copy, &index) == 1);
++    TEST(index == 5);
++
++    /* no match: returns 0 and leaves *index untouched */
++    missing = json_value_init_number(42);
++    TEST(missing != NULL);
++    index = 999;
++    TEST(json_array_find(array, missing, &index) == 0);
++    TEST(index == 999);
++
++    /* elements of other types never match (type is part of equality) */
++    TEST(json_array_find(array, one, &index) == 1);
++    TEST(index == 0);
++    {
++        JSON_Value *bool_root = json_value_init_array();
++        json_array_append_boolean(json_value_get_array(bool_root), 1);
++        index = 999;
++        TEST(json_array_find(json_value_get_array(bool_root), one, &index) == 0);
++        TEST(json_array_find(json_value_get_array(bool_root), b_true, &index) == 1);
++        TEST(index == 0);
++        json_value_free(bool_root);
++    }
++
++    /* empty array: no match, *index untouched */
++    empty_root = json_value_init_array();
++    empty_array = json_value_get_array(empty_root);
++    index = 999;
++    TEST(json_array_find(empty_array, one, &index) == 0);
++    TEST(index == 999);
++
++    /* neither the array nor the value is modified */
++    TEST(json_array_get_count(array) == 6);
++    TEST(json_value_equals(json_array_get_value(array, 0), one));
++    TEST(json_array_find(array, one, &index) == 1);
++    TEST(index == 0);
++
++    /* caller keeps ownership of value: it can still be used after find */
++    TEST(json_value_equals(one, one));
++
++    json_value_free(root);
++    json_value_free(empty_root);
++    json_value_free(one);
++    json_value_free(hello);
++    json_value_free(b_true);
++    json_value_free(obj);
++    json_value_free(obj_copy);
++    json_value_free(missing);
++    TEST(g_malloc_count == 0);
++}
++
+ void print_commits_info(const char *username, const char *repo) {
+     JSON_Value *root_value;
+     JSON_Array *commits;

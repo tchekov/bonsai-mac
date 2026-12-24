@@ -1,0 +1,7 @@
+$ python3 "$PROBLEM_DIR/check/run.py" january
+(exit 0)
+
+ok    tools/prune.sh is there
+ok    none of 174 sightings, some of them entered late, is lost
+ok    everything from the cutoff day on is unchanged
+3 passed, 0 failed
