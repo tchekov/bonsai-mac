@@ -19,6 +19,9 @@
 - **`bonsai task` asks you when the agent is blocked.** If the agent marked a task blocked because it was missing
   something, `bonsai task` shows its question before it loads the model, and passes your answer on. Before, it
   loaded the model, ran no session and stopped.
+- **An eval report says which checks scored the run,** if they changed since the run started. It keeps the score
+  by the old checks too. A run from before this version can only show it if the version of the problems
+  changed, or the score.
 - `bonsai setup` names the macOS version next to the chip.
 
 ### Changed

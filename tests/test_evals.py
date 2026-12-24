@@ -143,6 +143,34 @@ class EvalTests(_EvalBase):
             self.assertEqual(rc, 1)
             self.assertIn(why, flat(out))
 
+    def test_a_report_names_the_checks_if_they_changed_since_the_run(self):
+        versions, spec = self.root / "problems" / "CHANGELOG.md", self.root / "problems" / "hello" / "problem.json"
+        versions.write_text("## 2.0\n")
+        rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode="single")
+        done = next((self.root / "runs").glob("2*"))
+
+        def line(edit_info=lambda info: None):
+            info = json.loads((done / "run.json").read_text())
+            edit_info(info)
+            (done / "run.json").write_text(json.dumps(info))
+            self.capture(cli.main, ["eval", "--evals", str(self.root), "check", done.name])
+            return next((l for l in (done / "report.md").read_text().splitlines() if l.startswith("- checks:")), "")
+        self.assertNotIn("- checks:", (done / "report.md").read_text())
+        self.assertEqual(line(), "")                                    # run again, but the same checks
+        spec.write_text(spec.read_text().replace("grep -q hello ", "grep -q goodbye "))
+        self.assertRegex(line(), r"v2\.0 \(changed since, under the same version\), run again on \d+ \w+\. "
+                                 r"Before: 2/2 pass$")
+        self.assertIn("Before: 2/2 pass", line())                       # stays when the same checks run again
+        versions.write_text("## 2.1\n")
+        spec.write_text(spec.read_text().replace("grep -q goodbye ", "grep -q hello "))
+        self.assertRegex(line(), r"v2\.1, run again on \d+ \w+\. By the checks of v2\.0: 1/2 pass$")
+
+        def from_080(info, **more):                                     # its run.json has no fingerprint
+            del info["checks_id"], info["checked"]
+            info.update(more)
+        self.assertIn("By the checks of v2.0: 2/2 pass", line(from_080))
+        self.assertEqual(line(lambda info: (info.update(checks_id="x"), from_080(info, problems="2.1"))), "")
+
     def test_report_is_gone_and_says_what_replaced_it(self):
         out = io.StringIO()
         with self.assertRaises(SystemExit), redirect_stdout(out), redirect_stderr(out):

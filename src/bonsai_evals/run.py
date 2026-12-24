@@ -30,7 +30,7 @@ from bonsai.rules import ContextGuard, MemoryGuard
 from bonsai.task import TaskOptions, run_task
 from . import interrupted, names, suitereport
 from .collection import (BUILD_NOISE, BUILD_NOISE_FILES, EvalError, _write_info, git, load_problem,
-                         problems_version)
+                         checks_fingerprint, problems_version)
 from .report import finalize
 from .snapshots import Snapshots
 
@@ -134,6 +134,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         info["no_compact"] = True
     if problems_version(root):
         info["problems"] = problems_version(root)
+    info["checks_id"] = checks_fingerprint(root, problem)
     if suite:
         info.update(suite=suite, suite_entry=suite_entry)
         if suite_run:

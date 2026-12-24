@@ -69,7 +69,8 @@ shows the models side by side and lists all runs. If a report warns that the age
 hidden checks, read the lines it links to before you trust the score.
 
 `bonsai eval check <run>` runs the tests again, for example after you fixed them. Any unique part of
-the run's name is enough. Tests that were interrupted run at the next `bonsai eval run`.
+the run's name is enough. If the tests are not the ones the run started with, its report names their
+version and keeps the score from before. Tests that were interrupted run at the next `bonsai eval run`.
 
 `bonsai eval clean` deletes failed and interrupted runs after asking, except those that a suite can still
 continue. With `--repos` it deletes the working copies of finished runs.

@@ -6,6 +6,7 @@ without its working copy (suitereport.write_all)."""
 from __future__ import annotations
 
 import re
+from datetime import datetime
 
 from bonsai import ui
 from bonsai.cloud import OPENROUTER
@@ -40,6 +41,21 @@ def scored_text(info: dict) -> str:
         return (f"The final state doesn't work. Scored instead: the newest copy that does, from "
                 f"{ui.duration(scored['copy'])} into the run. `changes.patch` shows the final state.")
     return "The final state doesn't work, nor does any copy made during the run. Scored: the final state."
+
+
+def checks_text(info: dict) -> str:
+    """Which checks scored the run, if not the ones it started with (report.note_checks)."""
+    checked = info.get("checked") or {}
+    before = checked.get("before")
+    if not before:
+        return ""
+    old, new = before["problems"] or "1.0", checked["problems"] or "1.0"
+    day = datetime.fromisoformat(checked["at"])
+    changed = " (changed since, under the same version)" if new == old and before["id"] else ""
+    text = f"v{new}{changed}, run {'again ' if before['result'] else ''}on {day.day} {day:%B}"
+    if not before["result"]:
+        return text + ("" if changed else f"; the run started with v{old}")
+    return f"{text}. {f'By the checks of v{old}' if new != old else 'Before'}: {before['result']}"
 
 
 def ending(info: dict) -> str:
@@ -113,6 +129,7 @@ def _setup(info: dict) -> list[str]:
              + f" ({how})",
              f"- mode: {mode}" + (", ends at a full context" if info.get("no_compact") else ""),
              f"- problem: `{info['problem']}` v{info.get('problems', '1.0')}, from {info['repo']} @ `{info['commit']}`"]
+    lines += [f"- checks: {checks_text(info)}"] if checks_text(info) else []
     return lines + ([f"- versions: {', '.join(versions)}"] if versions else []) + interrupted.report_lines(info)
 
 

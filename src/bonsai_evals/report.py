@@ -3,6 +3,7 @@ without machine-specific paths), run its checks and write its report.md (runpage
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 from bonsai import harness, ui
@@ -108,6 +109,27 @@ def write_page(rdir: Path, info: dict) -> None:
     collection.write_page(rdir / "report.md", runpage.render(info, session_records(rdir)))
 
 
+def note_checks(root: Path, info: dict, before: list[dict] | None) -> None:
+    """Keep in info["checked"] which checks scored the run: their version, fingerprint and date.
+    `before`: the results so far. If other checks made them, "before" keeps their score too, so
+    that a page can say what the run had by the checks it started with."""
+    last = info.get("checked") or {"problems": info.get("problems"), "id": info.get("checks_id")}
+    legacy = collection.LEGACY_DIR in collection.problem_dir(root, info["problem"]).relative_to(root).parts
+    now = {"problems": info.get("problems") if legacy else collection.problems_version(root) or None,
+           "id": collection.checks_fingerprint(root, info["problem"]),
+           "at": datetime.now().isoformat(timespec="seconds")}
+    if last["id"]:
+        changed = last["id"] != now["id"]
+    else:           # up to 0.8.0 a run doesn't say; another score needs an explanation too
+        changed = (last["problems"] != now["problems"]
+                   or bool(before) and scoring.text(before) != scoring.text(info["checks"]))
+    if changed:
+        now["before"] = {"problems": last["problems"], "id": last["id"], "result": scoring.text(before) if before else None}
+    elif last.get("before"):
+        now["before"] = last["before"]
+    info["checked"] = now
+
+
 def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
     info = effective_info(rdir)
     repo = rdir / "repo"
@@ -115,7 +137,9 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
         if info.get("baseline"):
             require_clean_git(repo)
             export_changes(rdir, repo, info)
+        before = info.get("checks")
         score(rdir, root, info, unsafe)
+        note_checks(root, info, before)
         info.pop("pid", None)           # only a run that is going on, or being checked, has one
     _, spec = load_problem(root, info["problem"])
     allowed = spec.get("allowed_files")
@@ -146,6 +170,8 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
            ("report", ui.home_path(rdir / "report.md"))])
     if runpage.scored_text(info):
         ui.warn(runpage.scored_text(info))
+    if runpage.checks_text(info):
+        ui.info(f"checks: {runpage.checks_text(info)}")
     if outside:
         ui.warn(f"changed files outside the allowed set: {', '.join(outside)}")
     if access:

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import fnmatch
 import getpass
+import hashlib
 import json
 import os
 import re
@@ -96,6 +97,21 @@ def is_allowed(path: str, patterns: list[str]) -> bool:
         if len(parts) >= n and fnmatch.fnmatchcase("/".join(parts[-n:]), pattern):
             return True
     return False
+
+
+def checks_fingerprint(root: Path, name: str) -> str:
+    """Twelve characters that change with a problem's checks: their commands in problem.json and
+    every file of the problem but its prompt and source. The version alone (problems_version) only
+    changes if someone raises it."""
+    pdir, spec = load_problem(root, name)
+    h = hashlib.sha256(json.dumps([spec.get("working"), spec.get("checks")], sort_keys=True).encode())
+    for path in sorted(pdir.rglob("*")):
+        rel = path.relative_to(pdir)
+        if (path.is_file() and rel.parts[0] != "source" and "__pycache__" not in rel.parts
+                and rel.as_posix() not in ("problem.json", spec.get("prompt"))
+                and path.name not in (".DS_Store", "README.md")):
+            h.update(f"\0{rel.as_posix()}\0".encode() + path.read_bytes())
+    return h.hexdigest()[:12]
 
 
 def load_problem(root: Path, name: str) -> tuple[Path, dict]:
