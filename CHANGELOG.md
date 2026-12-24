@@ -40,6 +40,12 @@
 - **A suite that tests what more memory is worth**, `16g-spare-memory`: Bonsai's faster PQ2_0 file on `fast`,
   80K with an f16 cache for `long`, and a larger file of Muse Glimmer (`bonsai setup --download glimmer-xs`,
   11.5 GB). No built-in profile changes.
+- **`bonsai eval run` has a live view.** The upper half shows the suite's lines with their results so far, the
+  lower half the problem at work, as in `bonsai task`. Lines that finished in an earlier pass also show how long
+  they took then. A long suite is shortened at both ends to fit the window. When the suite ends or you press
+  Ctrl-C, the results and warnings stay in the terminal.
+- **`bonsai watch -v` starts with a suite's earlier problems,** so you can scroll back through the whole pass.
+  `bonsai watch -v --dir evals/passes/<suite>/<pass>` shows a pass that is over.
 
 ### Changed
 
@@ -87,6 +93,8 @@
   `bonsai task`. In a script it still prints every step.
 - **`bonsai task --new` is gone.** `bonsai task "…"` starts a new plan without it and keeps the old one. If the old
   one isn't finished, it asks first. In a script, add `-y`.
+- **`bonsai eval run` no longer prints every step by itself** either. `-v` does that now, and `-vv` prints what `-v`
+  did. In a script it still prints every step. The report of each run is only in its `report.md`.
 
 ## 0.8.0 (2026-12-23)
 

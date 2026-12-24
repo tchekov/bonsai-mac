@@ -6,8 +6,11 @@ a second. It has a screen of its own (ui.Screen), so it survives a resized windo
 the finished list into the terminal, above the table and the summary. What bonsai prints meanwhile
 arrives in message(): it shows among the last steps, and warnings and errors are printed again at the end.
 
-Nothing here reaches the agent or the logs. With `-v`, in scripts and in `bonsai eval` there is no
-view, and every step is printed. `bonsai watch` shows the same view of a run in another process (watch.py).
+Nothing here reaches the agent or the logs. With `-v` and in scripts there is no view, and every step is
+printed. `bonsai watch` shows the same view of a run in another process (watch.py), and `bonsai eval run`
+shows it under the lines of its suite (bonsai_evals/suiteview.py).
+
+View is the screen, Content is what a run shows on it, and TaskView is both.
 """
 from __future__ import annotations
 
@@ -46,38 +49,24 @@ def _fold(over: int, rows: int) -> int:
     return min(rows, over + 1) if over > 0 and rows > 1 else 0
 
 
-class TaskView(ui.Screen):
-    COMMAND = "bonsai task"
-    HINT = "every step: `bonsai watch -v` · steer it: `bonsai steer \"…\"` · Ctrl-C ends the run"
+class View(ui.Screen):
+    """A screen that is drawn ten times a second until close(), which leaves in the terminal what
+    print_end() prints and the warnings and errors so far."""
 
-    def __init__(self, plan: Plan, *, started: float, minutes: float, ends_at: int, tool_limit: float = 0):
-        """`started`: the run's start (time.monotonic); `ends_at`: the context that ends a session."""
+    def __init__(self) -> None:
         super().__init__()
-        self.plan, self.started, self.minutes = plan, started, minutes
-        self.ends_at, self.tool_limit = ends_at, tool_limit
         self.shown = False
-        self.stopping = ""                  # what to say while Ctrl-C ends the session
-        self._tasks: list[Task] = []
-        self._records: list[dict] = []
-        self._plan_seen: tuple = ()         # (when, state.json's mtime) at the last look
-        self._current, self._note, self._since = "", "", 0.0
-        self._steps: list[str] = []
+        self.shows: Content | None = None       # what gets the lines that are printed meanwhile
         self._kept: list[tuple[datetime, str]] = []     # warnings and errors, for the end
-        self._problem = False               # there was one just now: a hint after it belongs to it
-        self._stats, self._now, self._call = events.Stats(), ("reading", 0.0, 0), None
-        self._memory, self._swap = None, 0
-        self._frames = itertools.cycle(ui.Spinner.FRAMES)
-        self._lock = threading.RLock()
         self._end = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
 
-    # -- the screen
     def __bool__(self) -> bool:
         """False once it has given the terminal back: then everything is printed again."""
         return self.shown
 
-    def __enter__(self) -> "TaskView":
-        self._look()
+    def __enter__(self):
+        self.opening()
         ui.Screen.active, self.shown = self, True
         self.enter()
         self._thread.start()
@@ -86,13 +75,23 @@ class TaskView(ui.Screen):
     def __exit__(self, *exc) -> None:
         self.close()
 
+    def opening(self) -> None:
+        """Before it is drawn for the first time."""
+
+    def lines(self) -> list[str]:
+        """The whole screen."""
+        raise NotImplementedError
+
+    def print_end(self) -> None:
+        raise NotImplementedError
+
     def _run(self) -> None:
         try:
             for n in itertools.count():
                 if self._end.wait(EVERY_SECS):
                     return
-                with self._lock:
-                    if self.shown:      # now and then every row, in case something else wrote there
+                with self.lock:
+                    if self.shown and not self.waiting:     # now and then every row, in case something else wrote there
                         self.draw(self.lines(), whole=n % WHOLE_EVERY == 0)
         except (OSError, ValueError):
             pass            # the terminal is gone; bonsai ends the run cleanly (cli.main)
@@ -102,8 +101,8 @@ class TaskView(ui.Screen):
             self.close()
 
     def close(self) -> None:
-        """Give the terminal back and print how far the plan got, and the warnings so far."""
-        with self._lock:
+        """Give the terminal back and print how far it got, and the warnings so far."""
+        with self.lock:
             if not self.shown:
                 return
             self.shown, ui.Screen.active = False, None
@@ -113,30 +112,63 @@ class TaskView(ui.Screen):
                 self._thread.join(timeout=1)
         finally:        # also when a second Ctrl-C comes just now
             self.leave()
-        self.print_tasks()
+        self.print_end()
         if self._kept:
             ui.heading("Messages")
             for when, line in self._kept:
                 ui.say(f"{line}  {ui.muted(ui.clock(when))}")
 
-    def print_tasks(self) -> None:
-        """The whole list, on no screen: when the view closes, for `bonsai task --dry-run`, and for the
-        last run in `bonsai watch`."""
-        self._look()
-        self._records, self._current = summary.read_records(self.plan.logs), ""
-        ui.heading("Tasks")
-        for line in self._task_lines():
-            ui.say(line)
-
-    # -- what the loop and the session tell
     def message(self, line: str, kind: str) -> None:
         if not line.strip():
             return
-        with self._lock:
-            self._steps.append(PAD + line.strip())
-            self._problem = self._problem or kind == "problem"
-            if kind == "problem" or (kind == "note" and self._problem):
-                self._kept.append((datetime.now(), line))
+        with self.lock:
+            if self.shows.add_message(line, kind):
+                self._kept.append((datetime.now(), self.kept_line(line, kind)))
+
+    def last_said(self) -> list[str]:
+        with self.lock:
+            return self.shows._steps[-8:]
+
+    def kept_line(self, line: str, kind: str) -> str:
+        """`line` as it is printed again at the end."""
+        return line
+
+
+class Content:
+    """What a run shows: its tasks, how full the context is, the last steps and what goes on right now.
+    The task loop and run_session tell it."""
+
+    def __init__(self, plan: Plan | None, *, started: float, minutes: float, ends_at: int, tool_limit: float = 0,
+                 single: str = "", lock: threading.RLock | None = None):
+        """`started`: the run's start (time.monotonic); `ends_at`: the context that ends a session.
+        `single`: the problem of an eval run that is one session: it has no plan, and one row."""
+        self.plan, self.started, self.minutes = plan, started, minutes
+        self.ends_at, self.tool_limit, self.single = ends_at, tool_limit, single
+        self.lock = lock or threading.RLock()
+        self.shown = False
+        self.stopping = ""                  # what to say while Ctrl-C ends the session
+        self.idle = "getting the next session ready"    # what goes on between two sessions
+        self._tasks: list[Task] = []
+        self._records: list[dict] = []
+        self._plan_seen: tuple = ()         # (when, state.json's mtime) at the last look
+        self._current, self._note, self._since = "", "", 0.0
+        self._steps: list[str] = []
+        self._problem = False               # there was one just now: a hint after it belongs to it
+        self._stats, self._now, self._call = events.Stats(), ("reading", 0.0, 0), None
+        self._memory, self._swap = None, 0
+        self._frames = itertools.cycle(ui.Spinner.FRAMES)
+
+    # -- what the loop and the session tell
+    def add_message(self, line: str, kind: str) -> bool:
+        """What bonsai would have printed goes under the last steps. True: it is worth keeping for the end."""
+        self._steps.append(PAD + line.strip())
+        self._problem = self._problem or kind == "problem"
+        return kind == "problem" or (kind == "note" and self._problem)
+
+    def begin_single(self) -> None:
+        """The only session of a `single` run begins."""
+        self._look()
+        self.session(self._tasks[0])
 
     def session(self, task: Task, replan: str = "") -> None:
         """A session on `task` begins. `replan`: why it only re-plans the task."""
@@ -144,7 +176,7 @@ class TaskView(ui.Screen):
         before = [r for r in records if r.get("task") == task.id]
         ended = summary.early_endings(before[-1:])
         n = f"session {len(before) + 1}"
-        with self._lock:
+        with self.lock:
             self._records, self._current, self._since = records, task.id, time.monotonic()
             self._note = (f"{n} only re-plans it: it {replan}" if replan else
                           f"{n}, its second try" if task.retried else
@@ -155,7 +187,7 @@ class TaskView(ui.Screen):
 
     def ended(self) -> None:
         """The session is over, and its record written."""
-        with self._lock:
+        with self.lock:
             self._records, self._current = summary.read_records(self.plan.logs), ""
             self._problem = False
             self._look()
@@ -164,7 +196,7 @@ class TaskView(ui.Screen):
         """An event of the session: its first line goes under the last steps."""
         rows = events.render(ev, str(self.plan.project))
         if rows:
-            with self._lock:
+            with self.lock:
                 self._steps.append(rows[0] + (ui.muted(" …") if len(rows) > 1 and "…" not in rows[0][-6:] else ""))
 
     def update(self, stats: events.Stats, now: tuple, call: tuple | None, memory, swap_before: int) -> None:
@@ -176,6 +208,10 @@ class TaskView(ui.Screen):
     # -- what it shows
     def _look(self) -> None:
         """Read the plan again if it changed. The agent writes it, so it can be broken for a moment."""
+        if self.single or self.plan is None:
+            self._plan_seen = (time.monotonic(), None)
+            self._tasks = [Task(self.single, "single session", "in_progress", {})] if self.single else []
+            return
         try:
             changed = self.plan.state_path.stat().st_mtime_ns
             if not self._plan_seen or changed != self._plan_seen[1]:
@@ -184,29 +220,19 @@ class TaskView(ui.Screen):
             changed = None
         self._plan_seen = (time.monotonic(), changed)
 
-    def lines(self) -> list[str]:
-        """The whole screen. The tasks get the rows that the rest leaves."""
-        if time.monotonic() - self._plan_seen[0] >= PLAN_SECS:
+    def look_again(self) -> None:
+        if not self._plan_seen or time.monotonic() - self._plan_seen[0] >= PLAN_SECS:
             self._look()
+
+    def tasks_done(self) -> list[str]:
+        """["3 of 7 tasks done"], or nothing before there is a plan."""
         done = sum(t.status == "done" for t in self._tasks)
+        return [f"{done} of {len(self._tasks)} tasks done"] if len(self._tasks) > 1 else []
+
+    def time_text(self) -> str:
+        """"52m10s of 12 h": how long the run has worked, and its limit."""
         ran = ui.duration(time.monotonic() - self.started)
-        many = len(self._tasks) > 1
-        facts = ([f"{done} of {len(self._tasks)} tasks done"] if many else []) + [
-            ran + (f" of {ui.limit_text(self.minutes)}" if self.minutes else "")]
-        facts = f" {ui.DOT} ".join(facts)
-        room = ui.width() - len(f"  {self.COMMAND}  ") - len(facts) - 4
-        path = [ui.short_path(self.plan.project, room)] if room >= 12 else []
-        head = ["", f"  {ui.style(self.COMMAND, 'leaf', 'bold')}  {ui.muted(f' {ui.DOT} '.join([*path, facts]))}", ""]
-        steps = [_fit(s) for s in self._steps[-STEPS:]] + [self._doing()]
-        hint = ["", *ui.wrap(PAD + ui.marked(self.HINT, ui.muted), ui.width() - 1)]
-        context, height = self._context_lines(), ui.shutil.get_terminal_size().lines
-        # A low window leaves out the hint first, then the older steps
-        for shown, foot in ((steps, hint), (steps, []), (steps[-2:], [])):
-            below = ["", *context, "", *shown, *foot]
-            room = height - len(head) - len(below)
-            if room >= 5:
-                break
-        return head + self._task_lines(max(1, room)) + below
+        return ran + (f" of {ui.limit_text(self.minutes)}" if self.minutes else "")
 
     def _task_lines(self, room: int = 0) -> list[str]:
         """A row per task, and under it what went wrong. In `room` rows (0: as many as it takes) the
@@ -289,7 +315,7 @@ class TaskView(ui.Screen):
         if self.stopping:
             what = self.stopping
         elif not self._current:
-            what = spinner.text if spinner else "getting the next session ready"
+            what = spinner.text if spinner else self.idle
             bits = [ui.duration(spinner.elapsed)] if spinner else []
         elif self._call:
             since, part = self._call
@@ -306,3 +332,53 @@ class TaskView(ui.Screen):
         tail = "".join(f" {ui.DOT} {b}" for b in bits)
         room = ui.width() - 1 - len(PAD) - 2 - len(tail)
         return f"{PAD}{ui.leaf(next(self._frames))} {ui.clip(what, room)}{ui.muted(tail)}"
+
+
+class TaskView(Content, View):
+    COMMAND = "bonsai task"
+    HINT = "every step: `bonsai watch -v` · steer it: `bonsai steer \"…\"` · Ctrl-C ends the run"
+
+    def __init__(self, plan: Plan, **about):
+        """`about`: as for Content."""
+        View.__init__(self)
+        Content.__init__(self, plan, lock=self.lock, **about)
+        self.shows = self
+
+    def opening(self) -> None:
+        self._look()
+
+    def name(self, room: int) -> str:
+        """What the run is about, in at most `room` columns: here its folder."""
+        return ui.short_path(self.plan.project, room)
+
+    def print_end(self) -> None:
+        self.print_tasks()
+
+    def print_tasks(self) -> None:
+        """The whole list, on no screen: when the view closes, for `bonsai task --dry-run`, and for the
+        last run in `bonsai watch`."""
+        if self.single:             # its one row says nothing new
+            return
+        self._look()
+        self._records, self._current = summary.read_records(self.plan.logs), ""
+        ui.heading("Tasks")
+        for line in self._task_lines():
+            ui.say(line)
+
+    def lines(self) -> list[str]:
+        """The whole screen. The tasks get the rows that the rest leaves."""
+        self.look_again()
+        facts = f" {ui.DOT} ".join([*self.tasks_done(), self.time_text()])
+        room = ui.width() - len(f"  {self.COMMAND}  ") - len(facts) - 4
+        path = [self.name(room)] if room >= 12 else []
+        head = ["", f"  {ui.style(self.COMMAND, 'leaf', 'bold')}  {ui.muted(f' {ui.DOT} '.join([*path, facts]))}", ""]
+        steps = [_fit(s) for s in self._steps[-STEPS:]] + [self._doing()]
+        hint = ["", *ui.wrap(PAD + ui.marked(self.HINT, ui.muted), ui.width() - 1)]
+        context, height = self._context_lines(), ui.shutil.get_terminal_size().lines
+        # A low window leaves out the hint first, then the older steps
+        for shown, foot in ((steps, hint), (steps, []), (steps[-2:], [])):
+            below = ["", *context, "", *shown, *foot]
+            room = height - len(head) - len(below)
+            if room >= 5:
+                break
+        return head + self._task_lines(max(1, room)) + below

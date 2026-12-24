@@ -16,12 +16,14 @@ from contextlib import nullcontext
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 from bonsai import __version__, cloud, machine, runners, server, ui
 from bonsai import config as cfg
 from bonsai import harness
 from bonsai.config import Settings
 from bonsai.models import SPLASH_RELEASE
+from bonsai.plan import Plan
 from bonsai.preflight import ensure_target, memory_notes, require_cloud, resolve_target
 from bonsai.proc import allow_sleep, keep_awake
 from bonsai.session import report as report_session, run_session, status_interval, tool_limit
@@ -42,11 +44,12 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         variant: str = "high", dry_run: bool = False, model: str = "", max_minutes: float = 0,
         resume: Path | None = None,
         suite: str = "", suite_entry: str = "", suite_run: str = "", unsafe: bool = False,
-        verbose: bool = False, no_compact: bool = False) -> int:
+        verbose: bool = False, no_compact: bool = False, view: Callable | None = None) -> int:
     """One run of `problem`. `unsafe`: without the harness sandbox and the check sandbox.
     `no_compact` (single mode): end the session at a full context instead of compacting, so a
     run stops for its window and the time limit can be generous. `resume`: the folder of an
-    interrupted run of this suite line to go on with (interrupted.py)."""
+    interrupted run of this suite line to go on with (interrupted.py). `view`: makes the live view of the
+    agent's work (suiteview.py); None: every step is printed."""
     pdir, spec = load_problem(root, problem)
     if mode not in ("single", "multi"):
         raise EvalError("--mode must be single or multi")
@@ -79,12 +82,13 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
 
     ports = tuple(spec.get("local_ports") or ())
     limit = float(max_minutes or spec.get("max_minutes") or cfg.EVAL_MAX_MINUTES)
-    ui.title(f"eval {problem}")
-    ui.kv([("run", run_id), ("mode", mode), ("agent", harness.NAME), *target.banner_rows(),
-           ("time limit", ui.time_limit(limit) + " for the whole run (--max-minutes)"),
-           ("source", f"{spec['repo']} @ {spec['commit']}"),
-           *([("local ports", f"{names.port_list(ports)}, open for the agent's own server")] if ports else []),
-           ("checks", ", ".join(c["name"] for c in spec.get("checks", [])) or "none")])
+    if ui.Screen.active is None:        # else the suite's view shows what matters of it
+        ui.title(f"eval {problem}")
+        ui.kv([("run", run_id), ("mode", mode), ("agent", harness.NAME), *target.banner_rows(),
+               ("time limit", ui.time_limit(limit) + " for the whole run (--max-minutes)"),
+               ("source", f"{spec['repo']} @ {spec['commit']}"),
+               *([("local ports", f"{names.port_list(ports)}, open for the agent's own server")] if ports else []),
+               ("checks", ", ".join(c["name"] for c in spec.get("checks", [])) or "none")])
     used = interrupted.time_used(rdir) if resume else 0.0
     if resume:
         ui.info(f"interrupted earlier: it goes on after {ui.duration(used)} of work")
@@ -154,7 +158,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
                                resumed=bool(resume), time_used=used,
                                profile=target.profile.name if target.profile else "",
                                model="" if target.profile else target.name, commit=True, max_iter=int(spec.get("max_iter", 30)),
-                               max_minutes=limit, verbose=verbose,
+                               max_minutes=limit, verbose=verbose, view=view,
                                unsafe_no_sandbox=unsafe, quiet_preflight=True, local_ports=ports,
                                label=run_id)   # every working copy is called repo/
             with copies:
@@ -178,14 +182,18 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
             cguard = ContextGuard(harness.context_limit(target.window), resume=False) if no_compact else None
             caffeinate = keep_awake()
             mguard = MemoryGuard(resume=False) if target.profile is not None else None
+            shown = view(Plan(repo), started=start, minutes=limit, ends_at=0, tool_limit=tool_limit(settings),
+                         single=problem) if view else nullcontext()
             try:
-                with copies:
+                with copies, shown as v:
+                    if v:
+                        v.begin_single()
                     result = run_session(launch, log, context_limit=target.context,
                                          label="single session", deadline=start + limit * 60,
                                          status_every=status_interval(settings), verbose=verbose,
                                          memory_log=log.with_name("memory-01.jsonl"),
                                          memory_guard=mguard, should_end=cguard,
-                                         tool_limit=tool_limit(settings))
+                                         tool_limit=tool_limit(settings), view=v)
             finally:
                 allow_sleep(caffeinate)
             status = ("timeout" if result.timed_out else "interrupted" if result.interrupted

@@ -11,6 +11,7 @@ import json
 import sys
 import time
 import traceback
+from contextlib import nullcontext
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
@@ -21,7 +22,7 @@ from bonsai.config import Settings
 from bonsai.models import MODELS
 from bonsai.preflight import ensure_server
 from bonsai.proc import allow_sleep, keep_awake
-from . import costs, interrupted, listing, suitereport, suites
+from . import costs, interrupted, listing, suitereport, suites, suiteview
 from . import run as eval_run
 from .collection import EvalError
 from .suites import Entry, Pass, Suite
@@ -30,11 +31,13 @@ QUICK_FAIL_SECONDS = 120   # a run failing this fast points at the setup, not th
 
 
 def run(root: Path, name: str, settings: Settings, assume_yes: bool = False, unsafe: bool = False,
-        fresh: bool = False, pass_ref: str = "", verbose: bool = False, model_flag: str = "", lines: int = 0) -> int:
+        fresh: bool = False, pass_ref: str = "", verbose: bool = False, model_flag: str = "", lines: int = 0,
+        live: bool = False, place: str = "") -> int:
     """Work through the latest unfinished pass, else a new one (`fresh`: a new one anyway;
     `pass_ref`: that pass). `model_flag`: the -m it was given (already in settings.model), to say
     when it changes nothing. `lines`: stop once the pass's first so many lines are done, and start
-    no pass after a complete one: a loop over models with a growing number compares them line by line."""
+    no pass after a complete one: a loop over models with a growing number compares them line by line.
+    `live`: show the live view (suiteview.py); `place`: "1 of 2" in a queue, for its title."""
     suites.require_migrated(root, name)
     follows = suites.parse(root, name, settings).follows_model
     if model_flag and not follows:
@@ -99,7 +102,7 @@ def run(root: Path, name: str, settings: Settings, assume_yes: bool = False, uns
                ("? Its cloud runs cost money." if paid else "?")
     if not _confirm(question, paid, assume_yes, f"suite {name} has"):
         return 0 if sys.stdin.isatty() else 1
-    return _work(suite, unsafe, verbose)
+    return _work(suite, unsafe, verbose, suiteview.SuiteView(suite, place) if live else None)
 
 
 def _confirm(question: str, paid: bool, assume_yes: bool, who: str) -> bool:
@@ -161,29 +164,41 @@ def _close(suite: Suite, stopped: bool = False) -> Pass:
     return p
 
 
-def _work(suite: Suite, unsafe: bool, verbose: bool) -> int:
+def _work(suite: Suite, unsafe: bool, verbose: bool, view: suiteview.SuiteView | None = None) -> int:
     """Run the pass's open lines."""
     root, name, p, todo = suite.root, suite.name, suite.pass_, suite.todo
     p.status, p.finished, p.entries = "running", "", len(suite.entries)
     suites.write_pass(root, p)
     caffeinate = keep_awake()
     failed = quick_fails = 0
+    listed = False              # the view has left the list of lines in the terminal
     try:
-        for i, e in enumerate(todo, 1):
-            started = time.monotonic()
-            ui.say("")
-            ui.say(ui.rule(f"{ui.style(f'suite {name}', 'leaf', 'bold')}  {i}/{len(todo)}  {e.key}"))
-            rc = _run_line(suite, e, unsafe, verbose)
-            rc = 0 if rc == 2 else rc       # stopped early or out of time: a result like any other
-            if rc == 130:
-                raise KeyboardInterrupt
-            quick_fails = quick_fails + 1 if rc and time.monotonic() - started < QUICK_FAIL_SECONDS else 0
-            failed += bool(rc)
-            if quick_fails >= 2:
-                _close(suite, stopped=True)
-                ui.fail(f"two runs in a row failed within {QUICK_FAIL_SECONDS // 60} minutes; suite {name} stopped")
-                ui.hint("fix what failed above, then run the same command to continue")
-                return 1
+        with view if view is not None else nullcontext():
+            try:
+                for i, e in enumerate(todo, 1):
+                    started = time.monotonic()
+                    if view:
+                        view.line(e)
+                    else:
+                        ui.say("")
+                        ui.say(ui.rule(f"{ui.style(f'suite {name}', 'leaf', 'bold')}  {i}/{len(todo)}  {e.key}"))
+                    rc = _run_line(suite, e, unsafe, verbose, view)
+                    rc = 0 if rc == 2 else rc       # stopped early or out of time: a result like any other
+                    if rc == 130:
+                        raise KeyboardInterrupt
+                    quick_fails = quick_fails + 1 if rc and time.monotonic() - started < QUICK_FAIL_SECONDS else 0
+                    failed += bool(rc)
+                    if quick_fails >= 2:
+                        break
+            finally:
+                if view:
+                    view.line(None)
+                    listed = True
+        if quick_fails >= 2:
+            _close(suite, stopped=True)
+            ui.fail(f"two runs in a row failed within {QUICK_FAIL_SECONDS // 60} minutes; suite {name} stopped")
+            ui.hint("fix what failed above, then run the same command to continue")
+            return 1
     except KeyboardInterrupt:
         _close(suite, stopped=True)
         ui.warn(f"suite {name} stopped; `bonsai eval run {name}` continues it")
@@ -192,15 +207,19 @@ def _work(suite: Suite, unsafe: bool, verbose: bool) -> int:
         allow_sleep(caffeinate)
     _close(suite)
     ui.say("")
-    listing.show(suites.parse(root, name, suite.settings, p))
+    if not listed:
+        listing.show(suites.parse(root, name, suite.settings, p))
+    folder = ui.home_path(suites.results_dir(root, "passes", name) / p.id)
+    if listed:
+        ui.hint(f"every step: `bonsai watch -v --dir {folder}`")
     if p.status == "complete":
-        ui.hint(f"report: {ui.home_path(suites.results_dir(root, 'passes', name) / p.id / 'report.md')}")
+        ui.hint(f"report: {folder}/report.md")
         ui.hint(f"start a new pass: `bonsai eval run {name}`")
     ui.hint("share the results, as a pull request: `bonsai eval share`")
     return 1 if failed else 0
 
 
-def _run_line(suite: Suite, e: Entry, unsafe: bool, verbose: bool) -> int:
+def _run_line(suite: Suite, e: Entry, unsafe: bool, verbose: bool, view: suiteview.SuiteView | None = None) -> int:
     try:
         if e.kind == "bench":
             return run_bench(suite, e)
@@ -208,14 +227,19 @@ def _run_line(suite: Suite, e: Entry, unsafe: bool, verbose: bool) -> int:
                             mode=e.mode, profile_name=e.profile, resume=interrupted.latest(suite.root, e.attempts),
                             variant=e.effort, model=e.model if e.cloud else "", max_minutes=e.max_minutes,
                             suite=suite.name, suite_entry=e.key, suite_run=suite.pass_.id, unsafe=unsafe,
-                            verbose=verbose, no_compact=e.no_compact)
+                            verbose=verbose, no_compact=e.no_compact, view=view.half if view else None)
     except (EvalError, cfg.ConfigError) as exc:
         ui.fail(str(exc))
         return 1
     except SystemExit:             # e.g. a model the service no longer has: skip that line
         return 1
     except Exception:              # a bug in bonsai costs this line, not the night
-        traceback.print_exc()
+        if ui.Screen.active is not None:        # what goes to the terminal directly would break its view
+            ui.fail("a bug in bonsai:")
+            for line in traceback.format_exc().splitlines():
+                ui.hint(line)
+        else:
+            traceback.print_exc()
         return 1
 
 
@@ -228,7 +252,8 @@ def run_bench(suite: Suite, e: Entry) -> int:
     t0 = time.monotonic()
     out = suites.results_dir(suite.root, "benches", suite.name)
     out.mkdir(parents=True, exist_ok=True)
-    runners.register(out, local=True, profile=profile.tag, kind="bench")   # no other run may load its model now
+    runners.register(out, local=True, profile=profile.tag, kind="bench",       # no other run may load its model now
+                     **{"pass": str(suites.results_dir(suite.root, "passes", suite.name) / suite.pass_.id)})
     try:
         results = bench.bench_profile(suite.settings, profile, e.sizes, e.max_tokens)
         server.unload_all(suite.settings)
@@ -264,7 +289,7 @@ def run_bench(suite: Suite, e: Entry) -> int:
              *([bench.accepted(r)] if drafts else []),
              f"{r.peak_wired_gb:.1f} GB", f"{r.peak_server_footprint_gb:.1f} GB", f"{r.peak_swap_gb:.1f} GB",
              ui.error_text(ui.shorten(r.error, 40)) if r.error else r.level and f"memory {r.level}"] for r in results]
-    if rows:
+    if rows and ui.Screen.active is None:
         ui.table(["prompt", "prefill t/s", "decode t/s", *(["drafts kept"] if drafts else []),
                   "wired", "server", "swap", ""], rows, align="rrr" + ("r" if drafts else "") + "rrrl", indent=4)
     suitereport.update(suite.root, info)

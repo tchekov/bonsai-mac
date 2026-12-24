@@ -290,7 +290,7 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
     err_path = log_path.with_suffix(".stderr.log")
     inbox = steer.inbox(launch.cwd)
     _stop_servers(launch)       # of a session that a crash cut off
-    stats = events.Stats()
+    stats = events.Stats(context_limit=context_limit)
     start = time.monotonic()
     memory = machine.memory()
     window = ends_at or context_limit

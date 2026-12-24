@@ -14,7 +14,8 @@ import shutil
 import sys
 import threading
 import time
-from typing import Callable, Iterable, Sequence
+from contextlib import contextmanager
+from typing import Callable, Iterable, Iterator, Sequence
 
 # --------------------------------------------------------------------------
 # Colour
@@ -323,9 +324,9 @@ def heading(text: str) -> None:
     _emit(f"  {style(text, 'bold')}")
 
 
-def rule(left: str = "", right: str = "", color: str = "faint") -> str:
-    """A full-width line: `── left ──────── right ──`."""
-    w = width() - 2
+def rule(left: str = "", right: str = "", color: str = "faint", limit: int | None = None) -> str:
+    """A full-width line: `── left ──────── right ──` (`limit`: its columns, if not the terminal's)."""
+    w = (width() if limit is None else limit) - 2
     left_part = f"── {left} " if left else "──"
     right_part = f" {right} ──" if right else "──"
     fill = max(2, w - visible_len(left_part) - visible_len(right_part))
@@ -434,7 +435,8 @@ def confirm(question: str, default: bool = False, assume_yes: bool = False) -> b
     suffix = "[Y/n]" if default else "[y/N]"
     Spinner.clear_active()
     try:
-        answer = input(f"  {accent('?')} {question} {muted(suffix)} ").strip().lower()
+        with Screen.aside():
+            answer = input(f"  {accent('?')} {question} {muted(suffix)} ").strip().lower()
     except EOFError:
         return default
     if not answer:
@@ -445,10 +447,11 @@ def confirm(question: str, default: bool = False, assume_yes: bool = False) -> b
 def ask(question: str, note: str = "") -> str:
     """A line typed by the user, "" if they only pressed Enter. Ask only where someone can answer."""
     Spinner.clear_active()
-    for line in wrap(f"  {accent('?')} {question}" + (f" {muted(note)}" if note else "")):
-        print(line)
     try:
-        return input(f"    {accent('>')} ").strip()
+        with Screen.aside():
+            for line in wrap(f"  {accent('?')} {question}" + (f" {muted(note)}" if note else "")):
+                print(line)
+            return input(f"    {accent('>')} ").strip()
     except EOFError:
         return ""
 
@@ -802,10 +805,12 @@ class Screen:
     `message` instead (see `_emit`)."""
 
     active: "Screen | None" = None
+    waiting = False         # for an answer: nothing is drawn meanwhile
 
     def __init__(self) -> None:
         self._rows: list[str] = []
         self._size: tuple = ()
+        self.lock = threading.RLock()
 
     def message(self, line: str, kind: str) -> None:
         """A line that would have been printed. `kind`: "problem" (a warning or an error), "note" (a
@@ -818,6 +823,31 @@ class Screen:
     def leave(self) -> None:
         sys.stdout.write("\033[?7h\033[?25h\033[?1049l")
         sys.stdout.flush()
+
+    @classmethod
+    @contextmanager
+    def aside(cls) -> Iterator[None]:
+        """Give the terminal back for a question, below what was said last, and then take it again."""
+        screen = cls.active
+        if screen is None:
+            yield
+            return
+        with screen.lock:
+            screen.waiting, cls.active = True, None
+            screen.leave()
+        try:
+            for line in screen.last_said():
+                say(line)
+            yield
+        finally:
+            with screen.lock:
+                screen.enter()
+                screen._size = ()       # draw every row
+                screen.waiting, cls.active = False, screen
+
+    def last_said(self) -> Sequence[str]:
+        """The latest lines that message() got: what a question is about."""
+        return []
 
     def draw(self, lines: Sequence[str], whole: bool = True) -> None:
         """`whole=False` writes only the rows that changed."""

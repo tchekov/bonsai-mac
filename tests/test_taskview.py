@@ -127,7 +127,7 @@ class RunTests(TaskLoopTests):
 
     def test_the_finished_list_stays_and_the_steps_do_not(self):
         self.script(*self.SCRIPT)
-        rc, out = self.run_task("Build it", view=True)
+        rc, out = self.run_task("Build it", view=taskview.TaskView)
         self.assertEqual(rc, 0, out)
         end = ui.strip_ansi(self.after(out))
         self.assertRegex(end, r"Tasks\n    ✓ T0  Break the goal into small tasks +\d+s\n    ✓ T1  task T1 +\d+s\n")
@@ -138,7 +138,7 @@ class RunTests(TaskLoopTests):
         self.assertIn("reading the context", out)
 
     def test_the_agent_and_the_logs_are_the_same_without_it(self):
-        def run(view: bool):
+        def run(view):
             self.script(*self.SCRIPT)
             for name in ("pi.log", "prompts.txt"):
                 (self.fake / name).unlink(missing_ok=True)
@@ -147,12 +147,12 @@ class RunTests(TaskLoopTests):
             kinds = [[json.loads(line)["type"] for line in log.read_text().splitlines()] for log in logs]
             prompts = re.sub(r"\d{4}-\d\d-\d\dT[\d:+]+", "", "\n".join(self.prompts()))
             return kinds, prompts
-        self.assertEqual(run(True), run(False))
+        self.assertEqual(run(taskview.TaskView), run(None))
 
     def test_ctrl_c_gives_the_terminal_back(self):
         self.script(step("add T1", "bonsai checkpoint --task T0 --status done"))
         with mock.patch.object(session.events.Stats, "add", side_effect=KeyboardInterrupt):
-            rc, out = self.run_task("Build it", view=True)
+            rc, out = self.run_task("Build it", view=taskview.TaskView)
         self.assertEqual(rc, 130)
         self.assertRegex(flat(self.after(out)), r"^Tasks . T0 .* interrupted after")
 
@@ -170,7 +170,7 @@ class RunTests(TaskLoopTests):
     def test_a_mistake_in_the_view_does_not_cost_the_run(self):
         self.script(*self.SCRIPT)
         with mock.patch.object(taskview.TaskView, "_context_lines", side_effect=ZeroDivisionError):
-            rc, out = self.run_task("Build it", view=True)
+            rc, out = self.run_task("Build it", view=taskview.TaskView)
         self.assertEqual(rc, 0, out)
         end = self.after(out)
         self.assertIn("the live view stopped (ZeroDivisionError())", end)
@@ -182,11 +182,11 @@ class RunTests(TaskLoopTests):
                     mock.patch.object(task, "run_task", return_value=0) as run:
                 cli.main(["task", "Build it", *args])
             return run.call_args[0][0].view, run.call_args[0][0].verbose
-        self.assertEqual(wanted(), (True, False))
+        self.assertEqual(wanted(), (taskview.TaskView, False))
         for printed in (wanted("-v"), wanted(tty=False), wanted(term="dumb")):
-            self.assertEqual(printed, (False, False))
-        self.assertEqual([wanted("-vv"), wanted("--verbose")], [(False, True)] * 2)
-        self.assertFalse(task.TaskOptions(directory=Path(".")).view)      # bonsai eval
+            self.assertEqual(printed, (None, False))
+        self.assertEqual([wanted("-vv"), wanted("--verbose")], [(None, True)] * 2)
+        self.assertIsNone(task.TaskOptions(directory=Path(".")).view)
 
 
 # The loop's own tests run in test_task.py

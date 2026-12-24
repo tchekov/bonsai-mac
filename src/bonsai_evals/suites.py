@@ -251,9 +251,14 @@ class Suite:
     lines: int = 0                  # work on the first so many entries only; 0: all
 
     @property
+    def shown(self) -> list:
+        """The lines to work on in this invocation, done or not."""
+        return self.entries[:self.lines or None]
+
+    @property
     def todo(self) -> list:
         """Lines this pass still has to run."""
-        return [e for e in self.entries[:self.lines or None] if not e.runs and not e.failed and not e.error]
+        return [e for e in self.shown if not e.runs and not e.failed and not e.error]
 
     @property
     def done(self) -> int:

@@ -159,15 +159,16 @@ def report(rdir: Path, root: Path, unsafe: bool = False) -> int:
     seconds = info.get("seconds") or m.get("seconds")
     write_page(rdir, info)
 
-    ui.say("")
-    color = "leaf" if scoring.full(checks) else "warn"
-    result = scoring.text(checks).replace(" pass", " checks pass")
-    ui.say(ui.rule(ui.style(f"{info['id']}", color, "bold"), ui.muted(result) if checks else ""))
-    ui.kv([("status", info.get("status", "?") + (f" ({info['stop_reason']})" if info.get("stop_reason") else "")),
-           ("time", (f"{ui.duration(seconds)} · " if seconds else "") +
-                    f"{m.get('sessions') or 0} session{'' if m.get('sessions') == 1 else 's'} · {m.get('compactions', 0)} compactions"),
-           *ui.kv_items("changed", info.get("changed_files", []), pad=len("changed")),
-           ("report", ui.home_path(rdir / "report.md"))])
+    if ui.Screen.active is None:        # else a suite's view shows the result, and here only what is wrong
+        ui.say("")
+        color = "leaf" if scoring.full(checks) else "warn"
+        result = scoring.text(checks).replace(" pass", " checks pass")
+        ui.say(ui.rule(ui.style(f"{info['id']}", color, "bold"), ui.muted(result) if checks else ""))
+        ui.kv([("status", info.get("status", "?") + (f" ({info['stop_reason']})" if info.get("stop_reason") else "")),
+               ("time", (f"{ui.duration(seconds)} · " if seconds else "") + f"{m.get('sessions') or 0} session"
+                        f"{'' if m.get('sessions') == 1 else 's'} · {m.get('compactions', 0)} compactions"),
+               *ui.kv_items("changed", info.get("changed_files", []), pad=len("changed")),
+               ("report", ui.home_path(rdir / "report.md"))])
     if runpage.scored_text(info):
         ui.warn(runpage.scored_text(info))
     if runpage.checks_text(info):

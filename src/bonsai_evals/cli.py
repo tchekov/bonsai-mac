@@ -94,7 +94,8 @@ PROBLEM_OPTIONS = (("mode", "--mode"), ("profile", "-p"), ("model", "-m"), ("var
 def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
     """`bonsai eval run NAME…`: a problem once, or a suite's next pass (or the one it stopped in).
     Several names run one after another, all checked before the first starts."""
-    from . import listing, recheck, run, suiterun, suites
+    from bonsai.taskview import possible
+    from . import listing, recheck, run, suiterun, suites, suiteview
     from .collection import EvalError
     kinds = {name: suites.kind(root, name) for name in a.name}      # a name given twice runs once
     given = [flag for dest, flag in PROBLEM_OPTIONS if getattr(a, dest) is not None]
@@ -112,17 +113,19 @@ def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
     if a.pass_ref and len(kinds) > 1:
         raise EvalError("--pass names one suite's pass: give that suite alone")
     model_flag = getattr(a, "local_model", "")
+    live = possible() and not (a.steps or a.verbose)
 
     def start(name: str, assume_yes: bool = True) -> int:
         if kinds[name] == "problem":
             return run.run(root, name, s, mode=a.mode or "multi", profile_name=a.profile or "",
                            variant=a.variant or "high", dry_run=a.dry_run, model=a.model or "",
                            max_minutes=a.max_minutes or 0, unsafe=unsafe, verbose=a.verbose,
-                           no_compact=bool(a.no_compact))
+                           no_compact=bool(a.no_compact), view=suiteview.standalone(name) if live else None)
         if a.dry_run:
             return listing.preview(root, name, s, pass_ref=a.pass_ref or "", model_flag=model_flag)
         return suiterun.run(root, name, s, assume_yes=assume_yes, unsafe=unsafe, fresh=a.new,
-                            pass_ref=a.pass_ref or "", verbose=a.verbose, model_flag=model_flag, lines=a.lines or 0)
+                            pass_ref=a.pass_ref or "", verbose=a.verbose, model_flag=model_flag, lines=a.lines or 0,
+                            live=live, place=f"{list(kinds).index(name) + 1} of {len(kinds)}" if len(kinds) > 1 else "")
 
     if a.dry_run:
         return max([start(name) for name in kinds])
@@ -269,7 +272,9 @@ def add_commands(add) -> None:
     e.add_argument("-m", "--model", help=cli.MODEL_HELP + f". A suite takes {local}, and keeps a pass for each")
     e.add_argument("--dry-run", action="store_true", help="only show what would run")
     e.add_argument("-y", "--yes", action="store_true", help="start without asking")
-    e.add_argument("-v", "--verbose", action="store_true", help=cli.VERBOSE_HELP)
+    e.add_argument("-v", dest="steps", action="store_true",
+                   help="print every step instead of the live view, as `bonsai task -v` does")
+    e.add_argument("-vv", "--verbose", action="store_true", help="print the steps in full, as `bonsai task -vv` does")
     e.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE)
     of_problem = e.add_argument_group("options for a problem")
     of_problem.add_argument("--mode", choices=("multi", "single"), default=None,

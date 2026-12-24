@@ -482,13 +482,13 @@ def _local_model(a) -> None:
 def cmd_task(a, s: Settings) -> int:
     from .plan import Plan
     from .task import TaskOptions, list_plans, run_task
-    from .taskview import possible
+    from .taskview import TaskView, possible
     opts = TaskOptions(
         directory=Path(a.dir).expanduser(), goal=" ".join(a.goal).strip(), resume=a.resume or 0,
         profile=a.profile or "", model=a.model or "",
         variant=a.variant, max_iter=a.max_iter,
         max_minutes=a.max_minutes,
-        commit=a.commit, view=possible() and not (a.steps or a.verbose), verbose=a.verbose,
+        commit=a.commit, view=TaskView if possible() and not (a.steps or a.verbose) else None, verbose=a.verbose,
         unsafe_no_sandbox=a.unsafe_no_sandbox, assume_yes=a.yes, dry_run=a.dry_run,
     )
     if a.resume is not None and opts.goal:
@@ -628,7 +628,6 @@ LOCAL_MODEL_HELP = f"{_MODELS} (default: your choice in `bonsai model`)"
 MODEL_HELP = (f"{_MODELS}, or a cloud model such as qwen/qwen3.8-27b, see `bonsai cloud` "
               "(default: your choice in `bonsai model`)")
 EFFORT_HELP = "how much the model thinks: low, medium or high (default high)"
-VERBOSE_HELP = "show more: whole thoughts and commands, their output, diffs and all figures"
 UNSAFE_HELP = "run the agent without its sandbox: only in a VM or a throwaway account"
 
 
@@ -764,10 +763,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE_HELP)
 
     sp = add("watch", cmd_watch, "Follow the running task or eval run, from any folder. Ctrl-C only ends the watching.")
-    sp.add_argument("-d", "--dir", help="watch this project or eval run (default: what is running, and what "
-                                        "comes after it; else this folder)")
+    sp.add_argument("-d", "--dir", help="watch this project, eval run or pass of a suite (default: what is "
+                                        "running, and what comes after it; else this folder)")
     sp.add_argument("-n", "--lines", type=int,
-                    help="print every step, but begin with the last N lines (default: everything since the task started)")
+                    help="print every step, but begin with the last N lines (default: everything since the task or suite started)")
     sp.add_argument("-v", dest="steps", action="store_true",
                     help="print every step instead of the live view, as `bonsai task -v` does")
     sp.add_argument("-vv", "--verbose", action="store_true", help="print the steps in full, as `bonsai task -vv` does")

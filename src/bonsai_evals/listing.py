@@ -215,8 +215,8 @@ def show(suite: Suite, about: bool = False, est: dict | None = None) -> None:
             continue
         how = e.how
         if e.kind == "bench":
-            how = f"{_k(e.sizes[0])}–{_k(e.sizes[-1])}, {len(e.sizes)} sizes" if len(e.sizes) > 1 else \
-                _k(e.sizes[0]) if e.sizes else ""
+            how = f"{size_text(e.sizes[0])}–{size_text(e.sizes[-1])}, {len(e.sizes)} sizes" if len(e.sizes) > 1 else \
+                size_text(e.sizes[0]) if e.sizes else ""
         rows.append([str(i), ui.accent(e.problem), how, *suite.who(e), state, took, detail])
     headers = ["#", "problem", "mode", "model", "profile", "state", "time", "result"]
     # Columns with nothing in them: a cloud suite has no profiles, a pass not started no times.
@@ -278,11 +278,16 @@ def _bench_result(info: dict) -> str:
     good = [r for r in results if not r.get("error")]
     if not good:
         return ui.error_text("failed")
-    decode = [f"{r['decode_tps']:.1f}" for r in good if r.get("decode_tps")]
     wired = max(r.get("peak_wired_gb") or 0 for r in good)
     text = f" {ui.DOT} ".join(filter(None, [
-        "–".join(decode[:1] + decode[1:][-1:]) + " t/s" if decode else "", f"wired ≤ {wired:.1f} GB" if wired else ""]))
+        decode_text(good), f"wired ≤ {wired:.1f} GB" if wired else ""]))
     return text + (ui.error_text(f" {ui.DOT} {len(results) - len(good)} failed") if len(good) < len(results) else "")
+
+
+def decode_text(results: list[dict]) -> str:
+    """'6.5–4.0 t/s': the decode speed at the smallest and the largest prompt."""
+    decode = [f"{r['decode_tps']:.1f}" for r in results if r.get("decode_tps") and not r.get("error")]
+    return "–".join(decode[:1] + decode[1:][-1:]) + " t/s" if decode else ""
 
 
 def _about(suite: Suite, passes: list[Pass]) -> None:
@@ -316,7 +321,7 @@ def bench_minutes(suite: Suite, e: Entry) -> float:
     return 1 + sum(fits) / PREFILL_TPS / 60
 
 
-def _k(n: int) -> str:
+def size_text(n: int) -> str:
     """Prompt sizes as people say them: 4000 → 4K, 46000 → 46K, 1500 → 1.5K."""
     return f"{n / 1000:g}K" if n >= 1000 else str(n)
 

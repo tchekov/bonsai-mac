@@ -2,10 +2,12 @@
 
 What it follows: a `bonsai task` loop, or a single-session eval run (its log is in the run
 folder, next to repo/). In a terminal it shows the live view of `bonsai task` (LiveView), with
-`-v` and in scripts every step. With nothing running, it shows what the last run did.
+`-v` and in scripts every step, for an eval suite from its first problem on. With nothing running,
+it shows what the last run did.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 import time
@@ -168,21 +170,11 @@ class LiveView(taskview.TaskView):
             started = time.monotonic()
         super().__init__(Plan(Path(run["project"])), started=started - float(run.get("used") or 0),
                          minutes=float(run.get("minutes") or 0), ends_at=int(run.get("ends_at") or 0),
-                         tool_limit=float(run.get("tool_limit") or 0))
-        self.project, self.single, self.local = project, run.get("kind") == "single", run.get("local", True)
+                         tool_limit=float(run.get("tool_limit") or 0),
+                         single=_problem(Path(run["project"])) if run.get("kind") == "single" else "")
+        self.project, self.local = project, run.get("local", True)
         self._log, self._pos, self._figures, self._calls = None, 0, events.Stats(), {}
         self._sampled, self._last = 0.0, time.monotonic()
-
-    def _look(self) -> None:
-        if self.single:             # no plan: one row for its one session
-            self._plan_seen = (time.monotonic(), None)
-            self._tasks = [Task(_problem(self.plan.project), "single session", "in_progress", {})]
-        else:
-            super()._look()
-
-    def print_tasks(self) -> None:
-        if not self.single:
-            super().print_tasks()
 
     def poll(self, run: dict) -> None:
         newest = (session_logs(self.project) or [None])[-1]
@@ -227,14 +219,30 @@ def _problem(project: Path) -> str:
 
 
 def watch(directory: Path, settings: Settings, replay: int | None = None, follow: bool = False,
-          steps: bool = False, verbose: bool = False) -> int:
+          steps: bool = False, verbose: bool = False, suite=None) -> int:
     """`steps`: print every step instead of the live view; without a terminal for one, that's always so.
     `verbose`: the steps in full, with every thought line, the whole tool command, its output and diffs.
     `replay`: only this many lines of what happened so far (default: all sessions of the task).
-    `follow`: when the run ends, wait for the next one (e.g. in an eval suite) and watch that."""
+    `follow`: when the run ends, wait for the next one (e.g. in an eval suite) and watch that.
+    With `steps`, a run of an eval suite comes after the steps of the suite's earlier problems; `suite`
+    (bonsai_evals.replay.Replay) knows which ones were printed."""
     steps = steps or verbose or replay is not None or not taskview.possible()
     project = Path(directory).resolve()
+    evals = _evals()
+    if evals and (whole := evals.of_folder(project)):
+        return _watch_pass(whole, evals, settings, replay, steps, verbose)
     logs, run = session_logs(project), runner_of(project)
+    rdir = project if (project / "run.json").exists() else project.parent
+    if steps and run and evals and replay is None:
+        new = evals.of_run(run)
+        if suite and suite.only and suite != new:       # another suite began: `--dir` named this one
+            return 0
+        suite = suite if suite == new else new
+        if suite:
+            suite.catch_up(verbose, but=rdir)
+    if not logs and run and follow:         # a benchmark, or the model is still loading
+        nxt = wait_for_next_run(suite, verbose)
+        return watch(nxt, settings, replay, True, steps, verbose, suite) if nxt else 0
     if not logs and (steps or not run or run.get("kind") != "task"):     # the view can wait for the first session
         ui.fail(f"no bonsai sessions in {ui.home_path(project)}")
         ui.hint("start a task here: `bonsai task \"…\"`")
@@ -257,11 +265,14 @@ def watch(directory: Path, settings: Settings, replay: int | None = None, follow
             ui.hint("the run goes on; `bonsai watch` follows it again")
             return 0
         if run:         # the view stopped by a mistake of its own
-            return watch(project, settings, follow=follow, steps=True)
+            return watch(project, settings, follow=follow, steps=True, suite=suite)
         return _ended(project, settings, follow)
 
-    ui.say(ui.rule(ui.style("watching", "leaf", "bold") + " " + ui.muted(ui.short_path(project, ui.width() - 40)),
-                   ui.muted("Ctrl-C to stop")))
+    if suite:
+        suite.heading(evals.read_info(rdir), "Ctrl-C to stop")
+    else:
+        ui.say(ui.rule(ui.style("watching", "leaf", "bold") + " " + ui.muted(ui.short_path(project, ui.width() - 40)),
+                       ui.muted("Ctrl-C to stop")))
     current = logs[-1]
     view, stats, pos = history(logs, project, root, True, verbose, replay)
 
@@ -289,7 +300,7 @@ def watch(directory: Path, settings: Settings, replay: int | None = None, follow
             pos = pump(current, pos, stats)
             if runner_of(project) is None:
                 sp.stop()
-                return _ended(project, settings, follow, replay=replay, steps=True, verbose=verbose)
+                return _ended(project, settings, follow, replay=replay, steps=True, verbose=verbose, suite=suite)
             if stats.started_ms:
                 sp.set_elapsed(max(0.0, time.time() - stats.started_ms / 1000))
             sp.update(text=stats.label or current.stem, detail=events.live_detail(stats))
@@ -299,21 +310,49 @@ def watch(directory: Path, settings: Settings, replay: int | None = None, follow
         return 0
 
 
-def _ended(project: Path, settings: Settings, follow: bool, **how) -> int:
-    """The run is over: say so, and with `follow` go on with the next one."""
+def _evals():
+    """bonsai_evals.replay, or None where only bonsai itself is installed."""
+    if importlib.util.find_spec("bonsai_evals") is None:
+        return None
+    from bonsai_evals import replay
+    return replay
+
+
+def _watch_pass(suite, evals, settings: Settings, replay: int | None, steps: bool, verbose: bool) -> int:
+    """`--dir` names a suite's pass: follow it if it is going on, else show what it did."""
+    suite.only = True
+    for run in runners.running_tasks():
+        if evals.of_run(run) == suite:
+            return watch(Path(run["project"]), settings, replay, True, steps, verbose, suite if replay is None else None)
+    if steps:
+        suite.catch_up(verbose)
+    else:
+        suite.show_lines(settings)
+        ui.hint("every step: the same command with `-v`")
     ui.say("")
-    ui.info(f"the run in {ui.short_path(project, ui.width() - 30)} ended")
-    nxt = wait_for_next_run() if follow else None
-    return watch(nxt, settings, follow=True, **how) if nxt else 0
+    return 0
 
 
-def wait_for_next_run() -> Path | None:
+def _ended(project: Path, settings: Settings, follow: bool, suite=None, **how) -> int:
+    """The run is over: say so, and with `follow` go on with the next one. Of a suite's run, the result
+    follows as soon as it was checked."""
+    if not suite:
+        ui.say("")
+        ui.info(f"the run in {ui.short_path(project, ui.width() - 30)} ended")
+    nxt = wait_for_next_run(suite, how.get("verbose", False)) if follow else None
+    return watch(nxt, settings, follow=True, suite=suite, **how) if nxt else 0
+
+
+def wait_for_next_run(suite=None, verbose: bool = False) -> Path | None:
     """The project of the next bonsai run to start (within NEXT_RUN_WAIT), else None. It counts once
-    it has a session: a run may load the model first, and a benchmark never has one."""
+    it has a session: a run may load the model first, and a benchmark never has one. Meanwhile, what
+    ends in `suite` is printed."""
     sp = ui.Spinner("waiting for the next run (an eval suite goes on with its next line)").begin()
     end = time.monotonic() + NEXT_RUN_WAIT
     try:
         while time.monotonic() < end:
+            if suite:
+                suite.catch_up(verbose)
             live = runners.running_tasks()
             ready = [r for r in live if session_logs(Path(r["project"]))]
             if ready:

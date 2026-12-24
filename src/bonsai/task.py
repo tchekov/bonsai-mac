@@ -19,6 +19,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 from . import config as cfg
 from . import cloud, gitsafe, harness, machine, preflight, proc, rules, runners
@@ -44,7 +45,8 @@ class TaskOptions:
     time_used: float = 0.0  # so far (earlier) and these seconds count for the limits
     commit: bool = False
     verbose: bool = False
-    view: bool = False      # show the live view (taskview.py) instead of printing every step
+    view: Callable | None = None    # makes the live view that is shown instead of every step: taskview.TaskView,
+                                    # or an eval run's (bonsai_evals/suiteview.py)
     unsafe_no_sandbox: bool = False
     local_ports: tuple[int, ...] = ()   # open in the agent's sandbox for its own servers (an eval problem's)
     assume_yes: bool = False        # start even if another local run uses the model server
@@ -577,11 +579,12 @@ def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, t
     caffeinate = proc.keep_awake()
     try:
         state = plan.normalize()
-        print_banner(plan, state, target, opts)
-        print_other_terminal()
+        if ui.Screen.active is None:        # else an eval suite's view shows it all the time
+            print_banner(plan, state, target, opts)
+            print_other_terminal()
         started = time.monotonic() - used
-        with taskview.TaskView(plan, started=started, minutes=opts.max_minutes,
-                               **limits) if opts.view else nullcontext() as view:
+        with opts.view(plan, started=started, minutes=opts.max_minutes,
+                       **limits) if opts.view else nullcontext() as view:
             return _loop(opts, settings, plan, project, target, started, view)
     except PlanError as exc:
         ui.fail(str(exc))
@@ -738,6 +741,8 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
         if result.interrupted:
             if view:
                 view.close()
+            if ui.Screen.active is not None:        # the suite's view: it says how to go on
+                return 130
             ui.warn(f"interrupted after {ui.duration(result.seconds)}; the task stays where it was")
             ui.hint("go on with it: `bonsai task`")
             return 130
@@ -785,7 +790,8 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
     opts.stop_reason = reason
     if view:
         view.close()
-    _final(plan, started, progress.sessions, exit_code, reason, target.context)
+    if ui.Screen.active is None:        # else the run's report has it
+        _final(plan, started, progress.sessions, exit_code, reason, target.context)
     return exit_code
 
 
