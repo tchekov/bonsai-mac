@@ -247,7 +247,7 @@ def run_bench(suite: Suite, e: Entry) -> int:
         "model": profile.model, "model_name": profile.model_name, "quant": profile.quant,
         "profile": profile.name,
         "context": profile.context, "kv": profile.kv, "ubatch": profile.ubatch,
-        "sizes": e.sizes, "max_tokens": e.max_tokens,
+        "sizes": e.sizes, "max_tokens": e.max_tokens, "prompt_text": bench.PROMPT_TEXT,
         "started": started.isoformat(timespec="seconds"), "seconds": round(time.monotonic() - t0),
         "bonsai": __version__, "machine": f"{chip} · {mem:.0f} GB" if mem else str(chip),
         "machine_tag": tag, "macos": machine.macos_version() or None,

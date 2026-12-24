@@ -135,7 +135,8 @@ kennel --mode single -p fast
 - The comment at the top is shown before the suite starts. Say what it compares and how long it takes.
 - `profile` defines a profile for this suite only.
 - `bench` measures a profile without an agent. It takes minutes and repeats well, so use it for
-  questions about speed and memory.
+  questions about speed and memory. The prompt is bonsai's source code. Benchmarks without
+  `prompt_text` in their file used one sentence, repeated, so compare them with care.
 - `price <model> {"input": 0.098, "output": 0.294, "cache_read": 0.00294}` gives a cloud model's
   price in dollars per million tokens, for the estimate.
 - A line without `-m` runs on whichever model the pass is for.

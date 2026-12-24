@@ -62,7 +62,7 @@ Add one example that matches and one that doesn't to <code>test_more_formats</co
     <code>bonsai setup --download &lt;key&gt;</code> fetches it.</li>
   <li>Write a suite with <code>profile</code> lines that name the file, such as <code>profile big {"file": "&lt;key&gt;",
     "context": 65536}</code>, and <code>bench</code> lines that measure them. To try flags of llama-server, put them into
-    <code>server_args</code>.</li>
+    <code>server_args</code>, or try them first with <code>bonsai bench --server-args</code>.</li>
   <li>Give the model the settings that did well, as <code>lite</code>, <code>fast</code>, <code>long</code> and
     <code>max</code>. Setup, <code>-m</code>, help and tab completion then know it from the table.</li>
 </ol>

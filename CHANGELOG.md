@@ -26,6 +26,10 @@
 - **An eval report says which checks scored the run,** if they changed since the run started. It keeps the score
   by the old checks too. A run from before this version can only show it if the version of the problems
   changed, or the score.
+- **`bonsai bench --server-args "…"` tries flags of llama-server.** It measures each profile without and with them,
+  side by side.
+- **`bonsai bench` reads real text,** bonsai's own source code, instead of one sentence that repeats. Eval suites
+  measure with it too. Don't compare decode speeds with older results if flags for drafting were on, or on Qwen4.
 - `bonsai setup` names the macOS version next to the chip.
 
 ### Changed

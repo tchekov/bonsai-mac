@@ -552,7 +552,7 @@ def cmd_bench(a, s: Settings) -> int:
     if server.is_up(s) and _server_in_use(a.yes, "benchmarking unloads the model, which"):
         return 1
     sizes = [int(x) for x in a.sizes.split(",") if x.strip()]
-    return bench.run(s, a.profiles, sizes, a.max_tokens)
+    return bench.run(s, a.profiles, sizes, a.max_tokens, a.server_args or "")
 
 
 def no_evals() -> int:
@@ -788,6 +788,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("-m", "--model", choices=list(MODELS), help=LOCAL_MODEL_HELP)
     sp.add_argument("--sizes", default="4000,24000", help="prompt lengths in tokens (default 4000,24000)")
     sp.add_argument("--max-tokens", type=int, default=64, help="tokens to write after each prompt (default 64)")
+    sp.add_argument("--server-args", metavar="FLAGS",
+                    help="measure each profile without and with these llama-server flags or switches, such as "
+                         "\"LLAMA_ATTN_ROT_DISABLE=1\"; a single flag needs a `=`: --server-args=--mlock")
     sp.add_argument("-y", "--yes", action="store_true", help="run even if a task is using the model server")
 
     if evals():

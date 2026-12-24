@@ -5,25 +5,30 @@ speeds come from llama-server's own `timings`; memory is sampled every second
 while the request runs (peak wired, lowest free, swap, memory held compressed,
 and the model server's own footprint). Eval suites run the same measurement
 from `bench` lines (evals/suites.py).
+
+With --server-args each profile is measured twice, as it is and with those flags.
 """
 from __future__ import annotations
 
 import json
 import random
+import shlex
 import threading
 import time
 import urllib.error
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
 
 from . import config as cfg
 from . import machine, proc, server, ui
 from .config import Settings
-from .models import Profile
+from .models import Profile, split_args
+from .preflight import restart_server
 from .summary import level_text
 
-PARAGRAPH = ("The engineer reviews the repository, reads the build logs, runs the unit tests, and "
-             "writes a short summary of every change, noting risks and follow-up work. ")
-CHARS_PER_TOKEN = 4.6
+PROMPT_TEXT = "bonsai's source"     # saved with the results; up to 0.8.0 it was one sentence, repeated
+CHARS_PER_TOKEN = 3.6    # a little less than Qwen's tokenizer gets out of the source (3.7 to 3.9),
+                         # so that no prompt is longer than asked for
 PAGED_IN_NOTE_GB = 0.5   # more read back from disk during one request: worth a warning
 
 
@@ -121,9 +126,18 @@ class MemorySampler:
                 worst)
 
 
+def real_text(chars: int) -> str:
+    """`chars` characters of what the agent mostly reads, code: bonsai's own (about 135K tokens),
+    and from the start again after that. Text that repeats one sentence flatters flags that draft
+    the next tokens from the text, and uses only some of a mixture-of-experts model's experts."""
+    files = sorted(Path(__file__).parent.glob("*.py"))
+    text = "".join(f"# {f.name}\n{f.read_text(encoding='utf-8')}\n" for f in files)
+    return (text * (chars // len(text) + 1))[:chars]
+
+
 def make_prompt(tokens: int) -> str:
     nonce = f"[run {random.randrange(1 << 30):x}] "  # defeats the server's prompt cache
-    text = (PARAGRAPH * (int(tokens * CHARS_PER_TOKEN) // len(PARAGRAPH) + 1))[: int(tokens * CHARS_PER_TOKEN)]
+    text = real_text(int(tokens * CHARS_PER_TOKEN))
     # Ask for more text than any max_tokens used, so decode is timed over all of them.
     return nonce + text + "\n\nSummarize the text above in about 300 words."
 
@@ -201,12 +215,44 @@ def bench_profile(settings: Settings, profile: Profile, sizes: list[int], max_to
     return out
 
 
-def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int = 64) -> int:
+def with_flags(settings: Settings, profile: Profile, server_args: str) -> Profile:
+    """`profile` with more llama-server flags, under a name that is still free. Raises ValueError
+    for flags a profile may not have."""
+    env, flags = split_args(profile.server_args)
+    more_env, more = split_args(server_args)
+    if not more_env + more:
+        raise ValueError("server_args: no flags given")
+    name, taken = f"{profile.name}-flags", settings.profiles_of(profile.model)
+    while name in taken:
+        name += "-2"
+    return replace(profile, name=name, server_args=shlex.join(env + more_env + flags + more))
+
+
+def _change(new: float, old: float) -> str:
+    return f" ({100 * (new / old - 1):+.0f}%)" if new and old else ""
+
+
+def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int = 64, server_args: str = "") -> int:
     profiles = [settings.profile(n) for n in names] if names else list(settings.profiles_of().values())
     if not profiles:
         ui.fail(f"{settings.model} has no profiles")
         return 1
-    if not server.is_up(settings):
+    plain: dict[str, str] = {}          # a profile with the flags -> the one it is compared with
+    if server_args:
+        try:
+            pairs = [(p, with_flags(settings, p, server_args)) for p in profiles]
+        except ValueError as exc:
+            ui.fail(str(exc).replace("server_args", "--server-args", 1))
+            return 1
+        plain = {new.name: p.name for p, new in pairs}
+        profiles = [p for pair in pairs for p in pair]
+        settings = settings.on(settings.model)
+        settings.profiles = {**settings.profiles, settings.model: {
+            **settings.profiles_of(), **{new.name: new for _, new in pairs}}}
+    if plain and server.is_up(settings):
+        # always: a server that knows this name may have it with the flags of an earlier try
+        restart_server(settings, "it doesn't know the flags yet", "with the flags as further profiles")
+    elif not server.is_up(settings):
         with ui.Spinner("starting the model server") as sp:
             try:
                 server.start_detached(settings)
@@ -220,7 +266,8 @@ def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int 
     ui.kv([
         ("machine", f"{chip}" + (f" · {mem:.0f} GB" if mem else "")),
         ("model", f"{first.model_name} {ui.DOT} {first.quant}"),   # -m picks it; -p its profiles
-        ("profiles", ", ".join(p.name for p in profiles)),
+        ("profiles", ", ".join(p.name for p in profiles if p.name not in plain)),
+        *([("flags", server_args + ui.muted(" (each profile without and with them)"))] if plain else []),
         ("prompts", ", ".join(ui.tokens(s) for s in sizes) + " tokens"),
         ("idle wired", ui.gib(idle.wired) if idle else "n/a (macOS only)"),
     ])
@@ -241,13 +288,16 @@ def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int 
     rows = []
     drafts = any(s.draft_tokens for s in results)
     short = any(s.level for s in results)
+    measured = {(s.profile, s.target_tokens): s for s in results if not s.error}
     for s in results:
         if s.error:
             rows.append([s.profile, "", ui.error_text("failed: " + ui.shorten(s.error, 40))])
             continue
+        old = measured.get((plain.get(s.profile), s.target_tokens)) or Sample("", 0, "", 0)
         rows.append([
             s.profile, ui.tokens(s.prompt_tokens),
-            f"{s.prefill_tps:.0f}", f"{s.decode_tps:.1f}", *([accepted(s)] if drafts else []),
+            f"{s.prefill_tps:.0f}{_change(s.prefill_tps, old.prefill_tps)}",
+            f"{s.decode_tps:.1f}{_change(s.decode_tps, old.decode_tps)}", *([accepted(s)] if drafts else []),
             f"{s.peak_wired_gb:.1f} GB" if s.peak_wired_gb else "–",
             f"{s.min_free_gb:.1f} GB" if s.peak_wired_gb else "–",
             f"{s.swap_growth_gb:.1f} GB" if s.peak_wired_gb else "–",
@@ -261,11 +311,16 @@ def run(settings: Settings, names: list[str], sizes: list[int], max_tokens: int 
         if s.paged_in_gb >= PAGED_IN_NOTE_GB:
             ui.warn(f"{s.profile} at {ui.tokens(s.prompt_tokens)}: {s.paged_in_gb:.1f} GB read back from disk "
                     "during the request; weights that aren't wired were evicted, which slows it down")
+    if any(s.profile in plain and s.error for s in results):
+        ui.hint(f"does llama-server know these flags? Its log says more: {ui.home_path(server.log_file())}")
+    elif any(s.profile in plain for s in results):
+        ui.hint("each number was measured once, so measure again before you trust a small difference")
+        ui.hint(f"to keep the flags, give them to a profile in {ui.home_path(Settings.path())}, as \"server_args\"")
     out_dir = cfg.state_dir() / "bench"
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / time.strftime("bench-%Y%m%d-%H%M%S.json")
     path.write_text(json.dumps({"machine": chip, "memory_gb": mem, "model": first.model,
-                                "model_name": first.model_name, "quant": first.quant,
+                                "model_name": first.model_name, "quant": first.quant, "prompt_text": PROMPT_TEXT,
                                 "idle_wired_gb": round(idle.wired / 2**30, 2) if idle else None,
                                 "results": [asdict(s) for s in results]}, indent=2) + "\n")
     ui.say("")

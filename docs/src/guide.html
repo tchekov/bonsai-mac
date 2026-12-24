@@ -127,7 +127,8 @@ cache that holds it. Every model has the same four, and <code>-p</code> picks on
 </tbody></table>
 <p>The speed drops as the window fills, from the first number to the second. Memory is what the whole Mac holds with the
 model loaded, macOS included, on a 16 GB M1 Pro. <code>bonsai profile</code> shows your model's profiles, and
-<code>bonsai bench</code> measures them on your Mac.</p>
+<code>bonsai bench</code> measures them on your Mac.
+<code>bonsai bench long --server-args "LLAMA_ATTN_ROT_DISABLE=1"</code> also shows what a flag of llama-server changes.</p>
 <p>A bigger window sounds better for a big job but usually isn't. <code>bonsai task</code> cuts the work to fit the window,
 and a large window is slow once it is full.</p>
 
