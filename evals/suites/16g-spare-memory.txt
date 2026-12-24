@@ -1,0 +1,42 @@
+# Do three profiles get better with 1 to 3 GB more memory? Bonsai's `fast` typically wires
+# 10.8 GB and its `long` 10.0, well below the 13.8 GB that bonsai allows a profile. The
+# candidates are a faster file for `fast`, a faster cache for `long` and a larger file for
+# Muse Glimmer's `fast`. The benchmarks come first and take about 2.5 hours, the two task
+# runs about 3 to 3.5 hours more. All times are estimates for an M1 Pro.
+#
+# First:              bonsai setup --download bonsai-pq2 --download glimmer-xs
+# Start or continue:  bonsai eval run 16g-spare-memory -y
+# Progress:           bonsai eval list 16g-spare-memory
+#
+# Reboot first, use a still wallpaper and keep other apps closed. The two candidates for
+# `fast` run next to today's profile, so that both are measured on the same day.
+# With `--lines 5` only the benchmarks run. The two files are 18.8 GB together.
+
+profile fast-pq2 {"file": "bonsai-pq2", "context": 49152, "kv": "f16", "ubatch": 256, "wired_gb": 12.1, "use": "fast on PQ2_0"}
+profile long80 {"file": "bonsai-ptq1", "context": 81920, "kv": "f16", "ubatch": 256, "wired_gb": 13.0, "use": "long candidate: 80K on an f16 cache"}
+profile fast-xs {"file": "glimmer-xs", "context": 49152, "kv": "f16", "ubatch": 256, "wired_gb": 13.7, "use": "fast on UD-IQ2_XS"}
+
+# 1. Bonsai's `fast` on PQ2_0, the same weights packed for speed (25 min), then as it is (30 min).
+#    In December PQ2_0 wrote 6-8% faster and read prompts about 20% faster, for 1.1 GB more.
+#    Worth it if both hold.
+bench -p fast-pq2 --sizes 4000,32000,46000
+bench -m bonsai -p fast --sizes 4000,32000,46000
+
+# 2. `long` with 80K at f16 (1 h). Today's 128K at q4_0 wrote 4.6 tok/s at 60K, 64K at f16 9.1
+#    at 58K. Worth it if it stays below 13.8 GB when nearly full, for the smaller window.
+bench -p long80 --sizes 4000,64000,80000
+
+# 3. Glimmer's `fast` on the next larger file (17 min), then as it is (16 min). It picks the full
+#    model's next token in 90.4% of cases instead of 88.9% (Unsloth), and probably writes 7%
+#    slower. The tightest of the three: past 13.8 GB or with an error it is out, so skip its
+#    task run then.
+bench -p fast-xs --sizes 4000,46000
+bench -m glimmer -p fast --sizes 4000,46000
+
+# 4. A default changes only after a finished task run (AGENTS.md): the medium problem on
+#    PQ2_0 (1.5 h), then on Glimmer's larger file (1.5 to 2 h). It is retired, but has the most runs to
+#    compare with: 1h23m to 1h43m on Bonsai's `fast` settings, 1h30m and 1h34m on Glimmer's. Those
+#    ran on older versions of bonsai and of the prompt, so compare speed and memory first. One
+#    run each can't show whether the results get better.
+parson-json-pointer -p fast-pq2 --max-minutes 300
+parson-json-pointer -p fast-xs --max-minutes 300

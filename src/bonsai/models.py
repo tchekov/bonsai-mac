@@ -396,6 +396,10 @@ add(Model(
     files=(
         File("glimmer", "Muse-Glimmer-1.5-30B-UD-IQ2_XXS.gguf",
              "e47bd96abd79f277b86a73869b8cdcd29236b8a3a292940aff608cf5ea921339", 10_740_580_128, "UD-IQ2_XXS"),
+        # For the suite 16g-spare-memory, no profile uses it: 0.7 GiB more, closer to the full model
+        # (Unsloth's top-1 agreement: 90.4% against 88.9%).
+        File("glimmer-xs", "Muse-Glimmer-1.5-30B-UD-IQ2_XS.gguf",
+             "156983ef904295d7f4d729ea319eb59c305b182d9c58dd7659a256675c2b8909", 11_508_309_792, "UD-IQ2_XS"),
     ),
     sampling={"top_k": 64, "min_p": 0.01},
     # q8_0 decoded no faster than q4_0 at 43K, and a GPU batch of 512 read prompts no faster for ~1 GB

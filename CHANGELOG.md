@@ -37,6 +37,9 @@
   Only the plan is switched, not your code. So bonsai asks first if there are commits since you last worked on
   that plan, or uncommitted files. If you go on, the first session is told to check the notes and finished tasks
   that its task needs.
+- **A suite that tests what more memory is worth**, `16g-spare-memory`: Bonsai's faster PQ2_0 file on `fast`,
+  80K with an f16 cache for `long`, and a larger file of Muse Glimmer (`bonsai setup --download glimmer-xs`,
+  11.5 GB). No built-in profile changes.
 
 ### Changed
 
