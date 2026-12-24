@@ -91,6 +91,24 @@ class EventTests(unittest.TestCase):
         self.assertTrue(all(len(l) <= 120 for l in out), out)
         self.assertTrue(out[1].startswith("    │   word"), out[1])  # under the list item's text
 
+    def test_markdown_in_agent_text(self):
+        def shown(text, color=True):
+            with mock.patch.object(ui, "COLOR", color):
+                return [l.replace(ui.leaf("│"), "│")[len("    │ "):] for l in
+                        events.render({"type": "text", "part": {"text": text}})]
+        code, bold = ui.PALETTE["code"], ui.PALETTE["bold"]
+        text = "- **Files**: `a**b`, 2 ** 8 ** 2\n  * **run `make`** now\n1. one\n```\n- **x** `y`\n```\n- end"
+        self.assertEqual(shown(text), [
+            f"• \x1b[{bold}mFiles\x1b[0m: \x1b[{code}ma**b\x1b[0m, 2 ** 8 ** 2",
+            f"  • \x1b[{bold}mrun \x1b[0m\x1b[{code};{bold}mmake\x1b[0m now",
+            "1. one", "```", "- **x** `y`", "```", "• end"])
+        self.assertEqual(shown(text, color=False), text.splitlines())       # as the agent wrote it
+        for width in (60, 80):
+            with mock.patch.object(ui, "width", lambda: width):
+                lines = shown("- **" + "word " * 30 + "end** and `" + "x " * 40 + "y`")
+            self.assertTrue(all(ui.visible_len(l) <= width - 6 for l in lines), lines)
+            self.assertTrue(all(ui.strip_ansi(l).startswith("  ") for l in lines[1:]), lines)
+
     def test_shortened_lines_end_in_the_same_column(self):
         long = "x" * 300
         thought = events.render({"type": "reasoning", "part": {"text": long}})[0]

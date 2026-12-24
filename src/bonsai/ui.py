@@ -38,6 +38,7 @@ TTY = hasattr(sys.stdout, "isatty") and sys.stdout.isatty()
 #   accent()     accent       anything you can type: commands, problem, suite, profile and run names;
 #                             in a message or a hint, put it in `backticks` (see `marked`)
 #   plain                     what things do or are
+#   code         purple       what the agent sets in `backticks`: names and code, not for you to type
 #   muted()      dimmed       notes, hints, table headers, units, paths shown in passing
 #   faint()      faint        lines and bars only: a theme may show it barely
 #   ok/warn/fail leaf/warn/error  outcomes, always with ✓ ! ✗ or a word, never by colour alone
@@ -53,6 +54,7 @@ PALETTE = {
     "muted": "0;2",         # the reset lets a note stand in a bold title
     "faint": "90",
     "bold": "1",
+    "code": "38;5;140",     # purple, for both light and dark themes
     # the tree is a picture: it has the same colours in every theme
     "tree-leaf": "38;5;114", "tree-shade": "38;5;71", "tree-trunk": "38;5;137", "tree-pot": "38;5;173",
 }

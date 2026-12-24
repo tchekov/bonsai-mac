@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass, field
 
 from . import ui
@@ -350,10 +351,36 @@ def _barred(bar: str, line: str, style=lambda t: t, exact: bool = False, pad: st
     return [f"{pad}{bar} {style(w)}" for w in ui.wrap(line, room, exact=exact)]
 
 
+_BULLET = re.compile(r"^(\s*)[-*+] (?=\S)")
+_CODE = re.compile(r"`([^`]+)`")
+_BOLD = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*")
+
+
+def _formatted(line: str) -> str:
+    """One line of the agent's Markdown with its **bold** text, `code` and bullets shown as such."""
+    codes: list[str] = []
+
+    def keep(m) -> str:             # stars inside code mean something else (2 ** 8)
+        codes.append(m.group(1))
+        return f"\0{len(codes) - 1}\0"
+
+    def show(text: str, *roles: str) -> str:
+        return "".join(ui.style(codes[int(p)], "code", *roles) if i % 2 else ui.style(p, *roles) if p else ""
+                       for i, p in enumerate(text.split("\0")))
+    line = _CODE.sub(keep, _BULLET.sub(r"\1• ", line))
+    return "".join(show(p, "bold") if i % 2 else show(p) for i, p in enumerate(_BOLD.split(line)))
+
+
 def _message(text) -> list[str]:
     """The agent's text: every line, wrapped, never shortened. It is what the agent tells
-    you (its report, an edge case it is unsure about), so none of it is left out."""
-    return [w for l in _lines(text) for w in _barred(ui.leaf("│"), l)]
+    you (its report, an edge case it is unsure about), so none of it is left out. Without
+    colour, and in a ``` block, it stays as the agent wrote it."""
+    out, block = [], False
+    for line in _lines(text):
+        fence = line.lstrip().startswith("```")
+        out += _barred(ui.leaf("│"), line if block or fence or not ui.COLOR else _formatted(line))
+        block ^= fence
+    return out
 
 
 def _thinking(text, verbose: bool) -> list[str]:

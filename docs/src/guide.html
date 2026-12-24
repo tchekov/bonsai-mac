@@ -44,7 +44,8 @@ rest is thinking. As long as the token count grows, the model is working.</p>
 <h3 id="steps">Seeing every step</h3>
 <p><code>bonsai task -v</code> prints everything the agent does, one step after the other, instead of the live view:</p>
 <img src="images/session.svg" alt="The output of bonsai task -v: one session finishes T2 and the next starts T3">
-<p><code>∴</code> is what the model thinks, <code>│</code> what it says, and the other lines are its tool calls. When a
+<p><code>∴</code> is what the model thinks, <code>│</code> what it says, and the other lines are its tool calls. In what
+it says, names and code are purple. When a
 session ends, bonsai sums it up and names the next task. <code>-vv</code> adds whole thoughts, whole commands and
 their output. In a script, <code>bonsai task</code> always prints the steps.</p>
 

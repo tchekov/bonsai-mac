@@ -19,6 +19,8 @@
 - **`bonsai task` asks you when the agent is blocked.** If the agent marked a task blocked because it was missing
   something, `bonsai task` shows its question before it loads the model, and passes your answer on. Before, it
   loaded the model, ran no session and stopped.
+- **The agent's messages are easier to read.** Bold text is bold, lists have bullets, and names and code have a
+  colour of their own instead of backticks. Without colour, for example in a file, the text stays as it is.
 - **An eval report says which checks scored the run,** if they changed since the run started. It keeps the score
   by the old checks too. A run from before this version can only show it if the version of the problems
   changed, or the score.
