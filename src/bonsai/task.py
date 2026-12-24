@@ -475,8 +475,11 @@ def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, t
     except PlanError as exc:
         ui.fail(str(exc))
         return 1
+    used = opts.time_used if opts.resumed else 0
+    limits = {"ends_at": harness.context_limit(target.window), "tool_limit": session.tool_limit(settings)}
     runners.register(plan.project, local=target.profile is not None,
-                     profile=target.profile.tag if target.profile else "")
+                     profile=target.profile.tag if target.profile else "",
+                     minutes=opts.max_minutes, used=used, **limits)
     steer.clear(plan.project)       # messages for a run that is over are stale
 
     caffeinate = proc.keep_awake()
@@ -484,10 +487,9 @@ def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, t
         state = plan.normalize()
         print_banner(plan, state, target, opts)
         print_other_terminal()
-        started = time.monotonic() - (opts.time_used if opts.resumed else 0)
+        started = time.monotonic() - used
         with taskview.TaskView(plan, started=started, minutes=opts.max_minutes,
-                               ends_at=harness.context_limit(target.window),
-                               tool_limit=session.tool_limit(settings)) if opts.view else nullcontext() as view:
+                               **limits) if opts.view else nullcontext() as view:
             return _loop(opts, settings, plan, project, target, started, view)
     except PlanError as exc:
         ui.fail(str(exc))
@@ -560,8 +562,10 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             break
 
         n = next_iteration_number(plan)
+        replan = progress.replan[1] if progress.replan[0] == task.id else ""
+        runners.note(replan=replan)
         if view:
-            view.session(task, replan=progress.replan[1] if progress.replan[0] == task.id else "")
+            view.session(task, replan=replan)
         else:
             ui.say("")
             ui.say(task_header(task, n))

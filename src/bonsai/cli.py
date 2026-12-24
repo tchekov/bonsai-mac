@@ -507,7 +507,7 @@ TASK_LOOKALIKES = {"list", "ls", "status", "resume", "continue", "watch", "clean
 
 def cmd_watch(a, s: Settings) -> int:
     from .watch import watch, watch_target
-    return watch(watch_target(a.dir), s, replay=a.lines, follow=not a.dir, verbose=a.verbose)
+    return watch(watch_target(a.dir), s, replay=a.lines, follow=not a.dir, steps=a.steps, verbose=a.verbose)
 
 
 def cmd_steer(a, s: Settings) -> int:
@@ -745,8 +745,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="only check that a run could start, and show the plan so far, the limits and the next task")
     sp.add_argument("--effort", dest="variant", metavar="LEVEL", default="high", help=EFFORT_HELP)
     sp.add_argument("-v", dest="steps", action="store_true",
-                    help="print every step instead of the live view, as `bonsai watch` does")
-    sp.add_argument("-vv", "--verbose", action="store_true", help="print the steps in full, as `bonsai watch --verbose` does")
+                    help="print every step instead of the live view, as `bonsai watch -v` does")
+    sp.add_argument("-vv", "--verbose", action="store_true", help="print the steps in full, as `bonsai watch -vv` does")
     sp.add_argument("-y", "--yes", action="store_true",
                     help="start even if another task is using the model server")
     sp.add_argument("--unsafe-no-sandbox", action="store_true", help=UNSAFE_HELP)
@@ -755,8 +755,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("-d", "--dir", help="watch this project or eval run (default: what is running, and what "
                                         "comes after it; else this folder)")
     sp.add_argument("-n", "--lines", type=int,
-                    help="begin with the last N lines (default: everything since the task started)")
-    sp.add_argument("-v", "--verbose", action="store_true", help=VERBOSE_HELP)
+                    help="print every step, but begin with the last N lines (default: everything since the task started)")
+    sp.add_argument("-v", dest="steps", action="store_true",
+                    help="print every step instead of the live view, as `bonsai task -v` does")
+    sp.add_argument("-vv", "--verbose", action="store_true", help="print the steps in full, as `bonsai task -vv` does")
 
     sp = add("steer", cmd_steer,
              "Tell the agent of the running task or eval run something without stopping it. It reads the "

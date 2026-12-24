@@ -12,7 +12,8 @@ from unittest import mock
 from helpers import IsolatedTest, flat
 from test_task import TaskLoopTests, step
 
-from bonsai import cli, events, machine, session, task, taskview, ui
+from bonsai import cli, events, machine, runners, session, task, taskview, ui, watch
+from bonsai.config import Settings
 from bonsai.harness import PiAdapter
 from bonsai.plan import Plan
 
@@ -59,7 +60,7 @@ class ScreenTests(IsolatedTest):
         self.assertRegex(out, r"✓ T0  title 0  13m25s\n +✓ T1  title 1  19m13s\n +● T2  title 2 +0s\n +○ T3  title 3\n")
         self.assertIn("19.9K of 43.0K · 12.8 t/s · 10.4 GB wired", out)
         self.assertRegex(out, r"→ read  tests.c\n +∴ Now I see. …\n +\S thinking · 48s · 610 tokens")
-        self.assertIn("every step: `bonsai watch`", out)
+        self.assertIn("every step: `bonsai watch -v`", out)
 
     def test_trouble_stands_under_its_task(self):
         full = record("T2", task_status="in_progress", context_full=True)
@@ -192,6 +193,143 @@ class RunTests(TaskLoopTests):
 for name in [n for n in dir(TaskLoopTests) if n.startswith("test_")]:
     setattr(RunTests, name, None)
 del TaskLoopTests
+
+
+class WatchTests(IsolatedTest):
+    """The same view of a run in another process, from its logs and its note in runners/."""
+
+    def setUp(self):
+        super().setUp()
+        self.plan = Plan(self.home / "code" / "parson")
+        self.plan.project.mkdir(parents=True)
+        self.plan.create("goal")
+        state = self.plan.load()
+        state["tasks"] = [{"id": "T0", "title": "Plan", "status": "done"},
+                          {"id": "T1", "title": "Parse it", "status": "in_progress"},
+                          {"id": "T2", "title": "Test it", "status": "pending"}]
+        self.plan.state_path.write_text(json.dumps(state))
+        self.plan.logs.mkdir()
+        self.log("iter-01.jsonl", self.meta("T0 · Plan", ago=900))
+        self.log("iter-02.jsonl", self.meta("T1 · Parse it", ago=300))
+        self.log("iterations.jsonl", record("T0", 600))
+        self.live = {"project": str(self.plan.project), "pid": 1, "kind": "task", "local": False, "minutes": 720,
+                     "used": 3600, "ends_at": 43000, "tool_limit": 600,
+                     "started": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 1000))}
+
+    def log(self, name, *events_, folder=None):
+        with open((folder or self.plan.logs) / name, "a") as fh:
+            fh.writelines(json.dumps(e) + "\n" for e in events_)
+
+    def meta(self, label, ago):
+        return {"type": "session_meta", "timestamp": self.ms(ago), "label": label, "context_limit": 49152}
+
+    def ms(self, ago):
+        return int((time.time() - ago) * 1000)
+
+    def screen(self, view, run=None, size=(80, 30)):
+        view.poll(run or self.live)
+        with window(*size):
+            return "\n".join(view.lines())
+
+    def test_it_shows_what_bonsai_task_shows(self):
+        view = watch.LiveView(self.plan.project, self.live)
+        self.assertIn("reading the context · ", self.screen(view, {**self.live, "now": ["reading", time.time() - 300, 0]}))
+        self.log("iter-02.jsonl",
+                 {"type": "text", "timestamp": self.ms(60), "part": {"text": "I have **it**."}},
+                 {"type": "step_finish", "timestamp": self.ms(60),
+                  "part": {"tokens": {"total": 19900}, "metrics": {"generation": 12.5}}},
+                 {"type": "status", "timestamp": self.ms(60), "text": "⏱ 5m00s  step 3"})
+        out = self.screen(view, {**self.live, "now": ["thinking", time.time() - 48, 610]})
+        self.assertRegex(out, r"bonsai watch  ~/code/parson · 1 of 3 tasks done · 1h16m of 12 h")
+        self.assertRegex(out, r"✓ T0  Plan +10m00s\n +● T1  Parse it +5m0\ds\n +○ T2  Test it")
+        self.assertIn("19.9K of 43.0K · 12.5 t/s", out)
+        self.assertRegex(out, r"│ I have .*it.*\.\n +\S thinking · 48s · 610 tokens")
+        self.assertIn("every step: `bonsai watch -v`", out)
+        self.assertIn("only ends the watching", flat(out))
+        self.assertNotIn("step 3", out)
+
+        call = {"tool": "bash", "callID": "a", "state": {"input": {"command": "make test"}}}
+        self.log("iter-02.jsonl", {"type": "tool_start", "timestamp": self.ms(125), "part": call})
+        self.assertIn("bash `make test` · 2m05s · at 10m00s bonsai ends the session", self.screen(view))
+        self.log("iter-02.jsonl", {"type": "tool_use", "timestamp": self.ms(0), "part": call})
+        self.assertNotIn("bonsai ends the session", self.screen(view))
+
+        self.log("iterations.jsonl", record("T1", 300))
+        self.log("iter-02.jsonl", {"type": "session_end", "timestamp": self.ms(0), "outcome": "✓ T1 done"})
+        self.assertIn("getting the next session ready", self.screen(view))
+        self.log("iter-03.jsonl", self.meta("T1 · Parse it", ago=0))
+        self.assertIn("session 2 only re-plans it: it filled its context", self.screen(
+            view, {**self.live, "replan": "filled its context"}))
+
+    def test_a_run_of_an_older_bonsai_and_every_size(self):
+        old = {k: self.live[k] for k in ("project", "pid", "kind", "started")}
+        with mock.patch.object(machine, "memory", return_value=None):
+            for size in ((60, 16), (80, 24), (120, 40)):
+                view = watch.LiveView(self.plan.project, old)
+                out = self.screen(view, old, size)
+                self.assertIn("at work", out)
+                self.assertIn("0 of 49.2K", out)
+                self.assertLessEqual(len(out.splitlines()), size[1])
+                self.assertEqual([line for line in out.splitlines() if len(line) >= size[0]], [], size)
+
+    def test_a_single_eval_session_has_one_row(self):
+        repo = self.tmp / "runs" / "x" / "repo"
+        (repo.parent / "logs").mkdir(parents=True)
+        repo.mkdir()
+        (repo.parent / "run.json").write_text('{"problem": "kennel"}')
+        self.log("iter-01.jsonl", self.meta("single session", ago=30), folder=repo.parent / "logs")
+        run = {**self.live, "project": str(repo), "kind": "single", "ends_at": 0}
+        view = watch.LiveView(repo, run)
+        self.assertRegex(self.screen(view, run), r"● kennel  single session +3\ds")
+        self.assertEqual(self.capture(view.print_tasks)[1], "")
+
+    def follow(self, runs, **how):
+        with mock.patch.object(ui, "TTY", True), mock.patch.dict(os.environ, {"TERM": "xterm"}), \
+                mock.patch.object(watch, "runner_of", side_effect=runs), mock.patch.object(watch.time, "sleep"):
+            rc, out = self.capture(watch.watch, self.plan.project, Settings.load(), **how)
+        self.assertEqual(rc, 0, out)
+        self.assertIsNone(ui.Screen.active)
+        return out
+
+    def test_the_list_stays_when_the_run_ends_or_the_watching(self):
+        out = self.follow([self.live, self.live, None])
+        self.assertEqual((out.count("\033[?1049h"), out.count("\033[?1049l")), (1, 1))
+        end = ui.strip_ansi(out.split("\033[?1049l")[1])
+        self.assertRegex(end, r"Tasks\n    ✓ T0  Plan")
+        self.assertIn("the run in ~/code/parson ended", end)
+        out = self.follow([self.live, KeyboardInterrupt])
+        self.assertIn("the run goes on", flat(out.split("\033[?1049l")[1]))
+
+    def test_a_mistake_in_the_view_goes_on_with_the_steps(self):
+        self.log("iter-02.jsonl", {"type": "text", "part": {"text": "I have it."}})
+        with mock.patch.object(watch.LiveView, "poll"), mock.patch.object(watch.LiveView, "__bool__", return_value=False):
+            out = self.follow([self.live, self.live, None, None])
+        self.assertIn("I have it.", out.split("\033[?1049l")[1])
+
+    def test_steps_and_the_last_run(self):
+        self.log("iter-02.jsonl", {"type": "text", "part": {"text": "I have it."}})
+        for how in ({"steps": True}, {"verbose": True}, {"replay": 9}):
+            out = self.follow([self.live, None], **how)
+            self.assertNotIn("\033[?1049h", out)
+            self.assertIn("I have it.", out)
+        out = ui.strip_ansi(self.follow([None]))        # nothing runs: the short version
+        self.assertRegex(flat(out), r"Tasks ✓ T0 Plan 10m00s .*ended .* 2 sessions every step: `?bonsai watch -v")
+        self.assertNotIn("I have it.", out)
+
+
+class NoteTests(IsolatedTest):
+    def test_a_run_notes_what_the_model_does(self):
+        runners.note(now=["reading", 1, 0])                 # no run of this process: nothing to add to
+        self.assertFalse(runners.runners_dir().exists())
+        runners.register(self.tmp, local=True, kind="single", minutes=60)
+        runners.note(now=["thinking", 5, 7])
+        noted = json.loads((runners.runners_dir() / f"{os.getpid()}.json").read_text())
+        self.assertEqual((noted["minutes"], noted["now"], noted["kind"]), (60, ["thinking", 5, 7], "single"))
+        with mock.patch.object(runners, "_write", side_effect=OSError):
+            runners.note(now=["writing", 6, 0])             # a full disk doesn't end the run
+        runners.unregister()
+        runners.note(now=["thinking", 9, 9])
+        self.assertEqual(list(runners.runners_dir().iterdir()), [])
 
 
 class NowTests(unittest.TestCase):

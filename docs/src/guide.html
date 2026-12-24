@@ -63,9 +63,11 @@ the model and the limits, and for a plan that is already there also the tasks an
 is no plan to show yet, because the first session makes it.</p>
 
 <h3 id="steer">Following and steering</h3>
-<p><code>bonsai watch</code> prints every step of the run so far and then follows it, from any terminal and any folder. With nothing
-running, it shows the last run. <code>-n 30</code> starts with the last 30 lines, and <code>-v</code> adds whole thoughts
-and every diff. <code>bonsai status</code> gives you the short version, and <code>--live</code> keeps it on the screen.</p>
+<p><code>bonsai watch</code> shows the live view of a running task from any terminal and any folder. Ctrl-C only ends the
+watching. <code>-v</code> prints every step of the run so far and then follows it, and <code>-vv</code> adds whole thoughts
+and every diff, as in <code>bonsai task</code>. <code>-n 30</code> starts with the last 30 lines. With nothing running,
+<code>bonsai watch</code> shows the tasks of the last run. <code>bonsai status</code> is about the server and the memory
+too, and <code>--live</code> keeps it on the screen.</p>
 <p>To tell the agent something while it works, use <code>bonsai steer "the tests are in tests/"</code>. It gets the message
 after its current tool call. Don't do this too often: the model then reads its whole session again, which takes several
 minutes when the session is long.</p>

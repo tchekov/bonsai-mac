@@ -21,13 +21,14 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import events, harness, machine, server, steer, summary, ui
+from . import events, harness, machine, runners, server, steer, summary, ui
 from .config import Settings
 from .plan import PlanError, ensure_dir, open_for_write, read_text_safe, whole_characters
 from .proc import stop_listeners
 
 MEMORY_SAMPLE_SECS = 15   # how often run_session reads memory and power (macOS: vm_stat, sysctl, ioreg, a few ms)
 MEMORY_LOG_EVERY = 4      # every 4th reading (a minute) also goes to the session's memory log
+NOTE_SECS = 2             # how often run_session notes what the model does, for `bonsai watch` in another terminal
 TIME_LIMIT = "the time limit was reached"
 STOPPING = "stopping the agent (a few seconds)…"
 EXIT_GRACE_SECS = 5       # Pi's time to exit once its output has ended
@@ -324,7 +325,7 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
             printed = events.View(str(launch.cwd), verbose)
             meter = _Meter(stats, memlog, memory) if memory else None
             calls: dict = {}            # the tool calls that run: id -> (when it started, its tool_start part)
-            last_status = start
+            last_status, noted = start, ("", 0.0)
             stop_at = None              # Pi was asked to abort: when it has to be ended
             while True:
                 try:
@@ -374,6 +375,11 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
                     stop_at = None
                     agent.stop()
                 spinner.update(detail=events.live_detail(stats, window))
+                doing, since_when, n = agent.now
+                if doing != noted[0] or now - noted[1] >= NOTE_SECS:    # for `bonsai watch`
+                    noted = (doing, now)
+                    runners.note(now=[doing, round(time.time() - (now - since_when)), n],
+                                 swap_before=meter.swap_before if meter else 0)
                 if view:
                     view.update(stats, agent.now, (since, call) if call else None, meter and meter.memory,
                                 meter.swap_before if meter else 0)

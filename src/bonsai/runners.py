@@ -4,7 +4,8 @@ Every `bonsai task` loop and every single-session eval run keeps a small file in
 ~/.local/state/bonsai/runners/<pid>.json while it runs. Whatever could cut a run off
 (restarting the model server, another run on a different profile) asks here first, and
 `bonsai watch` and `bonsai status` find the running task from any folder. Entries whose
-process is gone are dropped when read.
+process is gone are dropped when read. The file also says what the logs can't, for the live view
+of `bonsai watch`: the run's limits and what the model does right now.
 """
 from __future__ import annotations
 
@@ -24,20 +25,45 @@ def runners_dir() -> Path:
     return cfg.state_dir() / "runners"
 
 
-def register(project: Path, local: bool, profile: str = "", kind: str = "task") -> dict:
+_mine: dict = {}        # what this process noted about its own run
+
+
+def register(project: Path, local: bool, profile: str = "", kind: str = "task", **facts) -> dict:
     """Note this process as running sessions in `project`.
 
     kind "task": a `bonsai task` loop, which holds the plan lock; "single": a single-session
-    eval run, which has no plan; "bench": a benchmark in a suite, which has no
-    session. `local`: it uses the local model server."""
+    eval run, which has no plan; "bench": a benchmark in a suite, which has no session. `local`: it
+    uses the local model server. `facts`: "minutes" (the run's limit), "used" (seconds of them, before
+    this process), "ends_at" (the context that ends a session) and "tool_limit"."""
     info = {"project": str(project), "pid": os.getpid(), "local": local, "profile": profile,
-            "kind": kind, "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
-    runners_dir().mkdir(parents=True, exist_ok=True)
-    (runners_dir() / f"{os.getpid()}.json").write_text(json.dumps(info) + "\n")
+            "kind": kind, "started": time.strftime("%Y-%m-%dT%H:%M:%S"), **facts}
+    _mine.clear()
+    _mine.update(info)
+    _write()
     return info
 
 
+def _write() -> None:
+    """Whole or not at all: others read it at any moment."""
+    runners_dir().mkdir(parents=True, exist_ok=True)
+    path = runners_dir() / f"{os.getpid()}.json"
+    part = path.with_suffix(".part")
+    part.write_text(json.dumps(_mine) + "\n")
+    part.replace(path)
+
+
+def note(**facts) -> None:
+    """Add to what register() noted, if this process has a run and something changed."""
+    if _mine and any(_mine.get(key) != value for key, value in facts.items()):
+        _mine.update(facts)
+        try:
+            _write()
+        except OSError:         # a full disk must not end the run
+            pass
+
+
 def unregister() -> None:
+    _mine.clear()
     try:
         (runners_dir() / f"{os.getpid()}.json").unlink()
     except OSError:

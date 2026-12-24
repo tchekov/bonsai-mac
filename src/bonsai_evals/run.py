@@ -166,7 +166,8 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
                 info["stop_reason"] = opts.stop_reason
         else:
             runners.register(repo, local=target.profile is not None,
-                             profile=target.profile.tag if target.profile else "", kind="single")
+                             profile=target.profile.tag if target.profile else "", kind="single",
+                             minutes=limit, used=used)
             ensure_target(settings, target)
             log = rdir / "logs" / "iter-01.jsonl"
             if resume:

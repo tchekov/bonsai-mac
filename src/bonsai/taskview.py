@@ -6,8 +6,8 @@ a second. It has a screen of its own (ui.Screen), so it survives a resized windo
 the finished list into the terminal, above the table and the summary. What bonsai prints meanwhile
 arrives in message(): it shows among the last steps, and warnings and errors are printed again at the end.
 
-Nothing here reaches the agent or the logs, from which `bonsai watch` shows every step. With `-v`, in
-scripts and in `bonsai eval` there is no view, and every step is printed.
+Nothing here reaches the agent or the logs. With `-v`, in scripts and in `bonsai eval` there is no
+view, and every step is printed. `bonsai watch` shows the same view of a run in another process (watch.py).
 """
 from __future__ import annotations
 
@@ -47,6 +47,9 @@ def _fold(over: int, rows: int) -> int:
 
 
 class TaskView(ui.Screen):
+    COMMAND = "bonsai task"
+    HINT = "every step: `bonsai watch -v` · steer it: `bonsai steer \"…\"` · Ctrl-C ends the run"
+
     def __init__(self, plan: Plan, *, started: float, minutes: float, ends_at: int, tool_limit: float = 0):
         """`started`: the run's start (time.monotonic); `ends_at`: the context that ends a session."""
         super().__init__()
@@ -95,7 +98,7 @@ class TaskView(ui.Screen):
             pass            # the terminal is gone; bonsai ends the run cleanly (cli.main)
         except Exception as exc:        # a mistake in here must not cost the run, or leave a frozen screen
             self._kept.append((datetime.now(), f"  {ui.warn_text(ui.WARN)} the live view stopped ({exc!r}); "
-                                               f"{ui.marked('`bonsai watch` follows the run')}"))
+                                               f"{ui.marked('`bonsai watch -v` follows the run')}"))
             self.close()
 
     def close(self) -> None:
@@ -117,7 +120,8 @@ class TaskView(ui.Screen):
                 ui.say(f"{line}  {ui.muted(ui.clock(when))}")
 
     def print_tasks(self) -> None:
-        """The whole list, on no screen: when the view closes, and for `bonsai task --dry-run`."""
+        """The whole list, on no screen: when the view closes, for `bonsai task --dry-run`, and for the
+        last run in `bonsai watch`."""
         self._look()
         self._records, self._current = summary.read_records(self.plan.logs), ""
         ui.heading("Tasks")
@@ -188,14 +192,13 @@ class TaskView(ui.Screen):
         ran = ui.duration(time.monotonic() - self.started)
         many = len(self._tasks) > 1
         facts = ([f"{done} of {len(self._tasks)} tasks done"] if many else []) + [
-            f"{ran} of {ui.limit_text(self.minutes)}"]
+            ran + (f" of {ui.limit_text(self.minutes)}" if self.minutes else "")]
         facts = f" {ui.DOT} ".join(facts)
-        room = ui.width() - len("  bonsai task  ") - len(facts) - 4
+        room = ui.width() - len(f"  {self.COMMAND}  ") - len(facts) - 4
         path = [ui.short_path(self.plan.project, room)] if room >= 12 else []
-        head = ["", f"  {ui.style('bonsai task', 'leaf', 'bold')}  {ui.muted(f' {ui.DOT} '.join([*path, facts]))}", ""]
+        head = ["", f"  {ui.style(self.COMMAND, 'leaf', 'bold')}  {ui.muted(f' {ui.DOT} '.join([*path, facts]))}", ""]
         steps = [_fit(s) for s in self._steps[-STEPS:]] + [self._doing()]
-        hint = ["", *ui.wrap(PAD + ui.marked("every step: `bonsai watch` · steer it: `bonsai steer \"…\"` · "
-                                             "Ctrl-C ends the run", ui.muted), ui.width() - 1)]
+        hint = ["", *ui.wrap(PAD + ui.marked(self.HINT, ui.muted), ui.width() - 1)]
         context, height = self._context_lines(), ui.shutil.get_terminal_size().lines
         # A low window leaves out the hint first, then the older steps
         for shown, foot in ((steps, hint), (steps, []), (steps[-2:], [])):
@@ -265,10 +268,10 @@ class TaskView(ui.Screen):
         return f"set aside{'' if task.retried or not self.shown else ' for now'}: it {why}"
 
     def _context_lines(self) -> list[str]:
-        """How full the context is, up to where bonsai ends the session."""
-        used = self._stats.context
+        """How full the context is, up to where bonsai ends the session (or the window, if it doesn't)."""
+        used, limit = self._stats.context, self.ends_at or self._stats.context_limit
         near = bool(self.ends_at) and used >= self.ends_at * NUDGE_SHARE
-        text = f"{ui.tokens(used)} of {ui.tokens(self.ends_at)}"
+        text = f"{ui.tokens(used)} of {ui.tokens(limit)}"
         bits = [ui.warn_text(f"{ui.WARN} {text}, then a new session") if near else text]
         if self._stats.tok_per_s and not near:      # the warning needs the room
             bits.append(f"{self._stats.tok_per_s:.1f} t/s")
@@ -276,7 +279,7 @@ class TaskView(ui.Screen):
             bits.append(summary.cost_text(self._stats.cost))
         if self._memory is not None:
             bits += [f"{ui.gib(self._memory.wired)} wired", *memory_trouble(self._memory, self._swap)]
-        bar = ui.progress_bar(used / self.ends_at if self.ends_at else 0, BAR, "warn" if near else "leaf")
+        bar = ui.progress_bar(used / limit if limit else 0, BAR, "warn" if near else "leaf")
         return ui.kv_lines([("context", f"{bar}  " + ui.muted(f" {ui.DOT} ").join(bits))], limit=ui.width() - 1)
 
     def _doing(self) -> str:

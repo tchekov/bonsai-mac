@@ -70,7 +70,7 @@ task that the agent blocked usually needs an answer from you. The next <code>bon
 the model, and every later session on that task is told what you said ([[plan.Plan.answer]]).</p>
 
 <h2 id="logs">The logs</h2>
-<p><code>iter-NN.jsonl</code> has everything that happened in a session, one JSON object per line. <code>bonsai watch</code>
+<p><code>iter-NN.jsonl</code> has everything that happened in a session, one JSON object per line. <code>bonsai watch -v</code>
 shows it, the eval reports count from it, and it is where to look when you want to know why a run went wrong. The events
 have these types ([[events.py]]):</p>
 <table><thead><tr><th>type</th><th>what it holds</th></tr></thead><tbody>

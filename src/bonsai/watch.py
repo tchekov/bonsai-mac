@@ -1,18 +1,21 @@
 """`bonsai watch`: follow the running task from any terminal, from bonsai's own logs.
 
 What it follows: a `bonsai task` loop, or a single-session eval run (its log is in the run
-folder, next to repo/). With nothing running, it shows what the last run did.
+folder, next to repo/). In a terminal it shows the live view of `bonsai task` (LiveView), with
+`-v` and in scripts every step. With nothing running, it shows what the last run did.
 """
 from __future__ import annotations
 
+import json
 import re
 import time
 from datetime import datetime
 from pathlib import Path
 
-from . import events, runners, ui
+from . import events, machine, runners, taskview, ui
 from .config import Settings
-from .plan import Plan, PlanError
+from .plan import Plan, PlanError, Task
+from .session import MEMORY_SAMPLE_SECS
 from .summary import read_records
 
 
@@ -130,22 +133,132 @@ def history(logs: list[Path], project: Path, root: str, running: bool, verbose: 
     return now
 
 
+def new_events(path: Path, pos: int) -> tuple[list[dict], int]:
+    """The events after byte `pos` of a log that is still being written (complete lines only), and
+    where the next call goes on."""
+    try:
+        if path.stat().st_size <= pos:
+            return [], pos
+        with open(path, "rb") as fh:
+            fh.seek(pos)
+            chunk = fh.read()
+    except OSError:
+        return [], pos
+    cut = chunk.rfind(b"\n") + 1
+    lines = chunk[:cut].decode("utf-8", errors="replace").splitlines()
+    return [ev for ev in map(events.parse, lines) if ev], pos + cut
+
+
+def _monotonic(epoch: float) -> float:
+    """A time another process wrote down, on this process's clock (taskview counts on it)."""
+    return time.monotonic() - max(0.0, time.time() - epoch)
+
+
+class LiveView(taskview.TaskView):
+    """The live view of `bonsai task`, for a run of another process: poll() reads what is new in its
+    logs and in what it noted about itself (runners.py)."""
+    COMMAND = "bonsai watch"
+    HINT = "every step: `bonsai watch -v` · steer it: `bonsai steer \"…\"` · Ctrl-C only ends the watching"
+
+    def __init__(self, project: Path, run: dict):
+        """`run`: the entry of runner_of(); one of an older bonsai has no limits."""
+        try:
+            started = _monotonic(datetime.fromisoformat(str(run.get("started"))).timestamp())
+        except ValueError:
+            started = time.monotonic()
+        super().__init__(Plan(Path(run["project"])), started=started - float(run.get("used") or 0),
+                         minutes=float(run.get("minutes") or 0), ends_at=int(run.get("ends_at") or 0),
+                         tool_limit=float(run.get("tool_limit") or 0))
+        self.project, self.single, self.local = project, run.get("kind") == "single", run.get("local", True)
+        self._log, self._pos, self._figures, self._calls = None, 0, events.Stats(), {}
+        self._sampled, self._last = 0.0, time.monotonic()
+
+    def _look(self) -> None:
+        if self.single:             # no plan: one row for its one session
+            self._plan_seen = (time.monotonic(), None)
+            self._tasks = [Task(_problem(self.plan.project), "single session", "in_progress", {})]
+        else:
+            super()._look()
+
+    def print_tasks(self) -> None:
+        if not self.single:
+            super().print_tasks()
+
+    def poll(self, run: dict) -> None:
+        newest = (session_logs(self.project) or [None])[-1]
+        if newest != self._log:
+            self._log, self._pos = newest, 0
+        new, self._pos = new_events(newest, self._pos) if newest else ([], 0)
+        for ev in new:
+            self._add(ev, str(run.get("replan") or ""))
+        if self.local and time.monotonic() - self._sampled >= MEMORY_SAMPLE_SECS:
+            self._memory, self._sampled = machine.memory(), time.monotonic()
+        now = run.get("now")
+        now = (str(now[0]), _monotonic(now[1]), int(now[2])) if now else ("at work", self._last, 0)
+        self.update(self._figures, now, min(self._calls.values(), key=lambda c: c[0], default=None),
+                    self._memory, int(run.get("swap_before") or 0))
+
+    def _add(self, ev: dict, replan: str) -> None:
+        kind, part, at = ev.get("type"), ev.get("part") or {}, ev.get("timestamp")
+        self._last = _monotonic(at / 1000) if isinstance(at, (int, float)) else time.monotonic()
+        if kind == "session_meta":
+            self._figures, self._calls = events.Stats(), {}
+            self._look()
+            tid, _, title = str(ev.get("label") or "").partition(f" {ui.DOT} ")
+            self.session(self._tasks[0] if self.single else next(
+                (t for t in self._tasks if t.id == tid), Task(tid, title, "", {})), replan)
+            self._since = self._last
+        self._figures.add(ev)
+        if kind == "session_end":
+            self.ended()
+        elif kind == "tool_start":
+            self._calls[part.get("callID")] = (self._last, part)
+        elif kind != "status":          # its figures are on the screen all the time
+            self._calls.pop(part.get("callID"), None)
+            self.step(ev)
+
+
+def _problem(project: Path) -> str:
+    """The problem of a single-session eval run, from the run folder around its repo/."""
+    try:
+        return ui.safe(json.loads((project.parent / "run.json").read_text())["problem"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return "eval"
+
+
 def watch(directory: Path, settings: Settings, replay: int | None = None, follow: bool = False,
-          verbose: bool = False) -> int:
-    """`replay`: this many lines of what happened so far (default: all sessions of the task).
-    `follow`: when the run ends, wait for the next one (e.g. in an eval suite) and watch that.
-    `verbose`: every thought line, the whole tool command, its output and diffs."""
+          steps: bool = False, verbose: bool = False) -> int:
+    """`steps`: print every step instead of the live view; without a terminal for one, that's always so.
+    `verbose`: the steps in full, with every thought line, the whole tool command, its output and diffs.
+    `replay`: only this many lines of what happened so far (default: all sessions of the task).
+    `follow`: when the run ends, wait for the next one (e.g. in an eval suite) and watch that."""
+    steps = steps or verbose or replay is not None or not taskview.possible()
     project = Path(directory).resolve()
-    logs = session_logs(project)
-    if not logs:
+    logs, run = session_logs(project), runner_of(project)
+    if not logs and (steps or not run or run.get("kind") != "task"):     # the view can wait for the first session
         ui.fail(f"no bonsai sessions in {ui.home_path(project)}")
         ui.hint("start a task here: `bonsai task \"…\"`")
         ui.hint("or watch another folder: `bonsai watch --dir <project>`")
         return 1
     root = str(project if not (project / "run.json").exists() else project / "repo")
-    running = runner_of(project) is not None
-    if not running:
-        return show_last(project, logs, root, replay, verbose)
+    if not run:
+        return show_last(project, logs, root, replay, steps, verbose)
+    if not steps:
+        view = LiveView(project, run)
+        view.poll(run)
+        try:
+            with view:
+                while run and view:
+                    view.poll(run)
+                    time.sleep(0.5)
+                    run = runner_of(project)
+        except KeyboardInterrupt:
+            ui.say("")
+            ui.hint("the run goes on; `bonsai watch` follows it again")
+            return 0
+        if run:         # the view stopped by a mistake of its own
+            return watch(project, settings, follow=follow, steps=True)
+        return _ended(project, settings, follow)
 
     ui.say(ui.rule(ui.style("watching", "leaf", "bold") + " " + ui.muted(ui.short_path(project, ui.width() - 40)),
                    ui.muted("Ctrl-C to stop")))
@@ -154,24 +267,12 @@ def watch(directory: Path, settings: Settings, replay: int | None = None, follow
 
     def pump(path: Path, pos: int, st: events.Stats) -> int:
         """Render complete new lines from `path` into the terminal, updating `st`."""
-        try:
-            if path.stat().st_size <= pos:
-                return pos
-            with open(path, "rb") as fh:
-                fh.seek(pos)
-                chunk = fh.read()
-        except OSError:
-            return pos
-        # Only consume complete lines.
-        cut = chunk.rfind(b"\n") + 1
-        for line in chunk[:cut].decode("utf-8", errors="replace").splitlines():
-            ev = events.parse(line)
-            if not ev:
-                continue
+        new, pos = new_events(path, pos)
+        for ev in new:
             st.add(ev)
             for text in view.lines(ev):
                 ui.say(text)
-        return pos + cut
+        return pos
 
     sp = ui.Spinner(stats.label or current.stem).begin()
     if stats.started_ms:
@@ -188,14 +289,7 @@ def watch(directory: Path, settings: Settings, replay: int | None = None, follow
             pos = pump(current, pos, stats)
             if runner_of(project) is None:
                 sp.stop()
-                ui.say("")
-                ui.info(f"the run in {ui.short_path(project, ui.width() - 30)} ended")
-                if not follow:
-                    return 0
-                nxt = wait_for_next_run(project)
-                if nxt is None:
-                    return 0
-                return watch(nxt, settings, replay=replay, follow=True, verbose=verbose)
+                return _ended(project, settings, follow, replay=replay, steps=True, verbose=verbose)
             if stats.started_ms:
                 sp.set_elapsed(max(0.0, time.time() - stats.started_ms / 1000))
             sp.update(text=stats.label or current.stem, detail=events.live_detail(stats))
@@ -205,16 +299,28 @@ def watch(directory: Path, settings: Settings, replay: int | None = None, follow
         return 0
 
 
-def wait_for_next_run(previous: Path) -> Path | None:
-    """The project of the next bonsai run to start (within NEXT_RUN_WAIT), else None."""
+def _ended(project: Path, settings: Settings, follow: bool, **how) -> int:
+    """The run is over: say so, and with `follow` go on with the next one."""
+    ui.say("")
+    ui.info(f"the run in {ui.short_path(project, ui.width() - 30)} ended")
+    nxt = wait_for_next_run() if follow else None
+    return watch(nxt, settings, follow=True, **how) if nxt else 0
+
+
+def wait_for_next_run() -> Path | None:
+    """The project of the next bonsai run to start (within NEXT_RUN_WAIT), else None. It counts once
+    it has a session: a run may load the model first, and a benchmark never has one."""
     sp = ui.Spinner("waiting for the next run (an eval suite goes on with its next line)").begin()
     end = time.monotonic() + NEXT_RUN_WAIT
     try:
         while time.monotonic() < end:
             live = runners.running_tasks()
-            if live:
+            ready = [r for r in live if session_logs(Path(r["project"]))]
+            if ready:
                 sp.stop()
-                return Path(max(live, key=lambda r: str(r.get("started", "")))["project"])
+                return Path(max(ready, key=lambda r: str(r.get("started", "")))["project"])
+            if live:
+                end = time.monotonic() + NEXT_RUN_WAIT
             time.sleep(1)
     except KeyboardInterrupt:
         pass
@@ -222,11 +328,15 @@ def wait_for_next_run(previous: Path) -> Path | None:
     return None
 
 
-def show_last(project: Path, logs: list[Path], root: str, replay: int | None, verbose: bool = False) -> int:
-    """Nothing runs: say so, and show the last run."""
+def show_last(project: Path, logs: list[Path], root: str, replay: int | None, steps: bool, verbose: bool) -> int:
+    """Nothing runs: say so, and show the last run: its tasks, or its `steps`."""
     ui.say(ui.rule(ui.style("last run", "leaf", "bold") + " " + ui.muted(ui.short_path(project, ui.width() - 30))))
     ui.hint("no bonsai task is running here or anywhere else on this Mac; this is what the last one did")
-    history(logs, project, root, False, verbose, replay)
+    plan = Plan(Path(root))
+    if steps or not plan.exists():      # a single session has no tasks
+        history(logs, project, root, False, verbose, replay)
+    else:
+        taskview.TaskView(plan, started=0, minutes=0, ends_at=0).print_tasks()
     try:
         ended = datetime.fromtimestamp(logs[-1].stat().st_mtime)
         ago = ui.duration((datetime.now() - ended).total_seconds())
@@ -235,6 +345,8 @@ def show_last(project: Path, logs: list[Path], root: str, replay: int | None, ve
         ui.say(f"  {ui.muted('ended')} {ui.clock(ended)} {ui.muted(f'({ago} ago) · {sessions}')}")
     except OSError:
         pass
+    if not steps and plan.exists():
+        ui.hint("every step: `bonsai watch -v`")
     if Plan(project).exists():
         ui.hint("the plan and its progress: `bonsai status` · go on with it: `bonsai task`")
     ui.say("")

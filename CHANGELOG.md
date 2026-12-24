@@ -31,6 +31,8 @@
 - **`bonsai bench` reads real text,** bonsai's own source code, instead of one sentence that repeats. Eval suites
   measure with it too. Don't compare decode speeds with older results if flags for drafting were on, or on Qwen4.
 - `bonsai setup` names the macOS version next to the chip.
+- **`bonsai watch` shows the live view of `bonsai task`,** from any terminal: the tasks, how full the context is and
+  the last steps. When its run ends, it still goes on with the next one of an eval suite, now also after a benchmark.
 
 ### Changed
 
@@ -62,6 +64,11 @@
 
 - **Your own git ignore file no longer counts in a run's working copy.** A file it names was missing from the
   run's changed files and patch. Scores don't change, because the checks look at the files themselves.
+
+### What breaks
+
+- **`bonsai watch` no longer prints every step by itself.** `-v` does that now, and `-vv` prints what `-v` did, as in
+  `bonsai task`. In a script it still prints every step.
 
 ## 0.8.0 (2026-12-23)
 
