@@ -14,14 +14,21 @@ the hardest job a model can do on a 16 GB Mac.
   milestones or levels that get harder. A run ends when the agent says it is finished,
   after 16 hours at the latest.
 - **Two new probes:** kennel (find and fix a bug) and sightings (a request with a wrong
-  assumption). They are solved only when every critical requirement holds.
-- **Kept unchanged:** ledger-import and sales-report, now in one session each, and
+  assumption). They count requirements, 4 and 7. What the untouched project can do already is
+  a guard: it gives no point, and when it breaks, the result is 0.
+- **Kept:** ledger-import and sales-report, now in one session each, and
   parson-array-find as a test of the setup. Their older runs in the same mode still
   compare. ledger-import was called ledger-import-vague until 0.8.0 of bonsai.
+- **sales-report's checks accept a second way of counting.** Five order lines stand in the data twice,
+  written a little differently. Counting them once failed 11 of 25 checks before; now it passes
+  when all figures follow it. Four of the 14 runs up to 24 December 2026 did that. The other ten
+  keep their score.
 - **Retired** to `legacy/`: parson-json-pointer, parson-json-patch, orderdesk-refactor,
   sqlite-reports, semver-tests and signup-a11y.
 
-No local model has run the six new problems yet.
+The checks of kennel, sightings and sales-report changed after the first round of 16g-probes on
+24 December 2026. The prompts and sources didn't, so those runs only need `bonsai eval check`
+to score them again, not a new run.
 
 ## 1.1 (2026-12-22)
 

@@ -3,7 +3,7 @@
     collection   where the collection is, its problems and runs; `eval` and `eval list`
     run          `eval run <problem>`: clone, let the agent work, collect the results
     checks       the problem's checks in a sandbox, and signs of looking for them
-    scoring      milestones, levels and critical requirements: what the checks add up to
+    scoring      milestones, levels, requirements and guards: what the checks add up to
     snapshots    copies of the working copy during a run, for when its end is broken
     report       collecting a run, and its metrics
     runpage      a run's report.md, from what the run saved

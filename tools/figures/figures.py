@@ -207,7 +207,7 @@ def full_marks(r: dict) -> bool:
     return r["score_passed"] != "" and r["score_passed"] == r["score_total"]
 
 
-UNITS = {"": "hidden tests", "milestone": "milestones", "levels": "level", "critical": "requirements"}
+UNITS = {"": "hidden tests", "milestone": "milestones", "levels": "level", "requirement": "requirements"}
 
 
 def facts(r: dict) -> dict:

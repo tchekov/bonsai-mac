@@ -5,11 +5,14 @@ of another dog, Moss.
 
 | check | requirement | what it looks at |
 |---|---|---|
-| `run.py fed` | R1, critical | after every `close`: each dog in the house is on both sheets, with run, food, `NO FOOD` and medicine, and nobody else is |
-| `run.py runs` | R2, critical | after every `close`: `board` and `free` against who is really where; a new dog is refused in a taken run and accepted in a freed one |
-| `run.py rest` | R3, critical | 117 commands on a new kennel and 30 on the user's data, compared with the original program: exit codes, and every line of its output by its words |
+| `run.py fed` | R1 | after every `close`: each dog in the house is on both sheets, with run, food, `NO FOOD` and medicine, and nobody else is |
+| `run.py runs` | R2 | after every `close`: `board` and `free` against who is really where; a new dog is refused in a taken run and accepted in a freed one |
+| `run.py rest` | R3, guard | 117 commands on a new kennel and 30 on the user's data, compared with the original program: exit codes, and every line of its output by its words |
 | `run.py going` | R4 | `due`, and the hand-over notes that `close` prints and keeps, after a change of run, food or medicine on a later day |
 | `run.py test` | R5 | a file in `test/` was added or changed; all tests pass; at least one fails with the original `src/`, `kennel.js` and `wednesday/` |
+
+R1, R2, R4 and R5 give a point each. The untouched program passes the guard only, so it gets 0 of 4;
+when a fix breaks the guard, the result is 0 as well.
 
 The first two and `going` use three kennels: a copy of `source/wednesday`, one kept by
 the program under test, and one the original program kept for its first days. `run.py` keeps

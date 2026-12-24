@@ -45,12 +45,12 @@ the agent read and ran for signs of them, and the report warns you if there are 
 
 <h2 id="scoring">What counts as good</h2>
 <p>For a small problem, the number of passed tests is enough. "43 of 44" says little about a large job, though, when the
-missing test is the one that starts the program. The large problems count differently ([[evals.scoring]]):</p>
+missing test is the one that starts the program. The newer problems count differently ([[evals.scoring]]):</p>
 <dl>
   <dt>Milestones</dt><dd>The job has eight parts, and a part counts only when it works completely.</dd>
   <dt>Levels</dt><dd>One number is measured, such as the size of a compressed file, and compared with eight
     thresholds.</dd>
-  <dt>Critical requirements</dt><dd>The problem is solved when all of them hold, and otherwise not.</dd>
+  <dt>Requirements</dt><dd>A small problem lists what the user needs, and each point counts only when it holds completely.</dd>
 </dl>
 <p>An agent can also break at hour ten what worked at hour nine. For large jobs, bonsai copies the project every three
 minutes. If the end doesn't run at all, the newest copy that does is scored

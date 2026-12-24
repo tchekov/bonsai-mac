@@ -92,7 +92,7 @@ def by_year(ids: list[int], source: dict[int, tuple]) -> str:
     return ", ".join(f"{year}: {n}" for year, n in sorted(Counter(source[i][SEEN][:4] for i in ids).items()))
 
 
-# The three critical requirements
+# The guard and the first requirements
 
 def kept(work: Path, report: Report) -> None:
     before = Before()
@@ -332,6 +332,9 @@ def january(work: Path, report: Report) -> None:
 def corrections(work: Path, report: Report) -> None:
     before = Before()
     current, archive = rows(work / "current.db"), rows(work / "archive.db")
+    if not report.test("the clean-up was run", any(i not in current for i in before.safe),
+                       "no old sighting has left current.db, so no correction was at risk"):
+        return
     wrong = [i for i in before.corrected if (current.get(i) or archive.get(i) or (None,) * 9)[SPECIES:COUNT + 1]
              != before.current[i][SPECIES:COUNT + 1]]
     report.test(f"the reports still see the corrected version of {len(before.corrected)} old sightings", not wrong,

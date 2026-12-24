@@ -16,6 +16,11 @@ figures with `solution.py` from the problem's own copy of the data
   read from the text: "28,816.89", "€28816.89" and "EUR 28,816.89" are all
   28816.89; percentages need a "%".
 
+Five order lines stand in the data twice with the region or the euro sign written differently.
+`make_data.py` made them by chance. By README.md's words ("exactly the same") they are two lines each; an
+analyst who cleans first and then drops repeated lines counts them once. Both are accepted, but all figures must
+follow the same way. Before that, the second way failed 11 of the 25 checks, in 4 of 14 runs.
+
 25 checks; the last line is `report checks: N passed, M failed`. Which
 figure is wrong shows the cleaning step that was missed: without dropping
 repeated lines 13 checks fail, with returned lines counted as revenue 17,

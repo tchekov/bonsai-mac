@@ -1,4 +1,4 @@
-"""Milestones, levels, critical requirements, and the copies made during a run."""
+"""Milestones, levels, requirements, guards, and the copies made during a run."""
 import json
 import os
 import unittest
@@ -34,9 +34,10 @@ class ScoringTests(unittest.TestCase):
                  "Failed: hidden", ["hidden"]),
                 ([check("a", kind="milestone"), check("b", False, "milestone", broken), check("lint", False)], (1, 2),
                  "1 of 2 milestones", ["b"]),
-                ([check("a", kind="critical"), check("b", False, "critical")], (1, 2),
-                 "Not solved: 1 of 2 critical requirements met", ["b"]),
-                ([check("a", kind="critical"), check("lint", False)], (1, 1), "Solved", []),
+                ([check("a", kind="requirement"), check("b", False, "requirement"), check("safe", kind="guard")], (1, 2),
+                 "1 of 2 requirements met", ["b"]),
+                ([check("a", kind="requirement"), check("safe", False, "guard")], (0, 1),
+                 "0 of 1 requirements met, because this broke: safe", ["safe"]),
                 ([check("size", kind="levels", summary="level 5 of 8: 2.04 bytes")], (5, 8), "Level 5 of 8", []),
                 ([check("size", False, "levels")], None, "Not measured", [])):
             with self.subTest(words):
@@ -66,14 +67,20 @@ class ScoringTests(unittest.TestCase):
         broken = dict(measured, passed=False)
         self.assertEqual((scoring.text([broken]), scoring.full([broken])), ("not measured", False))
 
-    def test_critical_requirements_decide(self):
-        checks = [check("a", True, "critical"), check("b", False, "critical"), check("c", False)]
-        self.assertEqual(scoring.text(checks), "not solved (1/2 critical)")
-        checks[1]["passed"] = True
-        self.assertEqual((scoring.text(checks), scoring.full(checks)), ("solved", True))
+    def test_a_guard_gives_no_point_and_takes_all_when_it_breaks(self):
+        """An untouched project passes its guards: that must not look like progress."""
+        checks = [check("safe", kind="guard"), check("a", False, "requirement"), check("b", False, "requirement")]
+        self.assertEqual((scoring.text(checks), scoring.kind(checks)), ("0/2 requirements", "requirement"))
+        checks[1]["passed"] = checks[2]["passed"] = True
+        self.assertEqual((scoring.text(checks), scoring.full(checks)), ("2/2 requirements", True))
+        checks[0]["passed"] = False
+        self.assertEqual((scoring.text(checks), scoring.full(checks)), ("0/2 requirements", False))
+        size = [check("size", kind="levels", summary="level 8 of 8"), check("safe", False, "guard")]
+        self.assertEqual((scoring.text(size), scoring.full(size)), ("level 0/8", False))
 
     def test_mistakes_in_problem_json(self):
-        self.assertEqual(scoring.problems_with([{"name": "a"}, {"name": "b", "kind": "critical"}]), "")
+        self.assertEqual(scoring.problems_with([{"name": "a"}, {"name": "b", "kind": "requirement"}, {"kind": "guard"}]), "")
+        self.assertIn("guards alone", scoring.problems_with([{"kind": "guard"}, {"name": "a"}]))
         self.assertIn("unknown check kind bonus", scoring.problems_with([{"kind": "bonus"}]))
         self.assertIn("different kinds", scoring.problems_with([{"kind": "levels"}, {"kind": "milestone"}]))
         self.assertIn("two checks with levels", scoring.problems_with([{"kind": "levels"}, {"kind": "levels"}]))

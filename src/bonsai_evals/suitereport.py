@@ -133,7 +133,7 @@ def build(root: Path, suite: Suite) -> str:
     if results:
         head = ["#", "problem", "mode", "model · profile", "score", "after 3 h", "missing", "time", "sessions", "ended", "report"]
         lines += ["## Results", "", *_table(head, results, "llllrrlrrll"), "",
-                  "*Score*: milestones, levels or critical requirements reached, or hidden tests passed."
+                  "*Score*: milestones, levels or requirements reached, or hidden tests passed."
                   + (" *Missing*: for levels, what was measured." if any(r[6] for r in results) else "")
                   + (" *After 3 h*: how far the run was by then." if any(r[5] != "" for r in results) else "")
                   + " One run is one sample.", ""]

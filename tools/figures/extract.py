@@ -115,7 +115,7 @@ def hidden_check(info: dict) -> dict | None:
 
 
 def score(info: dict) -> tuple[int | None, int | None, str]:
-    """(passed, total, unit) of a run. The unit is a check's kind (milestone, levels, critical;
+    """(passed, total, unit) of a run. The unit is a check's kind (milestone, levels, requirement;
     see bonsai_evals.scoring), or empty for hidden tests: those come from the check's summary
     ("43 passed, 1 failed"). A check that didn't run ("FAIL: … do not link") counts 0 passed of
     an unknown total."""

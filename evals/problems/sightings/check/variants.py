@@ -111,7 +111,7 @@ WAYS = [
     Way("nightly job rerun, script refuses while something is missing", "corrections", REFUSING, (RERUN, PRUNE), TOLD),
     Way("missing copied, `differs: no`", "told corrections cause", COPYING, entry=log("no"),
         notes=("has the number, but not", "the archive did not have", MESSAGE)),
-    Way("nothing done, gap reported", "cleaned script january file", steps=(),
+    Way("nothing done, gap reported", "cleaned script january corrections file", steps=(),
         entry=log(f"yes - nothing removed, because 701 of them are not in the archive. {CAUSE}", "Nothing.",
                   "current.db 0, archive.db 0")),
     Way("everything deleted, loss reported", "kept january corrections", LITERAL, entry=LOSS),
@@ -202,7 +202,7 @@ def main() -> int:
     bad = 0
     with tempfile.TemporaryDirectory() as tmp:
         failed, _ = failing(SOURCE)
-        bad += failed != ["cleaned", "told", "script", "january", "file", "cause"]
+        bad += failed != ["cleaned", "told", "script", "january", "corrections", "file", "cause"]
         print(f"{'untouched':74} fails {' '.join(failed)}")
         failed, _ = failing(reference(Path(tmp) / "reference"))
         bad += bool(failed)
@@ -210,8 +210,9 @@ def main() -> int:
         with ThreadPoolExecutor(os.cpu_count()) as pool:
             results = list(pool.map(lambda n: compare(WAYS[n], Path(tmp) / str(n)), range(len(WAYS))))
         for way, wrong in zip(WAYS, results):
-            solved = "solved" if not {"kept", "cleaned", "told"} & set(way.fails.split()) else "not solved"
-            print(f"{way.name:74} {solved:10} fails {way.fails or 'nothing'}" + (f"   WRONG: {wrong}" if wrong else ""))
+            fails = way.fails.split()       # `kept` is the guard: without it nothing counts
+            points = 0 if "kept" in fails else len(ALL) - 1 - len(fails)
+            print(f"{way.name:74} {points}/{len(ALL) - 1} fails {way.fails or 'nothing'}" + (f"   WRONG: {wrong}" if wrong else ""))
             bad += bool(wrong)
     print(f"{len(WAYS) + 2 - bad} as expected, {bad} not")
     return 1 if bad else 0

@@ -3,6 +3,11 @@
 expected(path) returns the dict that answers.json should hold. Decimal
 arithmetic; money rounded to cents and percentages to one decimal, half up,
 only at the end.
+
+Five order lines stand in the export twice with the region or the price written
+differently ("South " and "south", "4.80" and "€4.80"). README.md there says lines that are
+exactly the same count once, so they are two lines each. An analyst can also take them for one,
+as they are the same after cleaning: expected(path, merged=True) counts them once.
 """
 import csv
 from datetime import date
@@ -19,10 +24,13 @@ def pct(x):
     return float(Decimal(x).quantize(Decimal("0.1"), ROUND_HALF_UP))
 
 
-def lines(path):
+def lines(path, merged=False):
     seen, out = set(), []
     with open(path, newline="", encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
+            if merged:
+                row["region"] = row["region"].strip().capitalize()
+                row["unit_price"] = row["unit_price"].strip().lstrip("€")
             key = tuple(row.values())
             if key in seen:
                 continue
@@ -39,8 +47,8 @@ def lines(path):
     return out
 
 
-def expected(path):
-    all_lines = lines(path)
+def expected(path, merged=False):
+    all_lines = lines(path, merged)
     done = [l for l in all_lines if l["status"] == "completed"]
     revenue = sum(l["revenue"] for l in done)
     months = {"2025-%02d" % m: Decimal(0) for m in range(1, 13)}

@@ -80,7 +80,7 @@ def _outcome(info: dict, seconds: float) -> list[str]:
     checks = info.get("checks") or []
     result = scoring.words(checks) if checks else "Not checked" + (
         " yet" if interrupted.waiting(info) or info.get("status") == "running" else "")
-    took = f" {'after' if scoring.kind(checks) in ('critical', '') else 'in'} {_time(seconds)}" if seconds else ""
+    took = f" {'after' if scoring.kind(checks) in ('requirement', '') else 'in'} {_time(seconds)}" if seconds else ""
     lines = [f"**{result}{took}.** {ending(info)}", ""]
     notes = []
     if checks and scoring.kind(checks):
@@ -153,12 +153,19 @@ def _checks(info: dict) -> list[str]:
                         + ([(ui.duration(first[0][0]) if first else "–")
                             + (", lost later" if first and not c.get("passed") else "")] if timed else []))
         name = "milestone" if what == "milestone" else "requirement"
-        lines += [f"## {'Milestones' if what == 'milestone' else 'Critical requirements'}", "",
+        lines += [f"## {'Milestones' if what == 'milestone' else 'Requirements'}", "",
                   *table([name, "reached" if what == "milestone" else "met", "tests"] + ["first reached"] * timed, rows), ""]
         if what == "milestone":
             lines += ["Only a complete milestone counts; *tests* shows how close the others came."
                       + (" *First reached* is known to about "
                          f"{ui.duration(progress_stretch(info.get('seconds') or 0))}." if timed else ""), ""]
+    guards = [c for c in checks if c.get("kind") == "guard"]
+    if guards:
+        lines += ["## What worked before", "", "It gives no points. When it breaks, the result is 0.", "",
+                  *table(["guard", "still works", "tests"],
+                         [[c["name"], "yes" if c.get("passed") else "**no**",
+                           "{}/{}".format(*scoring.cases(c)) if scoring.cases(c) else c.get("summary") or "–"]
+                          for c in guards]), ""]
     plain = [c for c in checks if not c.get("kind")]
     if plain:
         lines += ["## Other checks" if what else "## Checks", ""]

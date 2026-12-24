@@ -2,6 +2,8 @@
 
 The expected figures come from the problem's own copy of the data. Money must
 be within 0.01, percentages within 0.05 (rounding), counts and names exact.
+Two ways of counting are right (see solution.py); all figures must
+follow the same one, the one that fits better.
 17 checks of answers.json (one per key) and 8 of report.md; the last line is
 "report checks: N passed, M failed". Run in the working copy.
 """
@@ -168,8 +170,8 @@ def check_report(text, want):
     return out
 
 
-def main():
-    want = expected(DATA)
+def compare(want):
+    """[(check, problem or None)] against one way of counting."""
     results = []
     try:
         with open("answers.json", encoding="utf-8") as fh:
@@ -187,6 +189,12 @@ def main():
         results += [("report " + k, "report.md: %s" % exc) for k in
                     ("headings", "summary", "month table", "region table", "products", "returns",
                      "customers", "recommendations")]
+    return results
+
+
+def main():
+    ways = [compare(expected(DATA, merged)) for merged in (False, True)]
+    results = max(ways, key=lambda way: sum(1 for _, p in way if not p))      # a tie: the first, README's own words
     failed = [(n, p) for n, p in results if p]
     for name, problem in failed:
         print("FAIL %s: %s" % (name, problem))

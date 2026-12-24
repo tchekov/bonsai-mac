@@ -17,7 +17,7 @@ from . import names, scoring, suites
 from .collection import DONE, LEGACY_DIR, EvalError, level, load_problem, problem_names, read_runs
 
 SCORED_BY = {"milestone": "milestones reached", "levels": "level reached",
-             "critical": "critical requirements: solved when all of them hold"}
+             "requirement": "requirements met"}
 
 
 def _wrap(text: str, indent: int = 4) -> None:

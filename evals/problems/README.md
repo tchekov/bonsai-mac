@@ -91,13 +91,14 @@ The checks are shell commands, so read a stranger's problem before you run it.
 ### Large jobs
 
 A count of passed tests says little about a large job. Give its checks a `kind` instead, the same one
-for all. Checks without one are then shown but don't count.
+for all but the guards. Checks without one are then shown but don't count.
 
 | `kind` | for | the result |
 |---|---|---|
 | `milestone` | a part of the job that counts only when it is complete | `3/8 milestones` |
 | `levels` | a measured number; the check ends with a line like `level 5 of 8: 2.04 bytes per reading`, and with 0 once it could measure | `level 5/8` |
-| `critical` | requirements that all have to hold | `solved`, or `not solved (1/3 critical)` |
+| `requirement` | one thing the user needs from a small job; it counts only when it holds completely | `4/7 requirements` |
+| `guard` | something that works before the agent starts. It gives no point, because doing nothing passes it. When it breaks, the result is 0. Can stand next to any other kind | |
 
 ```json
 "working": "sh \"$PROBLEM_DIR/check/run.sh\" working",
