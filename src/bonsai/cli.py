@@ -86,7 +86,9 @@ def print_help() -> None:
 # Commands
 
 def cmd_setup(a, s: Settings) -> int:
-    from .install import setup
+    from .install import remove_model, setup
+    if a.remove:
+        return remove_model(s, a.remove, assume_yes=a.yes)
     return setup(s, assume_yes=a.yes, model_dir=a.model_dir or "", skip_model=a.skip_model,
                  download=tuple(a.download or ()))
 
@@ -396,10 +398,11 @@ def cmd_model(a, s: Settings) -> int:
         ui.ok(f"bonsai uses {ui.accent(s.model_name)} and its profiles from now on "
               + ui.muted(f"({ui.home_path(Settings.path())})"))
     ui.title("Models")
-    rows = []
+    rows, spare = [], False
     for key, m in MODELS.items():
         files = s.model_files(key)
         here = all(cfg.find_model(s, k) for k in files)
+        spare = spare or here and key != s.model
         size = ui.size(sum(FILES[k].total_size for k in files))
         rows.append([f"{ui.leaf('●') if key == s.model else ' '} {ui.accent(key)}", m.name,
                      "yes" if here else ui.muted(f"no, {size}"), m.about])
@@ -409,6 +412,7 @@ def cmd_model(a, s: Settings) -> int:
     for line in command_rows([
             *([] if here else [("bonsai setup", "download the chosen one (●)")]),
             ("bonsai model <name>", "choose another"),
+            *([("bonsai setup --remove <name>", "delete one you don't use")] if spare else []),
             ("bonsai code -m <name>", "use another once; most commands take -m"),
             ("bonsai profile", "how much context it gets, and how fast it is")]):
         ui.say(line)
@@ -635,11 +639,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--model-dir", help="look for models in this folder and download them to it, from now on "
                     "(default ~/.local/share/bonsai/models)")
     sp.add_argument("--skip-model", action="store_true", help="don't download the model")
-    sp.add_argument("--model", choices=list(MODELS),
-                    help=f"set up this model and use it from now on: {_MODELS}; `bonsai model` compares them")
+    one = sp.add_mutually_exclusive_group()
+    one.add_argument("--model", choices=list(MODELS),
+                     help=f"set up this model and use it from now on: {_MODELS}; `bonsai model` compares them")
     sp.add_argument("--download", choices=list(FILES), metavar="FILE", action="append",
                     help="also download this model file, for a profile or suite that names it, such as "
                          "bonsai-pq2; can be given several times")
+    one.add_argument("--remove", choices=list(MODELS), metavar="MODEL",
+                     help="instead, delete this model's files, after a question")
 
     sp = add("model", cmd_model, "Show the local models, or choose the one bonsai uses from now on. Each has "
              "its own profiles.")

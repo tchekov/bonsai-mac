@@ -110,7 +110,9 @@ command that runs for more than 10 minutes ends its session, and the next sessio
 <tr><td><code>glimmer</code></td><td>10.7 GB</td><td>Muse Glimmer 1.5 30B, a trial: half as fast as Bonsai and close to the memory
   limit</td></tr>
 </tbody></table>
-<p><code>bonsai setup --model qwen-35b</code> downloads a model and makes it the default.</p>
+<p><code>bonsai setup --model qwen-35b</code> downloads a model and makes it the default.
+<code>bonsai setup --remove glimmer</code> deletes one, after a question. It never deletes in a folder that you named with
+<code>--model-dir</code>, because other apps may use the same files.</p>
 
 <h3 id="profiles">Which profile?</h3>
 <p>A profile is a set of server settings that fits into 16 GB, mainly the size of the context window and the format of the

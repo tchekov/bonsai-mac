@@ -21,6 +21,8 @@
   loaded the model, ran no session and stopped.
 - **The agent's messages are easier to read.** Bold text is bold, lists have bullets, and names and code have a
   colour of their own instead of backticks. Without colour, for example in a file, the text stays as it is.
+- **`bonsai setup --remove MODEL` deletes a downloaded model.** It lists the files and asks first. It refuses for
+  the model you use now, and while a run is going on. Files in a folder of your own (`--model-dir`) are only named.
 - **An eval report says which checks scored the run,** if they changed since the run started. It keeps the score
   by the old checks too. A run from before this version can only show it if the version of the problems
   changed, or the score.

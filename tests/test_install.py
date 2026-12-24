@@ -11,7 +11,7 @@ from unittest import mock
 from helpers import IsolatedTest, flat
 
 from bonsai import config as cfg
-from bonsai import harness, install, models, server
+from bonsai import cli, harness, install, models, server
 from bonsai.models import FILES, File
 
 
@@ -146,6 +146,71 @@ class UninstallTests(IsolatedTest):
         rc, out = self.uninstall(assume_yes=True, keep_model=True)
         self.assertTrue(self.home.exists())
         self.assertIn("doesn't look like a bonsai folder", out)
+
+
+class RemoveModelTests(IsolatedTest):
+    def setUp(self):
+        super().setUp()
+        os.environ["BONSAI_PORT"] = "1"  # nothing listens there
+        self.own, f = cfg.data_dir() / "models", FILES["qwen-35b"]
+        self.files = [f.name, f.parts[0][0]]
+        self.place(self.own)
+
+    def place(self, folder):
+        folder.mkdir(parents=True)
+        for name in (*self.files, FILES["bonsai-ptq1"].name):
+            (folder / name).write_bytes(b"x" * 100)
+
+    def left(self, folder=None):
+        return sorted(p.name for p in (folder or self.own).iterdir())
+
+    def remove(self, model="qwen-35b", *more):
+        with mock.patch.object(cli.ui, "logo"):
+            rc, out = self.capture(cli.main, ["setup", "--remove", model, *more])
+        return rc, flat(out)
+
+    def test_only_this_models_files_go_and_only_after_a_question(self):
+        (self.own / (self.files[0] + ".part")).write_bytes(b"x")
+        before = self.left()
+        rc, out = self.remove()                             # stdin is not a TTY: the answer defaults to no
+        self.assertEqual((rc, self.left()), (1, before), out)
+        for name in self.files:
+            self.assertIn(name, out)
+        rc, out = self.remove("qwen-35b", "-y")
+        self.assertEqual((rc, self.left()), (0, [FILES["bonsai-ptq1"].name]), out)
+        self.assertIn("bonsai setup --model qwen-35b", out)
+        self.assertIn("isn't on this Mac", self.remove("qwen-35b", "-y")[1])
+        self.assertEqual(cfg.Settings.load().model, "bonsai")
+
+    def test_the_draft_model_for_splash_goes_too(self):
+        draft = self.own / FILES["qwen-35b-splash"].parts[-1][0]
+        draft.parent.mkdir()
+        draft.write_bytes(b"x")
+        rc, out = self.remove("qwen-35b", "-y")
+        self.assertEqual((rc, self.left()), (0, [FILES["bonsai-ptq1"].name]), out)
+
+    def test_it_refuses_while_the_model_is_needed(self):
+        before, run = self.left(), {"project": str(self.home / "proj"), "profile": "bonsai · fast"}
+        self.assertIn("choose another one first", self.remove("bonsai", "-y")[1])
+        with mock.patch.object(install.runners, "local_runs", return_value=[run]):
+            rc, out = self.remove("qwen-35b", "-y")
+        self.assertEqual(rc, 1)
+        self.assertIn("a run is going on in ~/proj (bonsai · fast)", out)
+        with mock.patch.object(install.server, "running_models", return_value=[{"model": "bonsai-qwen-35b-fast"}]):
+            self.assertIn("bonsai stop", self.remove("qwen-35b", "-y")[1])
+        self.assertEqual(self.left(), before)
+
+    def test_a_folder_of_the_users_own_is_left_alone(self):
+        mine = self.tmp / "lm-studio"
+        self.place(mine)
+        before = self.left(mine)
+        cfg.Settings.load().change(model_dir=str(mine))
+        rc, out = self.remove("qwen-35b", "-y")             # both have a copy
+        self.assertEqual((rc, self.left(mine), self.left()), (0, before, [FILES["bonsai-ptq1"].name]), out)
+        self.assertIn("doesn't delete there", out)
+        rc, out = self.remove("qwen-35b", "-y")
+        self.assertEqual((rc, self.left(mine)), (1, before))
+        self.assertIn("delete it yourself: " + self.files[0], out)
 
 
 class DownloadTests(IsolatedTest):

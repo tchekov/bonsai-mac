@@ -128,6 +128,10 @@ def download_model(gguf: models.File, dest: Path, assume_yes: bool = False) -> b
     need = sum(size - _size(_part(path)) for path, _, _, size in missing)
     if need + SPARE_DISK > free:
         ui.warn(f"it needs {ui.size(need)}, and this disk has {ui.size(free)} free")
+        others = [key for key in MODELS if key != gguf.model and model_copies(dest.parent, key)]
+        if others:
+            ui.hint("to make room, delete a model you don't use: "
+                    + ", ".join(f"`bonsai setup --remove {key}`" for key in others))
         if not ui.confirm("Download it anyway? (macOS may free some space by itself)", default=False,
                           assume_yes=assume_yes):
             return False
@@ -587,6 +591,70 @@ def _delete(folder: Path) -> bool:
         return False
     ui.ok(f"deleted {ui.home_path(folder)}")
     return True
+
+
+def model_copies(folder: Path, model: str) -> list[Path]:
+    """The files of `model` in `folder`, whatever profile loads them, and unfinished downloads."""
+    names = dict.fromkeys(name for f in FILES.values() if f.model == model      # Splash shares Qwen4's files
+                          for name in (f.name, *(p[0] for p in f.parts)))
+    paths = [p for name in names for p in (folder / name, _part(folder / name))]
+    return [p for p in paths if p.is_file()]
+
+
+def _why_kept(settings: Settings, model: str) -> tuple[str, str]:
+    """(why `model` can't be deleted now, what to do about it), or two empty texts."""
+    if model == settings.model:
+        return f"bonsai uses {model} now", "choose another one first: `bonsai model <name>`"
+    for run in runners.local_runs():        # even with another model: its suite may come to this one
+        return (f"a run is going on in {ui.home_path(run['project'])}"
+                + (f" ({run['profile']})" if run.get("profile") else ""), "delete the model once it has ended")
+    loaded = [settings.profile_for_model(m.get("model") or "") for m in server.running_models(settings)]
+    if any(p and p.model == model for p in loaded):
+        return f"{model} is loaded in the model server", "unload it first: `bonsai stop`"
+    return "", ""
+
+
+def remove_model(settings: Settings, model: str, assume_yes: bool = False) -> int:
+    """Delete a model's files, after a question. Only in bonsai's own folder: those in a
+    model_dir elsewhere may belong to another app, so they are only named."""
+    name, own = MODELS[model].name, cfg.data_dir() / "models"
+    used = cfg.models_dir(settings)
+    here = model_copies(own, model) if safe_to_delete(own) else []
+    elsewhere = model_copies(used, model) if used.resolve() != own.resolve() or not safe_to_delete(own) else []
+    if elsewhere:
+        ui.info(f"{name} is also in your own model folder {ui.home_path(used)}, and bonsai doesn't delete there: "
+                + ", ".join(p.name for p in elsewhere) if here else
+                f"{name} is in your own model folder {ui.home_path(used)}. bonsai doesn't delete there, so delete "
+                "it yourself: " + ", ".join(p.name for p in elsewhere))
+    if not here:
+        if not elsewhere:
+            ui.ok(f"{name} isn't on this Mac")
+        return 1 if elsewhere else 0
+    why, todo = _why_kept(settings, model)
+    if why:
+        ui.fail(f"not deleted: {why}")
+        ui.hint(todo)
+        return 1
+    size = sum(p.lstat().st_size for p in here)
+    ui.say(f"  This deletes {name} from {ui.home_path(own)}:")
+    for p in here:
+        ui.info(f"{p.name} {ui.muted('(' + ui.size(p.lstat().st_size) + ')')}")
+    if not ui.confirm(f"Delete {'it' if len(here) == 1 else 'them'}? Using it again means a new download.",
+                      default=False, assume_yes=assume_yes):
+        ui.info("nothing deleted")
+        return 1
+    try:
+        for p in here:
+            p.unlink()
+        for folder in {p.parent for p in here if p.parent != own}:      # a draft model's, if nothing else is in it
+            if not any(folder.iterdir()):
+                folder.rmdir()
+    except OSError as exc:
+        ui.fail(f"could not delete {ui.home_path(p)}: {exc.strerror}")
+        return 1
+    ui.ok(f"deleted; {ui.size(size)} freed")
+    ui.hint(f"to get it back: `bonsai setup --model {model}`")
+    return 0
 
 
 def uninstall(settings: Settings, assume_yes: bool = False, keep_model: bool = False) -> int:
