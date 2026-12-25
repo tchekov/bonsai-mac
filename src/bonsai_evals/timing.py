@@ -221,7 +221,7 @@ def time_rows(stats: dict) -> list[tuple[str, str]]:
                      + (f"; by context: {', '.join(bands)}" if len(bands) > 1 else "")))
     if stats.get("steps"):
         share = stats.get("reasoning_share")
-        rows.append(("thinking", (f"{share:.0%} of the text; " if share is not None else "")
+        rows.append(("thinking", (f"{share:.0%} of the text outside tool calls; " if share is not None else "")
                      + f"the reasoning budget cut off {stats.get('budget_hits', 0)} of {stats['steps']} steps, "
                        f"the output limit {stats.get('length_stops', 0)}"))
     return rows

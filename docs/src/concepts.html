@@ -26,7 +26,8 @@ with the summary. A small local model does that slowly and leaves out things it 
 </tbody></table>
 <p>Both are slow compared with a cloud model. A session starts with more than a minute of reading, unless the server still
 has Pi's instructions from the session before. Then it takes about 15 seconds. And because the model thinks before it
-acts, most of what it writes is reasoning that you never use: more than 90% in the runs we looked at.</p>
+acts, much of what it writes is reasoning that you never use: from about 40% for Glimmer to 65% for
+Bonsai in the runs we looked at.</p>
 
 <h2 id="kv">The KV cache</h2>
 <p>For each new token the model needs all the tokens before it. To avoid reading them again every time, the server keeps

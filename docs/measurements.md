@@ -627,8 +627,9 @@ state, which is why the cache is this small.
 On Q2_0, mostly `parson-json-pointer` in the task loop:
 
 - **Wall time is model time.** About 75% generating, 25% reading prompts, under
-  a minute in tools. About 90% of the generated text is reasoning. A harness or
-  setting that keeps the context shallow is faster for that reason alone.
+  a minute in tools. About two thirds of the generated text is reasoning. A
+  harness or setting that keeps the context shallow is faster for that reason
+  alone.
 - **Pi against Kilo** (`harness-16g`, two runs each on `long`): Pi passed both
   (5.9 h and 8.5 h), Kilo one of two (8.9 h with two hidden tests failing, 6.9 h).
   At equal context they decode at the same speed; Pi's sessions stay shallower.
