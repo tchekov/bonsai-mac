@@ -7,6 +7,8 @@ README.md says how to run evals, problems/README.md how to write a problem.
 
 - Claims about runs come from the raw logs (`logs/iter-*.jsonl`, `server.log`,
   `iterations.jsonl`), not from model-written `analysis.md` files.
+- Read ../docs/findings.md first: it has what earlier runs showed. After an analysis, correct it instead of only
+  adding to it.
 - One run is one sample. Say so, and don't rank settings on it.
 - Don't explain the latest failure by itself. Look for the pattern in older runs and say how
   often it happened.

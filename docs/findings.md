@@ -1,0 +1,86 @@
+# Findings
+
+What the recorded runs showed, beyond the settings in [measurements.md](measurements.md) and the scores in
+[evals/capabilities.md](../evals/capabilities.md). Up to 23 December 2026, from the runs in `evals/runs/legacy/`; the
+round on the 2.0 problems isn't in it. Most of it rests on a few runs, all on one 16 GB M1 Pro.
+
+## Speed
+
+**Qwen 35B slows down when other programs hold memory.** 212 sessions in 27 runs on `fast`, grouped by the
+memory that was available:
+
+| available | sessions | writes, tok/s | reads the shared 4K start, tok/s |
+|---|---:|---:|---:|
+| below 0.85 GB | 50 | 16.2 | 80 |
+| 1.0 GB or more | 45 | 18.9 | 108 |
+
+Bonsai and Glimmer don't show this. Only Qwen 35B keeps parts of the model in memory that macOS may evict, which is the
+likely cause; the logs don't record reads from the SSD. So compare Qwen settings within one night, with today's
+`fast` next to them.
+
+**It reads prompts more slowly than the benchmarks say:** 86 tok/s for requests of 2,000 tokens or more in sessions,
+against 230 to 260. The benchmark's prompt repeats one sentence. Bonsai has no such gap (53 to 56 and about 55). Fewer
+experts on the CPU went with faster reading, but the rows other than `fast` are few requests on few problems:
+
+| layers with experts on the CPU | cache | requests | tok/s |
+|---:|---|---:|---:|
+| 18 (`lite`) | f16 | 16 | 61 |
+| 14 (`long`) | q4_0 | 17 | 86 |
+| 10 (`fast`) | f16 | 580 | 86 |
+| 8 | f16 | 12 | 99 |
+
+**Qwen 35B and Glimmer read the same first 4K tokens again in nearly every session of the loop:** 188 of 189 and 65 of 65
+since llama.cpp build 13368, at about 43 and 66 seconds each. They can only go back to a saved checkpoint, bonsai allows
+six, and the oldest goes first, which is the one after the shared start. Bonsai's sessions start warm.
+
+**The same job on the same model varies a lot.** Qwen 35B's json-patch took 1.8 to 5.7 hours.
+
+## Quality
+
+**"Finished" mostly means "my own tests pass".** 16 of 45 finished loop runs failed a hidden check. In 10 of the 16, the last
+session edited nothing and ran its own green tests again.
+
+**The same setup gets different scores.** Of 10 setups with two or more finished runs, 6 got different scores: 53 and 71 of
+71, 14 and 25 of 25, the others one or two tests apart. Some repeats used a newer bonsai.
+
+**A full score doesn't mean a correct program.** Five local json-patch solutions with 123 or 124 of 124 got 200,000 random inputs
+on Linux, many of them odd on purpose. Each had a mistake that the hidden tests miss:
+
+| solution | input it gets wrong | what happens |
+|---|---|---|
+| Bonsai, 2026-12-18-1810 | move the whole document into itself | reads past the end of a string |
+| Qwen 35B, 2026-12-19-0325 | remove list item 18446744073709551616 | removes the first item |
+| Qwen 35B, 2026-12-19-1244 | move a list item into itself | puts it into the next item |
+| Qwen 35B, 2026-12-20-0225 | move the document onto itself | fails, should change nothing |
+| Qwen 35B, 2026-12-21-0548 | change a key that contains `~` | can't find the key |
+
+**Memory errors are the most common reason why C jobs fail:** 10 of the 17 that failed a hidden check, out of 41. On a Mac, the
+address sanitizer doesn't report leaks, and agents take its silence as proof: in 4 of the 10 it had been used. Rebuilt on
+Linux, where it does report them, 8 of the 10 showed the leak. `leaks --atExit -- <program>` finds them on a Mac, also
+inside bonsai's sandbox, but not on a build with the address sanitizer.
+
+**More work before the first edit didn't go with better scores.** Bonsai wrote more before its first change than Qwen 35B on
+13 of 13 jobs, and passed more hidden tests on none of 14.
+
+## Context
+
+**Single sessions fill their window, tasks in the loop rarely do.** On `fast`, the context was full at the end of:
+
+| | single sessions | sessions in the loop |
+|---|---:|---:|
+| Qwen 35B | 2 of 6 | 2 of 255 |
+| Bonsai | 3 of 6 | 7 of 138 |
+| Glimmer | 2 of 5 | 0 of 80 |
+
+4 of the 7 full single sessions still had the full score. In Qwen 35B's two, the work was done early and checking it filled the rest.
+
+**macOS's `uniq` counts "€4.80" and "4.80" as the same line,** because it compares by the sorting rules of the language setting. 4
+of 8 finished sales-report runs counted duplicates that way and got 25 instead of 24, without a warning. `LC_ALL=C` in front
+of `uniq` gives the right count.
+
+## The problems themselves
+
+**Two checks in ledger-import tell models nothing:** a missing file, and importing the same file twice, failed in all 8 local runs.
+
+**The parson problems are close to "right or wrong".** Misses on json-pointer are one test of 44 each, except for one crash, so a
+difference of one test between two models is mostly chance.

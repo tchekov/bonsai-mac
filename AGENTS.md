@@ -15,19 +15,18 @@ Not every agent loads the files in subfolders by itself, so open the one that fi
 | evals: problems, suites, runs, analyses, a new model | evals/AGENTS.md |
 | the docs, README.md or the blog post | docs/AGENTS.md |
 | figures | tools/figures/README.md, then docs/AGENTS.md |
+| a new idea, or a change to how bonsai works | docs/decisions.md: it may have been dropped before |
 | anything else | this file is enough |
 
 ## Checks
 
-Every commit passes all three:
+Every commit passes this. It runs ruff and the tests, which also build the docs:
 
 ```sh
-python3 -m unittest discover -s tests
-ruff check --select F,E9,PLE --target-version py39 src tests tools
-python3 tools/gendocs.py
+python3 tools/check.py
 ```
 
-The first leaves out the tests of eval problems that are as on origin/main. GitHub runs all of them,
+The tests of eval problems that are as on origin/main are left out. GitHub runs all of them,
 and publishes the docs once its Linux tests have passed. A branch named `try/…` runs the tests on
 GitHub's Macs without touching main.
 
@@ -89,6 +88,8 @@ Docs, analyses, changelog entries and commit messages:
 |---|---|
 | user-facing changes | CHANGELOG.md, under the version's existing subsections |
 | numbers behind a default | docs/measurements.md |
+| what was decided or dropped, and ideas not tried yet | docs/decisions.md |
+| what the runs showed | docs/findings.md |
 | what the models can do | evals/capabilities.md |
 | how to run evals, how to write a problem | evals/README.md, evals/problems/README.md |
 | the analysis of a pass | `evals/passes/<suite>/<pass>/analysis.md` (the tables are its `report.md`) |

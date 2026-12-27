@@ -1,10 +1,8 @@
 <!-- title: Contributor recipes | nav: Guides | order: 10 -->
 <h1>Contributor recipes</h1>
 <p class="lede">Changes that come up often, and the files each one touches.</p>
-<p>Run these after every change. All three have to pass:</p>
-<pre><code>python3 -m unittest discover -s tests
-ruff check --select F,E9,PLE --target-version py39 src tests tools
-python3 tools/gendocs.py</code></pre>
+<p>Run this after every change. It runs ruff and the tests, which also build the docs:</p>
+<pre><code>python3 tools/check.py</code></pre>
 
 <h2 id="profile">Add or change a profile</h2>
 <p>For yourself you need no code: <code>bonsai profile add</code> asks for each value

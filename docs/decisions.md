@@ -1,0 +1,51 @@
+# Decisions
+
+What was decided about bonsai, what was tried and dropped, and why. Look here before you suggest a change: the idea
+may have been tried. New evidence is a good reason to bring it up again.
+
+The reason for each default (model, window, cache, limits) is in
+[measurements.md](measurements.md#the-defaults-and-why), and what the runs showed is in [findings.md](findings.md).
+
+## Decided
+
+- **The question behind the evals:** what is the hardest job a local model can finish with the task loop on a 16 GB
+  Mac? Every model gets the same runs.
+- **Large jobs run until the agent says it is finished,** 16 hours at most. If a round gets too long, drop jobs instead
+  of cutting them off. A 3-hour limit is fine where running longer shows nothing new.
+- **bonsai stays small.** It runs models and coding agents. Notes, documents, text recognition and speech belong in
+  programs of their own, which can use its model server.
+- **Python 3.9 and the standard library only.** Apple's Command Line Tools bring that version, so there is nothing else to
+  install.
+- **Eval results stay in this repository** for now, although a clone gets larger with every round.
+- **A task that the agent blocks itself** doesn't count towards the three failed tasks in a row that end a run.
+
+## Tried or looked at, and dropped
+
+| idea | why not |
+|---|---|
+| no message at 80% of the context (the "nudge") | before it existed, 10 of 11 Bonsai sessions that got that far with work left filled their window; since then 22 of 40 finished on the same two problems. Other parts of the prompt changed too, so this is a hint and no proof |
+| a nudge that says "mark it done, later tasks test the rest" | nobody followed it, and in at least 4 sessions the check they went on with found a real bug |
+| Qwen 35B's loop on `long`, for speed | on the one day both ran, it wrote 19.2 tokens a second on `long` and 19.6 on `fast`, and in the loop it rarely fills its context |
+| saving time on start-up, waiting and checks | 0.1 to 0.5% of the time for Bonsai and Glimmer, 3.2% for Qwen 35B, most of it from hanging commands in two runs |
+| saving time on failed edits | at most 1% of the time |
+| models that are too big | Nemotron-Labs Cascade 3, Recursive Flint 1.1, North Mini Code and Mistral's 2026 models have no file that fits next to a 48K window; gpt-oss 20B leaves no room for a context |
+| OpenCode, Goose, Crush, Hermes Agent | no sign that they suit a small model in a 48K window better than Pi. Read about, not tried |
+| MLX, speculative decoding, Ornith, AitherZeal, mixed cache types | see [measurements.md](measurements.md) |
+
+## Left as it is on purpose
+
+- **Plan repairs in the task loop.** They mattered in 1 of 98 runs, but they are short.
+- **The guards for memory and compaction.** They never fired in those runs. They protect the Mac.
+- **`bonsai setup` without a terminal** answers its questions with the default, which installs.
+
+## Not tried yet
+
+In the order in which they look worthwhile. The gains are calculated from old runs of smaller jobs.
+
+1. **More server checkpoints on `fast`** (`--ctx-checkpoints 10 --checkpoint-min-step 2048`): about 7% less time for Qwen 35B
+   and 6% for Glimmer, for 0.25 to 0.3 GB more memory. The reason is in [findings.md](findings.md).
+2. **Starting without a plan,** and planning only if one session isn't enough: 20 to 35% less time on small jobs, nothing on
+   large ones. Don't build it before it is measured how much the final check against the goal finds, and whether one session is
+   as good as the loop on small jobs.
+3. **A nudge that doesn't make the server read the session again** (`--reasoning-preserve`): about 3%.
+4. **Going on with the next task in the same session** while there is room: 2 to 5% for Qwen 35B and Glimmer.
