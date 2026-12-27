@@ -6,6 +6,17 @@ their code in src/bonsai_evals/, which installing bonsai leaves out. Measurement
 notes are in docs/measurements.md, the HTML docs in docs/src/ (built by tools/gendocs.py), the
 write-up's figures in tools/figures/.
 
+## Read before you start
+
+Not every agent loads the files in subfolders by itself, so open the one that fits:
+
+| you work on | read |
+|---|---|
+| evals: problems, suites, runs, analyses, a new model | evals/AGENTS.md |
+| the docs, README.md or the blog post | docs/AGENTS.md |
+| figures | tools/figures/README.md, then docs/AGENTS.md |
+| anything else | this file is enough |
+
 ## Checks
 
 Every commit passes all three:
@@ -31,40 +42,9 @@ library only.
 The worker prompt (src/bonsai/data/worker.md), the nudge and the task loop
 decide how runs go, and small wording changes have moved results a lot. Change
 them only with evidence from runs, and keep them general: the system is for
-any project, not the eval problems.
-
-## Writing
-
-Docs, analyses, changelog entries and commit messages:
-
-- Concise, not superficial. Lead with the finding; keep the evidence (a number,
-  a run, a log line) that makes it checkable; leave out what doesn't change a
-  decision.
-- Claims about runs come from the raw logs (`logs/iter-*.jsonl`, `server.log`,
-  `iterations.jsonl`), not from model-written `analysis.md` files.
-- One run is one sample. Say so, and don't rank settings on it.
-- Plain words and full sentences, in the tone of docs/blog/post.md. Say what someone does
-  or sees before the mechanism behind it, and explain a term where it first appears.
-- No `# comments` in commands that are meant to be copied: zsh runs them as arguments. The
-  explanation goes above the block or into a table.
-- docs/src/guide.html is for people who use bonsai, the other pages for people who want to
-  understand it. Those keep the reasons, and leave to the API reference what it says already.
-- Before the blog goes out, recompute its numbers from `run.json`.
-
-In the blog, bonsai is the tool and Bonsai the model. Figure colours must stay
-apart for red-green colour weakness. Figure texts are short: a blog, not a paper.
-
-Commit messages end with no `Claude-Session:` trailer.
-
-Where things go: how to run evals in evals/README.md, the problems and how to write one in
-evals/problems/README.md; a pass's analysis in `evals/passes/<suite>/<pass>/analysis.md`
-(the tables are its `report.md`); numbers behind a default in
-docs/measurements.md; what the model can do in evals/capabilities.md; user-facing
-changes in CHANGELOG.md under the version's existing subsections; which runs each
-figure shows, and the write-up's numbers to recheck after new runs, in
-tools/figures/README.md. The HTML docs and
-the figures share one look, dark Catppuccin Mocha: the CSS in tools/gendocs.py and
-the colours at the top of tools/figures/draw.py.
+any project, not the eval problems. Before changing them after a failed run, look for
+the pattern in older runs, say how often it happened, and prefer a general rule. What a
+prompt can't fix goes under known limitations.
 
 ## Models and profiles
 
@@ -74,29 +54,43 @@ short id (`qwen-35b · fast`), banners and reports the long name and quant. Set
 profiles from benches on the Mac, not estimates. Change a default only after a
 finished task run with it.
 
-## Comparing models
-
-The final round is two suites per model: 16g-probes and 16g-jobs (`bonsai eval run
-<suites> -m <model> -y`; `--lines N` takes several models through a suite job by job).
-While a model's round is open, don't change these problems,
-their prompts or the lite/fast profiles; if a change can't wait, say in CHANGELOG.md
-which runs had it.
-
-The problems share one version. A change to a prompt, check or source raises its
-minor number in evals/problems/CHANGELOG.md, which names the problems affected and
-says if their runs were repeated. Prompts say what to deliver, not how to work.
-
 ## Changing code
 
 - No aliases or compatibility shims. A suite with passes moves to
   evals/suites/legacy/; one without is deleted.
 - A refactor is done when the old form is gone. Search for it, and list what
   stays and why.
-- Before changing the loop or prompts after a failed run, look for the pattern in
-  older runs and prefer a general rule. What a prompt can't fix goes under known
-  limitations.
+- After a big change, or several additions to the same part, check that the architecture still
+  fits. Change the structure rather than adding the next piece, but build no general solution
+  where a simple one is enough.
 - Console output goes through `ui.wrap`, with tests at 60 and 80 columns.
 - Tests pass on CI's macOS runner (long temp paths, Pi only for test_real_pi.py) and in a real Mac
   checkout (.DS_Store files, Pi on PATH).
 - The repo is public and anonymous: no personal names, user names, emails or home
   paths in files, commit messages or commit identities. Write "the maintainer".
+
+## Writing
+
+Docs, analyses, changelog entries and commit messages:
+
+- Concise, not superficial. Lead with the finding; keep the evidence (a number,
+  a run, a log line) that makes it checkable; leave out what doesn't change a
+  decision.
+- Plain words and full sentences, in the tone of docs/blog/post.md. Say what someone does
+  or sees before the mechanism behind it, and explain a term where it first appears.
+- Careful claims: "similar", not "the same", unless it was measured.
+- No `# comments` in commands that are meant to be copied: zsh runs them as arguments. The
+  explanation goes above the block or into a table.
+- Commit messages end with no `Claude-Session:` trailer.
+
+## Where things go
+
+| what | where |
+|---|---|
+| user-facing changes | CHANGELOG.md, under the version's existing subsections |
+| numbers behind a default | docs/measurements.md |
+| what the models can do | evals/capabilities.md |
+| how to run evals, how to write a problem | evals/README.md, evals/problems/README.md |
+| the analysis of a pass | `evals/passes/<suite>/<pass>/analysis.md` (the tables are its `report.md`) |
+| which runs a figure shows, the write-up's numbers to recheck | tools/figures/README.md |
+| rules for agents | here if every task needs them, otherwise in the subfolder's AGENTS.md |
