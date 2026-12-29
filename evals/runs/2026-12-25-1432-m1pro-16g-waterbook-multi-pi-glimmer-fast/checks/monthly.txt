@@ -1,0 +1,15 @@
+$ python3 "$PROBLEM_DIR/check/run.py" monthly
+(exit 0)
+
+ok  a counter that falls
+ok  a long gap over leap years
+ok  readings on the first
+ok  several meters in a section
+ok  one meter for several plots
+ok  meters without a section
+ok  one reading or none
+ok  a few meters
+ok  a garden
+ok  long gaps
+ok  nearly 3000 readings
+11 passed, 0 failed

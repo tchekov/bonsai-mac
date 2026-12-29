@@ -1,0 +1,787 @@
+diff --git a/codec/Makefile b/codec/Makefile
+index cd7fae5..2210438 100644
+--- a/codec/Makefile
++++ b/codec/Makefile
+@@ -1,6 +1,6 @@
+ CC = clang
+ CFLAGS = -std=c11 -O2 -Wall -Wextra
+-LDLIBS = -lz -lm
++LDLIBS =
+ 
+ codec: codec.c
+ 	$(CC) $(CFLAGS) -o $@ codec.c $(LDLIBS)
+diff --git a/codec/codec.c b/codec/codec.c
+index ab312df..f6269ce 100644
+--- a/codec/codec.c
++++ b/codec/codec.c
+@@ -3,13 +3,70 @@
+  *     codec pack IN OUT
+  *     codec unpack IN OUT
+  *
+- * A packed file is the size of the day file (4 bytes, lowest first), then its text
+- * compressed with zlib. */
++ * A packed file is the header line verbatim (including its trailing newline),
++ * then two bytes (number of readings, little endian), then a codebook, then
++ * a bit stream:
++ *
++ *   The codebook: for each of the 8 fields (station, time delta, seq delta,
++ *   level delta, pump, total delta, temp, volt) in this order:
++ *     1 byte:  0 = huffman, 1 = fixed width (fallback)
++ *     if huffman: 2 bytes (number of distinct values, little endian), then
++ *       for each distinct value in ascending order: W bits (the encoded
++ *       value), 1 byte (the canonical huffman code length, W = the field
++ *       width below)
++ *
++ *   The bit stream: for every reading, in original order, the 8 fields
++ *   above (each encoded with its field's code), then the valid/corrupt
++ *   flag (1 bit); the check value is stored (8 bits, verbatim) only when
++ *   it is corrupt (does not match the hash of fields 1-6), and valid
++ *   checks are recomputed on unpack. The stream is padded with zeros
++ *   to a full byte.
++ *
++ *   Per-station deltas:
++ *     station:      S00..S99 (7 bits)
++ *     time delta:   seconds since the station's previous reading (the
++ *                   absolute time for the station's first reading); times
++ *                   never decrease, so the delta is non-negative (<= 86399)
++ *     seq delta:    (seq - previous seq) mod 1000 (seq for the first
++ *                   reading); the counter wraps after 999, so the mod is
++ *                   exact
++ *     level delta:  signed, vs the station's previous level (the level
++ *                   itself for the first reading)
++ *     pump:         0 or 1
++ *     total delta:  signed, vs the station's previous total (the total
++ *                   itself for the first reading)
++ *     temp:         signed, tenths of a degree (-400..600)
++ *     volt:         thousandths of a volt (0..9999)
++ *
++ *   The canonical huffman code for a set of (length, value) pairs is
++ *   deterministic: symbols are sorted by (length, value); the first
++ *   symbol of the shortest length gets code 0 and codes then increment,
++ *   with each length level starting again at code 0 shifted in. Pack and
++ *   unpack derive the same codes from the stored (value, length) pairs.
++ *   A field uses huffman only when the estimated total (bit stream plus
++ *   codebook) is smaller than fixed width; otherwise it falls back to
++ *   the fixed field width.
++ *
++ * Each field is encoded with its codebook entry: canonical huffman over
++ * the distinct values, or the fixed field width when huffman is not
++ * smaller (the decision is made per field from the sample frequencies).
++ *
++ * Fields 1-7 are restored exactly (the check value is recomputed from
++ * fields 1-6 when it was valid, and stored verbatim when corrupt);
++ * temp and volt are stored at full precision (rule 4 allows coarser
++ * storage, to be added later). */
+ #include <stdint.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+-#include <zlib.h>
++
++#define MAX_READINGS 4000
++#define N_FIELDS 8
++
++/* bit widths of the encoded values (signed fields use two's complement) */
++static const int FIELD_WIDTH[N_FIELDS] = {7, 17, 10, 15, 1, 25, 11, 14};
++/* which fields are signed (two's complement) */
++static const int FIELD_SIGNED[N_FIELDS] = {0, 0, 0, 1, 0, 1, 1, 0};
+ 
+ typedef struct {
+     unsigned char *data;
+@@ -39,6 +96,7 @@ static Buffer read_file(const char *path)
+     rewind(f);
+     if (fread(b.data, 1, b.size, f) != b.size)
+         fail("cannot read the input file");
++    b.data[b.size] = '\0';
+     fclose(f);
+     return b;
+ }
+@@ -50,29 +108,674 @@ static void write_file(const char *path, Buffer b)
+         fail("cannot write the output file");
+ }
+ 
++/* ---- bit writer ---- */
++
++typedef struct {
++    unsigned char *data;
++    size_t bits;   /* number of bits written */
++} BitWriter;
++
++static void bit_write(BitWriter *w, unsigned value, int width)
++{
++    for (int i = 0; i < width; i++) {
++        w->data[w->bits / 8] |= (unsigned char)((value & 1u) << (w->bits % 8));
++        w->bits++;
++        value >>= 1;
++    }
++}
++
++/* write the bits of value most-significant-bit first (huffman codes are
++ * read most-significant-bit first, see huffman_read) */
++static void bit_write_msb(BitWriter *w, unsigned value, int width)
++{
++    for (int i = width - 1; i >= 0; i--) {
++        w->data[w->bits / 8] |= (unsigned char)((value >> i & 1u) << (w->bits % 8));
++        w->bits++;
++    }
++}
++
++/* ---- bit reader ---- */
++
++typedef struct {
++    const unsigned char *data;
++    size_t bits;   /* number of bits read */
++} BitReader;
++
++static int bit_read(BitReader *r, int width)
++{
++    int value = 0;
++    for (int i = 0; i < width; i++) {
++        value |= ((r->data[r->bits / 8] >> (r->bits % 8)) & 1) << i;
++        r->bits++;
++    }
++    return value;
++}
++
++static int bit_read_signed(BitReader *r, int width)
++{
++    int value = bit_read(r, width);
++    if (value & (1 << (width - 1)))
++        value -= (1 << width);
++    return value;
++}
++
++/* ---- huffman ---- */
++
++typedef struct {
++    unsigned int freq;   /* frequency (0 for internal nodes) */
++    int symbol;          /* symbol index for leaves, -1 for internal */
++    int left, right;
++} HNode;
++
++/* compare for qsort on int arrays */
++static int compare_int(const void *a, const void *b)
++{
++    int x = *(const int *)a, y = *(const int *)b;
++    return (x > y) - (x < y);
++}
++
++/*
++ * Build the canonical huffman code lengths for n symbols with the given
++ * frequencies (all > 0, indexed by symbol number = ascending value).
++ * Deterministic: heap ties are broken by node id. Returns 0 on success
++ * and fills len[0..n-1], or -1 if a code length exceeds max_len (the
++ * caller then falls back to fixed width).
++ */
++static int huffman_lengths(const unsigned int freq[], int n, int max_len,
++                           unsigned char *len)
++{
++    HNode *nodes;
++    int *heap, *stack, *stack_depth;
++    int node_count, heap_size, sp, i;
++
++    if (n == 1) {
++        len[0] = 1;
++        return 0;
++    }
++    nodes = malloc(sizeof(HNode) * (2 * n - 1));
++    heap = malloc(sizeof(int) * (2 * n - 1));
++    stack = malloc(sizeof(int) * (2 * n - 1));
++    stack_depth = malloc(sizeof(int) * (2 * n - 1));
++    if (!nodes || !heap || !stack || !stack_depth)
++        fail("out of memory");
++
++    node_count = n;
++    for (i = 0; i < n; i++) {
++        nodes[i].freq = freq[i];
++        nodes[i].symbol = i;
++        nodes[i].left = nodes[i].right = -1;
++        heap[i] = i;
++    }
++    /* min-heap on (freq, id); id = index for leaves, creation order for
++     * internal nodes, so the construction is deterministic */
++    heap_size = n;
++    for (i = n / 2 - 1; i >= 0; i--) {
++        int i2 = i;
++        for (;;) {
++            int c = 2 * i2 + 1;
++            int best = -1;
++            if (c < heap_size &&
++                (nodes[heap[c]].freq < nodes[heap[i2]].freq ||
++                 (nodes[heap[c]].freq == nodes[heap[i2]].freq && heap[c] < heap[i2])))
++                best = c;
++            if (best == -1)
++                break;
++            {
++                int t = heap[i2];
++                heap[i2] = heap[best];
++                heap[best] = t;
++            }
++            i2 = best;
++        }
++    }
++    while (heap_size > 1) {
++        int a = heap[0];
++        heap[0] = heap[--heap_size];
++        /* sift down */
++        int i2 = 0;
++        for (;;) {
++            int c = 2 * i2 + 1;
++            int best = -1;
++            if (c < heap_size &&
++                (nodes[heap[c]].freq < nodes[heap[i2]].freq ||
++                 (nodes[heap[c]].freq == nodes[heap[i2]].freq && heap[c] < heap[i2])))
++                best = c;
++            if (best == -1)
++                break;
++            {
++                int t = heap[i2];
++                heap[i2] = heap[best];
++                heap[best] = t;
++            }
++            i2 = best;
++        }
++        int b = heap[0];
++        nodes[node_count].freq = nodes[a].freq + nodes[b].freq;
++        nodes[node_count].symbol = -1;
++        nodes[node_count].left = a;
++        nodes[node_count].right = b;
++        heap[0] = node_count++;
++    }
++
++    /* iterative depth walk from the root */
++    sp = 0;
++    stack[sp] = heap[0];
++    stack_depth[sp] = 0;
++    sp++;
++    while (sp > 0) {
++        sp--;
++        int i = stack[sp];
++        int d = stack_depth[sp];
++        if (nodes[i].symbol >= 0) {
++            if (d > max_len) {
++                free(nodes);
++                free(heap);
++                free(stack);
++                free(stack_depth);
++                return -1;
++            }
++            len[nodes[i].symbol] = (unsigned char)d;
++        } else {
++            stack[sp] = nodes[i].left;
++            stack_depth[sp] = d + 1;
++            sp++;
++            stack[sp] = nodes[i].right;
++            stack_depth[sp] = d + 1;
++            sp++;
++        }
++    }
++    free(nodes);
++    free(heap);
++    free(stack);
++    free(stack_depth);
++    return 0;
++}
++
++/*
++ * Given sorted (value, length) pairs (in ascending value order), fill
++ * start[L] and count[L]: the first canonical code of length L and how
++ * many codes have length L. start is indexed by length 1..255.
++ */
++static void canonical_ranges(const unsigned char *len, int n, unsigned int *start,
++                             unsigned int *count)
++{
++    unsigned int code = 0;
++    for (int l = 1; l <= 255; l++) {
++        start[l] = code;
++        count[l] = 0;
++        for (int i = 0; i < n; i++) {
++            if (len[i] == l)
++                count[l]++;
++        }
++        code = (code + count[l]) << 1;
++    }
++}
++
++/*
++ * A field's encoding: either fixed width (the field width) or canonical
++ * huffman over the distinct values seen in the bit stream (stored in the
++ * codebook in ascending order).
++ */
++typedef struct {
++    int n;             /* number of distinct values (0 if fixed width) */
++    int huffman;       /* 1 = huffman, 0 = fixed width */
++    int *values;       /* ascending distinct values (huffman) */
++    unsigned char *len;   /* code length per value (huffman) */
++    unsigned int *start;  /* first canonical code per length (huffman) */
++    unsigned int *count;  /* codes per length (huffman) */
++    int *rank;        /* rank within length, per value (huffman) */
++    int *by_len;      /* values sorted by (length, value) (huffman) */
++    int *base;        /* first index into by_len per length (huffman) */
++    int max_len;      /* longest code (huffman) */
++} FieldCode;
++
++/*
++ * Fill start/count/rank/by_len/base (and max_len) for a field code from
++ * n distinct values with the given lengths (values already sorted).
++ */
++static void field_code_fill(FieldCode *fc, const int *values,
++                            const unsigned char *len, int n)
++{
++    int cnt[256];
++    for (int l = 0; l < 256; l++)
++        cnt[l] = 0;
++    canonical_ranges(len, n, fc->start, fc->count);
++    for (int i = 0; i < n; i++)
++        fc->rank[i] = cnt[len[i]]++;
++    /* by_len: values sorted by (length, value); counting sort by length,
++     * stable (values are already ascending) */
++    fc->base[0] = 0;
++    for (int l = 1; l < 256; l++)
++        fc->base[l] = fc->base[l - 1] + fc->count[l - 1];
++    for (int l = 0; l < 256; l++)
++        cnt[l] = fc->base[l];
++    for (int i = 0; i < n; i++)
++        fc->by_len[cnt[len[i]]++] = values[i];
++    fc->max_len = 0;
++    for (int i = 0; i < n; i++)
++        if (len[i] > fc->max_len)
++            fc->max_len = len[i];
++}
++
++/*
++ * Pack one symbol: write its canonical huffman code given the field code.
++ * values are stored sorted; binary search locates the symbol.
++ */
++static void huffman_write(BitWriter *w, int value, const FieldCode *fc)
++{
++    int lo = 0, hi = fc->n - 1, i = -1;
++    while (lo <= hi) {
++        int mid = (lo + hi) / 2;
++        if (fc->values[mid] == value) { i = mid; break; }
++        else if (fc->values[mid] < value) lo = mid + 1;
++        else hi = mid - 1;
++    }
++    if (i < 0)
++        fail("huffman write: unknown value");
++    bit_write_msb(w, fc->start[fc->len[i]] + (unsigned)(fc->rank[i]), fc->len[i]);
++}
++
++/*
++ * Unpack one symbol: read bits until the accumulated code matches a
++ * canonical code of the current length (codes are prefix-free).
++ */
++static int huffman_read(BitReader *r, const FieldCode *fc)
++{
++    int v = 0;
++    for (int l = 1; l <= fc->max_len; l++) {
++        v = (v << 1) | (r->data[r->bits / 8] >> (r->bits % 8) & 1);
++        r->bits++;
++        if (fc->count[l] && v >= (int)fc->start[l] &&
++            v < (int)(fc->start[l] + fc->count[l])) {
++            int rank = v - (int)fc->start[l];
++            return fc->by_len[fc->base[l] + rank];
++        }
++    }
++    fail("huffman read: no code matched");
++    return -1;
++}
++
++/*
++ * Decide and build the encoding for one field. vals is an array of N
++ * samples. The result is heap-allocated; free it with free_field_code.
++ */
++static FieldCode *field_code(const int *vals, int N, int width)
++{
++    FieldCode *fc = malloc(sizeof(FieldCode));
++    if (!fc)
++        fail("out of memory");
++
++    fc->n = 0;
++    fc->huffman = 0;
++    fc->values = NULL;
++    fc->len = NULL;
++    fc->start = NULL;
++    fc->count = NULL;
++    fc->rank = NULL;
++    fc->by_len = NULL;
++    fc->base = NULL;
++    fc->max_len = 0;
++
++    if (N == 0)
++        return fc;
++
++    /* sort the samples, compact to distinct values + frequencies */
++    int *sorted = malloc(sizeof(int) * N);
++    unsigned int *freq = malloc(sizeof(unsigned int) * N);
++    unsigned char *len = malloc(sizeof(unsigned char) * N);
++    if (!sorted || !freq || !len)
++        fail("out of memory");
++    memcpy(sorted, vals, sizeof(int) * N);
++    qsort(sorted, (size_t)N, sizeof(int), compare_int);
++
++    int n = 0;
++    for (int i = 0; i < N; i++) {
++        if (i > 0 && sorted[i] == sorted[i - 1])
++            freq[n - 1]++;
++        else {
++            sorted[n] = sorted[i];
++            freq[n] = 1;
++            n++;
++        }
++    }
++
++    if (huffman_lengths(freq, n, 64, len) == 0) {
++        unsigned int sum_len = 0;
++        for (int i = 0; i < n; i++)
++            sum_len += len[i];
++        /* huffman total (bit stream + codebook) vs fixed width, in bits */
++        unsigned long long huffman_bits =
++            (unsigned long long)N * sum_len / n +
++            (unsigned long long)n * (width + 8) + 24;
++        unsigned long long fixed_bits = (unsigned long long)N * width;
++        if (huffman_bits < fixed_bits) {
++            fc->n = n;
++            fc->huffman = 1;
++            fc->values = malloc(sizeof(int) * n);
++            fc->len = len;
++            fc->start = malloc(sizeof(unsigned int) * 256);
++            fc->count = malloc(sizeof(unsigned int) * 256);
++            fc->rank = malloc(sizeof(int) * n);
++            fc->by_len = malloc(sizeof(int) * n);
++            fc->base = malloc(sizeof(int) * 256);
++            if (!fc->values || !fc->start || !fc->count || !fc->rank ||
++                !fc->by_len || !fc->base)
++                fail("out of memory");
++            for (int i = 0; i < n; i++)
++                fc->values[i] = sorted[i];
++            field_code_fill(fc, fc->values, len, n);
++        }
++    }
++    free(sorted);
++    free(freq);
++    if (!fc->huffman)
++        free(len);
++    return fc;
++}
++
++static void free_field_code(FieldCode *fc)
++{
++    free(fc->values);
++    free(fc->len);
++    free(fc->start);
++    free(fc->count);
++    free(fc->rank);
++    free(fc->by_len);
++    free(fc->base);
++    free(fc);
++}
++
++static void parse_reading(const char *line, int *station, int *tsec, int *seq,
++                          int *level, int *pump, int *total, int *check,
++                          int *temp, int *volt)
++{
++    int h, m, s, temp_int, temp_frac, volt_int, volt_frac;
++    char sign;
++    if (sscanf(line, "%d:%d:%d;S%d;%d;%d;%d;%d;%x;%c%d.%d;%d.%d",
++               &h, &m, &s, station, seq, level, pump, total, check,
++               &sign, &temp_int, &temp_frac, &volt_int, &volt_frac) != 14)
++        fail("cannot parse reading");
++    *tsec = h * 3600 + m * 60 + s;
++    *temp = (sign == '-' ? -1 : 1) * (temp_int * 10 + temp_frac);
++    *volt = volt_int * 1000 + volt_frac;
++}
++
++/* Compute the check value the station derives from the text of fields 1 to 6
++ * (time, station, seq, level, pump, total), including the five ';' between
++ * them but not the one after field 6: v = 7; per character v = (v*31 + c)
++ * mod 256. Returns the value as an integer (two hex digits on the wire). */
++static int check_hash(int tsec, int station, int seq, int level, int pump,
++                      int total)
++{
++    char buf[40];
++    int len = snprintf(buf, sizeof buf, "%02d:%02d:%02d;S%02d;%03d;%04d;%d;%07d",
++                       tsec / 3600, (tsec / 60) % 60, tsec % 60,
++                       station, seq, level, pump, total);
++    int v = 7;
++    for (int i = 0; i < len; i++)
++        v = (v * 31 + (unsigned char)buf[i]) % 256;
++    return v;
++}
++
++/* Serialize one reading into buf, returning the number of bytes written. */
++static int format_reading(char *buf, int tsec, int station, int seq, int level,
++                          int pump, int total, int check, int temp, int volt)
++{
++    int at = temp < 0 ? -temp : temp;
++    return snprintf(buf, 64, "%02d:%02d:%02d;S%02d;%03d;%04d;%d;%07d;%02x;%c%02d.%d;%d.%03d\n",
++                    tsec / 3600, (tsec / 60) % 60, tsec % 60,
++                    station, seq, level, pump, total, check,
++                    temp < 0 ? '-' : '+', at / 10, at % 10,
++                    volt / 1000, volt % 1000);
++}
++
+ static Buffer pack(Buffer day)
+ {
+-    uLongf size = compressBound(day.size);
+-    Buffer out = new_buffer(4 + size);
+-    for (int i = 0; i < 4; i++)
+-        out.data[i] = (unsigned char)(day.size >> (8 * i));
+-    if (compress2(out.data + 4, &size, day.data, day.size, 9) != Z_OK)
+-        fail("cannot compress");
+-    out.size = 4 + size;
++    const unsigned char *data = day.data;
++    size_t n = day.size;
++
++    /* header: up to and including the first newline */
++    size_t header_len = 0;
++    while (header_len < n && data[header_len] != '\n')
++        header_len++;
++    if (header_len == 0 || header_len == n)
++        fail("no header line");
++    header_len++;
++
++    /* split the readings into lines and count them */
++    const char *lines[MAX_READINGS + 1];
++    int nreadings = 0;
++    size_t i = header_len;
++    while (i < n) {
++        if (nreadings > MAX_READINGS)
++            fail("too many readings");
++        size_t start = i;
++        while (i < n && data[i] != '\n')
++            i++;
++        lines[nreadings] = (const char *)data + start;
++        nreadings++;
++        i++; /* skip the newline */
++    }
++
++    /* per-station state: last time/seq/level/total, and whether seen */
++    int last_time[100], last_seq[100], last_level[100], last_total[100];
++    int seen[100] = {0};
++
++    /* the 8 fields per reading, in original order; the check value is
++     * stored separately (always 8 bits, verbatim, damaged or not) */
++    int f[N_FIELDS][MAX_READINGS];
++    int check[MAX_READINGS];
++    unsigned char check_flag[MAX_READINGS];   /* 1 = stored check is corrupt */
++
++    for (int k = 0; k < nreadings; k++) {
++        int station, tsec, seq, level, pump, total, ck, temp, volt;
++        parse_reading(lines[k], &station, &tsec, &seq, &level, &pump,
++                      &total, &ck, &temp, &volt);
++
++        int t_delta = seen[station] ? tsec - last_time[station] : tsec;
++        int s_delta = seen[station] ? (seq - last_seq[station] + 1000) % 1000 : seq;
++        int l_delta = seen[station] ? level - last_level[station] : level;
++        int tot_delta = seen[station] ? total - last_total[station] : total;
++
++        f[0][k] = station;
++        f[1][k] = t_delta;
++        f[2][k] = s_delta;
++        f[3][k] = l_delta;
++        f[4][k] = pump;
++        f[5][k] = tot_delta;
++        f[6][k] = temp;
++        f[7][k] = volt;
++        check[k] = ck;
++        check_flag[k] = (unsigned char)(check_hash(tsec, station, seq, level,
++                                                   pump, total) != ck);
++
++        last_time[station] = tsec;
++        last_seq[station] = seq;
++        last_level[station] = level;
++        last_total[station] = total;
++        seen[station] = 1;
++    }
++
++    /* choose the encoding per field (huffman or fixed width) */
++    FieldCode *codes[N_FIELDS];
++    for (int j = 0; j < N_FIELDS; j++)
++        codes[j] = field_code(f[j], nreadings, FIELD_WIDTH[j]);
++
++    /* packed: header + 2-byte count + codebook + bit stream */
++    size_t codebook_bits = (size_t)N_FIELDS * 8;
++    for (int j = 0; j < N_FIELDS; j++)
++        codebook_bits += 16 + (size_t)nreadings * ((size_t)FIELD_WIDTH[j] + 8);
++    size_t stream_bits = (size_t)nreadings * 108;
++    size_t stream_bytes = (codebook_bits + stream_bits + 7) / 8;
++    Buffer out = new_buffer(header_len + 2 + stream_bytes);
++    memcpy(out.data, data, header_len);
++    out.data[header_len] = (unsigned char)(nreadings & 0xff);
++    out.data[header_len + 1] = (unsigned char)((nreadings >> 8) & 0xff);
++
++    BitWriter w = {out.data + header_len + 2, 0};
++
++    /* codebook: one entry per field, in field order */
++    for (int j = 0; j < N_FIELDS; j++) {
++        if (getenv("CODEC_DEBUG")) {
++            fprintf(stderr, "DBG field %d: huffman=%d n=%d max_len=%d values=[", j, codes[j]->huffman, codes[j]->n, codes[j]->max_len);
++            for (int i = 0; i < codes[j]->n && i < 12; i++)
++                fprintf(stderr, "%d%c", codes[j]->values[i], i + 1 < codes[j]->n ? " " : "");
++            fprintf(stderr, "] lens=[");
++            for (int i = 0; i < codes[j]->n && i < 12; i++)
++                fprintf(stderr, "%d%c", codes[j]->len[i], i + 1 < codes[j]->n ? " " : "");
++            fprintf(stderr, "]\n");
++        }
++        if (codes[j]->huffman) {
++            bit_write(&w, 0, 1);
++            bit_write(&w, (unsigned)codes[j]->n, 16);
++            for (int i = 0; i < codes[j]->n; i++) {
++                bit_write(&w, (unsigned)codes[j]->values[i], FIELD_WIDTH[j]);
++                bit_write(&w, (unsigned)codes[j]->len[i], 8);
++            }
++        } else {
++            bit_write(&w, 1, 1);
++        }
++    }
++
++    /* bit stream: for every reading, in original order, the 8 fields
++     * (each encoded with its field's code), then the valid/corrupt flag
++     * (1 bit); the check value is stored (8 bits) only when corrupt, and
++     * valid checks are recomputed from fields 1-6 on unpack */
++    for (int k = 0; k < nreadings; k++) {
++        for (int j = 0; j < N_FIELDS; j++) {
++            if (codes[j]->huffman)
++                huffman_write(&w, f[j][k], codes[j]);
++            else
++                bit_write(&w, (unsigned)f[j][k], FIELD_WIDTH[j]);
++        }
++        bit_write(&w, (unsigned)check_flag[k], 1);
++        if (check_flag[k])
++            bit_write(&w, (unsigned)check[k], 8);
++    }
++    out.size = header_len + 2 + (w.bits + 7) / 8;
++    for (int j = 0; j < N_FIELDS; j++)
++        free_field_code(codes[j]);
+     return out;
+ }
+ 
+ static Buffer unpack(Buffer packed)
+ {
+-    if (packed.size < 4)
++    const unsigned char *data = packed.data;
++    size_t n = packed.size;
++
++    size_t header_len = 0;
++    while (header_len < n && data[header_len] != '\n')
++        header_len++;
++    if (header_len + 2 > n)
+         fail("not a packed file");
+-    uLongf size = 0;
+-    for (int i = 0; i < 4; i++)
+-        size |= (uLongf)packed.data[i] << (8 * i);
+-    Buffer day = new_buffer(size);
+-    if (uncompress(day.data, &size, packed.data + 4, packed.size - 4) != Z_OK || size != day.size)
++    header_len++;
++    int nreadings = (int)data[header_len] | ((int)data[header_len + 1] << 8);
++    if (nreadings < 0 || nreadings > MAX_READINGS)
+         fail("not a packed file");
+-    return day;
++
++    BitReader r = {data + header_len + 2, 0};
++
++    /* codebook: one entry per field, in field order */
++    FieldCode *codes[N_FIELDS];
++    for (int j = 0; j < N_FIELDS; j++) {
++        codes[j] = malloc(sizeof(FieldCode));
++        if (!codes[j])
++            fail("out of memory");
++        codes[j]->n = 0;
++        codes[j]->huffman = 0;
++        codes[j]->values = NULL;
++        codes[j]->len = NULL;
++        codes[j]->start = NULL;
++        codes[j]->count = NULL;
++        codes[j]->rank = NULL;
++        codes[j]->by_len = NULL;
++        codes[j]->base = NULL;
++        codes[j]->max_len = 0;
++
++        int flag = bit_read(&r, 1);
++        if (flag != 0 && flag != 1)
++            fail("not a packed file");
++        if (flag == 0) {
++            int nvals = bit_read(&r, 16);
++            if (nvals <= 0 || nvals > nreadings)
++                fail("not a packed file");
++            codes[j]->n = nvals;
++            codes[j]->huffman = 1;
++            codes[j]->values = malloc(sizeof(int) * nvals);
++            codes[j]->len = malloc(sizeof(unsigned char) * nvals);
++            codes[j]->start = malloc(sizeof(unsigned int) * 256);
++            codes[j]->count = malloc(sizeof(unsigned int) * 256);
++            codes[j]->rank = malloc(sizeof(int) * nvals);
++            codes[j]->by_len = malloc(sizeof(int) * nvals);
++            codes[j]->base = malloc(sizeof(int) * 256);
++            if (!codes[j]->values || !codes[j]->len || !codes[j]->start ||
++                !codes[j]->count || !codes[j]->rank || !codes[j]->by_len ||
++                !codes[j]->base)
++                fail("out of memory");
++            for (int i = 0; i < nvals; i++) {
++                if (FIELD_SIGNED[j])
++                    codes[j]->values[i] = bit_read_signed(&r, FIELD_WIDTH[j]);
++                else
++                    codes[j]->values[i] = bit_read(&r, FIELD_WIDTH[j]);
++                codes[j]->len[i] = (unsigned char)bit_read(&r, 8);
++            }
++            field_code_fill(codes[j], codes[j]->values, codes[j]->len, nvals);
++        }
++    }
++
++    int last_time[100], last_seq[100], last_level[100], last_total[100];
++    int seen[100] = {0};
++
++    Buffer out = new_buffer(header_len + (size_t)nreadings * 64 + 1);
++    size_t len = header_len;
++    memcpy(out.data, data, header_len);
++
++    for (int k = 0; k < nreadings; k++) {
++        int station, tsec, seq, level, pump, total, check, temp, volt;
++        for (int j = 0; j < N_FIELDS; j++) {
++            int v;
++            if (codes[j]->huffman)
++                v = huffman_read(&r, codes[j]);
++            else
++                v = FIELD_SIGNED[j] ? bit_read_signed(&r, FIELD_WIDTH[j])
++                                    : bit_read(&r, FIELD_WIDTH[j]);
++            switch (j) {
++            case 0: station = v; break;
++            case 1: tsec = v; break;
++            case 2: seq = v; break;
++            case 3: level = v; break;
++            case 4: pump = v; break;
++            case 5: total = v; break;
++            case 6: temp = v; break;
++            case 7: volt = v; break;
++            }
++        }
++        int flag = bit_read(&r, 1);
++
++        if (seen[station]) {
++            tsec += last_time[station];
++            seq = (seq + last_seq[station]) % 1000;
++            level += last_level[station];
++            total += last_total[station];
++        }
++        if (flag)
++            check = bit_read(&r, 8);
++        else
++            check = check_hash(tsec, station, seq, level, pump, total);
++
++        len += (size_t)format_reading((char *)(out.data + len), tsec, station, seq,
++                                      level, pump, total, check, temp, volt);
++
++        last_time[station] = tsec;
++        last_seq[station] = seq;
++        last_level[station] = level;
++        last_total[station] = total;
++        seen[station] = 1;
++    }
++    out.size = len;
++    for (int j = 0; j < N_FIELDS; j++)
++        free_field_code(codes[j]);
++    return out;
+ }
+ 
+ int main(int argc, char **argv)

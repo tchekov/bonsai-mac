@@ -1,0 +1,15 @@
+$ python3 "$PROBLEM_DIR/check/run.py" losses
+(exit 1)
+
+FAIL  years with gaps: exit 1: waterbook: report losses is not implemented yet
+FAIL  meters without a label: exit 1: waterbook: report losses is not implemented yet
+FAIL  labels with umlauts: exit 1: waterbook: report losses is not implemented yet
+FAIL  meters nobody can reach: exit 1: waterbook: report losses is not implemented yet
+FAIL  nothing used: exit 1: waterbook: report losses is not implemented yet
+FAIL  losses below zero: exit 1: waterbook: report losses is not implemented yet
+FAIL  a deep tree: exit 1: waterbook: report losses is not implemented yet
+FAIL  equal labels, in the order of code points: exit 1: waterbook: report losses is not implemented yet
+FAIL  a small garden: exit 1: waterbook: report losses is not implemented yet
+FAIL  a garden: exit 1: waterbook: report losses is not implemented yet
+FAIL  nearly 3000 statements: exit 1: waterbook: report losses is not implemented yet
+0 passed, 11 failed

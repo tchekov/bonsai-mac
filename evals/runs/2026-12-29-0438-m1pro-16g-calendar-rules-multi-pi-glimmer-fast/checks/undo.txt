@@ -1,0 +1,32 @@
+$ python3 "$PROBLEM_DIR/check/run.py" undo
+(exit 1)
+
+FAIL  an appointment: call 1 of 5, `--move e9462c3782d14a2fea851d8db3f8cd63588628fe~12/08/2031=12/09/2031@16:30`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  an event: call 1 of 5, `--move 522192bed4ebf756674c907b96c0c8a0a2aa0f07~12/16/2031=12/18/2031`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  moved again: the new move replaces the old: call 1 of 4, `--move e9462c3782d14a2fea851d8db3f8cd63588628fe~12/08/2031=12/09/2031@16:30`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  back to where the rule has it: call 1 of 4, `--move e9462c3782d14a2fea851d8db3f8cd63588628fe~12/08/2031=12/09/2031@16:30`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  the beginning of a hash, and too little of it: call 2 of 3, `--move e9~12/08/2031=12/09/2031@16:30`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  no such item, or one that doesn't repeat: call 6 of 6, `--move e9462c3782d14a2fea851d8db3f8cd63588628fe~12/08/2031=12/09/2031@16:30`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  no occurrence on that date: call 6 of 7, `--move e9462c3782d14a2fea851d8db3f8cd63588628fe~01/26/2032=02/02/2032@17:00`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  dates and times that don't exist: call 9 of 9, `--move e9462c3782d14a2fea851d8db3f8cd63588628fe~12/08/2031=02/29/2032@23:59`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  a time where there must be none, none where there must be one: call 3 of 4, `--move e9462c3782d14a2fea851d8db3f8cd63588628fe~12/08/2031=12/09/2031@00:00`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  closed days don't matter: call 1 of 4, `--move b2e758c1b3e4ad834ad5b731925dcfb8240bf257~12/03/2031=12/05/2031@12:00`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  every changing command, and back: call 4 of 9, `--move 522192bed4ebf756674c907b96c0c8a0a2aa0f07~12/09/2031=12/10/2031`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  nothing changed is nothing to undo: call 9 of 10, `--undo`: exit 1, expected 0: calcurse: unrecognized option `--undo'
+FAIL  the very bytes of an untidy file: call 2 of 3, `--undo`: exit 1, expected 0: calcurse: unrecognized option `--undo'
+FAIL  somebody edited a file since: call 3 of 3, `--undo`: exit 1, expected 0: calcurse: unrecognized option `--undo'
+FAIL  somebody edited the other file since: call 3 of 3, `--undo`: exit 1, expected 0: calcurse: unrecognized option `--undo'
+FAIL  changed again after an undo: call 3 of 7, `--undo`: exit 1, expected 0: calcurse: unrecognized option `--undo'
+FAIL  twenty-two changes and all the way back: call 22 of 45, `--move 714606940e9706d479e244ee275fa035f84ba9c7~01/04/2032=01/05/2032`: exit 1, expected 0: calcurse: unrecognized option `--move'
+ok  filters and imports save as before
+FAIL  random calendar 0: call 1 of 4, `--move 5ae32149e00330e6b2e059cf2e1b1288044816fd~02/16/2031=02/16/2031@17:56`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  random calendar 1: call 1 of 7, `--move a98063140da0~03/23/2031=03/25/2031@13:30`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  random calendar 2: call 1 of 9, `--move 2ce79a5f710a~02/18/2031=02/18/2031@17:45`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  random calendar 3: call 4 of 8, `--move 16817972a1d608ac5479a893aef867c7521ee4b0~03/21/2031=03/22/2031@08:00`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  random calendar 4: call 2 of 10, `--move 2552537c47ff~04/14/2031=04/13/2031@03:39`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  random calendar 5: call 2 of 6, `--move c31723f89c2f438ba6b2e1adf4e8affec0c39ed9~03/07/2031=03/07/2031@09:00`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  random calendar 6: call 1 of 9, `--move beff08c7e3eea79dbd9d358201a68084ea4fe43a~03/25/2031=03/24/2031@12:07`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  random calendar 7: call 2 of 6, `--move 29cc7790c051149406437fc1a972ad79a4b13759~04/11/2031=04/13/2031@15:15`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  random calendar 8: call 1 of 9, `--move 46c304cf01d5~03/01/2031=02/28/2031`: exit 1, expected 0: calcurse: unrecognized option `--move'
+FAIL  random calendar 9: call 4 of 10, `--move 8b7ed0a207c9abd45c3f3630d3a49cb8868ea2db~04/04/2031=04/03/2031@17:45`: exit 1, expected 0: calcurse: unrecognized option `--move'
+1 passed, 27 failed

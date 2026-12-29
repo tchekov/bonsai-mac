@@ -1,0 +1,32 @@
+$ python3 "$PROBLEM_DIR/check/run.py" pages
+(exit 0)
+
+ok  the day: a day without slots
+ok  the day: rows with start, title and host
+ok  the day: on air in its first minute
+ok  the day: on air in its last minute
+ok  the day: on air in the minute of a change
+ok  the day: on air during music
+ok  the day: on air at the start of the day
+ok  the day: on air at the end of the day
+ok  the day: now on another day marks nothing
+ok  the day: now a week before marks nothing
+ok  the day: links at the end of a month
+ok  the day: links around a leap day
+ok  the day: links at the end of a year
+ok  the day: links at the start of a year
+ok  the day: the page follows a change
+ok  the shows: the page without shows
+ok  the shows: save with the form
+ok  the shows: the form saved it like PUT
+ok  the shows: special characters with the form
+ok  the shows: saved exactly
+ok  the shows: replace with the form
+ok  the shows: replaced like PUT
+ok  the shows: no title
+ok  the shows: a bad key
+ok  the shows: a title that is too long
+ok  the shows: invalid input saved nothing
+ok  the shows: shows saved elsewhere are on the page
+ok  the shows: deleted ones are not
+28 passed, 0 failed

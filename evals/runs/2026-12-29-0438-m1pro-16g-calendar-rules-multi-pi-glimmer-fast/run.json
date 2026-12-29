@@ -1,0 +1,251 @@
+{
+  "id": "2026-12-29-0438-m1pro-16g-calendar-rules-multi-pi-glimmer-fast",
+  "problem": "calendar-rules",
+  "mode": "multi",
+  "harness": "pi",
+  "model": "glimmer",
+  "model_name": "Muse Glimmer 1.5 30B",
+  "quant": "UD-IQ2_XXS",
+  "profile": "fast",
+  "local": true,
+  "context": 49152,
+  "kv": "f16",
+  "ubatch": 256,
+  "variant": "high",
+  "max_minutes": 960.0,
+  "repo": "source",
+  "commit": "1727647",
+  "baseline": "17276476075c0bf8a99691798faa738ed7382e3f",
+  "started": "2026-12-29T04:38:02",
+  "status": "timeout",
+  "bonsai": "0.8.0",
+  "pi": "1.11.0",
+  "machine": "Apple M1 Pro · 16 GB",
+  "machine_tag": "m1pro-16g",
+  "macos": "26.7.3",
+  "llama_server": "13368 (7b923e60a)",
+  "weights": "glimmer",
+  "server_args": null,
+  "problems": "2.0",
+  "suite": "16g-jobs",
+  "suite_entry": "calendar-rules --mode multi -p fast --max-minutes 960",
+  "suite_run": "2026-12-25-1432-m1pro-16g-glimmer",
+  "stop_reason": "reached --max-minutes 960 during T11c",
+  "finished": "2026-12-29T20:38:15",
+  "seconds": 57613,
+  "changed_files": [
+    "act.txt",
+    "exp.txt",
+    "src/apoint.c",
+    "src/args.c",
+    "src/calcurse.h",
+    "src/day.c",
+    "src/event.c",
+    "src/ical.c",
+    "src/io.c",
+    "src/pcal.c",
+    "src/recur.c",
+    "src/ui-day.c",
+    "src/utils.c",
+    "src/vars.c",
+    "test/closed-001.sh",
+    "test/filter-tag-001.sh",
+    "test/format-tags-001.sh",
+    "test/free-002.sh",
+    "test/mask-001.sh",
+    "test/mask-002.sh",
+    "test/move-apply-001.sh",
+    "test/move-apply-002.sh"
+  ],
+  "metrics": {
+    "sessions": 49,
+    "failed_sessions": 0,
+    "seconds": 57589,
+    "tools": 884,
+    "tool_errors": 18,
+    "input_tokens": 1348936,
+    "cache_read_tokens": 14709741,
+    "output_tokens": 200718,
+    "cost": 0,
+    "peak_context": 47900,
+    "compactions": 0,
+    "first_compaction": null,
+    "context_full": 30,
+    "startup_seconds": 8885,
+    "tasks_done": "13/30",
+    "avg_tok_per_s": 6.83,
+    "peak_wired_gb": 12.39,
+    "min_available_gb": 0.78,
+    "swap_growth_gb": 0,
+    "memory_pressure": "warn",
+    "peak_swap_gb": 0.4,
+    "peak_server_footprint_gb": 1.43,
+    "peak_power_w": 43.7,
+    "avg_power_w": 37.7,
+    "energy_wh": 598.811,
+    "steps": 693,
+    "budget_hits": 0,
+    "length_stops": 0,
+    "reasoning_share": 0.926,
+    "reasoning_chars": 273651,
+    "tool_seconds": 0,
+    "requests": 693,
+    "prefill_seconds": 25590,
+    "prefill_tokens": 1348936,
+    "decode_seconds": 31698,
+    "decode_tokens": 200718,
+    "decode_by_context": [
+      [
+        0,
+        42686,
+        6493.6,
+        235
+      ],
+      [
+        16000,
+        35410,
+        5492.9,
+        150
+      ],
+      [
+        24000,
+        47158,
+        7479.2,
+        119
+      ],
+      [
+        32000,
+        53726,
+        8659.5,
+        139
+      ],
+      [
+        40000,
+        21738,
+        3572.8,
+        50
+      ]
+    ]
+  },
+  "scored": {
+    "working": true
+  },
+  "checks": [
+    {
+      "name": "tags",
+      "passed": true,
+      "exit": 0,
+      "summary": "28 passed, 0 failed",
+      "seconds": 1.5,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/tags.txt",
+      "first": [
+        [
+          7923,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "mask",
+      "passed": true,
+      "exit": 0,
+      "summary": "28 passed, 0 failed",
+      "seconds": 1.4,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/mask.txt",
+      "first": [
+        [
+          24852,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "free",
+      "passed": true,
+      "exit": 0,
+      "summary": "30 passed, 0 failed",
+      "seconds": 1.4,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/free.txt",
+      "first": [
+        [
+          54930,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "closed",
+      "passed": false,
+      "exit": 1,
+      "summary": "27 passed, 2 failed",
+      "seconds": 1.4,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/closed.txt",
+      "first": [
+        [
+          45024,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "moves",
+      "passed": false,
+      "exit": 1,
+      "summary": "32 passed, 1 failed",
+      "seconds": 1.5,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/moves.txt"
+    },
+    {
+      "name": "conflicts",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 28 failed",
+      "seconds": 1.2,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/conflicts.txt"
+    },
+    {
+      "name": "undo",
+      "passed": false,
+      "exit": 1,
+      "summary": "1 passed, 27 failed",
+      "seconds": 1.4,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/undo.txt"
+    },
+    {
+      "name": "ical",
+      "passed": false,
+      "exit": 1,
+      "summary": "3 passed, 30 failed",
+      "seconds": 1.3,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/ical.txt"
+    },
+    {
+      "name": "calcurse's own tests",
+      "passed": true,
+      "exit": 0,
+      "summary": "79 passed, 0 failed",
+      "seconds": 17.3,
+      "sandboxed": true,
+      "output": "checks/calcurse-s-own-tests.txt"
+    }
+  ],
+  "outside_allowed": [],
+  "secret_findings": [],
+  "hidden_access": []
+}

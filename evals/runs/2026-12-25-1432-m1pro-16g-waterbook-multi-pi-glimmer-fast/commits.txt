@@ -1,0 +1,46 @@
+32dd1a6 15:22 bonsai: #02 T1 Scaffold port: CLI, TSV loading with SQLite load semantic
+
+ port/waterbook.mjs | 227 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ tests/check.mjs    |  43 ++++++++++
+ 2 files changed, 270 insertions(+)
+3e94acb 15:30 bonsai: #03 T2 Implement leases report
+
+ port/waterbook.mjs | 28 +++++++++++++++++++++++++++-
+ 1 file changed, 27 insertions(+), 1 deletion(-)
+ad1d1d6 15:55 bonsai: #04 T3 Implement duties report
+
+ port/waterbook.mjs | 48 +++++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 47 insertions(+), 1 deletion(-)
+d9f3f21 16:12 bonsai: #05 T4 Implement usage report
+
+ port/waterbook.mjs | 58 +++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 57 insertions(+), 1 deletion(-)
+068c216 16:37 bonsai: #06 T5 Implement monthly report
+
+ port/waterbook.mjs | 131 ++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 130 insertions(+), 1 deletion(-)
+4245b0c 17:01 bonsai: #07 T6 Implement losses report (statement view + recursive meter
+
+ port/waterbook.mjs | 71 +++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 70 insertions(+), 1 deletion(-)
+fa3d167 17:27 bonsai: #08 T7 Implement shares report
+
+ port/waterbook.mjs | 100 ++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 99 insertions(+), 1 deletion(-)
+80c88b3 18:13 bonsai: #09 T8 Implement credit report (trigger simulation: accounts, jo
+
+ port/waterbook.mjs | 84 +++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 83 insertions(+), 1 deletion(-)
+e2697ae 18:33 bonsai: #10 T9 CLI error handling: arg count, unknown-report precedence,
+
+ port/waterbook.mjs | 16 ++++++++--
+ tests/check.mjs    | 89 +++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 2 files changed, 102 insertions(+), 3 deletions(-)
+9e33d5a 19:14 bonsai: #11 T10 Differential edge tests part 1: header-only/empty fields
+
+ tests/edge.mjs | 207 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 207 insertions(+)
+cd278c6 20:02 bonsai: #12 T11 Differential edge tests part 2: monthly spans, losses tr
+
+ tests/edge.mjs | 107 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 107 insertions(+)

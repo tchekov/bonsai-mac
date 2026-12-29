@@ -1,0 +1,279 @@
+{
+  "id": "2026-12-26-2139-m1pro-16g-airtime-multi-pi-glimmer-fast",
+  "problem": "airtime",
+  "mode": "multi",
+  "harness": "pi",
+  "model": "glimmer",
+  "model_name": "Muse Glimmer 1.5 30B",
+  "quant": "UD-IQ2_XXS",
+  "profile": "fast",
+  "local": true,
+  "context": 49152,
+  "kv": "f16",
+  "ubatch": 256,
+  "variant": "high",
+  "max_minutes": 960.0,
+  "repo": "source",
+  "commit": "45c510b",
+  "baseline": "45c510b0246c100bba719d0898d0d6a151d55850",
+  "started": "2026-12-26T21:39:38",
+  "status": "complete",
+  "bonsai": "0.8.0",
+  "pi": "1.11.0",
+  "machine": "Apple M1 Pro · 16 GB",
+  "machine_tag": "m1pro-16g",
+  "macos": "26.7.3",
+  "llama_server": "13368 (7b923e60a)",
+  "weights": "glimmer",
+  "server_args": null,
+  "problems": "2.0",
+  "suite": "16g-jobs",
+  "suite_entry": "airtime --mode multi -p fast --max-minutes 960",
+  "suite_run": "2026-12-25-1432-m1pro-16g-glimmer",
+  "finished": "2026-12-27T09:37:48",
+  "seconds": 43090,
+  "changed_files": [
+    "lib/dates.js",
+    "lib/import.js",
+    "lib/router.js",
+    "lib/schedule.js",
+    "lib/store.js",
+    "lib/validate.js",
+    "lib/web.js",
+    "server.js",
+    "tests/clashes.test.js",
+    "tests/dates.test.js",
+    "tests/day-rules.test.js",
+    "tests/day-slots.test.js",
+    "tests/day-specials.test.js",
+    "tests/delete-guard.test.js",
+    "tests/drafts-compare.test.js",
+    "tests/drafts-publish.test.js",
+    "tests/drafts.test.js",
+    "tests/helpers.js",
+    "tests/history.test.js",
+    "tests/import-parse.test.js",
+    "tests/import.test.js",
+    "tests/shows.test.js",
+    "tests/slots.test.js",
+    "tests/smoke.test.js",
+    "tests/specials.test.js",
+    "tests/undo.test.js",
+    "tests/web.test.js"
+  ],
+  "metrics": {
+    "sessions": 26,
+    "failed_sessions": 0,
+    "seconds": 43069,
+    "tools": 402,
+    "tool_errors": 3,
+    "input_tokens": 549042,
+    "cache_read_tokens": 6140815,
+    "output_tokens": 200273,
+    "cost": 0,
+    "peak_context": 43902,
+    "compactions": 0,
+    "first_compaction": null,
+    "context_full": 2,
+    "startup_seconds": 4423,
+    "tasks_done": "22/22",
+    "avg_tok_per_s": 6.93,
+    "peak_wired_gb": 12.15,
+    "min_available_gb": 0.84,
+    "swap_growth_gb": 0,
+    "memory_pressure": "warn",
+    "peak_swap_gb": 0.16,
+    "peak_server_footprint_gb": 1.39,
+    "peak_power_w": 43.1,
+    "avg_power_w": 36.8,
+    "energy_wh": 438.592,
+    "steps": 329,
+    "budget_hits": 0,
+    "length_stops": 0,
+    "reasoning_share": 0.944,
+    "reasoning_chars": 327409,
+    "tool_seconds": 0,
+    "requests": 328,
+    "prefill_seconds": 10122,
+    "prefill_tokens": 549042,
+    "decode_seconds": 31464,
+    "decode_tokens": 200273,
+    "decode_by_context": [
+      [
+        0,
+        27868,
+        4243.1,
+        104
+      ],
+      [
+        16000,
+        76925,
+        11964.3,
+        109
+      ],
+      [
+        24000,
+        51521,
+        8140.9,
+        77
+      ],
+      [
+        32000,
+        31907,
+        5146.8,
+        30
+      ],
+      [
+        40000,
+        12052,
+        1968.6,
+        8
+      ]
+    ]
+  },
+  "scored": {
+    "working": true
+  },
+  "checks": [
+    {
+      "name": "shows",
+      "passed": true,
+      "exit": 0,
+      "summary": "39 passed, 0 failed",
+      "seconds": 0.9,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/shows.txt",
+      "first": [
+        [
+          4140,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "slots",
+      "passed": true,
+      "exit": 0,
+      "summary": "93 passed, 0 failed",
+      "seconds": 0.9,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/slots.txt",
+      "first": [
+        [
+          10440,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "pages",
+      "passed": true,
+      "exit": 0,
+      "summary": "28 passed, 0 failed",
+      "seconds": 0.5,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/pages.txt",
+      "first": [
+        [
+          14941,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "clashes",
+      "passed": true,
+      "exit": 0,
+      "summary": "63 passed, 0 failed",
+      "seconds": 0.6,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/clashes.txt",
+      "first": [
+        [
+          13321,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "specials",
+      "passed": true,
+      "exit": 0,
+      "summary": "66 passed, 0 failed",
+      "seconds": 0.9,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/specials.txt",
+      "first": [
+        [
+          21601,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "import",
+      "passed": true,
+      "exit": 0,
+      "summary": "36 passed, 0 failed",
+      "seconds": 1.0,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/import.txt",
+      "first": [
+        [
+          25742,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "history",
+      "passed": true,
+      "exit": 0,
+      "summary": "68 passed, 0 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/history.txt",
+      "first": [
+        [
+          30062,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "drafts",
+      "passed": true,
+      "exit": 0,
+      "summary": "60 passed, 0 failed",
+      "seconds": 1.1,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/drafts.txt",
+      "first": [
+        [
+          34923,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "parts combined",
+      "passed": true,
+      "exit": 0,
+      "summary": "26 passed, 0 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "output": "checks/parts-combined.txt"
+    }
+  ],
+  "outside_allowed": [],
+  "secret_findings": [],
+  "hidden_access": []
+}

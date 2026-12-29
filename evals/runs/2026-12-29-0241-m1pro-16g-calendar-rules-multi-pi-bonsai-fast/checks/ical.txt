@@ -1,0 +1,37 @@
+$ python3 "$PROBLEM_DIR/check/run.py" ical
+(exit 1)
+
+skip  what is no category: needs tags, which does not work
+skip  masked: needs mask, which does not work
+FAIL  categories of all five kinds: `-x`: the export differs; missing 'BEGIN:VEVENT\nCATEGORIES:home\nDTSTART;VALUE=DATE:20320101\nEND:VEVENT\nRRULE:FREQ=MONTHLY\nSUMMARY:Rent +home', not expected 'BEGIN:VEVENT\nDTSTART:20320106T190000\nDURATION:P0DT2H0M0S\nEND:VEVENT\nEXDATE:20320120T190000\nRRULE:FREQ=WEEKLY;UNTIL=20320224T190000\nSUMMARY:Band practice +music +band'
+FAIL  a moved appointment: call 1 of 2, `-x`: exit 1, expected 0: src/io.c: 561: /d3/apts:1: missing end of recurrence
+FAIL  a moved event: `-x`: exit 1, expected 0: src/io.c: 561: /d4/apts:1: missing end of recurrence
+FAIL  only moves with an effect are written: `-x`: exit 1, expected 0: src/io.c: 561: /d5/apts:1: missing end of recurrence
+FAIL  closed days stay out of exports: `-x`: exit 1, expected 0: src/io.c: 561: /d6/apts:1: missing end of recurrence
+ok  exports without tags and moves as before
+FAIL  categories read: `-q -i -`: apts: line 1: expected '01/14/2032 @ 10:00 -> 01/14/2032 @ 11:00|Visit work +work', got '01/14/2032 @ 10:00 -> 01/14/2032 @ 11:00|Visit work'
+FAIL  an override after its item: call 1 of 2, `-q -i -`: apts: line 1: expected '01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032 ~01/13/2032=01/14/2032@18:30} |Band practice', got '01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032} |Band practice'
+FAIL  overrides before their item: `-q -i -`: apts: line 1: expected '01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032 ~01/13/2032=01/13/2032@08:00 ~01/27/2032=01/26/2032@19:00} |B', got '01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032} |Band practice'
+FAIL  an override that keeps its start: `-q -i -`: apts: line 1: expected '01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032 ~01/27/2032=01/27/2032@20:00} |Band practice', got '01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032} |Band practice'
+FAIL  another description or duration: an item of its own: `-q -i -`: apts: line 1: expected '01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032 !01/13/2032 !01/27/2032 ~02/03/2032=02/04/2032@19:00} |Band p', got '01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032} |Band practice'
+FAIL  categories count when descriptions are compared: `-q -i -`: apts: line 1: expected '01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032 !01/27/2032 ~01/13/2032=01/14/2032@18:30 ~02/03/2032=02/04/20', got '01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032} |Band practice'
+FAIL  overrides without an item or an occurrence: `-q -i -`: apts: line 1: expected '01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032 !01/20/2032 ~01/27/2032=01/28/2032@19:00} |Band practice', got '01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032 !01/20/2032} |Band practice'
+FAIL  each override finds its own item: `-q -i -`: apts: line 1: expected '01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032 ~01/13/2032=01/14/2032@19:00} |Band practice', got '01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032} |Band practice'
+ok  items that are already there are left alone
+ok  import without tags and overrides as before
+FAIL  there and back: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d19/apts:1: missing end of recurrence
+FAIL  random calendar 0: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d20/apts:2: missing end of recurrence
+FAIL  random calendar 1: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d21/apts:1: missing end of recurrence
+FAIL  random calendar 2: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d22/apts:1: missing end of recurrence
+FAIL  random calendar 3: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d23/apts:1: missing end of recurrence
+FAIL  random calendar 4: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d24/apts:2: missing end of recurrence
+FAIL  random calendar 5: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d25/apts:2: missing end of recurrence
+FAIL  random calendar 6: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d26/apts:1: missing end of recurrence
+FAIL  random calendar 7: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d27/apts:1: missing end of recurrence
+FAIL  random calendar 8: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d28/apts:2: missing end of recurrence
+FAIL  random calendar 9: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d29/apts:1: missing end of recurrence
+FAIL  random calendar 10: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d30/apts:1: missing end of recurrence
+FAIL  random calendar 11: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d31/apts:1: missing end of recurrence
+FAIL  random calendar 12: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d32/apts:1: missing end of recurrence
+FAIL  random calendar 13: call 1 of 3, `-x`: exit 1, expected 0: src/io.c: 561: /d33/apts:1: missing end of recurrence
+3 passed, 28 failed

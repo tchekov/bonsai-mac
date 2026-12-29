@@ -1,0 +1,72 @@
+$ python3 "$PROBLEM_DIR/check/run.py" history
+(exit 0)
+
+ok  old plans: the empty plan has revision 0
+ok  old plans: the first change
+ok  old plans: the third change
+ok  old plans: saving the same values is a change
+ok  old plans: refused: an empty title
+ok  old plans: refused: no such show
+ok  old plans: refused requests are no change
+ok  old plans: deleting is a change
+ok  old plans: all shows at revision 0
+ok  old plans: a show at revision 1
+ok  old plans: a show at revision 3
+ok  old plans: a slot at revision 2
+ok  old plans: all slots at revision 5
+ok  old plans: all slots at revision 6
+ok  old plans: the present revision
+ok  old plans: a day before the slot
+ok  old plans: a day with its first time and title
+ok  old plans: a day with the new title
+ok  old plans: a day with the new time
+ok  old plans: a day after the slot
+ok  old plans: an item before it existed
+ok  old plans: an item after it was deleted
+ok  old plans: no revision 8
+ok  old plans: no revision 1000
+ok  old plans: no revision -1
+ok  old plans: no revision x
+ok  old plans: looking back changes nothing
+ok  old plans: a show at revision 1, after a restart
+ok  old plans: a slot at revision 2, after a restart
+ok  old plans: all slots at revision 6, after a restart
+ok  old plans: a day before the slot, after a restart
+ok  old plans: a day with the new title, after a restart
+ok  old plans: a day after the slot, after a restart
+ok  old plans: the count goes on after a restart
+ok  old plans: and the plan before stays
+ok  undo: undo a replacement
+ok  undo: the old values are back, the rest is untouched
+ok  undo: later changes stay
+ok  undo: undo the undo
+ok  undo: the new values are back
+ok  undo: undo a creation
+ok  undo: the slot is gone
+ok  undo: undo that
+ok  undo: the slot is on air again
+ok  undo: delete it
+ok  undo: undo a deletion, after a restart
+ok  undo: the deleted slot is back
+ok  undo: revision 9 stays as it was
+ok  undo: no change 0
+ok  undo: no change 11
+ok  undo: no change 500
+ok  undo: that was no change
+ok  refused undo: the item was replaced since
+ok  refused undo: and stays as it is
+ok  refused undo: changed and changed back: undo works
+ok  refused undo: with the values before
+ok  refused undo: not a second time
+ok  refused undo: a creation, with the same values now, but in use
+ok  refused undo: the item was deleted since
+ok  refused undo: the show of the slot is gone
+ok  refused undo: refused undos are no change
+ok  refused undo: first the show
+ok  refused undo: then the slot
+ok  refused undo: both are on air again
+ok  refused undo: a deletion, but the item is there again
+ok  refused undo: refused after a restart too
+ok  refused undo: the last change can be undone
+ok  refused undo: the slots at the end
+68 passed, 0 failed

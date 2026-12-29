@@ -1,0 +1,34 @@
+$ python3 "$PROBLEM_DIR/check/run.py" free
+(exit 1)
+
+skip  filtered by tag: needs tags, which does not work
+skip  masked is still busy, or free: needs mask, which does not work
+FAIL  a day with overlaps, neighbours and a call inside a workshop: call 1 of 2, `--free 60 --hours 08:00-18:00 --from 06/02/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  exactly long enough: call 1 of 4, `--free 120 --hours 08:00-18:00 --from 06/02/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  a whole day is 1440 minutes: call 1 of 3, `--free 1440 --from 06/01/2031 --to 06/05/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  no slot crosses midnight: call 1 of 2, `--free 90 --from 07/01/2031 --days 2`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  still running from an earlier day: call 1 of 4, `--free 30 --from 07/02/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  a night shift on every day: call 1 of 2, `--free 60 --from 07/01/2031 --days 7`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  what takes no time: `--free 10 --from 08/04/2031 --days 2`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  ends at midnight, starts at midnight: call 1 of 2, `--free 1 --from 08/05/2031 --days 3`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  appointments that reach over the ends of the hours: call 1 of 2, `--free 20 --hours 08:00-17:00 --from 08/05/2031 --days 3`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  a rule with an end and exceptions: `--free 600 --from 08/31/2031 --to 09/12/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  end of February in a leap year: call 1 of 2, `--free 60 --hours 08:00-13:00 --from 02/28/2032 --to 03/02/2032`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  wrong numbers of minutes: call 6 of 6, `--free 30 --from 06/02/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  hours that don't exist or end too early: call 10 of 11, `--free 30 --hours 09:00-24:00 --from 06/02/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  with filters: call 1 of 3, `--free 45 --hours 08:00-18:00 --from 06/02/2031 --filter-type recur-apt`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  random calendar 0: call 1 of 2, `--free 60 --from 03/01/2031 --to 03/07/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  random calendar 1: call 1 of 2, `--free 15 --hours 07:15-21:40 --from 03/03/2031 --to 03/16/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  random calendar 2: call 1 of 2, `--free 15 --from 03/02/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  random calendar 3: call 1 of 2, `--free 60 --hours 18:00-24:00 --from 03/03/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  random calendar 4: call 1 of 2, `--free 60 --hours 18:00-24:00 --from 03/04/2031 --filter-pattern a`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  random calendar 5: call 1 of 2, `--free 15 --from 02/25/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  random calendar 6: call 1 of 2, `--free 180 --hours 04:00-08:00 --from 02/24/2031 --filter-start-from 02/26/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  random calendar 7: call 1 of 2, `--free 90 --hours 07:15-21:40 --from 03/01/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  random calendar 8: call 1 of 2, `--free 60 --hours 05:00-09:00 --from 02/24/2031 --days 7 --filter-type recur`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  random calendar 9: call 1 of 2, `--free 1 --from 03/06/2031 --days 7`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  random calendar 10: call 1 of 2, `--free 15 --hours 14:00-18:00 --from 03/03/2031 --days 14`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  random calendar 11: call 1 of 2, `--free 15 --hours 18:00-24:00 --from 03/08/2031 --days 7 --filter-invert`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  random calendar 12: call 1 of 2, `--free 180 --from 03/07/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+FAIL  random calendar 13: call 1 of 2, `--free 1 --hours 04:00-08:00 --from 03/05/2031 --to 03/18/2031`: exit 1, expected 0: calcurse: unrecognized option `--free'
+0 passed, 28 failed

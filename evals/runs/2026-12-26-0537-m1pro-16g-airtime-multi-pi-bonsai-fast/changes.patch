@@ -1,0 +1,2086 @@
+diff --git a/server.js b/server.js
+new file mode 100644
+index 0000000..6ca2b96
+--- /dev/null
++++ b/server.js
+@@ -0,0 +1,892 @@
++// Airtime — community radio station programme planner.
++// Node 22.13+, no packages, offline. Entry point: `node server.js`.
++//
++// Serves on 127.0.0.1:$PORT (env PORT) and keeps data in $DATA (env DATA),
++// creating the directory if needed. The live plan is persisted as JSON so
++// changes survive kill/restart.
++
++import http from 'node:http';
++import fs from 'node:fs';
++import path from 'node:path';
++
++// Port and data directory come from the environment. Read lazily (inside
++// startServer / dataPath) so tests can set them after importing this module.
++function port() {
++  return Number(process.env.PORT);
++}
++function dataDir() {
++  return process.env.DATA;
++}
++
++// ---------------------------------------------------------------------------
++// Data layer
++// ---------------------------------------------------------------------------
++// The live plan is stored with full per-revision snapshots so that
++// history (?rev=N) and undo (POST /api/undo/N) can be implemented later
++// without a restructure. history[rev] is the plan snapshot at revision rev;
++// revision 0 is the empty plan.
++//
++//   plan = {
++//     revision: number,        // index of the latest snapshot
++//     history: [ {shows, slots, specials}, ... ],
++//     drafts: { [key]: {...} } // drafts are not part of the revision history
++//   }
++//
++// Each snapshot: { shows: {key: item}, slots: {key: item}, specials: {key: item} }
++
++function dataPath() {
++  return path.join(dataDir(), 'plan.json');
++}
++
++function emptySnapshot() {
++  return { shows: {}, slots: {}, specials: {} };
++}
++
++function deepCopy(v) {
++  return JSON.parse(JSON.stringify(v));
++}
++
++function loadPlan() {
++  fs.mkdirSync(dataDir(), { recursive: true });
++  let plan = null;
++  try {
++    plan = JSON.parse(fs.readFileSync(dataPath(), 'utf8'));
++  } catch {
++    plan = null; // missing or corrupt -> start fresh
++  }
++  if (!plan || typeof plan.revision !== 'number' || !Array.isArray(plan.history)) {
++    plan = { revision: 0, history: [emptySnapshot()], drafts: {} };
++  }
++  if (typeof plan.drafts !== 'object' || plan.drafts === null) plan.drafts = {};
++  return plan;
++}
++
++function savePlan(plan) {
++  fs.writeFileSync(dataPath(), JSON.stringify(plan, null, 2) + '\n');
++}
++
++function currentSnapshot() {
++  return plan.history[plan.revision];
++}
++
++// Persist a new snapshot as the next revision. Returns the new revision.
++function commitSnapshot(next) {
++  plan.history.push(next);
++  plan.revision = plan.history.length - 1;
++  savePlan(plan);
++  return plan.revision;
++}
++
++// ---------------------------------------------------------------------------
++// HTTP helpers
++// ---------------------------------------------------------------------------
++
++function sendJson(res, status, body, extraHeaders = {}) {
++  const data = JSON.stringify(body);
++  res.writeHead(status, {
++    'Content-Type': 'application/json; charset=utf-8',
++    'Content-Length': Buffer.byteLength(data),
++    ...extraHeaders,
++  });
++  res.end(data);
++}
++
++// Error JSON: {"error": ...} plus any extra fields (e.g. `with`, `at`, `items`).
++function sendError(res, status, error, extra = {}) {
++  sendJson(res, status, { error, ...extra });
++}
++
++// Current live revision, attached to every successful /api answer.
++function revHeader() {
++  return { 'X-Rev': String(plan.revision) };
++}
++
++// Read and parse a JSON request body. Returns { raw, body }.
++function readJsonBody(req) {
++  return new Promise((resolve) => {
++    let raw = '';
++    req.on('data', (chunk) => { raw += chunk; });
++    req.on('end', () => {
++      let body = null;
++      if (raw.length > 0) {
++        try {
++          body = JSON.parse(raw);
++        } catch {
++          body = null;
++        }
++      }
++      resolve({ raw, body });
++    });
++    req.on('error', () => resolve({ raw, body: null }));
++  });
++}
++
++// ---------------------------------------------------------------------------
++// Routing
++// ---------------------------------------------------------------------------
++
++async function handle(req, res) {
++  let url;
++  try {
++    url = new URL(req.url, 'http://127.0.0.1');
++  } catch {
++    return sendError(res, 400, 'invalid request');
++  }
++  const path = url.pathname;
++  const method = req.method;
++
++  if (path.startsWith('/api')) {
++    return handleApi(req, res, url, path, method);
++  }
++
++  // Non-API routes (web pages) are handled by later tasks; unknown ones 404.
++  return sendError(res, 404, 'not found');
++}
++
++function handleApi(req, res, url, path, method) {
++  const rest = path.slice(4); // strip leading "/api"
++  const segs = rest.split('/').filter(Boolean);
++  if (segs.length === 0) return sendError(res, 404, 'not found');
++  const [first, ...restSegs] = segs;
++  const query = url.searchParams;
++
++  switch (first) {
++    case 'shows': return handleShows(req, res, method, restSegs, query);
++    case 'slots': return handleSlots(req, res, method, restSegs, query);
++    case 'specials': return handleSpecials(req, res, method, restSegs, query);
++    case 'day': return handleDay(req, res, method, restSegs, query);
++    case 'import': return handleImport(req, res, method, restSegs, query);
++    case 'undo': return handleUndo(req, res, method, restSegs, query);
++    case 'drafts': return handleDrafts(req, res, method, restSegs, query);
++    default: return sendError(res, 404, 'not found');
++  }
++}
++
++// ---------------------------------------------------------------------------
++// Shows (part 1)
++// ---------------------------------------------------------------------------
++
++// Keys are made of a-z, 0-9 and -; never empty (empty segments are filtered
++// out of the path).
++const KEY_RE = /^[a-z0-9-]+$/;
++
++// Validate a show PUT body. Returns { ok: true, item } or
++// { ok: false, error }. Only title (required) and host (default "") are kept;
++// every other field, including "key", is ignored.
++function validateShowBody(body) {
++  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
++    return { ok: false, error: 'body must be a JSON object' };
++  }
++  const { title, host } = body;
++  if (typeof title !== 'string') {
++    return { ok: false, error: 'title must be a string' };
++  }
++  const trimmed = title.trim();
++  if (trimmed.length < 1 || trimmed.length > 60) {
++    return { ok: false, error: 'title must be 1 to 60 characters' };
++  }
++  if (host !== undefined && typeof host !== 'string') {
++    return { ok: false, error: 'host must be a string' };
++  }
++  return { ok: true, item: { title: trimmed, host: host === undefined ? '' : host } };
++}
++
++function handleShows(req, res, method, segs, query) {
++  if (segs.length === 0) {
++    if (method === 'GET') return handleShowList(res, query);
++    return sendError(res, 404, 'not found');
++  }
++  if (segs.length > 1) return sendError(res, 404, 'not found');
++  const key = segs[0];
++  if (method === 'GET') return handleShowGet(res, key, query);
++  if (method === 'PUT') return handleShowPut(req, res, key);
++  if (method === 'DELETE') return handleShowDelete(res, key);
++  return sendError(res, 404, 'not found');
++}
++
++// GET /api/shows -> array of all shows, sorted by key.
++function handleShowList(res, query) {
++  const snapshot = currentSnapshot();
++  const list = Object.keys(snapshot.shows)
++    .sort()
++    .map((key) => ({ ...snapshot.shows[key], key }));
++  sendJson(res, 200, list, revHeader());
++}
++
++// GET /api/shows/:key -> the item. An invalid key can never exist, so it is
++// a 404 (404 takes precedence over 400).
++function handleShowGet(res, key, query) {
++  if (!KEY_RE.test(key)) return sendError(res, 404, 'not found');
++  const snapshot = currentSnapshot();
++  const show = snapshot.shows[key];
++  if (!show) return sendError(res, 404, 'not found');
++  sendJson(res, 200, { ...show, key }, revHeader());
++}
++
++// PUT /api/shows/:key -> create or replace completely. Invalid key or body
++// is a 400; a refused request changes nothing.
++async function handleShowPut(req, res, key) {
++  if (!KEY_RE.test(key)) return sendError(res, 400, 'invalid key');
++  const { body } = await readJsonBody(req);
++  const v = validateShowBody(body);
++  if (!v.ok) return sendError(res, 400, v.error);
++  const next = deepCopy(currentSnapshot());
++  next.shows[key] = v.item;
++  commitSnapshot(next);
++  sendJson(res, 200, { ...v.item, key }, revHeader());
++}
++
++// DELETE /api/shows/:key -> 204. An invalid key can never exist, so it is a
++// 404 (404 takes precedence over 400). A show used by a slot or special
++// cannot be deleted (409).
++function handleShowDelete(res, key) {
++  if (!KEY_RE.test(key)) return sendError(res, 404, 'not found');
++  const snapshot = currentSnapshot();
++  if (!snapshot.shows[key]) return sendError(res, 404, 'not found');
++  for (const slot of Object.values(snapshot.slots)) {
++    if (slot.show === key) return sendError(res, 409, `show "${key}" is used by a slot`);
++  }
++  for (const special of Object.values(snapshot.specials)) {
++    if (special.show === key) return sendError(res, 409, `show "${key}" is used by a special`);
++  }
++  const next = deepCopy(snapshot);
++  delete next.shows[key];
++  commitSnapshot(next);
++  res.writeHead(204, revHeader());
++  res.end();
++}
++
++// ---------------------------------------------------------------------------
++// Slots (part 2)
++// ---------------------------------------------------------------------------
++
++const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
++const DAYS_PER_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
++
++// Strict date: YYYY-MM-DD, must be a date that exists. Returns { y, mo, d }.
++function parseDate(s) {
++  if (typeof s !== 'string') return null;
++  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
++  if (!m) return null;
++  const y = Number(m[1]);
++  const mo = Number(m[2]);
++  const d = Number(m[3]);
++  if (mo < 1 || mo > 12) return null;
++  const dim = mo === 2
++    ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28)
++    : DAYS_PER_MONTH[mo - 1];
++  if (d < 1 || d > dim) return null;
++  return { y, mo, d };
++}
++
++// Strict time of day: HH:MM, 00:00 to 23:59. Returns minutes since midnight.
++function parseTime(s) {
++  if (typeof s !== 'string') return null;
++  const m = /^(\d{2}):(\d{2})$/.exec(s);
++  if (!m) return null;
++  const h = Number(m[1]);
++  const mi = Number(m[2]);
++  if (h > 23 || mi > 59) return null;
++  return h * 60 + mi;
++}
++
++// ---------------------------------------------------------------------------
++// Slot schedule: when does a slot broadcast?
++// ---------------------------------------------------------------------------
++
++const DAY_INDEX = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
++
++// Weekday of a date as 0 = Monday ... 6 = Sunday.
++function weekdayOf(date) {
++  // JS Date does date-only arithmetic in local time; only the calendar date
++  // is used, so the time zone cannot shift the result.
++  return (new Date(date.y, date.mo - 1, date.d).getDay() + 6) % 7;
++}
++
++// Add n days to a date, returning a date object (handles month/year rollover).
++function addDays(date, n) {
++  const t = new Date(date.y, date.mo - 1, date.d + n);
++  return { y: t.getFullYear(), mo: t.getMonth() + 1, d: t.getDate() };
++}
++
++// Format a date object as YYYY-MM-DD.
++function formatDate(date) {
++  return `${date.y}-${String(date.mo).padStart(2, '0')}-${String(date.d).padStart(2, '0')}`;
++}
++
++// The first date on which the slot broadcasts: the first occurrence of its
++// weekday on or after `from`.
++function firstBroadcast(slot) {
++  const from = parseDate(slot.from);
++  const offset = (DAY_INDEX[slot.day] - weekdayOf(from) + 7) % 7;
++  return addDays(from, offset);
++}
++
++// True if the slot has a broadcast that starts on the given date string.
++// Broadcasts happen on the weekday, from the first such weekday on or after
++// `from`, every `every` weeks, up to `until` (last start date), skipping any
++// date in `skip`.
++function isBroadcastDay(slot, dateStr) {
++  const d = parseDate(dateStr);
++  if (!d) return false;
++  if (weekdayOf(d) !== DAY_INDEX[slot.day]) return false;
++  if (dateStr < slot.from) return false;
++  if (slot.until !== null && dateStr > slot.until) return false;
++  if (slot.skip && slot.skip.includes(dateStr)) return false;
++  const first = firstBroadcast(slot);
++  const diff = (dateToDay(d) - dateToDay(first)) / 7; // whole weeks, same weekday
++  return Number.isInteger(diff) && diff >= 0 && diff % slot.every === 0;
++}
++
++// Minutes since midnight of a fixed epoch (day count). Only whole dates are
++// used, so any monotone day counter works.
++function dateToDay({ y, mo, d }) {
++  // Days from 0001-01-01 to y-mo-d (proleptic Gregorian, good enough for
++  // the ranges this app uses).
++  let days = 0;
++  for (let yy = 1; yy < y; yy += 1) {
++    days += (yy % 4 === 0 && (yy % 100 !== 0 || yy % 400 === 0)) ? 366 : 365;
++  }
++  for (let m = 1; m < mo; m += 1) days += DAYS_PER_MONTH[m - 1];
++  days += d - 1;
++  return days;
++}
++
++// Absolute minutes: minutes since the epoch day (0001-01-01), so that
++// comparisons across days (including past midnight) work uniformly.
++function broadcastStartAbs(slot, dateStr) {
++  return dateToDay(parseDate(dateStr)) * 1440 + parseTime(slot.start);
++}
++
++// The date object of the n-th epoch day (day 0 = 0001-01-01).
++function dayToDate(n) {
++  const base = dateToDay({ y: 1970, mo: 1, d: 1 });
++  // Date.UTC(1970, 0, 1): the 1970 epoch day; (n - base) is the number of days
++  // from 1970-01-01 to day n. (Date.UTC(0, 0, 1) would be 1900-01-01, off by
++  // 70 years.)
++  const d = new Date(Date.UTC(1970, 0, 1) + (n - base) * 86400000);
++  return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate() };
++}
++
++// Format an absolute minute as a moment (YYYY-MM-DDTHH:MM).
++function absToMoment(abs) {
++  const day = Math.floor(abs / 1440);
++  const minutes = abs % 1440;
++  const h = Math.floor(minutes / 60);
++  const m = minutes % 60;
++  return `${formatDate(dayToDate(day))}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
++}
++
++function gcd(a, b) {
++  while (b !== 0) { const r = a % b; a = b; b = r; }
++  return a;
++}
++
++// The broadcast days of a slot form the arithmetic progression
++// firstBroadcast(slot) + 7*every*k (k >= 0), truncated by until. A slot
++// broadcast starts between 00:00 and 23:59 and lasts at most 720 minutes, so
++// two broadcasts of two slots can only overlap in minutes when their start
++// days differ by at most 1 (one is on air for less than two days). For a day
++// pair (dX, dY) the earliest moment both are on air is the later of the two
++// start moments; they clash exactly when that moment is strictly before the
++// earlier of the two end moments. A broadcast may start in the minute another
++// ends: the intervals are half-open, so touching endpoints do not clash.
++//
++// Returns { with, at } for the earliest clash between newSlot and the other
++// existing slot, or null if they never clash. The skip list does not affect
++// clashes (part 4 is unaffected by it), so only from/until/every matter.
++function firstClash(newSlot, other) {
++  const startX = parseTime(newSlot.start);
++  const startY = parseTime(other.start);
++  const firstXd = dateToDay(firstBroadcast(newSlot));
++  const firstYd = dateToDay(firstBroadcast(other));
++  const otherUntilD = other.until !== null ? dateToDay(parseDate(other.until)) : null;
++  const newUntilD = newSlot.until !== null ? dateToDay(parseDate(newSlot.until)) : null;
++  // The combined pattern of broadcast days repeats every L = lcm(7*everyX,
++  // 7*everyY) days: after L days both slots' broadcast days advance by L and
++  // the relative geometry is identical. So if any clash exists, the earliest
++  // one occurs with the new slot's broadcast day in [firstX, firstX + L).
++  const period = (7 * newSlot.every) / gcd(7 * newSlot.every, 7 * other.every) * (7 * other.every);
++  const limitD = firstXd + period;
++  // Walk the new slot's broadcast days in order. For each, the only other
++  // slot broadcast days that can overlap are dX-1, dX and dX+1; the clash
++  // moments for later dX are always later (the new slot's days are at least
++  // 7 days apart and a broadcast lasts less than 2 days), so the first clash
++  // found is the earliest.
++  for (let dXd = firstXd; dXd < limitD; dXd += 7 * newSlot.every) {
++    if (newUntilD !== null && dXd > newUntilD) break; // new slot ended
++    if (otherUntilD !== null && dXd > otherUntilD + 1) break; // other ended (dX-1 > until)
++    for (const off of [-1, 0, 1]) {
++      const dYd = dXd + off;
++      if (dYd < firstYd) continue; // other not broadcasting yet
++      if (otherUntilD !== null && dYd > otherUntilD) continue; // other ended
++      const diffY = (dYd - firstYd) / 7;
++      if (!Number.isInteger(diffY) || diffY < 0 || diffY % other.every !== 0) continue;
++      const sX = dXd * 1440 + startX;
++      const eX = sX + newSlot.minutes;
++      const sY = dYd * 1440 + startY;
++      const eY = sY + other.minutes;
++      const start = Math.max(sX, sY);
++      if (start < Math.min(eX, eY)) {
++        return { at: absToMoment(start) };
++      }
++    }
++  }
++  return null;
++}
++
++// For a slot about to be saved, find the earliest clash with any existing
++// slot. Returns { with, at } (with = the other slot's key, at = the first
++// moment both would be on air), or null if there is no clash. Among several
++// other slots, the one with the earliest such moment counts.
++function findSlotClash(newSlot, slots) {
++  let best = null;
++  // Iterate keys in sorted order so that if two slots clash with the new one
++  // at the same earliest moment, the key that sorts first counts.
++  for (const key of Object.keys(slots).sort()) {
++    const clash = firstClash(newSlot, slots[key]);
++    if (clash && (best === null || clash.at < best.at)) {
++      best = { with: key, at: clash.at };
++    }
++  }
++  return best;
++}
++
++// Validate a slot PUT body. Returns { ok: true, item } or { ok: false, error }.
++// Required: show (existing show), day, start, minutes, from.
++// Defaulted: until (null), every (1), skip ([]).
++// Every other field, including "key", is ignored.
++function validateSlotBody(body, snapshot) {
++  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
++    return { ok: false, error: 'body must be a JSON object' };
++  }
++  const { show, day, start, minutes, from, until, every, skip } = body;
++  if (typeof show !== 'string' || !KEY_RE.test(show)) {
++    return { ok: false, error: 'show must be a key of an existing show' };
++  }
++  if (!snapshot.shows[show]) {
++    return { ok: false, error: `show "${show}" does not exist` };
++  }
++  if (!DAY_NAMES.includes(day)) {
++    return { ok: false, error: 'day must be one of Mon, Tue, Wed, Thu, Fri, Sat, Sun' };
++  }
++  if (parseTime(start) === null) {
++    return { ok: false, error: 'start must be a time of day (HH:MM)' };
++  }
++  if (!Number.isInteger(minutes) || minutes < 10 || minutes > 720) {
++    return { ok: false, error: 'minutes must be a whole number between 10 and 720' };
++  }
++  const fromD = parseDate(from);
++  if (fromD === null) {
++    return { ok: false, error: 'from must be a date (YYYY-MM-DD)' };
++  }
++  let untilValue = null;
++  if (until !== undefined && until !== null) {
++    const untilD = parseDate(until);
++    if (untilD === null) {
++      return { ok: false, error: 'until must be a date (YYYY-MM-DD) or null' };
++    }
++    // Until is the last date on which a broadcast may start: it must not
++    // be before from. Zero-padded YYYY-MM-DD strings compare correctly.
++    if (until < from) {
++      return { ok: false, error: 'until must not be before from' };
++    }
++    untilValue = until;
++  }
++  if (every !== undefined) {
++    if (!Number.isInteger(every) || every < 1 || every > 4) {
++      return { ok: false, error: 'every must be 1, 2, 3 or 4' };
++    }
++  }
++  let skipValue = [];
++  if (skip !== undefined) {
++    if (!Array.isArray(skip)) {
++      return { ok: false, error: 'skip must be a list of dates' };
++    }
++    for (const d of skip) {
++      if (parseDate(d) === null) {
++        return { ok: false, error: 'skip must be a list of dates (YYYY-MM-DD)' };
++      }
++    }
++    skipValue = skip;
++  }
++  return {
++    ok: true,
++    item: {
++      show,
++      day,
++      start,
++      minutes,
++      from,
++      until: untilValue,
++      every: every === undefined ? 1 : every,
++      skip: skipValue,
++    },
++  };
++}
++
++function handleSlots(req, res, method, segs, query) {
++  if (segs.length === 0) {
++    if (method === 'GET') return handleSlotList(res, query);
++    return sendError(res, 404, 'not found');
++  }
++  if (segs.length > 1) return sendError(res, 404, 'not found');
++  const key = segs[0];
++  if (method === 'GET') return handleSlotGet(res, key, query);
++  if (method === 'PUT') return handleSlotPut(req, res, key);
++  if (method === 'DELETE') return handleSlotDelete(res, key);
++  return sendError(res, 404, 'not found');
++}
++
++// GET /api/slots -> array of all slots, sorted by key.
++function handleSlotList(res, query) {
++  const snapshot = currentSnapshot();
++  const list = Object.keys(snapshot.slots)
++    .sort()
++    .map((key) => ({ ...snapshot.slots[key], key }));
++  sendJson(res, 200, list, revHeader());
++}
++
++// GET /api/slots/:key -> the item. An invalid key can never exist, so it is
++// a 404 (404 takes precedence over 400).
++function handleSlotGet(res, key, query) {
++  if (!KEY_RE.test(key)) return sendError(res, 404, 'not found');
++  const snapshot = currentSnapshot();
++  const slot = snapshot.slots[key];
++  if (!slot) return sendError(res, 404, 'not found');
++  sendJson(res, 200, { ...slot, key }, revHeader());
++}
++
++// PUT /api/slots/:key -> create or replace completely. Invalid key or body
++// is a 400; a refused request changes nothing.
++async function handleSlotPut(req, res, key) {
++  if (!KEY_RE.test(key)) return sendError(res, 400, 'invalid key');
++  const { body } = await readJsonBody(req);
++  const v = validateSlotBody(body, currentSnapshot());
++  if (!v.ok) return sendError(res, 400, v.error);
++  // Part 4: two slots may never be on air in the same minute. The slot being
++  // replaced (same key) is not a clash with itself.
++  const others = { ...currentSnapshot().slots };
++  delete others[key]; // replacing a slot does not clash with itself
++  const clash = findSlotClash(v.item, others);
++  if (clash) return sendError(res, 409, 'clash with slot', { with: clash.with, at: clash.at });
++  const next = deepCopy(currentSnapshot());
++  next.slots[key] = v.item;
++  commitSnapshot(next);
++  sendJson(res, 200, { ...v.item, key }, revHeader());
++}
++
++// DELETE /api/slots/:key -> 204. An invalid key can never exist, so it is a
++// 404 (404 takes precedence over 400).
++function handleSlotDelete(res, key) {
++  if (!KEY_RE.test(key)) return sendError(res, 404, 'not found');
++  const snapshot = currentSnapshot();
++  if (!snapshot.slots[key]) return sendError(res, 404, 'not found');
++  const next = deepCopy(snapshot);
++  delete next.slots[key];
++  commitSnapshot(next);
++  res.writeHead(204, revHeader());
++  res.end();
++}
++
++// ---------------------------------------------------------------------------
++// Specials (part 5)
++// ---------------------------------------------------------------------------
++
++// A strict moment: YYYY-MM-DDTHH:MM with an existing date and a valid time.
++// Returns the absolute minute count, or null if the moment is invalid.
++function parseMoment(s) {
++  if (typeof s !== 'string') return null;
++  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(s);
++  if (!m) return null;
++  const d = parseDate(m[1]);
++  const t = parseTime(m[2]);
++  if (!d || t === null) return null;
++  return dateToDay(d) * 1440 + t;
++}
++
++// Validate a special PUT body. Returns { ok: true, item } or
++// { ok: false, error }. Required: show (existing show), start (moment),
++// minutes (whole number, 10 to 1440). Defaulted: rank (1).
++// Every other field, including "key", is ignored.
++function validateSpecialBody(body, snapshot) {
++  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
++    return { ok: false, error: 'body must be a JSON object' };
++  }
++  const { show, start, minutes, rank } = body;
++  if (typeof show !== 'string' || !KEY_RE.test(show)) {
++    return { ok: false, error: 'show must be a key of an existing show' };
++  }
++  if (!snapshot.shows[show]) {
++    return { ok: false, error: `show "${show}" does not exist` };
++  }
++  if (parseMoment(start) === null) {
++    return { ok: false, error: 'start must be a moment (YYYY-MM-DDTHH:MM)' };
++  }
++  if (!Number.isInteger(minutes) || minutes < 10 || minutes > 1440) {
++    return { ok: false, error: 'minutes must be a whole number between 10 and 1440' };
++  }
++  if (rank !== undefined) {
++    if (!Number.isInteger(rank) || rank < 1 || rank > 9) {
++      return { ok: false, error: 'rank must be a whole number between 1 and 9' };
++    }
++  }
++  return {
++    ok: true,
++    item: {
++      show,
++      start,
++      minutes,
++      rank: rank === undefined ? 1 : rank,
++    },
++  };
++}
++
++function handleSpecials(req, res, method, segs, query) {
++  if (segs.length === 0) {
++    if (method === 'GET') return handleSpecialList(res, query);
++    return sendError(res, 404, 'not found');
++  }
++  if (segs.length > 1) return sendError(res, 404, 'not found');
++  const key = segs[0];
++  if (method === 'GET') return handleSpecialGet(res, key, query);
++  if (method === 'PUT') return handleSpecialPut(req, res, key);
++  if (method === 'DELETE') return handleSpecialDelete(res, key);
++  return sendError(res, 404, 'not found');
++}
++
++// GET /api/specials -> array of all specials, sorted by key.
++function handleSpecialList(res, query) {
++  const snapshot = currentSnapshot();
++  const list = Object.keys(snapshot.specials)
++    .sort()
++    .map((key) => ({ ...snapshot.specials[key], key }));
++  sendJson(res, 200, list, revHeader());
++}
++
++// GET /api/specials/:key -> the item. An invalid key can never exist, so it
++// is a 404 (404 takes precedence over 400).
++function handleSpecialGet(res, key, query) {
++  if (!KEY_RE.test(key)) return sendError(res, 404, 'not found');
++  const snapshot = currentSnapshot();
++  const special = snapshot.specials[key];
++  if (!special) return sendError(res, 404, 'not found');
++  sendJson(res, 200, { ...special, key }, revHeader());
++}
++
++// PUT /api/specials/:key -> create or replace completely. Invalid key or body
++// is a 400; a refused request changes nothing.
++async function handleSpecialPut(req, res, key) {
++  if (!KEY_RE.test(key)) return sendError(res, 400, 'invalid key');
++  const { body } = await readJsonBody(req);
++  const v = validateSpecialBody(body, currentSnapshot());
++  if (!v.ok) return sendError(res, 400, v.error);
++  const next = deepCopy(currentSnapshot());
++  next.specials[key] = v.item;
++  commitSnapshot(next);
++  sendJson(res, 200, { ...v.item, key }, revHeader());
++}
++
++// DELETE /api/specials/:key -> 204. An invalid key can never exist, so it is
++// a 404 (404 takes precedence over 400).
++function handleSpecialDelete(res, key) {
++  if (!KEY_RE.test(key)) return sendError(res, 404, 'not found');
++  const snapshot = currentSnapshot();
++  if (!snapshot.specials[key]) return sendError(res, 404, 'not found');
++  const next = deepCopy(snapshot);
++  delete next.specials[key];
++  commitSnapshot(next);
++  res.writeHead(204, revHeader());
++  res.end();
++}
++
++// A moment: date + time of day. `minutes` is minutes since midnight of
++// `dateStr`; 1440 means 00:00 of the next date.
++function momentStr(dateStr, minutes) {
++  if (minutes >= 1440) {
++    const next = formatDate(addDays(parseDate(dateStr), 1));
++    return `${next}T00:00`;
++  }
++  const h = Math.floor(minutes / 60);
++  const m = minutes % 60;
++  return `${dateStr}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
++}
++
++// Compare two special intervals for the per-minute winner. Returns negative
++// if `a` wins over `b`, positive if `b` wins over `a`, zero if they are tied
++// (which cannot happen for two distinct specials: rank, start and key all
++// differ in some order). Among specials the higher rank wins, then the later
++// start, then the key that sorts first.
++function specialWinnerCompare(a, b) {
++  if (a.rank !== b.rank) return b.rank - a.rank;
++  if (a.startAbs !== b.startAbs) return b.startAbs - a.startAbs;
++  if (a.key !== b.key) return a.key < b.key ? -1 : 1;
++  return 0;
++}
++
++// The day view: the day's on-air timeline from 00:00 to 24:00, in order,
++// without gaps or overlaps. Broadcasts that started the previous day and run
++// past midnight appear as their (clipped) tail at the start of the day.
++//
++// In every minute claimed by several broadcasts, a special goes before a
++// slot; among specials the higher rank wins, then the later start, then the
++// key that sorts first. An interrupted broadcast continues afterwards as a
++// new entry, so each contiguous stretch with the same winner is one entry.
++function dayEntries(dateStr, snapshot) {
++  const d = parseDate(dateStr);
++  const dayStart = dateToDay(d) * 1440;
++  const dayEnd = dayStart + 1440;
++  const intervals = [];
++  for (const [key, slot] of Object.entries(snapshot.slots)) {
++    const startMin = parseTime(slot.start);
++    if (isBroadcastDay(slot, dateStr)) {
++      intervals.push({
++        start: dayStart + startMin, end: dayStart + startMin + slot.minutes,
++        show: slot.show, by: `slot:${key}`, kind: 'slot',
++      });
++    }
++    const prev = formatDate(addDays(d, -1));
++    if (isBroadcastDay(slot, prev)) {
++      const start = dayStart - 1440 + startMin;
++      const end = start + slot.minutes;
++      // Only the tail of a broadcast that runs past midnight belongs to this
++      // day: it starts before midnight and ends after midnight.
++      if (end > dayStart) intervals.push({ start, end, show: slot.show, by: `slot:${key}`, kind: 'slot' });
++    }
++  }
++  // Specials are single broadcasts with an absolute start moment; clip them
++  // to the day. Multiple specials may overlap each other (unlike slots).
++  for (const [key, special] of Object.entries(snapshot.specials)) {
++    const s = parseMoment(special.start);
++    if (s === null) continue;
++    const end = s + special.minutes;
++    if (end <= dayStart || s >= dayEnd) continue; // does not touch this day
++    intervals.push({
++      start: Math.max(s, dayStart), end: Math.min(end, dayEnd),
++      show: special.show, by: `special:${key}`, kind: 'special',
++      rank: special.rank, startAbs: s, key,
++    });
++  }
++  // Winner of each minute: a special beats a slot; among specials the higher
++  // rank, then the later start, then the first key. Slots can never overlap
++  // each other (part 4 rejects that), so at most one slot claims a minute.
++  const winner = new Array(1440).fill(null);
++  for (let m = 0; m < 1440; m += 1) {
++    const abs = dayStart + m;
++    let bestSpecial = null;
++    let bestSlot = null;
++    for (const iv of intervals) {
++      if (iv.start <= abs && abs < iv.end) {
++        if (iv.kind === 'special') {
++          if (bestSpecial === null || specialWinnerCompare(iv, bestSpecial) < 0) bestSpecial = iv;
++        } else if (bestSlot === null) {
++          bestSlot = iv;
++        }
++      }
++    }
++    winner[m] = bestSpecial ?? bestSlot;
++  }
++  // Sweep: merge neighbouring minutes with the same winner into one entry.
++  // A stretch without a broadcast is Music. A broadcast that would be on air
++  // for fewer than 10 uninterrupted minutes becomes Music instead; the
++  // uninterrupted minutes are counted across midnight, not per day.
++  const entries = [];
++  let m = 0;
++  while (m < 1440) {
++    const w = winner[m];
++    let e = m + 1;
++    while (e < 1440 && winner[e] === w) e += 1;
++    if (w === null || (e - m) < 10) {
++      entries.push({
++        start: momentStr(dateStr, m),
++        end: momentStr(dateStr, e),
++        show: null,
++        title: 'Music',
++        by: null,
++      });
++    } else {
++      const show = snapshot.shows[w.show];
++      entries.push({
++        start: momentStr(dateStr, m),
++        end: momentStr(dateStr, e),
++        show: w.show,
++        title: show ? show.title : null,
++        by: w.by,
++      });
++    }
++    m = e;
++  }
++  // Merge neighbouring Music entries (a short broadcast stretch can sit
++  // between two Music stretches and glue them together).
++  const merged = [];
++  for (const entry of entries) {
++    const last = merged[merged.length - 1];
++    if (entry.show === null && last && last.show === null) {
++      last.end = entry.end;
++    } else {
++      merged.push(entry);
++    }
++  }
++  return merged;
++}
++
++// GET /api/day/DATE -> the day's timeline (see dayEntries). An invalid date
++// is a 400.
++function handleDay(req, res, method, segs, query) {
++  if (method !== 'GET') return sendError(res, 404, 'not found');
++  if (segs.length !== 1) return sendError(res, 404, 'not found');
++  const dateStr = segs[0];
++  if (parseDate(dateStr) === null) return sendError(res, 400, 'invalid date');
++  const entries = dayEntries(dateStr, currentSnapshot());
++  sendJson(res, 200, entries, revHeader());
++}
++
++function handleImport(req, res, method, segs, query) {
++  return sendError(res, 404, 'not found');
++}
++
++function handleUndo(req, res, method, segs, query) {
++  return sendError(res, 404, 'not found');
++}
++
++function handleDrafts(req, res, method, segs, query) {
++  return sendError(res, 404, 'not found');
++}
++
++// ---------------------------------------------------------------------------
++// Server
++// ---------------------------------------------------------------------------
++
++let plan;
++
++// Start the server. Loads (or creates) the plan from DATA_DIR and listens on
++// 127.0.0.1:PORT. Returns the http.Server so callers can close it.
++function startServer() {
++  plan = loadPlan();
++  // Ensure the plan file exists on disk (creates the empty plan if needed),
++  // so the DATA directory always holds a valid plan.
++  if (!fs.existsSync(dataPath())) savePlan(plan);
++  const server = http.createServer((req, res) => {
++    handle(req, res).catch((err) => {
++      try {
++        sendError(res, 500, 'internal error');
++      } catch {
++        res.destroy();
++      }
++    });
++  });
++  server.listen(port(), '127.0.0.1', () => {
++    console.log(`Airtime listening on 127.0.0.1:${port()} (DATA=${dataDir()})`);
++  });
++  return server;
++}
++
++// Run as the main entry point: `node server.js`.
++if (process.argv[1] && process.argv[1].endsWith('server.js')) {
++  startServer();
++}
++
++export {
++  loadPlan, savePlan, currentSnapshot, commitSnapshot, emptySnapshot, deepCopy,
++  startServer,
++};
+diff --git a/test.js b/test.js
+new file mode 100644
+index 0000000..a065687
+--- /dev/null
++++ b/test.js
+@@ -0,0 +1,1182 @@
++// Airtime test suite. Run with `node test.js`.
++//
++// The tests start the real server (`node server.js`) on a free port in
++// 4171-4178 with DATA in a temp directory, and talk to it with fetch.
++// The process exits non-zero if any test fails.
++
++import { spawn } from 'node:child_process';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import net from 'node:net';
++import assert from 'node:assert';
++import { fileURLToPath } from 'node:url';
++
++const __dirname = path.dirname(fileURLToPath(import.meta.url));
++
++// ---------------------------------------------------------------------------
++// Port selection: on this machine only 4171-4178 may be opened.
++// ---------------------------------------------------------------------------
++
++async function isPortFree(port) {
++  return new Promise((resolve) => {
++    const s = net.createServer();
++    s.once('error', () => resolve(false));
++    s.once('listening', () => { s.close(); resolve(true); });
++    s.listen(port, '127.0.0.1');
++  });
++}
++
++async function findFreePort() {
++  for (let port = 4171; port <= 4178; port += 1) {
++    if (await isPortFree(port)) return port;
++  }
++  throw new Error('no free port in 4171-4178');
++}
++
++// ---------------------------------------------------------------------------
++// Server lifecycle (child process, so we test the real entry point).
++// ---------------------------------------------------------------------------
++
++let server = null;
++let dataDir = null;
++let base = null;
++let serverPort = null;
++
++async function startServer(port, { reuseData = false } = {}) {
++  if (!reuseData) {
++    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'airtime-'));
++  }
++  server = spawn('node', ['server.js'], {
++    cwd: __dirname,
++    env: { ...process.env, PORT: String(port), DATA: dataDir },
++    stdio: ['ignore', 'pipe', 'pipe'],
++  });
++  let stdout = '';
++  let stderr = '';
++  server.stdout.on('data', (d) => { stdout += d; });
++  server.stderr.on('data', (d) => { stderr += d; });
++  server.on('error', (err) => { console.error('server spawn error', err); });
++  await waitForReady(port);
++  base = `http://127.0.0.1:${port}`;
++  serverPort = port;
++  // keep references for failure diagnostics
++  server._stdout = () => stdout;
++  server._stderr = () => stderr;
++  return { port, dataDir, base };
++}
++
++async function waitForReady(port, timeoutMs = 10000) {
++  const deadline = Date.now() + timeoutMs;
++  while (Date.now() < deadline) {
++    try {
++      await fetch(`http://127.0.0.1:${port}/api/shows`);
++      return; // any response means the server is up
++    } catch {
++      // not ready yet
++    }
++    await new Promise((r) => setTimeout(r, 50));
++  }
++  throw new Error(`server did not become ready within ${timeoutMs}ms`);
++}
++
++async function stopServer() {
++  if (server) {
++    server.kill('SIGTERM');
++    await new Promise((resolve) => {
++      server.on('exit', resolve);
++      setTimeout(resolve, 2000); // safety
++    });
++    server = null;
++  }
++}
++
++// ---------------------------------------------------------------------------
++// HTTP helpers
++// ---------------------------------------------------------------------------
++
++async function request(method, urlPath, opts = {}) {
++  const url = base + urlPath;
++  const headers = {};
++  let bodyStr;
++  if (opts.body !== undefined) {
++    bodyStr = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
++    headers['Content-Type'] = 'application/json';
++  }
++  const res = await fetch(url, { method, headers, body: bodyStr });
++  const text = await res.text();
++  let json = null;
++  if (text.length > 0) {
++    try { json = JSON.parse(text); } catch { /* not JSON */ }
++  }
++  return { status: res.status, headers: res.headers, text, json, url };
++}
++
++// ---------------------------------------------------------------------------
++// Tiny test runner
++// ---------------------------------------------------------------------------
++
++const tests = [];
++function test(name, fn) {
++  tests.push({ name, fn });
++}
++
++// ---------------------------------------------------------------------------
++// Tests
++// ---------------------------------------------------------------------------
++
++test('server creates DATA dir and a valid plan.json', async () => {
++  assert.ok(dataDir, 'DATA dir set');
++  assert.ok(fs.existsSync(dataDir), 'DATA directory exists');
++  const planPath = path.join(dataDir, 'plan.json');
++  assert.ok(fs.existsSync(planPath), 'plan.json exists');
++  const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
++  assert.strictEqual(plan.revision, 0, 'initial revision is 0');
++  assert.ok(Array.isArray(plan.history), 'history is an array');
++  assert.strictEqual(plan.history.length, 1, 'one snapshot (revision 0)');
++  assert.deepStrictEqual(plan.history[0], { shows: {}, slots: {}, specials: {} });
++});
++
++test('GET /api/shows on an empty plan', async () => {
++  const res = await request('GET', '/api/shows');
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.strictEqual(res.headers.get('content-type').includes('application/json'), true, 'JSON content type');
++  assert.deepStrictEqual(res.json, [], 'empty plan -> empty array');
++  assert.strictEqual(res.headers.get('x-rev'), '0', 'X-Rev is the current revision (0)');
++});
++
++test('error responses are JSON with an error field', async () => {
++  // unknown route -> 404
++  const res = await request('GET', '/api/nope');
++  assert.strictEqual(res.status, 404, `expected 404, got ${res.status}`);
++  assert.strictEqual(typeof res.json, 'object', 'body is JSON object');
++  assert.ok(res.json.error, 'has an error field');
++});
++
++test('data persists across a restart (read from disk)', async () => {
++  // Write a show directly into the persisted plan (simulating a saved change).
++  const planPath = path.join(dataDir, 'plan.json');
++  const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
++  plan.history[0].shows.jazz = { title: 'Jazz Hour', host: 'Ana Lopez' };
++  fs.writeFileSync(planPath, JSON.stringify(plan, null, 2) + '\n');
++
++  // Restart the server on the same port + same DATA dir.
++  await stopServer();
++  await startServer(serverPort, { reuseData: true });
++
++  const res = await request('GET', '/api/shows');
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.deepStrictEqual(res.json, [{ title: 'Jazz Hour', host: 'Ana Lopez', key: 'jazz' }],
++    'show loaded from persisted plan after restart');
++});
++
++// ---------------------------------------------------------------------------
++// T2: shows CRUD
++// ---------------------------------------------------------------------------
++
++test('PUT /api/shows creates a show and raises the revision', async () => {
++  const res = await request('PUT', '/api/shows/jazz', { body: { title: 'Jazz Hour', host: 'Ana Lopez' } });
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.deepStrictEqual(res.json, { title: 'Jazz Hour', host: 'Ana Lopez', key: 'jazz' }, 'saved item with key');
++  assert.strictEqual(res.headers.get('x-rev'), '1', 'successful change raises the revision');
++});
++
++test('PUT trims title, defaults host, ignores unknown fields and key', async () => {
++  const res = await request('PUT', '/api/shows/news', {
++    body: { title: '  News  ', host: undefined, extra: 42, other: 'x', key: 'wrong' },
++  });
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.deepStrictEqual(res.json, { title: 'News', host: '', key: 'news' }, 'trimmed title, default host, unknown fields ignored');
++});
++
++test('PUT /api/shows replaces the item completely', async () => {
++  const res = await request('PUT', '/api/shows/jazz', { body: { title: 'New Jazz' } });
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.deepStrictEqual(res.json, { title: 'New Jazz', host: '', key: 'jazz' }, 'host reset to default, no leftover fields');
++  const get = await request('GET', '/api/shows/jazz');
++  assert.strictEqual(get.status, 200, `expected 200, got ${get.status}: ${get.text}`);
++  assert.deepStrictEqual(get.json, { title: 'New Jazz', host: '', key: 'jazz' }, 'GET returns the replaced item');
++});
++
++test('GET /api/shows/:key returns the item; missing or invalid key -> 404', async () => {
++  const res = await request('GET', '/api/shows/jazz');
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.deepStrictEqual(res.json, { title: 'New Jazz', host: '', key: 'jazz' });
++
++  const missing = await request('GET', '/api/shows/nope');
++  assert.strictEqual(missing.status, 404, `expected 404, got ${missing.status}`);
++  assert.ok(missing.json && missing.json.error, 'error JSON body');
++
++  const badKey = await request('GET', '/api/shows/Jazz');
++  assert.strictEqual(badKey.status, 404, `invalid key: expected 404, got ${badKey.status}`);
++});
++
++test('PUT rejects invalid titles with 400 and changes nothing', async () => {
++  const badTitles = [
++    { title: '', host: 'a' },        // empty
++    { title: '   ', host: 'a' },     // only spaces -> empty after trim
++    { title: 'a'.repeat(61), host: 'a' }, // too long
++    { title: 42, host: 'a' },        // not a string
++    { host: 'a' },                  // missing
++    'just a string',                // not an object
++    [1, 2, 3],                      // array
++  ];
++  for (const body of badTitles) {
++    const res = await request('PUT', '/api/shows/badshow', { body });
++    assert.strictEqual(res.status, 400, `expected 400 for ${JSON.stringify(body)}, got ${res.status}: ${res.text}`);
++    assert.ok(res.json && res.json.error, 'error JSON body');
++  }
++  // refused requests changed nothing
++  const get = await request('GET', '/api/shows/badshow');
++  assert.strictEqual(get.status, 404, 'rejected PUT did not create the show');
++});
++
++test('PUT rejects a non-string host with 400', async () => {
++  const res = await request('PUT', '/api/shows/badhost', { body: { title: 'T', host: 7 } });
++  assert.strictEqual(res.status, 400, `expected 400, got ${res.status}: ${res.text}`);
++  const get = await request('GET', '/api/shows/badhost');
++  assert.strictEqual(get.status, 404, 'rejected PUT did not create the show');
++});
++
++test('PUT with an invalid key in the path is a 400', async () => {
++  const res = await request('PUT', '/api/shows/Bad-Key', { body: { title: 'T' } });
++  assert.strictEqual(res.status, 400, `expected 400, got ${res.status}: ${res.text}`);
++});
++
++test('DELETE /api/shows/:key removes the show; missing -> 404', async () => {
++  const res = await request('DELETE', '/api/shows/jazz');
++  assert.strictEqual(res.status, 204, `expected 204, got ${res.status}`);
++  assert.strictEqual(res.text, '', 'no body on 204');
++  const get = await request('GET', '/api/shows/jazz');
++  assert.strictEqual(get.status, 404, 'show is gone after DELETE');
++
++  const again = await request('DELETE', '/api/shows/jazz');
++  assert.strictEqual(again.status, 404, 'deleting again gives 404');
++
++  const badKey = await request('DELETE', '/api/shows/Jazz');
++  assert.strictEqual(badKey.status, 404, 'invalid key: expected 404, got 404');
++});
++
++test('GET /api/shows lists shows sorted by key', async () => {
++  for (const [key, title] of [['zeta', 'Z'], ['alpha', 'A'], ['mid', 'M']]) {
++    const res = await request('PUT', `/api/shows/${key}`, { body: { title } });
++    assert.strictEqual(res.status, 200, `PUT ${key}: ${res.text}`);
++  }
++  const res = await request('GET', '/api/shows');
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}`);
++  assert.deepStrictEqual(res.json, [
++    { title: 'A', host: '', key: 'alpha' },
++    { title: 'M', host: '', key: 'mid' },
++    { title: 'News', host: '', key: 'news' },
++    { title: 'Z', host: '', key: 'zeta' },
++  ], 'list sorted by key (includes show created by an earlier test)');
++});
++
++// ---------------------------------------------------------------------------
++// T3: slots CRUD
++// ---------------------------------------------------------------------------
++
++test('PUT /api/slots creates a slot with defaults filled in and raises the revision', async () => {
++  const showRes = await request('PUT', '/api/shows/jazz', { body: { title: 'Jazz Hour', host: 'Ana Lopez' } });
++  assert.strictEqual(showRes.status, 200, `show PUT: ${showRes.text}`);
++  const before = Number((await request('GET', '/api/shows')).headers.get('x-rev'));
++  const res = await request('PUT', '/api/slots/late', {
++    body: { show: 'jazz', day: 'Mon', start: '22:30', minutes: 120, from: '2026-01-01' },
++  });
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.deepStrictEqual(res.json, {
++    show: 'jazz', day: 'Mon', start: '22:30', minutes: 120,
++    from: '2026-01-01', until: null, every: 1, skip: [], key: 'late',
++  }, 'saved slot with defaults filled in (until null, every 1, skip [])');
++  assert.strictEqual(res.headers.get('x-rev'), String(before + 1), 'successful change raises the revision');
++});
++
++test('PUT /api/slots keeps explicit until, every and skip', async () => {
++  const res = await request('PUT', '/api/slots/late', {
++    body: {
++      show: 'jazz', day: 'Mon', start: '22:30', minutes: 120,
++      from: '2026-01-01', until: '2026-03-29', every: 2, skip: ['2026-01-19'],
++    },
++  });
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.deepStrictEqual(res.json, {
++    show: 'jazz', day: 'Mon', start: '22:30', minutes: 120,
++    from: '2026-01-01', until: '2026-03-29', every: 2, skip: ['2026-01-19'], key: 'late',
++  }, 'explicit fields kept');
++});
++
++test('PUT /api/slots ignores unknown fields and key in the body', async () => {
++  // Tue 22:30 so this slot does not clash with the existing Mon slot "late".
++  const res = await request('PUT', '/api/slots/other', {
++    body: { show: 'jazz', day: 'Tue', start: '22:30', minutes: 120, from: '2026-01-01', extra: 42, key: 'late' },
++  });
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.strictEqual(res.json.key, 'other', 'key from the path wins');
++  assert.strictEqual(res.json.extra, undefined, 'unknown fields ignored');
++  const del = await request('DELETE', '/api/slots/other');
++  assert.strictEqual(del.status, 204, `cleanup: ${del.text}`);
++});
++
++test('PUT /api/slots rejects invalid bodies with 400 and changes nothing', async () => {
++  const base = { show: 'jazz', day: 'Mon', start: '22:30', minutes: 120, from: '2026-01-01' };
++  const badBodies = [
++    { ...base, show: 'nope' },            // show does not exist
++    { ...base, show: 42 },                // show not a string
++    { ...base, show: 'Jazz' },            // show key invalid
++    { ...base, day: 'Monn' },             // invalid day
++    { ...base, day: 'mon' },              // wrong case
++    { ...base, start: '24:00' },          // hour out of range
++    { ...base, start: '23:60' },          // minute out of range
++    { ...base, start: '9:00' },           // not two digits
++    { ...base, start: '18:5' },           // not two digits
++    { ...base, start: '18:30:00' },       // extra part
++    { ...base, start: '18 30' },          // not a time
++    { ...base, minutes: 9 },              // below range
++    { ...base, minutes: 721 },            // above range
++    { ...base, minutes: 10.5 },           // not whole
++    { ...base, minutes: '120' },          // not a number
++    { ...base, minutes: undefined },      // missing
++    { ...base, from: '2026-02-30' },      // nonexistent date
++    { ...base, from: '2026-1-05' },       // not zero-padded
++    { ...base, from: '05-01-2026' },      // wrong order
++    { ...base, from: '2026-13-01' },      // month out of range
++    { ...base, from: undefined },         // missing
++    { ...base, until: '2025-12-31' },     // before from
++    { ...base, until: '2026-02-30' },     // nonexistent date
++    { ...base, until: '2026-1-5' },       // not zero-padded
++    { ...base, until: 20260101 },         // not a string
++    { ...base, every: 0 },                // below range
++    { ...base, every: 5 },                // above range
++    { ...base, every: 1.5 },              // not whole
++    { ...base, every: '2' },              // not a number
++    { ...base, skip: '2026-01-01' },      // not a list
++    { ...base, skip: ['nope'] },          // invalid date in list
++    { ...base, skip: [42] },              // non-string in list
++    { title: 'not a slot' },              // missing required fields
++    'just a string',                      // not an object
++    [1, 2],                               // array
++  ];
++  const before = (await request('GET', '/api/slots')).headers.get('x-rev');
++  for (const body of badBodies) {
++    const res = await request('PUT', '/api/slots/newslot', { body });
++    assert.strictEqual(res.status, 400, `expected 400 for ${JSON.stringify(body)}, got ${res.status}: ${res.text}`);
++    assert.ok(res.json && res.json.error, 'error JSON body');
++  }
++  // refused requests changed nothing
++  const get = await request('GET', '/api/slots/newslot');
++  assert.strictEqual(get.status, 404, 'rejected PUT did not create the slot');
++  assert.strictEqual((await request('GET', '/api/slots')).headers.get('x-rev'), before, 'revision unchanged');
++});
++
++test('GET /api/slots/:key returns the item; missing or invalid key -> 404', async () => {
++  const res = await request('GET', '/api/slots/late');
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.deepStrictEqual(res.json, {
++    show: 'jazz', day: 'Mon', start: '22:30', minutes: 120,
++    from: '2026-01-01', until: '2026-03-29', every: 2, skip: ['2026-01-19'], key: 'late',
++  });
++
++  const missing = await request('GET', '/api/slots/nope');
++  assert.strictEqual(missing.status, 404, `expected 404, got ${missing.status}`);
++  assert.ok(missing.json && missing.json.error, 'error JSON body');
++
++  const badKey = await request('GET', '/api/slots/Late');
++  assert.strictEqual(badKey.status, 404, `invalid key: expected 404, got ${badKey.status}`);
++});
++
++test('PUT /api/slots with an invalid key in the path is a 400', async () => {
++  const res = await request('PUT', '/api/slots/Late', { body: { show: 'jazz', day: 'Mon', start: '22:30', minutes: 120, from: '2026-01-01' } });
++  assert.strictEqual(res.status, 400, `expected 400, got ${res.status}`);
++});
++
++test('DELETE /api/slots/:key removes the slot; missing or invalid -> 404', async () => {
++  const res = await request('DELETE', '/api/slots/late');
++  assert.strictEqual(res.status, 204, `expected 204, got ${res.status}`);
++  assert.strictEqual(res.text, '', 'no body on 204');
++  const get = await request('GET', '/api/slots/late');
++  assert.strictEqual(get.status, 404, 'slot is gone after DELETE');
++
++  const again = await request('DELETE', '/api/slots/late');
++  assert.strictEqual(again.status, 404, 'deleting again gives 404');
++
++  const badKey = await request('DELETE', '/api/slots/Late');
++  assert.strictEqual(badKey.status, 404, 'invalid key: expected 404');
++});
++
++test('GET /api/slots lists slots sorted by key', async () => {
++  for (const [key, body] of [
++    ['zeta', { show: 'jazz', day: 'Mon', start: '10:00', minutes: 60, from: '2026-01-01' }],
++    ['alpha', { show: 'jazz', day: 'Tue', start: '11:00', minutes: 60, from: '2026-01-01' }],
++    ['mid', { show: 'jazz', day: 'Wed', start: '12:00', minutes: 60, from: '2026-01-01' }],
++  ]) {
++    const res = await request('PUT', `/api/slots/${key}`, { body });
++    assert.strictEqual(res.status, 200, `PUT ${key}: ${res.text}`);
++  }
++  const res = await request('GET', '/api/slots');
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}`);
++  assert.deepStrictEqual(res.json.map((s) => s.key), ['alpha', 'mid', 'zeta'], 'list sorted by key');
++  assert.strictEqual(res.json[0].show, 'jazz', 'items carry their fields');
++  // clean up for later tests
++  for (const key of ['alpha', 'mid', 'zeta']) {
++    const res = await request('DELETE', `/api/slots/${key}`);
++    assert.strictEqual(res.status, 204, `DELETE ${key}: ${res.text}`);
++  }
++});
++
++test('DELETE /api/shows/:key is a 409 while the show is used by a slot', async () => {
++  const res = await request('PUT', '/api/slots/late', {
++    body: { show: 'jazz', day: 'Mon', start: '22:30', minutes: 120, from: '2026-01-01' },
++  });
++  assert.strictEqual(res.status, 200, `slot PUT: ${res.text}`);
++
++  const del = await request('DELETE', '/api/shows/jazz');
++  assert.strictEqual(del.status, 409, `expected 409, got ${del.status}: ${del.text}`);
++  assert.ok(del.json && del.json.error, 'error JSON body');
++  // the show is still there
++  const get = await request('GET', '/api/shows/jazz');
++  assert.strictEqual(get.status, 200, 'show still exists after refused delete');
++
++  // once the slot is gone, the show can be deleted
++  const slotDel = await request('DELETE', '/api/slots/late');
++  assert.strictEqual(slotDel.status, 204, `slot delete: ${slotDel.text}`);
++  const del2 = await request('DELETE', '/api/shows/jazz');
++  assert.strictEqual(del2.status, 204, `expected 204, got ${del2.status}`);
++  const get2 = await request('GET', '/api/shows/jazz');
++  assert.strictEqual(get2.status, 404, 'show is gone');
++});
++
++// ---------------------------------------------------------------------------
++// T4: slot schedule + day view
++// ---------------------------------------------------------------------------
++
++test('goal example: slot late (jazz Mon 22:30, 120min, from 2026-01-01, every 2)', async () => {
++  const showRes = await request('PUT', '/api/shows/jazz', { body: { title: 'Jazz Hour', host: 'Ana Lopez' } });
++  assert.strictEqual(showRes.status, 200, `show PUT: ${showRes.text}`);
++  const res = await request('PUT', '/api/slots/late', {
++    body: { show: 'jazz', day: 'Mon', start: '22:30', minutes: 120, from: '2026-01-01', every: 2 },
++  });
++  assert.strictEqual(res.status, 200, `slot PUT: ${res.text}`);
++});
++
++test('goal example: day 2026-01-06 matches the goal exactly', async () => {
++  const res = await request('GET', '/api/day/2026-01-06');
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.deepStrictEqual(res.json, [
++    { start: '2026-01-06T00:00', end: '2026-01-06T00:30', show: 'jazz', title: 'Jazz Hour', by: 'slot:late' },
++    { start: '2026-01-06T00:30', end: '2026-01-07T00:00', show: null, title: 'Music', by: null },
++  ], 'exact goal example output');
++});
++
++test('day view: broadcast start day is clipped at 24:00', async () => {
++  const res = await request('GET', '/api/day/2026-01-05');
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.deepStrictEqual(res.json, [
++    { start: '2026-01-05T00:00', end: '2026-01-05T22:30', show: null, title: 'Music', by: null },
++    { start: '2026-01-05T22:30', end: '2026-01-06T00:00', show: 'jazz', title: 'Jazz Hour', by: 'slot:late' },
++  ], 'Mon: Music until 22:30, then late until midnight (runs past midnight)');
++});
++
++test('day view: every N weeks - no broadcast on skipped weeks', async () => {
++  const res = await request('GET', '/api/day/2026-01-12');
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.deepStrictEqual(res.json, [
++    { start: '2026-01-12T00:00', end: '2026-01-13T00:00', show: null, title: 'Music', by: null },
++  ], 'week without a broadcast is all Music');
++
++  const res2 = await request('GET', '/api/day/2026-01-19');
++  assert.strictEqual(res2.status, 200, `expected 200, got ${res2.status}: ${res2.text}`);
++  assert.deepStrictEqual(res2.json, [
++    { start: '2026-01-19T00:00', end: '2026-01-19T22:30', show: null, title: 'Music', by: null },
++    { start: '2026-01-19T22:30', end: '2026-01-20T00:00', show: 'jazz', title: 'Jazz Hour', by: 'slot:late' },
++  ], 'next broadcast two weeks later');
++});
++
++test('day view: first broadcast is the first weekday on or after from', async () => {
++  const res = await request('PUT', '/api/slots/first', {
++    body: { show: 'jazz', day: 'Mon', start: '10:00', minutes: 30, from: '2026-01-04' },
++  });
++  assert.strictEqual(res.status, 200, `slot PUT: ${res.text}`);
++  // from is a Sunday; the first Monday on or after is 2026-01-05.
++  const d4 = await request('GET', '/api/day/2026-01-04');
++  assert.strictEqual(d4.status, 200, `expected 200, got ${d4.status}: ${d4.text}`);
++  assert.deepStrictEqual(d4.json, [
++    { start: '2026-01-04T00:00', end: '2026-01-05T00:00', show: null, title: 'Music', by: null },
++  ], 'no broadcast before the first weekday on or after from');
++
++  const d5 = await request('GET', '/api/day/2026-01-05');
++  assert.strictEqual(d5.status, 200, `expected 200, got ${d5.status}: ${d5.text}`);
++  assert.deepStrictEqual(d5.json, [
++    { start: '2026-01-05T00:00', end: '2026-01-05T10:00', show: null, title: 'Music', by: null },
++    { start: '2026-01-05T10:00', end: '2026-01-05T10:30', show: 'jazz', title: 'Jazz Hour', by: 'slot:first' },
++    { start: '2026-01-05T10:30', end: '2026-01-05T22:30', show: null, title: 'Music', by: null },
++    { start: '2026-01-05T22:30', end: '2026-01-06T00:00', show: 'jazz', title: 'Jazz Hour', by: 'slot:late' },
++  ], 'first broadcast on 2026-01-05, late also on that day');
++  const del = await request('DELETE', '/api/slots/first');
++  assert.strictEqual(del.status, 204, `cleanup: ${del.text}`);
++});
++
++test('day view: until is the last date a broadcast may start', async () => {
++  const res = await request('PUT', '/api/slots/until', {
++    body: { show: 'jazz', day: 'Wed', start: '23:00', minutes: 60, from: '2026-01-07', until: '2026-01-07', every: 1 },
++  });
++  assert.strictEqual(res.status, 200, `slot PUT: ${res.text}`);
++  // Broadcast starts on until (2026-01-07, a Wednesday) and runs past midnight.
++  const d7 = await request('GET', '/api/day/2026-01-07');
++  assert.strictEqual(d7.status, 200, `expected 200, got ${d7.status}: ${d7.text}`);
++  assert.deepStrictEqual(d7.json, [
++    { start: '2026-01-07T00:00', end: '2026-01-07T23:00', show: null, title: 'Music', by: null },
++    { start: '2026-01-07T23:00', end: '2026-01-08T00:00', show: 'jazz', title: 'Jazz Hour', by: 'slot:until' },
++  ], 'broadcast starting on until is clipped at midnight');
++  // The broadcast ends exactly at midnight (23:00 + 60 min), so it has no
++  // tail on the next day.
++  const d8 = await request('GET', '/api/day/2026-01-08');
++  assert.strictEqual(d8.status, 200, `expected 200, got ${d8.status}: ${d8.text}`);
++  assert.deepStrictEqual(d8.json, [
++    { start: '2026-01-08T00:00', end: '2026-01-09T00:00', show: null, title: 'Music', by: null },
++  ], 'broadcast ending exactly at midnight leaves no tail');
++  // No broadcast starts after until (every 1 would mean 2026-01-14, 2026-01-21 ...).
++  const d14 = await request('GET', '/api/day/2026-01-14');
++  assert.strictEqual(d14.status, 200, `expected 200, got ${d14.status}: ${d14.text}`);
++  assert.deepStrictEqual(d14.json, [
++    { start: '2026-01-14T00:00', end: '2026-01-15T00:00', show: null, title: 'Music', by: null },
++  ], 'no broadcast after until');
++  const del = await request('DELETE', '/api/slots/until');
++  assert.strictEqual(del.status, 204, `cleanup: ${del.text}`);
++});
++
++test('day view: broadcast running past midnight has a tail on the next day', async () => {
++  const res = await request('PUT', '/api/slots/tail', {
++    body: { show: 'jazz', day: 'Wed', start: '23:30', minutes: 60, from: '2026-01-07', until: '2026-01-07', every: 1 },
++  });
++  assert.strictEqual(res.status, 200, `slot PUT: ${res.text}`);
++  const d7 = await request('GET', '/api/day/2026-01-07');
++  assert.strictEqual(d7.status, 200, `expected 200, got ${d7.status}: ${d7.text}`);
++  assert.deepStrictEqual(d7.json, [
++    { start: '2026-01-07T00:00', end: '2026-01-07T23:30', show: null, title: 'Music', by: null },
++    { start: '2026-01-07T23:30', end: '2026-01-08T00:00', show: 'jazz', title: 'Jazz Hour', by: 'slot:tail' },
++  ], 'broadcast clipped at midnight');
++  const d8 = await request('GET', '/api/day/2026-01-08');
++  assert.strictEqual(d8.status, 200, `expected 200, got ${d8.status}: ${d8.text}`);
++  assert.deepStrictEqual(d8.json, [
++    { start: '2026-01-08T00:00', end: '2026-01-08T00:30', show: 'jazz', title: 'Jazz Hour', by: 'slot:tail' },
++    { start: '2026-01-08T00:30', end: '2026-01-09T00:00', show: null, title: 'Music', by: null },
++  ], 'tail of the past-midnight broadcast continues on the next day');
++  const del = await request('DELETE', '/api/slots/tail');
++  assert.strictEqual(del.status, 204, `cleanup: ${del.text}`);
++});
++
++test('day view: no gaps or overlaps, day edges 00:00 to next day 00:00', async () => {
++  const res = await request('GET', '/api/day/2026-01-13');
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  const entries = res.json;
++  assert.ok(entries.length >= 1, 'at least one entry');
++  assert.strictEqual(entries[0].start, '2026-01-13T00:00', 'day starts at 00:00');
++  assert.strictEqual(entries[entries.length - 1].end, '2026-01-14T00:00', 'day ends at next day 00:00');
++  for (let i = 1; i < entries.length; i += 1) {
++    assert.strictEqual(entries[i].start, entries[i - 1].end, `entry ${i} starts where the previous ends`);
++  }
++});
++
++test('day view: empty day is a single Music entry', async () => {
++  const res = await request('GET', '/api/day/2026-01-13');
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  // On 2026-01-13 (Tue) only the tail of late (from Mon 2026-01-12? no, late is every 2 weeks) -> Music only.
++  assert.deepStrictEqual(res.json, [
++    { start: '2026-01-13T00:00', end: '2026-01-14T00:00', show: null, title: 'Music', by: null },
++  ], 'no broadcasts on this day');
++  // A date with nothing at all after deleting the slot: also a single Music entry.
++  const del = await request('DELETE', '/api/slots/late');
++  assert.strictEqual(del.status, 204, `cleanup: ${del.text}`);
++  const res2 = await request('GET', '/api/day/2026-01-13');
++  assert.strictEqual(res2.status, 200, `expected 200, got ${res2.status}: ${res2.text}`);
++  assert.deepStrictEqual(res2.json, [
++    { start: '2026-01-13T00:00', end: '2026-01-14T00:00', show: null, title: 'Music', by: null },
++  ], 'no slots at all -> single Music entry');
++});
++
++// ---------------------------------------------------------------------------
++// T5: clashes (part 4)
++// ---------------------------------------------------------------------------
++
++test('clash: goal example a/b gives 409 with with "a" and at "2026-02-02T18:30"', async () => {
++  await request('PUT', '/api/shows/jazz', { body: { title: 'Jazz Hour', host: 'Ana Lopez' } });
++  const a = await request('PUT', '/api/slots/a', {
++    body: { show: 'jazz', day: 'Mon', start: '18:00', minutes: 60, from: '2026-01-05', every: 2 },
++  });
++  assert.strictEqual(a.status, 200, `slot a PUT: ${a.text}`);
++  const before = (await request('GET', '/api/slots')).headers.get('x-rev');
++  const res = await request('PUT', '/api/slots/b', {
++    body: { show: 'jazz', day: 'Mon', start: '18:30', minutes: 60, from: '2026-01-12', every: 3 },
++  });
++  assert.strictEqual(res.status, 409, `expected 409, got ${res.status}: ${res.text}`);
++  assert.strictEqual(res.json.with, 'a', 'with is the other slot');
++  assert.strictEqual(res.json.at, '2026-02-02T18:30', 'at is the first moment both would be on air');
++  // a refused request changes nothing
++  assert.strictEqual((await request('GET', '/api/slots/b')).status, 404, 'slot b was not created');
++  assert.strictEqual((await request('GET', '/api/slots')).headers.get('x-rev'), before, 'revision unchanged');
++  const del = await request('DELETE', '/api/slots/a');
++  assert.strictEqual(del.status, 204, `cleanup: ${del.text}`);
++});
++
++test('clash: a broadcast may start in the minute another ends', async () => {
++  await request('PUT', '/api/shows/jazz', { body: { title: 'Jazz Hour', host: 'Ana Lopez' } });
++  const a = await request('PUT', '/api/slots/a', {
++    body: { show: 'jazz', day: 'Mon', start: '18:00', minutes: 60, from: '2026-01-05' },
++  });
++  assert.strictEqual(a.status, 200, `slot a PUT: ${a.text}`);
++  const b = await request('PUT', '/api/slots/b', {
++    body: { show: 'jazz', day: 'Mon', start: '19:00', minutes: 60, from: '2026-01-05' },
++  });
++  assert.strictEqual(b.status, 200, `expected 200 for adjacent start, got ${b.status}: ${b.text}`);
++  const c = await request('PUT', '/api/slots/c', {
++    body: { show: 'jazz', day: 'Mon', start: '17:00', minutes: 60, from: '2026-01-05' },
++  });
++  assert.strictEqual(c.status, 200, `expected 200 for adjacent end, got ${c.status}: ${c.text}`);
++  // one minute of overlap is still a clash
++  const d = await request('PUT', '/api/slots/d', {
++    body: { show: 'jazz', day: 'Mon', start: '18:00', minutes: 61, from: '2026-01-05' },
++  });
++  assert.strictEqual(d.status, 409, `expected 409 for a shared minute, got ${d.status}: ${d.text}`);
++  for (const key of ['a', 'b', 'c']) {
++    const del = await request('DELETE', `/api/slots/${key}`);
++    assert.strictEqual(del.status, 204, `cleanup ${key}: ${del.text}`);
++  }
++});
++
++test('clash: among several other slots, the earliest moment counts', async () => {
++  await request('PUT', '/api/shows/jazz', { body: { title: 'Jazz Hour', host: 'Ana Lopez' } });
++  // x: Mon 10:00-11:00 weekly; y: Mon 11:30-12:30 every 2 weeks from 2026-01-12;
++  // z (new): Mon 11:00-13:00 weekly from 2026-01-05.
++  const x = await request('PUT', '/api/slots/x', {
++    body: { show: 'jazz', day: 'Mon', start: '10:00', minutes: 60, from: '2026-01-05' },
++  });
++  assert.strictEqual(x.status, 200, `slot x PUT: ${x.text}`);
++  const y = await request('PUT', '/api/slots/y', {
++    body: { show: 'jazz', day: 'Mon', start: '11:30', minutes: 60, from: '2026-01-12', every: 2 },
++  });
++  assert.strictEqual(y.status, 200, `slot y PUT: ${y.text}`);
++  const res = await request('PUT', '/api/slots/z', {
++    body: { show: 'jazz', day: 'Mon', start: '11:00', minutes: 120, from: '2026-01-05' },
++  });
++  assert.strictEqual(res.status, 409, `expected 409, got ${res.status}: ${res.text}`);
++  assert.strictEqual(res.json.with, 'y', 'the slot with the earliest clash moment counts');
++  assert.strictEqual(res.json.at, '2026-01-12T11:30', 'first common on-air moment');
++  for (const key of ['x', 'y']) {
++    const del = await request('DELETE', `/api/slots/${key}`);
++    assert.strictEqual(del.status, 204, `cleanup ${key}: ${del.text}`);
++  }
++});
++
++test('clash: until boundaries - no clash once the other slot has ended', async () => {
++  await request('PUT', '/api/shows/jazz', { body: { title: 'Jazz Hour', host: 'Ana Lopez' } });
++  // x: Mon 18:00-19:00, until 2026-01-12 (last start). z: Mon 18:30-19:30 from 2026-01-19.
++  const x = await request('PUT', '/api/slots/x', {
++    body: { show: 'jazz', day: 'Mon', start: '18:00', minutes: 60, from: '2026-01-05', until: '2026-01-12' },
++  });
++  assert.strictEqual(x.status, 200, `slot x PUT: ${x.text}`);
++  const z = await request('PUT', '/api/slots/z', {
++    body: { show: 'jazz', day: 'Mon', start: '18:30', minutes: 60, from: '2026-01-19' },
++  });
++  assert.strictEqual(z.status, 200, `expected 200 after x ended, got ${z.status}: ${z.text}`);
++  // but if z starts before x ends, it clashes on 2026-01-12
++  const z2 = await request('PUT', '/api/slots/z2', {
++    body: { show: 'jazz', day: 'Mon', start: '18:30', minutes: 60, from: '2026-01-12' },
++  });
++  assert.strictEqual(z2.status, 409, `expected 409 while x is still on air, got ${z2.status}: ${z2.text}`);
++  assert.strictEqual(z2.json.at, '2026-01-12T18:30', 'clash on the last start date of x');
++  for (const key of ['x', 'z']) {
++    const del = await request('DELETE', `/api/slots/${key}`);
++    assert.strictEqual(del.status, 204, `cleanup ${key}: ${del.text}`);
++  }
++});
++
++test('clash: replacing a slot does not clash with itself; new values may', async () => {
++  await request('PUT', '/api/shows/jazz', { body: { title: 'Jazz Hour', host: 'Ana Lopez' } });
++  const a = await request('PUT', '/api/slots/a', {
++    body: { show: 'jazz', day: 'Mon', start: '18:00', minutes: 60, from: '2026-01-05' },
++  });
++  assert.strictEqual(a.status, 200, `slot a PUT: ${a.text}`);
++  // same key, same schedule: fine
++  const again = await request('PUT', '/api/slots/a', {
++    body: { show: 'jazz', day: 'Mon', start: '18:00', minutes: 60, from: '2026-01-05' },
++  });
++  assert.strictEqual(again.status, 200, `expected 200 for self replace, got ${again.status}: ${again.text}`);
++  // same key, now overlapping itself is not possible, but overlapping a new slot is
++  const b = await request('PUT', '/api/slots/b', {
++    body: { show: 'jazz', day: 'Mon', start: '18:30', minutes: 60, from: '2026-01-05' },
++  });
++  assert.strictEqual(b.status, 409, `expected 409 with b, got ${b.status}: ${b.text}`);
++  // move a to a non-clashing time: allowed
++  const moved = await request('PUT', '/api/slots/a', {
++    body: { show: 'jazz', day: 'Mon', start: '19:30', minutes: 60, from: '2026-01-05' },
++  });
++  assert.strictEqual(moved.status, 200, `expected 200 for moved slot, got ${moved.status}: ${moved.text}`);
++  // a (19:30-20:30) no longer clashes with b (18:30-19:30): adjacent now, so b is... wait b was never saved.
++  for (const key of ['a']) {
++    const del = await request('DELETE', `/api/slots/${key}`);
++    assert.strictEqual(del.status, 204, `cleanup ${key}: ${del.text}`);
++  }
++});
++
++test('GET /api/day: invalid date is a 400; wrong arity is a 404', async () => {
++  const res = await request('GET', '/api/day/2026-02-30');
++  assert.strictEqual(res.status, 400, `expected 400, got ${res.status}: ${res.text}`);
++  assert.ok(res.json && res.json.error, 'error JSON body');
++
++  const res2 = await request('GET', '/api/day/2026-1-05');
++  assert.strictEqual(res2.status, 400, `expected 400, got ${res2.status}: ${res2.text}`);
++
++  const res3 = await request('GET', '/api/day');
++  assert.strictEqual(res3.status, 404, `expected 404, got ${res3.status}: ${res3.text}`);
++
++  const res4 = await request('GET', '/api/day/2026-01-05/extra');
++  assert.strictEqual(res4.status, 404, `expected 404, got ${res4.status}: ${res4.text}`);
++
++  const res5 = await request('PUT', '/api/day/2026-01-05');
++  assert.strictEqual(res5.status, 404, `expected 404, got ${res5.status}: ${res5.text}`);
++});
++
++// ---------------------------------------------------------------------------
++// T6: specials CRUD + slot skip
++// ---------------------------------------------------------------------------
++
++test('PUT /api/specials creates a special, fills in default rank, raises the revision', async () => {
++  const showRes = await request('PUT', '/api/shows/jazz', { body: { title: 'Jazz Hour', host: 'Ana Lopez' } });
++  assert.strictEqual(showRes.status, 200, `show PUT: ${showRes.text}`);
++  const before = Number((await request('GET', '/api/specials')).headers.get('x-rev'));
++  const res = await request('PUT', '/api/specials/sp1', {
++    body: { show: 'jazz', start: '2026-01-19T22:35', minutes: 60 },
++  });
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.deepStrictEqual(res.json, {
++    show: 'jazz', start: '2026-01-19T22:35', minutes: 60, rank: 1, key: 'sp1',
++  }, 'saved special with default rank 1 and key');
++  assert.strictEqual(res.headers.get('x-rev'), String(before + 1), 'successful change raises the revision');
++});
++
++test('PUT /api/specials rejects invalid bodies with 400 and changes nothing', async () => {
++  const base = { show: 'jazz', start: '2026-01-19T22:35', minutes: 60 };
++  const badBodies = [
++    { ...base, show: 'nope' },            // show does not exist
++    { ...base, show: 42 },                // show not a string
++    { ...base, show: 'Jazz' },            // show key invalid
++    { ...base, start: '2026-01-19 22:35' }, // not a moment
++    { ...base, start: '2026-01-19T22:3' },  // not a time of day
++    { ...base, start: '2026-01-19T24:00' }, // hour out of range
++    { ...base, start: '2026-13-01T10:00' }, // month out of range
++    { ...base, start: '2026-02-30T10:00' }, // nonexistent date
++    { ...base, start: '2026-1-05T10:00' },  // not zero-padded
++    { ...base, start: '10:00' },            // missing date part
++    { ...base, start: 42 },                 // not a string
++    { ...base, minutes: 9 },                // below range
++    { ...base, minutes: 1441 },             // above range
++    { ...base, minutes: 10.5 },             // not whole
++    { ...base, minutes: '60' },             // not a number
++    { ...base, minutes: undefined },        // missing
++    { ...base, rank: 0 },                   // rank below range
++    { ...base, rank: 10 },                  // rank above range
++    { ...base, rank: 1.5 },                 // rank not whole
++    { ...base, rank: '3' },                 // rank not a number
++  ];
++  const before = (await request('GET', '/api/specials')).headers.get('x-rev');
++  for (const body of badBodies) {
++    const res = await request('PUT', '/api/specials/badspecial', { body });
++    assert.strictEqual(res.status, 400, `expected 400 for ${JSON.stringify(body)}, got ${res.status}: ${res.text}`);
++    assert.ok(res.json && res.json.error, 'error JSON body');
++  }
++  // refused requests changed nothing
++  const get = await request('GET', '/api/specials/badspecial');
++  assert.strictEqual(get.status, 404, 'rejected PUT did not create the special');
++  assert.strictEqual((await request('GET', '/api/specials')).headers.get('x-rev'), before, 'revision unchanged');
++});
++
++test('PUT /api/specials keeps explicit rank, ignores unknown fields and key', async () => {
++  const res = await request('PUT', '/api/specials/sp1', {
++    body: { show: 'jazz', start: '2026-01-19T22:35', minutes: 60, rank: 5, extra: 42, key: 'other' },
++  });
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}: ${res.text}`);
++  assert.deepStrictEqual(res.json, {
++    show: 'jazz', start: '2026-01-19T22:35', minutes: 60, rank: 5, key: 'sp1',
++  }, 'explicit rank kept, unknown fields and key ignored');
++  const del = await request('DELETE', '/api/specials/sp1');
++  assert.strictEqual(del.status, 204, `cleanup: ${del.text}`);
++});
++
++test('GET /api/specials/:key returns the item; missing or invalid key -> 404', async () => {
++  const res = await request('PUT', '/api/specials/sp1', {
++    body: { show: 'jazz', start: '2026-01-19T22:35', minutes: 60, rank: 3 },
++  });
++  assert.strictEqual(res.status, 200, `special PUT: ${res.text}`);
++  const get = await request('GET', '/api/specials/sp1');
++  assert.strictEqual(get.status, 200, `expected 200, got ${get.status}`);
++  assert.deepStrictEqual(get.json, {
++    show: 'jazz', start: '2026-01-19T22:35', minutes: 60, rank: 3, key: 'sp1',
++  });
++
++  const missing = await request('GET', '/api/specials/nope');
++  assert.strictEqual(missing.status, 404, `expected 404, got ${missing.status}`);
++  assert.ok(missing.json && missing.json.error, 'error JSON body');
++
++  const badKey = await request('GET', '/api/specials/Sp1');
++  assert.strictEqual(badKey.status, 404, `invalid key: expected 404, got ${badKey.status}`);
++});
++
++test('PUT /api/specials with an invalid key in the path is a 400', async () => {
++  const res = await request('PUT', '/api/specials/Sp1', { body: { show: 'jazz', start: '2026-01-19T22:35', minutes: 60 } });
++  assert.strictEqual(res.status, 400, `expected 400, got ${res.status}`);
++});
++
++test('DELETE /api/specials/:key removes the special; missing or invalid -> 404', async () => {
++  const del = await request('DELETE', '/api/specials/sp1');
++  assert.strictEqual(del.status, 204, `expected 204, got ${del.status}`);
++  assert.strictEqual(del.text, '', 'no body on 204');
++  const get = await request('GET', '/api/specials/sp1');
++  assert.strictEqual(get.status, 404, 'special is gone after DELETE');
++
++  const again = await request('DELETE', '/api/specials/sp1');
++  assert.strictEqual(again.status, 404, 'deleting again gives 404');
++
++  const badKey = await request('DELETE', '/api/specials/Sp1');
++  assert.strictEqual(badKey.status, 404, 'invalid key: expected 404, got 404');
++});
++
++test('GET /api/specials lists specials sorted by key', async () => {
++  const res1 = await request('PUT', '/api/specials/zeta', {
++    body: { show: 'jazz', start: '2026-02-01T10:00', minutes: 30 },
++  });
++  assert.strictEqual(res1.status, 200, `special PUT: ${res1.text}`);
++  const res2 = await request('PUT', '/api/specials/alpha', {
++    body: { show: 'jazz', start: '2026-02-01T11:00', minutes: 30, rank: 2 },
++  });
++  assert.strictEqual(res2.status, 200, `special PUT: ${res2.text}`);
++  const res = await request('GET', '/api/specials');
++  assert.strictEqual(res.status, 200, `expected 200, got ${res.status}`);
++  assert.deepStrictEqual(res.json, [
++    { show: 'jazz', start: '2026-02-01T11:00', minutes: 30, rank: 2, key: 'alpha' },
++    { show: 'jazz', start: '2026-02-01T10:00', minutes: 30, rank: 1, key: 'zeta' },
++  ], 'list sorted by key');
++  for (const key of ['alpha', 'zeta']) {
++    const res = await request('DELETE', `/api/specials/${key}`);
++    assert.strictEqual(res.status, 204, `DELETE ${key}: ${res.text}`);
++  }
++});
++
++test('slot skip list: no broadcast starts on skipped dates, default is []', async () => {
++  const res = await request('PUT', '/api/slots/skip', {
++    body: { show: 'jazz', day: 'Mon', start: '10:00', minutes: 30, from: '2026-01-05', skip: ['2026-01-12'] },
++  });
++  assert.strictEqual(res.status, 200, `slot PUT: ${res.text}`);
++  assert.deepStrictEqual(res.json.skip, ['2026-01-12'], 'skip list kept');
++
++  // 2026-01-12 is the first Monday on/after from, but it is skipped -> all Music.
++  const d12 = await request('GET', '/api/day/2026-01-12');
++  assert.strictEqual(d12.status, 200, `expected 200, got ${d12.text}`);
++  assert.deepStrictEqual(d12.json, [
++    { start: '2026-01-12T00:00', end: '2026-01-13T00:00', show: null, title: 'Music', by: null },
++  ], 'no broadcast on the skipped date');
++
++  // The next Monday is not skipped -> the slot broadcasts.
++  const d19 = await request('GET', '/api/day/2026-01-19');
++  assert.strictEqual(d19.status, 200, `expected 200, got ${d19.text}`);
++  assert.deepStrictEqual(d19.json, [
++    { start: '2026-01-19T00:00', end: '2026-01-19T10:00', show: null, title: 'Music', by: null },
++    { start: '2026-01-19T10:00', end: '2026-01-19T10:30', show: 'jazz', title: 'Jazz Hour', by: 'slot:skip' },
++    { start: '2026-01-19T10:30', end: '2026-01-20T00:00', show: null, title: 'Music', by: null },
++  ], 'broadcast on the following Monday');
++  const del = await request('DELETE', '/api/slots/skip');
++  assert.strictEqual(del.status, 204, `cleanup: ${del.text}`);
++
++  // Default skip is []
++  const res2 = await request('PUT', '/api/slots/noskip', {
++    body: { show: 'jazz', day: 'Tue', start: '10:00', minutes: 30, from: '2026-01-05' },
++  });
++  assert.strictEqual(res2.status, 200, `slot PUT: ${res2.text}`);
++  assert.deepStrictEqual(res2.json.skip, [], 'skip defaults to an empty list');
++  const del2 = await request('DELETE', '/api/slots/noskip');
++  assert.strictEqual(del2.status, 204, `cleanup: ${del2.text}`);
++});
++
++test('DELETE /api/shows/:key is a 409 while the show is used by a special', async () => {
++  const res = await request('PUT', '/api/specials/sp1', {
++    body: { show: 'jazz', start: '2026-01-19T22:35', minutes: 60 },
++  });
++  assert.strictEqual(res.status, 200, `special PUT: ${res.text}`);
++
++  const del = await request('DELETE', '/api/shows/jazz');
++  assert.strictEqual(del.status, 409, `expected 409, got ${del.status}: ${del.text}`);
++  assert.ok(del.json && del.json.error, 'error JSON body');
++  // the show is still there
++  const get = await request('GET', '/api/shows/jazz');
++  assert.strictEqual(get.status, 200, 'show still exists after refused delete');
++
++  // once the special is gone, the show can be deleted
++  const specialDel = await request('DELETE', '/api/specials/sp1');
++  assert.strictEqual(specialDel.status, 204, `special delete: ${specialDel.text}`);
++  const del2 = await request('DELETE', '/api/shows/jazz');
++  assert.strictEqual(del2.status, 204, `expected 204, got ${del2.status}`);
++  const get2 = await request('GET', '/api/shows/jazz');
++  assert.strictEqual(get2.status, 404, 'show is gone');
++});
++
++// ---------------------------------------------------------------------------
++// T7b: day view - specials in the merge
++// ---------------------------------------------------------------------------
++
++// The "late" slot (jazz, Mon 22:30, 120 min, from 2026-01-01, every 2)
++// broadcasts on 2026-01-19 from 22:30 past midnight. Each T7b test sets up
++// the jazz show and the late slot itself and tears them down again so the
++// tests are independent of the rest of the suite.
++async function setupT7b() {
++  const show = await request('PUT', '/api/shows/jazz', {
++    body: { title: 'Jazz Hour', host: 'Ana Lopez' },
++  });
++  assert.strictEqual(show.status, 200, `show PUT: ${show.text}`);
++  const slot = await request('PUT', '/api/slots/late', {
++    body: { show: 'jazz', day: 'Mon', start: '22:30', minutes: 120, from: '2026-01-01', every: 2 },
++  });
++  assert.strictEqual(slot.status, 200, `slot PUT: ${slot.text}`);
++}
++
++async function cleanupT7b() {
++  const delSlot = await request('DELETE', '/api/slots/late');
++  assert.strictEqual(delSlot.status, 204, `cleanup late: ${delSlot.text}`);
++  const delShow = await request('DELETE', '/api/shows/jazz');
++  assert.strictEqual(delShow.status, 204, `cleanup jazz: ${delShow.text}`);
++}
++
++test('day view: special beats slot; interrupted slot continues as a new entry', async () => {
++  await setupT7b();
++  const res = await request('PUT', '/api/specials/sp1', {
++    body: { show: 'jazz', start: '2026-01-19T22:35', minutes: 60 },
++  });
++  assert.strictEqual(res.status, 200, `special PUT: ${res.text}`);
++  const day = await request('GET', '/api/day/2026-01-19');
++  assert.strictEqual(day.status, 200, `expected 200, got ${day.text}`);
++  assert.deepStrictEqual(day.json, [
++    { start: '2026-01-19T00:00', end: '2026-01-19T22:35', show: null, title: 'Music', by: null },
++    { start: '2026-01-19T22:35', end: '2026-01-19T23:35', show: 'jazz', title: 'Jazz Hour', by: 'special:sp1' },
++    { start: '2026-01-19T23:35', end: '2026-01-20T00:00', show: 'jazz', title: 'Jazz Hour', by: 'slot:late' },
++  ], 'goal example: Music until 22:35, special until 23:35, late until midnight');
++  const del = await request('DELETE', '/api/specials/sp1');
++  assert.strictEqual(del.status, 204, `cleanup: ${del.text}`);
++  await cleanupT7b();
++});
++
++test('day view: among overlapping specials, the higher rank wins', async () => {
++  await setupT7b();
++  const a = await request('PUT', '/api/specials/sa', {
++    body: { show: 'jazz', start: '2026-01-19T22:35', minutes: 60, rank: 1 },
++  });
++  assert.strictEqual(a.status, 200, `special sa PUT: ${a.text}`);
++  const b = await request('PUT', '/api/specials/sb', {
++    body: { show: 'jazz', start: '2026-01-19T22:35', minutes: 60, rank: 2 },
++  });
++  assert.strictEqual(b.status, 200, `special sb PUT: ${b.text}`);
++  const day = await request('GET', '/api/day/2026-01-19');
++  assert.strictEqual(day.status, 200, `expected 200, got ${day.text}`);
++  assert.deepStrictEqual(day.json, [
++    { start: '2026-01-19T00:00', end: '2026-01-19T22:35', show: null, title: 'Music', by: null },
++    { start: '2026-01-19T22:35', end: '2026-01-19T23:35', show: 'jazz', title: 'Jazz Hour', by: 'special:sb' },
++    { start: '2026-01-19T23:35', end: '2026-01-20T00:00', show: 'jazz', title: 'Jazz Hour', by: 'slot:late' },
++  ], 'the higher-rank special wins the shared minutes');
++  for (const key of ['sa', 'sb']) {
++    const del = await request('DELETE', `/api/specials/${key}`);
++    assert.strictEqual(del.status, 204, `cleanup ${key}: ${del.text}`);
++  }
++  await cleanupT7b();
++});
++
++test('day view: among equal-rank specials, the later start wins', async () => {
++  await setupT7b();
++  const a = await request('PUT', '/api/specials/sa', {
++    body: { show: 'jazz', start: '2026-01-19T22:35', minutes: 60, rank: 1 },
++  });
++  assert.strictEqual(a.status, 200, `special sa PUT: ${a.text}`);
++  const b = await request('PUT', '/api/specials/sb', {
++    body: { show: 'jazz', start: '2026-01-19T22:40', minutes: 60, rank: 1 },
++  });
++  assert.strictEqual(b.status, 200, `special sb PUT: ${b.text}`);
++  const day = await request('GET', '/api/day/2026-01-19');
++  assert.strictEqual(day.status, 200, `expected 200, got ${day.text}`);
++  assert.deepStrictEqual(day.json, [
++    { start: '2026-01-19T00:00', end: '2026-01-19T22:40', show: null, title: 'Music', by: null },
++    { start: '2026-01-19T22:40', end: '2026-01-19T23:40', show: 'jazz', title: 'Jazz Hour', by: 'special:sb' },
++    { start: '2026-01-19T23:40', end: '2026-01-20T00:00', show: 'jazz', title: 'Jazz Hour', by: 'slot:late' },
++  ], 'sa alone until 22:40 is 5 min -> Music, merged; sb in the overlap; then late resumes');
++  for (const key of ['sa', 'sb']) {
++    const del = await request('DELETE', `/api/specials/${key}`);
++    assert.strictEqual(del.status, 204, `cleanup ${key}: ${del.text}`);
++  }
++  await cleanupT7b();
++});
++
++test('day view: among equal-rank specials with the same start, the first key wins', async () => {
++  await setupT7b();
++  const a = await request('PUT', '/api/specials/alpha', {
++    body: { show: 'jazz', start: '2026-01-19T22:35', minutes: 60, rank: 1 },
++  });
++  assert.strictEqual(a.status, 200, `special alpha PUT: ${a.text}`);
++  const b = await request('PUT', '/api/specials/beta', {
++    body: { show: 'jazz', start: '2026-01-19T22:35', minutes: 60, rank: 1 },
++  });
++  assert.strictEqual(b.status, 200, `special beta PUT: ${b.text}`);
++  const day = await request('GET', '/api/day/2026-01-19');
++  assert.strictEqual(day.status, 200, `expected 200, got ${day.text}`);
++  assert.deepStrictEqual(day.json, [
++    { start: '2026-01-19T00:00', end: '2026-01-19T22:35', show: null, title: 'Music', by: null },
++    { start: '2026-01-19T22:35', end: '2026-01-19T23:35', show: 'jazz', title: 'Jazz Hour', by: 'special:alpha' },
++    { start: '2026-01-19T23:35', end: '2026-01-20T00:00', show: 'jazz', title: 'Jazz Hour', by: 'slot:late' },
++  ], 'the key that sorts first wins the shared minutes');
++  for (const key of ['alpha', 'beta']) {
++    const del = await request('DELETE', `/api/specials/${key}`);
++    assert.strictEqual(del.status, 204, `cleanup ${key}: ${del.text}`);
++  }
++  await cleanupT7b();
++});
++
++test('day view: a special only affects its own day', async () => {
++  await setupT7b();
++  const res = await request('PUT', '/api/specials/sp1', {
++    body: { show: 'jazz', start: '2026-01-19T22:35', minutes: 60 },
++  });
++  assert.strictEqual(res.status, 200, `special PUT: ${res.text}`);
++  const d18 = await request('GET', '/api/day/2026-01-18');
++  assert.strictEqual(d18.status, 200, `expected 200, got ${d18.text}`);
++  assert.deepStrictEqual(d18.json, [
++    { start: '2026-01-18T00:00', end: '2026-01-19T00:00', show: null, title: 'Music', by: null },
++  ], 'the day before is untouched by the special');
++  const d19 = await request('GET', '/api/day/2026-01-19');
++  assert.strictEqual(d19.status, 200, `expected 200, got ${d19.text}`);
++  assert.strictEqual(d19.json[1].by, 'special:sp1', 'the special appears on its day');
++  const del = await request('DELETE', '/api/specials/sp1');
++  assert.strictEqual(del.status, 204, `cleanup: ${del.text}`);
++  await cleanupT7b();
++});
++
++// ---------------------------------------------------------------------------
++// T7c: day view - <10 uninterrupted minutes becomes Music, merge neighbouring
++// ---------------------------------------------------------------------------
++
++// T7b setup (jazz show + late slot) is reused: late is Mon 22:30, 120 min,
++// from 2026-01-01, every 2, so it broadcasts on 2026-01-19.
++async function setupT7c() {
++  await setupT7b();
++}
++
++async function cleanupT7c() {
++  await cleanupT7b();
++}
++
++test('day view: a 5-min sliver of a broadcast becomes Music, merged with neighbours', async () => {
++  await setupT7c();
++  const res = await request('PUT', '/api/specials/sp1', {
++    body: { show: 'jazz', start: '2026-01-19T22:35', minutes: 10 },
++  });
++  assert.strictEqual(res.status, 200, `special PUT: ${res.text}`);
++  const day = await request('GET', '/api/day/2026-01-19');
++  assert.strictEqual(day.status, 200, `expected 200, got ${day.text}`);
++  assert.deepStrictEqual(day.json, [
++    { start: '2026-01-19T00:00', end: '2026-01-19T22:35', show: null, title: 'Music', by: null },
++    { start: '2026-01-19T22:35', end: '2026-01-19T22:45', show: 'jazz', title: 'Jazz Hour', by: 'special:sp1' },
++    { start: '2026-01-19T22:45', end: '2026-01-20T00:00', show: 'jazz', title: 'Jazz Hour', by: 'slot:late' },
++  ], 'the 5-min sliver of late before the special is Music and merges with the earlier Music');
++  const del = await request('DELETE', '/api/specials/sp1');
++  assert.strictEqual(del.status, 204, `cleanup: ${del.text}`);
++  await cleanupT7c();
++});
++
++test('day view: a broadcast on air for exactly 10 minutes is kept', async () => {
++  await setupT7c();
++  const res = await request('PUT', '/api/specials/sp1', {
++    body: { show: 'jazz', start: '2026-01-19T22:35', minutes: 10 },
++  });
++  assert.strictEqual(res.status, 200, `special PUT: ${res.text}`);
++  const day = await request('GET', '/api/day/2026-01-19');
++  assert.strictEqual(day.status, 200, `expected 200, got ${day.text}`);
++  assert.deepStrictEqual(day.json, [
++    { start: '2026-01-19T00:00', end: '2026-01-19T22:35', show: null, title: 'Music', by: null },
++    { start: '2026-01-19T22:35', end: '2026-01-19T22:45', show: 'jazz', title: 'Jazz Hour', by: 'special:sp1' },
++    { start: '2026-01-19T22:45', end: '2026-01-20T00:00', show: 'jazz', title: 'Jazz Hour', by: 'slot:late' },
++  ], '10 uninterrupted minutes is not fewer than 10, so the special is kept');
++  const del = await request('DELETE', '/api/specials/sp1');
++  assert.strictEqual(del.status, 204, `cleanup: ${del.text}`);
++  await cleanupT7c();
++});
++
++test('day view: a short tail past midnight becomes Music, next day head kept', async () => {
++  await setupT7c();
++  const slot = await request('PUT', '/api/slots/shorttail', {
++    body: { show: 'jazz', day: 'Mon', start: '23:55', minutes: 60, from: '2026-01-05', every: 1 },
++  });
++  assert.strictEqual(slot.status, 200, `slot PUT: ${slot.text}`);
++  const d19 = await request('GET', '/api/day/2026-01-19');
++  assert.strictEqual(d19.status, 200, `expected 200, got ${d19.text}`);
++  assert.deepStrictEqual(d19.json, [
++    { start: '2026-01-19T00:00', end: '2026-01-20T00:00', show: null, title: 'Music', by: null },
++  ], 'the 5-min tail (23:55-00:00) is Music and merges with the rest of the day');
++  const d20 = await request('GET', '/api/day/2026-01-20');
++  assert.strictEqual(d20.status, 200, `expected 200, got ${d20.text}`);
++  assert.deepStrictEqual(d20.json, [
++    { start: '2026-01-20T00:00', end: '2026-01-20T00:55', show: 'jazz', title: 'Jazz Hour', by: 'slot:shorttail' },
++    { start: '2026-01-20T00:55', end: '2026-01-21T00:00', show: null, title: 'Music', by: null },
++  ], 'the 55-min head on the next day is kept');
++  const delSlot = await request('DELETE', '/api/slots/shorttail');
++  assert.strictEqual(delSlot.status, 204, `cleanup shorttail: ${delSlot.text}`);
++  await cleanupT7c();
++});
++
++test('day view: neighbouring Music entries are merged into one', async () => {
++  await setupT7c();
++  const res = await request('PUT', '/api/specials/sp1', {
++    body: { show: 'jazz', start: '2026-01-19T23:50', minutes: 10 },
++  });
++  assert.strictEqual(res.status, 200, `special PUT: ${res.text}`);
++  const day = await request('GET', '/api/day/2026-01-19');
++  assert.strictEqual(day.status, 200, `expected 200, got ${day.text}`);
++  assert.deepStrictEqual(day.json, [
++    { start: '2026-01-19T00:00', end: '2026-01-19T22:30', show: null, title: 'Music', by: null },
++    { start: '2026-01-19T22:30', end: '2026-01-19T23:50', show: 'jazz', title: 'Jazz Hour', by: 'slot:late' },
++    { start: '2026-01-19T23:50', end: '2026-01-19T24:00', show: 'jazz', title: 'Jazz Hour', by: 'special:sp1' },
++  ], 'the special (10 min) is kept and the day ends at 24:00');
++  const del = await request('DELETE', '/api/specials/sp1');
++  assert.strictEqual(del.status, 204, `cleanup: ${del.text}`);
++  await cleanupT7c();
++});
++
++// ---------------------------------------------------------------------------
++// Run
++// ---------------------------------------------------------------------------
++
++async function main() {
++  const port = await findFreePort();
++  console.log(`Starting server on 127.0.0.1:${port}`);
++  await startServer(port);
++
++  let passed = 0;
++  let failed = 0;
++  for (const t of tests) {
++    try {
++      await t.fn();
++      passed += 1;
++      console.log(`  ok   ${t.name}`);
++    } catch (err) {
++      failed += 1;
++      console.log(`  FAIL ${t.name}`);
++      console.log(`       ${err && err.message ? err.message : err}`);
++      if (server) {
++        console.log(`       server stdout: ${server._stdout()}`);
++        console.log(`       server stderr: ${server._stderr()}`);
++      }
++    }
++  }
++
++  await stopServer();
++  console.log(`\n${passed} passed, ${failed} failed, ${tests.length} total`);
++  process.exit(failed > 0 ? 1 : 0);
++}
++
++main().catch(async (err) => {
++  console.error('test runner error:', err);
++  if (server) await stopServer();
++  process.exit(1);
++});

@@ -1,0 +1,35 @@
+10ccaf7 23:33 bonsai: #02 T1 CLI skeleton + TSV loading (waterbook.mjs, load.mjs, exit
+
+ port/load.mjs            | 108 ++++++++++++++++++++++++++++++
+ port/tests/test-load.mjs | 170 +++++++++++++++++++++++++++++++++++++++++++++++
+ port/waterbook.mjs       |  49 ++++++++++++++
+ 3 files changed, 327 insertions(+)
+919bbc9 00:37 bonsai: #03 T2 plots report + diff-test harness (port vs original on sam
+
+ port/reports/plots.mjs      |  69 ++++++++++++++++++++++++++++++
+ port/tests/test-reports.mjs | 102 ++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 171 insertions(+)
+74844cd 01:50 bonsai: #05 T3 leases report (days via julianday, current lease concat)
+
+ port/reports/leases.mjs     | 95 +++++++++++++++++++++++++++++++++++++++++++++
+ port/tests/test-reports.mjs | 18 +++++++++
+ 2 files changed, 113 insertions(+)
+47c4357 10:28 bonsai: #15 T4bb duties report implementation (effort parsing, hedge/Häc
+
+ port/reports/duties.mjs     | 152 ++++++++++++++++++++++++++++++++++++++++++++
+ port/tests/test-reports.mjs |   4 ++
+ 2 files changed, 156 insertions(+)
+b36025f 10:55 bonsai: #16 T4c duties edge-case tests (effort 'h' and non-numeric, NOCA
+
+ port/tests/test-reports.mjs | 112 ++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 112 insertions(+)
+28da3e7 13:24 bonsai: #20 T5b good_reading view in port/views.mjs (void-note filter, m
+
+ port/tests/test-reports.mjs | 32 ++++++++++++++++++++++++++++++++
+ port/views.mjs              | 40 ++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 72 insertions(+)
+68fc93a 14:12 bonsai: #21 T5c usage report in port/reports/usage.mjs (LAG, counter wra
+
+ port/reports/usage.mjs      | 134 ++++++++++++++++++++++++++++++++++++++++++++
+ port/tests/test-reports.mjs |  95 +++++++++++++++++++++++++++++++
+ 2 files changed, 229 insertions(+)

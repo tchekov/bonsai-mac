@@ -1,0 +1,37 @@
+$ python3 "$PROBLEM_DIR/check/run.py" moves
+(exit 1)
+
+skip  free time: needs free, which does not work
+ok  one appointment moved to the next day
+ok  one event moved
+ok  another time on the same day
+ok  onto a day with another occurrence
+ok  before the first day and after the last
+ok  moves that have no effect
+ok  two occurrences change places
+ok  in and out of the range
+FAIL  a night moved, seen from the day after: call 1 of 3, `-Q --from 10/09/2031 --days 8`: line 1: expected '10/14/31:', got '10/11/31:'
+ok  a rule with nothing else in its braces
+ok  saved again, sorted by first date
+ok  -P and -i keep them too
+ok  raw form and hash include the moves
+ok  filters on start and end ignore them
+ok  moved on or off a closed day
+FAIL  a closing event that is moved: `-Q --from 10/01/2031 --to 10/16/2031`: line 28: expected '10/08/31:', got '10/09/31:'
+ok  start and end in other formats
+ok  old files are saved as before
+ok  random calendar 0
+ok  random calendar 1
+ok  random calendar 2
+ok  random calendar 3
+ok  random calendar 4
+ok  random calendar 5
+ok  random calendar 6
+ok  random calendar 7
+ok  random calendar 8
+ok  random calendar 9
+ok  random calendar 10
+ok  random calendar 11
+ok  random calendar 12
+ok  random calendar 13
+30 passed, 2 failed

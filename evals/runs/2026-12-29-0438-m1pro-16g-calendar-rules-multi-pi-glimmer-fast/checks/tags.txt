@@ -1,0 +1,32 @@
+$ python3 "$PROBLEM_DIR/check/run.py" tags
+(exit 0)
+
+ok  all five kinds of item
+ok  what is a tag and what is not
+ok  digits, hyphens and one letter
+ok  several names: an item needs all of them
+ok  a tag written twice
+ok  together with the other filters
+ok  turned around with --filter-invert
+ok  days and to-dos with -Q
+ok  the older commands -d and -t
+ok  -P deletes what has the tag
+ok  -F keeps what has the tag
+ok  exports only what has the tag
+ok  notes and alarms stay with the item
+ok  today's filters work as before
+ok  random calendar 0
+ok  random calendar 1
+ok  random calendar 2
+ok  random calendar 3
+ok  random calendar 4
+ok  random calendar 5
+ok  random calendar 6
+ok  random calendar 7
+ok  random calendar 8
+ok  random calendar 9
+ok  random calendar 10
+ok  random calendar 11
+ok  random calendar 12
+ok  random calendar 13
+28 passed, 0 failed

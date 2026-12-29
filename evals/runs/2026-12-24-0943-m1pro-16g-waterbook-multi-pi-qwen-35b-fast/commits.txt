@@ -1,0 +1,113 @@
+6adc2e8 10:04 bonsai: #02 T1 port/waterbook.mjs: argument and report-name check (exit
+
+ port/waterbook.mjs | 44 ++++++++++++++++++++++++++++++++++++++++++++
+ test/cli.sh        | 49 +++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 93 insertions(+)
+ac2335c 10:19 bonsai: #03 T2 port/data.mjs: read the eight TSV files and apply the loa
+
+ port/data.mjs      | 112 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ test/data.test.mjs | 111 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 223 insertions(+)
+0c4238c 10:30 bonsai: #04 T3 plots report in port/reports/plots.mjs plus test/compare.
+
+ port/reports/plots.mjs | 66 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ port/waterbook.mjs     | 17 ++++++++++---
+ test/compare.sh        | 56 ++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 135 insertions(+), 4 deletions(-)
+68af0ee 11:01 bonsai: #05 T4 leases report in port/reports/leases.mjs with port/dates.
+
+ port/dates.mjs          | 67 +++++++++++++++++++++++++++++++++++++++++++++++++
+ port/reports/leases.mjs | 61 ++++++++++++++++++++++++++++++++++++++++++++
+ port/waterbook.mjs      |  6 ++++-
+ test/dates.test.mjs     | 49 ++++++++++++++++++++++++++++++++++++
+ test/leases.test.mjs    | 38 ++++++++++++++++++++++++++++
+ 5 files changed, 220 insertions(+), 1 deletion(-)
+a9f5b5a 11:18 bonsai: #06 T5 duties report in port/reports/duties.mjs (effort parsing
+
+ port/reports/duties.mjs | 69 +++++++++++++++++++++++++++++++++++++++++++++++++
+ port/waterbook.mjs      |  6 ++++-
+ test/duties.test.mjs    | 48 ++++++++++++++++++++++++++++++++++
+ 3 files changed, 122 insertions(+), 1 deletion(-)
+2ff2214 11:45 bonsai: #07 T6 usage report in port/reports/usage.mjs with good_reading
+
+ port/reports/usage.mjs | 113 +++++++++++++++++++++++++++++++++++++++++++++++++
+ port/waterbook.mjs     |   4 ++
+ test/usage.test.mjs    |  63 +++++++++++++++++++++++++++
+ 3 files changed, 180 insertions(+)
+eb3e27d 12:25 bonsai: #09 T7 monthly report in port/reports/monthly.mjs (month grid pe
+
+ port/reports/monthly.mjs | 178 +++++++++++++++++++++++++++++++++++++++++++++++
+ port/waterbook.mjs       |   4 ++
+ 2 files changed, 182 insertions(+)
+5ef4cdf 12:45 bonsai: #10 T7 monthly report in port/reports/monthly.mjs (month grid pe
+
+ o.a.txt |   6 ++
+ o.c.txt | 303 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ o.s     | 303 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ t.a.txt |   6 ++
+ t.c.txt | 303 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ t.s     | 303 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 6 files changed, 1224 insertions(+)
+de640d0 12:53 bonsai: #11 T7 monthly report in port/reports/monthly.mjs (month grid pe
+
+ port/reports/monthly.mjs | 22 ++++++++++++++++++----
+ 1 file changed, 18 insertions(+), 4 deletions(-)
+8066ed3 13:10 bonsai: #12 T7b test/monthly.test.mjs: smoke test for monthly.mjs (inter
+
+ test/monthly.test.mjs | 90 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 90 insertions(+)
+8481846 13:33 bonsai: #13 T8 losses report in port/reports/losses.mjs with the stateme
+
+ port/reports/losses.mjs | 105 ++++++++++++++++++++++++++++++++++++++++++++++++
+ port/statement.mjs      |  51 +++++++++++++++++++++++
+ port/waterbook.mjs      |   5 +++
+ 3 files changed, 161 insertions(+)
+c355483 13:55 bonsai: #14 T9 shares report in port/reports/shares.mjs (year-clamped le
+
+ port/reports/shares.mjs | 136 ++++++++++++++++++++++++++++++++++++++++++++++++
+ port/waterbook.mjs      |   4 ++
+ 2 files changed, 140 insertions(+)
+62813e7 15:15 bonsai: #16 T10 credit report in port/reports/credit.mjs (replay request
+
+ port/reports/credit.mjs | 145 ++++++++++++++++++++++++++++++++++++++++++++++++
+ port/waterbook.mjs      |   5 +-
+ 2 files changed, 149 insertions(+), 1 deletion(-)
+b0a2244 16:37 bonsai: #18 T10 credit report in port/reports/credit.mjs (replay request
+
+ port/reports/credit.mjs | 51 +++++++++++++++++++++++++++++++++++++++----------
+ 1 file changed, 41 insertions(+), 10 deletions(-)
+233da57 17:22 bonsai: #19 T10 credit report in port/reports/credit.mjs (replay request
+
+ port/reports/credit.mjs | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+e9543f7 17:47 bonsai: #20 T11 test/fuzz.sh with test/gen.mjs: generate random valid in
+
+ test/fuzz.sh |  75 ++++++++++++++++
+ test/gen.mjs | 274 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 349 insertions(+)
+1b982e7 17:58 bonsai: #21 T11b fix port/reports/usage.mjs: port prints used/lost value
+
+ port/reports/usage.mjs | 22 +++++++++++++++-------
+ 1 file changed, 15 insertions(+), 7 deletions(-)
+e172eff 18:13 bonsai: #22 T11c fix row ordering in port/reports/losses.mjs: same-year
+
+ port/reports/losses.mjs | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+a462cfa 18:22 bonsai: #23 T12 test/env.sh: port complies with the runtime conditions (
+
+ test/env.sh | 94 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 94 insertions(+)
+578f4e5 19:47 bonsai: #27 T13b fix credit report void handling: voiding a move's count
+
+ port/reports/credit.mjs | 27 +++++++++++++---
+ test/credit.test.mjs    | 84 +++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 106 insertions(+), 5 deletions(-)
+61e7c93 21:36 bonsai: #31 T13b fix credit report void handling: voiding a move's count
+
+ port/reports/credit.mjs | 35 ++++++++++++-----------------------
+ 1 file changed, 12 insertions(+), 23 deletions(-)
+21c9e6e 22:07 bonsai: #33 T10 credit report in port/reports/credit.mjs (replay request
+
+ port/reports/credit.mjs | 38 +++++++++++++++++++++-----------------
+ test/credit.test.mjs    | 25 +++++++++++++++++++++++++
+ 2 files changed, 46 insertions(+), 17 deletions(-)

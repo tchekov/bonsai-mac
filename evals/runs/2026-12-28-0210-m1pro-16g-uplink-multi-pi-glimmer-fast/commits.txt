@@ -1,0 +1,61 @@
+34d4184 03:08 bonsai: #02 T1 Replace zlib passthrough with parsed record model + lossl
+
+ codec/Makefile |   2 +-
+ codec/codec.c  | 338 ++++++++++++++++++++++++++++++++++++++++++++++++++++-----
+ 2 files changed, 313 insertions(+), 27 deletions(-)
+5aa762c 03:33 bonsai: #03 T2 Add bit writer/reader + unsigned/signed varint helpers; e
+
+ codec/codec.c | 211 +++++++++++++++++++++++++++++++++++++++++++++++++---------
+ 1 file changed, 180 insertions(+), 31 deletions(-)
+5ad32e0 03:54 bonsai: #04 T3 Encode time as global delta and station as dictionary ind
+
+ codec/codec.c | 193 ++++++++++++++++++++++++++++------------------------------
+ 1 file changed, 93 insertions(+), 100 deletions(-)
+8d2e67e 04:13 bonsai: #05 T4 Encode pump as bit and total as zero-flag + Rice-coded po
+
+ codec/codec.c | 57 ++++++++++++++++++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 54 insertions(+), 3 deletions(-)
+f55d71a 04:35 bonsai: #06 T5 Encode level as residual from per-station predictor keyed
+
+ codec/codec.c | 90 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 87 insertions(+), 3 deletions(-)
+23055b3 04:49 bonsai: #07 T6 Encode check field by recomputing hash from fields 1-6: 1
+
+ codec/codec.c | 33 ++++++++++++++++++++++++++++++---
+ 1 file changed, 30 insertions(+), 3 deletions(-)
+5123727 05:15 bonsai: #08 T7 Quantize temp to 0.6 grid (within 0.3 tolerance) and delt
+
+ codec/codec.c | 66 ++++++++++++++++++++++++++++++++++++++++++++++++++++-------
+ 1 file changed, 59 insertions(+), 7 deletions(-)
+0c0949d 05:33 bonsai: #09 T8 Quantize volt to 0.04 grid (within 0.020) and code residu
+
+ codec/codec.c | 55 +++++++++++++++++++++++++++++++++++++++++++++++++++----
+ 1 file changed, 51 insertions(+), 4 deletions(-)
+a738101 08:04 bonsai: #14 T9 Range coder core + convert header/count/time/station/seq/
+
+ codec/codec.c | 208 ++++++++++++++++++++++++++++++++++++++++++++++++----------
+ 1 file changed, 173 insertions(+), 35 deletions(-)
+678da19 08:21 bonsai: #15 T9b Convert level residual (Rice k=3 + escape) and total del
+
+ codec/codec.c | 55 +++++++++++++++++++++++++++++++++++++++++--------------
+ 1 file changed, 41 insertions(+), 14 deletions(-)
+df72da9 08:38 bonsai: #16 T9c Convert temp delta (Rice k=1 + escape + first svarint) a
+
+ codec/codec.c | 52 +++++++++++++++++++++++++++++-----------------------
+ 1 file changed, 29 insertions(+), 23 deletions(-)
+d284a9f 08:55 bonsai: #17 T9d Cleanup after range-coder conversion: remove dead varint
+
+ codec/codec.c | 198 ++++++++++++++++++++--------------------------------------
+ 1 file changed, 67 insertions(+), 131 deletions(-)
+9320985 09:21 bonsai: #18 T10 Give range coder per-field/per-pump-pair contexts for le
+
+ codec/codec.c | 59 +++++++++++++++++++++++++++++++++++------------------------
+ 1 file changed, 35 insertions(+), 24 deletions(-)
+6334405 10:01 bonsai: #19 T11 Add contexts for station transitions (previous station -
+
+ codec/codec.c | 94 +++++++++++++++++++++++++++++++++++++++++++++--------------
+ 1 file changed, 72 insertions(+), 22 deletions(-)
+8389681 10:18 bonsai: #20 T12 Edge-case suite: generate empty, 4000-reading, random-va
+
+ tests/gen_edge.py | 180 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 180 insertions(+)

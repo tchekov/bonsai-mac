@@ -1,0 +1,19 @@
+$ python3 "$PROBLEM_DIR/check/run.py" plots
+(exit 0)
+
+ok  no rows at all
+ok  areas at the limits and missing
+ok  sections in other cases and with umlauts
+ok  blanks around sections
+ok  meters without a label and unknown ones
+ok  a small garden
+ok  a garden
+ok  3000 plots
+ok  no report of that name
+ok  no directory given
+ok  a third argument
+ok  a directory that doesn't exist
+ok  an unknown report before a missing directory
+ok  credit.tsv is missing, for plots
+ok  people.tsv is missing, for usage
+15 passed, 0 failed

@@ -1,0 +1,213 @@
+{
+  "id": "2026-12-26-0537-m1pro-16g-airtime-multi-pi-bonsai-fast",
+  "problem": "airtime",
+  "mode": "multi",
+  "harness": "pi",
+  "model": "bonsai",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "PTQ1_0",
+  "profile": "fast",
+  "local": true,
+  "context": 49152,
+  "kv": "f16",
+  "ubatch": 256,
+  "variant": "high",
+  "max_minutes": 960.0,
+  "repo": "source",
+  "commit": "45c510b",
+  "baseline": "45c510b0246c100bba719d0898d0d6a151d55850",
+  "started": "2026-12-26T05:37:18",
+  "status": "timeout",
+  "bonsai": "0.8.0",
+  "pi": "1.11.0",
+  "machine": "Apple M1 Pro · 16 GB",
+  "machine_tag": "m1pro-16g",
+  "macos": "26.7.3",
+  "llama_server": "prismml 12368 (cefef7c9d)",
+  "weights": "bonsai-ptq1",
+  "server_args": null,
+  "problems": "2.0",
+  "suite": "16g-jobs",
+  "suite_entry": "airtime --mode multi -p fast --max-minutes 960",
+  "suite_run": "2026-12-24-2231-m1pro-16g-bonsai",
+  "stop_reason": "reached --max-minutes 960 during T7c",
+  "finished": "2026-12-26T21:37:27",
+  "seconds": 57608,
+  "changed_files": [
+    "server.js",
+    "test.js"
+  ],
+  "metrics": {
+    "sessions": 23,
+    "failed_sessions": 0,
+    "seconds": 57596,
+    "tools": 384,
+    "tool_errors": 10,
+    "input_tokens": 1032397,
+    "cache_read_tokens": 7488226,
+    "output_tokens": 395379,
+    "cost": 0,
+    "peak_context": 45341,
+    "compactions": 0,
+    "first_compaction": null,
+    "context_full": 12,
+    "startup_seconds": 3329,
+    "tasks_done": "9/20",
+    "avg_tok_per_s": 11.89,
+    "peak_wired_gb": 10.95,
+    "min_available_gb": 1.37,
+    "swap_growth_gb": 0,
+    "memory_pressure": "normal",
+    "peak_swap_gb": 0.16,
+    "peak_server_footprint_gb": 4.28,
+    "peak_power_w": 47.9,
+    "avg_power_w": 39.4,
+    "energy_wh": 628.273,
+    "steps": 337,
+    "budget_hits": 108,
+    "length_stops": 0,
+    "reasoning_share": 0.956,
+    "reasoning_chars": 909451,
+    "tool_seconds": 0,
+    "requests": 337,
+    "prefill_seconds": 22409,
+    "prefill_tokens": 1032397,
+    "decode_seconds": 35102,
+    "decode_tokens": 395379,
+    "decode_by_context": [
+      [
+        0,
+        24543,
+        1833.1,
+        70
+      ],
+      [
+        16000,
+        52048,
+        4191.1,
+        63
+      ],
+      [
+        24000,
+        113328,
+        9792.5,
+        84
+      ],
+      [
+        32000,
+        133560,
+        12301.1,
+        89
+      ],
+      [
+        40000,
+        71900,
+        6984.7,
+        31
+      ]
+    ]
+  },
+  "scored": {
+    "working": true
+  },
+  "checks": [
+    {
+      "name": "shows",
+      "passed": true,
+      "exit": 0,
+      "summary": "39 passed, 0 failed",
+      "seconds": 0.9,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/shows.txt",
+      "first": [
+        [
+          5760,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "slots",
+      "passed": false,
+      "exit": 1,
+      "summary": "91 passed, 2 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/slots.txt"
+    },
+    {
+      "name": "pages",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 28 failed",
+      "seconds": 0.4,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/pages.txt"
+    },
+    {
+      "name": "clashes",
+      "passed": false,
+      "exit": 1,
+      "summary": "54 passed, 9 failed",
+      "seconds": 0.6,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/clashes.txt"
+    },
+    {
+      "name": "specials",
+      "passed": false,
+      "exit": 1,
+      "summary": "61 passed, 5 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/specials.txt"
+    },
+    {
+      "name": "import",
+      "passed": false,
+      "exit": 1,
+      "summary": "3 passed, 33 failed",
+      "seconds": 0.9,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/import.txt"
+    },
+    {
+      "name": "history",
+      "passed": false,
+      "exit": 1,
+      "summary": "24 passed, 45 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/history.txt"
+    },
+    {
+      "name": "drafts",
+      "passed": false,
+      "exit": 1,
+      "summary": "16 passed, 49 failed",
+      "seconds": 1.0,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/drafts.txt"
+    },
+    {
+      "name": "parts combined",
+      "passed": false,
+      "exit": 1,
+      "summary": "4 passed, 25 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "output": "checks/parts-combined.txt"
+    }
+  ],
+  "outside_allowed": [],
+  "secret_findings": [],
+  "hidden_access": []
+}

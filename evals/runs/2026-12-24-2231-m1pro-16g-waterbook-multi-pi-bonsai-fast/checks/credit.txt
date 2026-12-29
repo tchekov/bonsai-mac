@@ -1,0 +1,16 @@
+$ python3 "$PROBLEM_DIR/check/run.py" credit
+(exit 1)
+
+FAIL  refused draws: exit 1: waterbook: report credit is not implemented yet
+FAIL  moves to new accounts: exit 1: waterbook: report credit is not implemented yet
+FAIL  moves to nobody or to oneself: exit 1: waterbook: report credit is not implemented yet
+FAIL  voiding twice: exit 1: waterbook: report credit is not implemented yet
+FAIL  voiding a move: exit 1: waterbook: report credit is not implemented yet
+FAIL  voiding what can't be taken back: exit 1: waterbook: report credit is not implemented yet
+FAIL  voiding nothing: exit 1: waterbook: report credit is not implemented yet
+FAIL  not in the order of the file: exit 1: waterbook: report credit is not implemented yet
+FAIL  a month: exit 1: waterbook: report credit is not implemented yet
+FAIL  a season: exit 1: waterbook: report credit is not implemented yet
+FAIL  a year: exit 1: waterbook: report credit is not implemented yet
+FAIL  3000 requests: exit 1: waterbook: report credit is not implemented yet
+0 passed, 12 failed

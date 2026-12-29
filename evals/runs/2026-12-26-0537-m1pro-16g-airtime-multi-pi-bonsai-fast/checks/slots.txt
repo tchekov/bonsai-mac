@@ -1,0 +1,97 @@
+$ python3 "$PROBLEM_DIR/check/run.py" slots
+(exit 1)
+
+ok  items: save with defaults
+ok  items: save with every field
+ok  items: replacing sets missing fields back
+ok  items: refused: an unknown show
+ok  items: refused: a show that is null
+ok  items: refused: day in small letters
+ok  items: refused: a full name of the day
+ok  items: refused: 24:00
+ok  items: refused: 9:30
+ok  items: refused: 09:60
+ok  items: refused: 9 minutes
+ok  items: refused: 721 minutes
+ok  items: refused: 12.5 minutes
+ok  items: refused: minutes as a text
+ok  items: refused: a from date that doesn't exist
+ok  items: refused: a from date of another form
+ok  items: refused: until before from
+ok  items: refused: an until date that doesn't exist
+ok  items: refused: every 0
+ok  items: refused: every 5
+ok  items: refused: every as a text
+ok  items: refused: no show
+ok  items: refused: no day
+ok  items: refused: no start
+ok  items: refused: no minutes
+ok  items: refused: no from
+ok  items: the longest
+ok  items: the shortest
+ok  items: all slots; refused requests changed nothing
+ok  items: a slot that doesn't exist
+ok  items: deleting a slot that doesn't exist
+ok  items: a show in use can't be deleted
+ok  items: and is still there
+ok  items: delete a slot
+ok  items: then the show can be deleted
+ok  items: no day 2026-02-29
+ok  items: no day 2026-13-01
+ok  items: no day 2026-1-05
+ok  items: no day today
+ok  days: a day without slots
+ok  days: from is itself the first broadcast
+ok  days: nothing before from
+ok  days: until is the last broadcast
+ok  days: nothing after until
+ok  days: nothing on another weekday
+ok  days: a broadcast that goes on past midnight
+ok  days: the rest of the broadcast of the day before
+ok  days: every 2: not in the second week
+ok  days: every 2: and no rest of it
+ok  days: every 2: again in the third week
+ok  days: a day on which clocks change
+ok  days: every 2: half a year later
+ok  days: the other day on which clocks change
+ok  days: from 00:00 and to 24:00
+ok  days: nothing is left over from a broadcast that ends at 24:00
+ok  days: past midnight after until
+ok  days: but no broadcast after it
+ok  days: until before the first such weekday: never
+ok  days: the title is the show's present one
+ok  days: a replaced slot has left its old day
+ok  days: and is on its new one
+ok  days: a deleted slot is gone
+ok  calendar: every 3: the first
+ok  calendar: every 3: the third
+ok  calendar: the rest of it
+ok  calendar: every 4: at the end of the year
+ok  calendar: New Year's Eve
+ok  calendar: from Sunday to Monday
+ok  calendar: every 3: over the year's end
+ok  calendar: every 4: over the year's end
+ok  calendar: the Sunday before a leap day
+ok  calendar: the day before a leap day
+ok  calendar: a leap day
+ok  calendar: the day after a leap day
+FAIL  calendar: every 3: after a leap day: entry 0.end is "2028-03-10T00:00", expected "2028-03-09T22:30"
+FAIL  calendar: every 4: after a leap day: entry 0.end is "2028-03-22T00:00", expected "2028-03-21T06:00"
+ok  calendar: every 4: years later
+ok  calendar: every 3: years later
+ok  generated 1: the 2026-07-17
+ok  generated 1: the 2026-08-21
+ok  generated 1: the 2026-07-24
+ok  generated 1: the 2026-09-18
+ok  generated 1: the 2026-08-28
+ok  generated 2: the 2026-07-11
+ok  generated 2: the 2026-07-05
+ok  generated 2: the 2026-08-16
+ok  generated 2: the 2026-07-06
+ok  generated 2: the 2026-06-26
+ok  generated 3: the 2026-09-14
+ok  generated 3: the 2026-08-03
+ok  generated 3: the 2026-08-10
+ok  generated 3: the 2026-07-27
+ok  generated 3: the 2026-09-09
+91 passed, 2 failed

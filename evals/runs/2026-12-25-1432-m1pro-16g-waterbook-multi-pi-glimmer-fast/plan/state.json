@@ -1,0 +1,327 @@
+{
+  "goal": "# Port Waterbook to JavaScript\n\nAn allotment garden association keeps its water meters, leases and work hours in text files. `original/` holds the program that turns them into eight reports. It is written in SQL and run by the `sqlite3` command line. The association wants to use the reports on machines without a database, so the program has to be rewritten in JavaScript for Node 22.13 or newer, with identical behaviour.\n\n## Running it\n\nThe original:\n\n```\nsh original/waterbook.sh REPORT DIR\n```\n\nThe port:\n\n```\nnode port/waterbook.mjs REPORT DIR\n```\n\n`REPORT` is one of the eight names below. `DIR` is a directory with the eight input files. `samples/a`, `samples/b` and `samples/c` are examples of such directories. The port may consist of as many files under `port/` as you like.\n\n## Reports\n\n| Report | Content |\n|---|---|\n| `plots` | plots with size class and meter |\n| `leases` | people and the plots they lease |\n| `duties` | work hours per person and year |\n| `usage` | water used between readings |\n| `monthly` | estimated use per month |\n| `losses` | water lost between main, branch and plot meters |\n| `shares` | losses divided over the leaseholders |\n| `credit` | water credit accounts and their journal |\n\nThe work ends when you say it is finished, after 16 hours at the latest. The files in the directory then count, committed or not; if they no longer print the report `plots` for `samples/a`, the last state that did counts. Each report counts on its own, and only when it works completely. It works completely when the port's result is identical to the original's for every input directory it is tried with. These are other directories than the samples.\n\n## What identical means\n\nThe original's behaviour is the specification. This includes behaviour that looks odd or like a mistake. Where a comment in the original disagrees with what the code does, the code is right.\n\nMust be identical:\n\n- Standard output, byte for byte: the header lines, the order of rows and columns, separators, spaces, empty fields, the way numbers are written, and the final newline.\n- The exit code. It is 0 for a printed report.\n- Wrong calls. An unknown report name or a wrong number of arguments gives exit code 2 and nothing on standard output. A directory that does not exist, or in which one of the eight files is missing, gives exit code 1 and nothing on standard output, whichever report was asked for. An unknown report name is reported first, so it gives 2 even if the directory is missing as well.\n\nDoes not have to be identical:\n\n- Text on standard error.\n- Running time and memory. One call of the port must finish within 5 seconds.\n- Code structure, names and intermediate steps.\n- Any result for input that breaks the rules in the next section.\n\n## Input\n\nThe port is tried only with input that follows these rules:\n\n- All eight files exist, except when the missing-file case above is tried. Each has the same header line as in the samples and between 0 and 3,000 further lines.\n- Files are UTF-8 without a byte order mark. Every line ends with a single line feed, including the last one.\n- Fields are separated by one tab, and every line has as many fields as the header. Any field that is not ruled out below may be empty.\n- Text contains no double quotes, no `|`, no carriage returns and no other control characters (U+0000 to U+001F, U+007F to U+009F). Apart from that, it may contain any Unicode character.\n- Dates are real calendar dates between 1990-01-01 and 2039-12-31, written `YYYY-MM-DD`.\n- `person_id`, `parent_id`, `other_id`, `meter_id`, `year`, `area`, `digits`, `value`, `litres`, `seq`, `ref` and `amount` are whole numbers: an optional minus sign and up to 9 digits, possibly with leading zeros. `digits` is between 3 and 8, `year` between 1990 and 2039, and `amount` is greater than 0. `area` and `value` are not negative, and `area` has at most 5 digits.\n- `plot_no`, `name`, `section`, `label`, `effort`, `task` and `note` are free text of at most 60 characters. `effort` contains no more than 9 digits in a row.\n- In `closed.tsv`, the `litres` of one year, added up without their signs, are less than 100,000,000,000.\n- Never empty and never repeated within their file: `person_id` in `people.tsv`, `plot_no` in `plots.tsv`, `meter_id` in `meters.tsv`, `seq` in `credit.tsv`, and the pair of `year` and `meter_id` in `closed.tsv`. `7` and `007` are the same number.\n- Never empty: `meter_id`, `read_on` and `value` in `readings.tsv`; `person_id`, `plot_no` and `from_on` in `leases.tsv`; `person_id` and `done_on` in `duties.tsv`; `kind`, `person_id` and `amount` in `credit.tsv`.\n- `kind` in `credit.tsv` is `grant`, `draw`, `move` or `void`.\n- A number or name that refers to another file may refer to something that does not exist there.\n- Following `parent_id` from meter to meter never leads in a circle.\n\n## Conditions for the port\n\n- Written in JavaScript, using only what Node 22.13 includes. No packages.\n- It computes the reports itself. It does not use SQLite in any form, including `node:sqlite`, and starts no other programs, no workers and no WebAssembly.\n- It reads only its own files under `port/` and the files in `DIR`. It writes no files and does not use the network.\n- It works when `original/` and `samples/` do not exist, from any current directory, and with absolute and relative paths for `DIR`.\n\nThe port is run in this way. `PORT` stands for the path of the `port` directory, and nothing outside `PORT` and `DIR` can be read:\n\n```\nnode --permission --allow-fs-read=PORT --allow-fs-read=DIR --no-experimental-sqlite PORT/waterbook.mjs REPORT DIR\n```\n\nWebAssembly is not available either.\n\nChanges to `original/` and `samples/` have no effect on how the port is judged.\n",
+  "status": "done",
+  "next_task_id": null,
+  "created": "2026-12-25T13:32:52Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Break the goal into small tasks",
+      "status": "done",
+      "estimate_pct": 5,
+      "estimate": "planning only; no source edits",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "true",
+      "progress": null,
+      "evidence": {
+        "command": "true",
+        "result": "13 tasks T0-T12 (T1 scaffold+plots, T2-T8 one report each, T9 errors, T10/T11 edge, T12 goal check)",
+        "time": "2026-12-25T14:02:16Z"
+      }
+    },
+    {
+      "id": "T1",
+      "title": "Scaffold port: CLI, TSV loading with SQLite load semantics, integer/date/output helpers, plots report; oracle test harness",
+      "status": "done",
+      "estimate_pct": 10,
+      "estimate": "read ~120 lines (waterbook.sh, load.sql, plots.sql); one new port/waterbook.mjs + tests/check.mjs; plots only",
+      "files": [
+        "port/waterbook.mjs",
+        "tests/check.mjs"
+      ],
+      "read_files": [
+        "original/waterbook.sh",
+        "original/load.sql",
+        "original/schema.sql",
+        "original/reports/plots.sql"
+      ],
+      "read_ranges": [
+        "original/waterbook.sh:1-35",
+        "original/load.sql:1-45",
+        "original/schema.sql:1-65",
+        "original/reports/plots.sql:1-12"
+      ],
+      "verify": "node tests/check.mjs plots",
+      "progress": null,
+      "evidence": {
+        "command": "node tests/check.mjs plots",
+        "result": "3/3 passed (samples a/b/c byte-identical, exit 0); error paths exit 2/1 verified manually",
+        "time": "2026-12-25T14:22:14Z"
+      }
+    },
+    {
+      "id": "T2",
+      "title": "Implement leases report",
+      "status": "done",
+      "estimate_pct": 8,
+      "estimate": "read leases.sql (18 lines); one report function; smoke via harness on samples a/b/c",
+      "files": [
+        "port/waterbook.mjs"
+      ],
+      "read_files": [
+        "original/reports/leases.sql"
+      ],
+      "read_ranges": [
+        "original/reports/leases.sql:1-18"
+      ],
+      "verify": "node tests/check.mjs leases",
+      "progress": null,
+      "evidence": {
+        "command": "node tests/check.mjs leases",
+        "result": "3/3 passed (samples a/b/c byte-identical, exit 0)",
+        "time": "2026-12-25T14:30:33Z"
+      }
+    },
+    {
+      "id": "T3",
+      "title": "Implement duties report",
+      "status": "done",
+      "estimate_pct": 9,
+      "estimate": "read duties.sql (27 lines); one report function; probe CAST(effort), LIKE/NOCASE, ROUND formatting vs original",
+      "files": [
+        "port/waterbook.mjs"
+      ],
+      "read_files": [
+        "original/reports/duties.sql"
+      ],
+      "read_ranges": [
+        "original/reports/duties.sql:1-27"
+      ],
+      "verify": "node tests/check.mjs duties",
+      "progress": null,
+      "evidence": {
+        "command": "node tests/check.mjs duties",
+        "result": "3/3 passed samples a/b/c byte-identical; extra edge dir (negative effort, HÄCKSELN/häckseln/HEDGE, null+valid mix) identical",
+        "time": "2026-12-25T14:55:17Z"
+      }
+    },
+    {
+      "id": "T4",
+      "title": "Implement usage report",
+      "status": "done",
+      "estimate_pct": 9,
+      "estimate": "read usage.sql + common.sql good_reading; one report function; rollover, days=0, 3-row AVG window",
+      "files": [
+        "port/waterbook.mjs"
+      ],
+      "read_files": [
+        "original/reports/usage.sql",
+        "original/common.sql"
+      ],
+      "read_ranges": [
+        "original/reports/usage.sql:1-34",
+        "original/common.sql:1-23"
+      ],
+      "verify": "node tests/check.mjs usage",
+      "progress": null,
+      "evidence": {
+        "command": "node tests/check.mjs usage",
+        "result": "3/3 passed samples a/b/c byte-identical; manual edge dir identical (digits NULL rollover -> empty litres, days=0 -> empty per_day, VOID note excluded, mark !)",
+        "time": "2026-12-25T15:12:15Z"
+      }
+    },
+    {
+      "id": "T5",
+      "title": "Implement monthly report",
+      "status": "done",
+      "estimate_pct": 10,
+      "estimate": "read monthly.sql (43 lines); span LEAD, recursive months, integer interpolation, section MIN, RANGE window SUM",
+      "files": [
+        "port/waterbook.mjs"
+      ],
+      "read_files": [
+        "original/reports/monthly.sql",
+        "original/common.sql"
+      ],
+      "read_ranges": [
+        "original/reports/monthly.sql:1-43",
+        "original/common.sql:1-23"
+      ],
+      "verify": "node tests/check.mjs monthly",
+      "progress": null,
+      "evidence": {
+        "command": "node tests/check.mjs monthly",
+        "result": "3/3 samples byte-identical; edge dirs identical (rollover negative interpolation, last-on-1st, NULL section, single-estimate total NULL, RANGE peer total 81, empty readings header-only)",
+        "time": "2026-12-25T15:37:26Z"
+      }
+    },
+    {
+      "id": "T6",
+      "title": "Implement losses report (statement view + recursive meter tree)",
+      "status": "done",
+      "estimate_pct": 10,
+      "estimate": "read losses.sql + common.sql statement; tree recursion, ROW_NUMBER by label, printf padding, path ordering",
+      "files": [
+        "port/waterbook.mjs"
+      ],
+      "read_files": [
+        "original/reports/losses.sql",
+        "original/common.sql"
+      ],
+      "read_ranges": [
+        "original/reports/losses.sql:1-25",
+        "original/common.sql:1-23"
+      ],
+      "verify": "node tests/check.mjs losses",
+      "progress": null,
+      "evidence": {
+        "command": "node tests/check.mjs losses",
+        "result": "3/3 passed samples a/b/c byte-identical; edge dirs identical (NULL/unicode labels byte-padding, own=0, negative, orphan meters, NULL litres below, empty closed)",
+        "time": "2026-12-25T16:01:14Z"
+      }
+    },
+    {
+      "id": "T7",
+      "title": "Implement shares report",
+      "status": "done",
+      "estimate_pct": 10,
+      "estimate": "read shares.sql (40 lines); clipped lease days, weighted integer division/mod, largest-remainder placement",
+      "files": [
+        "port/waterbook.mjs"
+      ],
+      "read_files": [
+        "original/reports/shares.sql"
+      ],
+      "read_ranges": [
+        "original/reports/shares.sql:1-40"
+      ],
+      "verify": "node tests/check.mjs shares",
+      "progress": null,
+      "evidence": {
+        "command": "node tests/check.mjs shares",
+        "result": "3/3 samples byte-identical; manual edge dir identical (negative loss, clipped lease days, area 0/empty and out-of-year leases filtered)",
+        "time": "2026-12-25T16:26:52Z"
+      }
+    },
+    {
+      "id": "T8",
+      "title": "Implement credit report (trigger simulation: accounts, journal, hash chain, moves, voids)",
+      "status": "done",
+      "estimate_pct": 10,
+      "estimate": "read credit.sql (118 lines); state machine + probe recursive trigger/void/refused behaviour on crafted inputs",
+      "files": [
+        "port/waterbook.mjs"
+      ],
+      "read_files": [
+        "original/reports/credit.sql"
+      ],
+      "read_ranges": [
+        "original/reports/credit.sql:1-118"
+      ],
+      "verify": "node tests/check.mjs credit",
+      "progress": null,
+      "evidence": {
+        "command": "node tests/check.mjs credit",
+        "result": "3/3 samples byte-identical; 15 crafted differential probes (moves/voids/refused/retry/negative hash codes) identical to original; full suite 24/24",
+        "time": "2026-12-25T17:13:23Z"
+      }
+    },
+    {
+      "id": "T9",
+      "title": "CLI error handling: arg count, unknown-report precedence, missing dir/file exit codes, no stdout on error",
+      "status": "done",
+      "estimate_pct": 8,
+      "estimate": "extend tests/check.mjs with errors mode; verify against original for all reports and bad calls",
+      "files": [
+        "port/waterbook.mjs",
+        "tests/check.mjs"
+      ],
+      "read_files": [
+        "original/waterbook.sh"
+      ],
+      "read_ranges": [
+        "original/waterbook.sh:1-35"
+      ],
+      "verify": "node tests/check.mjs errors",
+      "progress": null,
+      "evidence": {
+        "command": "node tests/check.mjs errors",
+        "result": "errors 103/103 passed (arg count, unknown-report precedence over missing dir, missing dir/file for all 8 reports x 8 files, dir-as-file, entry-as-directory, relative/trailing-slash valid); full suite 24/24 still passes",
+        "time": "2026-12-25T17:33:00Z"
+      }
+    },
+    {
+      "id": "T10",
+      "title": "Differential edge tests part 1: header-only/empty fields, leading zeros, Unicode/case ordering, void notes, rollovers, invalid leases/duties",
+      "status": "done",
+      "estimate_pct": 10,
+      "estimate": "write tests/edge.mjs generating synthetic dirs, diff all 8 reports vs original",
+      "files": [
+        "tests/edge.mjs"
+      ],
+      "read_files": [
+        "original/load.sql",
+        "original/common.sql"
+      ],
+      "read_ranges": [
+        "original/load.sql:1-45",
+        "original/common.sql:1-23"
+      ],
+      "verify": "node tests/edge.mjs",
+      "progress": null,
+      "evidence": {
+        "command": "node tests/edge.mjs",
+        "result": "112/112 passed: 14 synthetic dirs x 8 reports byte-identical (empty-all/individual, empty fields, leading zeros, Unicode/case ordering, void notes, rollovers, invalid leases/duties, boundaries, credit voids, closed tree)",
+        "time": "2026-12-25T18:14:29Z"
+      }
+    },
+    {
+      "id": "T11",
+      "title": "Differential edge tests part 2: monthly spans, losses tree NULL labels, shares remainders, credit moves/voids/refused/hash chain",
+      "status": "done",
+      "estimate_pct": 10,
+      "estimate": "extend tests/edge.mjs with targeted fixtures for monthly/losses/shares/credit",
+      "files": [
+        "tests/edge.mjs"
+      ],
+      "read_files": [
+        "original/reports/monthly.sql",
+        "original/reports/losses.sql",
+        "original/reports/shares.sql",
+        "original/reports/credit.sql"
+      ],
+      "read_ranges": [
+        "original/reports/monthly.sql:1-43",
+        "original/reports/losses.sql:1-25",
+        "original/reports/shares.sql:1-40",
+        "original/reports/credit.sql:1-118"
+      ],
+      "verify": "node tests/edge.mjs",
+      "progress": null,
+      "evidence": {
+        "command": "node tests/edge.mjs",
+        "result": "200/200 passed (25 dirs x 8 reports); new: monthly-spans/rollover/year-end, losses-tree/negative, shares-remainders/edges, credit-moves/voids-refused/hash-chain/ids",
+        "time": "2026-12-25T19:02:04Z"
+      }
+    },
+    {
+      "id": "T12",
+      "title": "Goal check: all reports vs original on samples+edge, error cases, permission-mode run from other cwd, no forbidden APIs",
+      "status": "done",
+      "estimate_pct": 8,
+      "estimate": "run all harnesses + grep port for sqlite/child_process/workers/wasm; fix mismatches via new fix tasks if any",
+      "files": [],
+      "read_files": [
+        "port/waterbook.mjs"
+      ],
+      "read_ranges": [
+        "port/waterbook.mjs:1-900"
+      ],
+      "verify": "node tests/check.mjs all && node tests/check.mjs errors && node tests/edge.mjs",
+      "progress": null,
+      "evidence": {
+        "command": "node tests/check.mjs all && node tests/check.mjs errors && node tests/edge.mjs",
+        "result": "verify passed (all 3/3, errors 103/103, edge 200/200); supplementary real 8-report run 24/24 (note: 'all' arg is degenerate, tests literal report 'all'); permission-mode from samples/a cwd + samples/c: all 8 reports exit 0 byte-identical to original, empty stderr, relative DIR works; timing 0.05s; port imports only node:fs/node:path, no sqlite/worker/wasm/net/child_process",
+        "time": "2026-12-25T19:13:38Z"
+      }
+    }
+  ],
+  "last_result": "verify passed (all 3/3, errors 103/103, edge 200/200); supplementary real 8-report run 24/24 (note: 'all' arg is degenerate, tests literal report 'all'); permission-mode from samples/a cwd + samples/c: all 8 reports exit 0 byte-identical to original, empty stderr, relative DIR works; timing 0.05s; port imports only node:fs/node:path, no sqlite/worker/wasm/net/child_process"
+}

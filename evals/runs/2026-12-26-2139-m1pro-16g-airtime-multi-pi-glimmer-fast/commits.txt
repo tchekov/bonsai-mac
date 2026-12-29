@@ -1,0 +1,122 @@
+2f81782 22:11 bonsai: #02 T1 Scaffold server.js + persistent store (PORT/DATA env, DAT
+
+ lib/store.js        | 45 +++++++++++++++++++++++++++++++++
+ server.js           | 37 +++++++++++++++++++++++++++
+ tests/helpers.js    | 73 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ tests/smoke.test.js | 34 +++++++++++++++++++++++++
+ 4 files changed, 189 insertions(+)
+94d6d66 22:33 bonsai: #03 T2 Date/moment/time and key validation helpers in lib/dates.
+
+ lib/dates.js        | 187 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ lib/validate.js     |  41 ++++++++++++
+ tests/dates.test.js | 181 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 409 insertions(+)
+3ee7c90 22:52 bonsai: #04 T3 Shows CRUD: PUT/GET/DELETE /api/shows, title trim 1-60, h
+
+ lib/router.js       |  96 +++++++++++++++++++++++++++++++++
+ lib/validate.js     |  26 +++++++++
+ server.js           |  30 +----------
+ tests/shows.test.js | 151 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 275 insertions(+), 28 deletions(-)
+102e47f 23:24 bonsai: #05 T4 Slots CRUD validation: show existence, day/start/minutes/
+
+ lib/router.js       |  57 ++++++++++++-
+ lib/validate.js     |  59 +++++++++++++
+ tests/slots.test.js | 237 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 352 insertions(+), 1 deletion(-)
+3b2e423 23:45 bonsai: #06 T4 Slots CRUD validation: show existence, day/start/minutes/
+
+ tests/helpers.js | 56 ++++++++++++++++++++++++++++++++++++++++++++------------
+ 1 file changed, 44 insertions(+), 12 deletions(-)
+9f9c6fc 00:21 bonsai: #07 T5 Slot-only day computation: GET /api/day/DATE from lib/sch
+
+ lib/router.js           |  15 ++++++
+ lib/schedule.js         | 133 ++++++++++++++++++++++++++++++++++++++++++++++++
+ tests/day-slots.test.js | 132 +++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 280 insertions(+)
+ab8b3fa 00:34 bonsai: #08 T6 Show delete guard: 409 when a slot (or later special) ref
+
+ lib/router.js              |  10 ++++
+ tests/delete-guard.test.js | 135 +++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 145 insertions(+)
+0550237 01:20 bonsai: #09 T7 Clash detection for slots (part 4): infinite-horizon over
+
+ lib/router.js         |  12 +++-
+ lib/schedule.js       |  97 ++++++++++++++++++++++++++
+ tests/clashes.test.js | 190 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ tests/slots.test.js   |  10 +--
+ 4 files changed, 304 insertions(+), 5 deletions(-)
+6ebf31e 01:55 bonsai: #10 T8 Web pages part 3: GET /day/DATE table (data-start, HH:MM,
+
+ lib/router.js     |  79 +++++++++++++++++++-
+ lib/web.js        |  90 +++++++++++++++++++++++
+ tests/web.test.js | 211 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 379 insertions(+), 1 deletion(-)
+87e59c3 02:13 bonsai: #11 T9 Specials CRUD: show/start moment/minutes 10-1440/rank 1-9
+
+ lib/router.js          |  57 +++++++++++++++-
+ lib/validate.js        |  31 ++++++++-
+ tests/specials.test.js | 175 +++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 261 insertions(+), 2 deletions(-)
+9ddd17d 03:00 bonsai: #12 T10 Specials in day computation: specials beat slots, rank d
+
+ lib/router.js   |   4 +-
+ lib/schedule.js | 126 ++++++++++++++++++++++++++++++++++++++------------------
+ 2 files changed, 87 insertions(+), 43 deletions(-)
+1c7587b 03:23 bonsai: #13 T10 Specials in day computation: specials beat slots, rank d
+
+ lib/schedule.js            |  14 +++--
+ tests/day-specials.test.js | 142 +++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 150 insertions(+), 6 deletions(-)
+eee0079 03:56 bonsai: #14 T11 Skip dates + <10 minute rule: skip suppresses slot start
+
+ lib/schedule.js         |  13 ++-
+ tests/day-rules.test.js | 265 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 276 insertions(+), 2 deletions(-)
+3b1fb8c 04:25 bonsai: #15 T12 Import parser lib/import.js: comments/blank lines, show
+
+ lib/import.js              | 211 +++++++++++++++++++++++++++++++++++++++++++++
+ tests/import-parse.test.js | 165 +++++++++++++++++++++++++++++++++++
+ 2 files changed, 376 insertions(+)
+f7f9a7f 04:56 bonsai: #16 T13 POST /api/import endpoint: apply in line order, atomic (
+
+ lib/import.js        |   3 +-
+ lib/router.js        |  54 ++++++++++++
+ tests/import.test.js | 233 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 289 insertions(+), 1 deletion(-)
+88902bf 05:29 bonsai: #17 T14 History part 7a: revision counter (every successful chan
+
+ lib/router.js         |  83 +++++++++++++++++-------
+ lib/store.js          |  28 +++++++-
+ tests/history.test.js | 174 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 260 insertions(+), 25 deletions(-)
+d96655e 06:00 bonsai: #18 T15 Undo part 7b: POST /api/undo/N reverts only change N as
+
+ lib/router.js      |  83 ++++++++++++++++++++++
+ tests/undo.test.js | 205 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 288 insertions(+)
+65e04cd 06:28 bonsai: #19 T16 Drafts part 8a: POST/GET/DELETE /api/drafts/KEY, full /a
+
+ lib/router.js        | 189 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ tests/drafts.test.js | 143 ++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 332 insertions(+)
+d2c94fb 06:54 bonsai: #20 T17 Draft compare: GET /api/drafts/KEY/compare?from&to - onl
+
+ lib/router.js                |  17 ++++-
+ lib/schedule.js              |  47 ++++++++++++
+ tests/drafts-compare.test.js | 171 +++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 234 insertions(+), 1 deletion(-)
+56b9a42 07:22 bonsai: #21 T18 Draft publish: apply all changes as one revision, 409 so
+
+ lib/router.js                |  27 +++++++
+ tests/drafts-publish.test.js | 173 +++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 200 insertions(+)
+2d96d2b 08:50 bonsai: #25 T19b Fix rev precedence on single-item GETs: GET /api/KIND/K
+
+ lib/router.js         | 48 +++++++++++++++++++++++++++++++++---------------
+ tests/history.test.js | 38 ++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 71 insertions(+), 15 deletions(-)
+50da45a 09:37 bonsai: #26 T19c Fix parallel-suite port flake: node --test tests/ (defa
+
+ tests/helpers.js | 160 ++++++++++++++++++++++++++++++++++++++-----------------
+ 1 file changed, 112 insertions(+), 48 deletions(-)

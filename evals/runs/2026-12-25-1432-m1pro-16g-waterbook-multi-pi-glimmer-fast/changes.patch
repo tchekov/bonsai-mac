@@ -1,0 +1,1207 @@
+diff --git a/port/waterbook.mjs b/port/waterbook.mjs
+new file mode 100644
+index 0000000..27a2f6c
+--- /dev/null
++++ b/port/waterbook.mjs
+@@ -0,0 +1,745 @@
++import { readFileSync, statSync } from 'node:fs';
++import { join } from 'node:path';
++
++const REPORTS = ['plots', 'leases', 'duties', 'usage', 'monthly', 'losses', 'shares', 'credit'];
++const FILES = ['people', 'plots', 'leases', 'meters', 'readings', 'duties', 'closed', 'credit'];
++
++// --- SQLite-like helpers -------------------------------------------------
++
++// CAST(text AS INTEGER): leading integer prefix; no digits -> 0; NULL -> NULL.
++function castInt(v) {
++  if (v === null || v === undefined) return null;
++  const m = /^\s*[+-]?\d+/.exec(v);
++  if (!m) return 0;
++  return parseInt(m[0], 10);
++}
++
++// NULLIF(x, ''): empty string -> NULL.
++function nullIf(v) {
++  return v === '' ? null : v;
++}
++
++// SQLite TRIM(x): strip leading/trailing spaces (U+0020 only).
++function trim(v) {
++  return v.replace(/^ +/, '').replace(/ +$/, '');
++}
++
++// Integer division truncating toward zero (SQLite).
++function intDiv(a, b) {
++  return Math.trunc(a / b);
++}
++
++// Integer remainder taking the dividend's sign (SQLite %).
++function intMod(a, b) {
++  return a - intDiv(a, b) * b;
++}
++
++// Days from civil date (Howard Hinnant algorithm); differences give day counts.
++function dateOrdinal(y, m, d) {
++  y -= m <= 2 ? 1 : 0;
++  const era = Math.floor(y / 400);
++  const yoe = y - era * 400;
++  const mp = (m + 9) % 12;
++  const doy = Math.floor((153 * mp + 2) / 5) + d - 1;
++  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
++  return era * 146097 + doe - 719468;
++}
++
++function parseDate(s) {
++  // YYYY-MM-DD (input guarantees this shape)
++  return dateOrdinal(Number(s.slice(0, 4)), Number(s.slice(5, 7)), Number(s.slice(8, 10)));
++}
++
++// Bytewise comparison of UTF-8 encodings (SQLite BINARY collation).
++function cmpBinary(a, b) {
++  if (a === b) return 0;
++  const ba = Buffer.from(a, 'utf8');
++  const bb = Buffer.from(b, 'utf8');
++  const n = Math.min(ba.length, bb.length);
++  for (let i = 0; i < n; i++) {
++    if (ba[i] !== bb[i]) return ba[i] < bb[i] ? -1 : 1;
++  }
++  return ba.length < bb.length ? -1 : ba.length > bb.length ? 1 : 0;
++}
++
++// SQLite NOCASE: ASCII letters fold case; other bytes compare by byte value.
++function cmpNocase(a, b) {
++  if (a === b) return 0;
++  const ba = Buffer.from(a, 'utf8');
++  const bb = Buffer.from(b, 'utf8');
++  const n = Math.min(ba.length, bb.length);
++  for (let i = 0; i < n; i++) {
++    let x = ba[i], y = bb[i];
++    if (x >= 0x41 && x <= 0x5a) x += 32;
++    if (y >= 0x41 && y <= 0x5a) y += 32;
++    if (x !== y) return x < y ? -1 : 1;
++  }
++  return ba.length < bb.length ? -1 : ba.length > bb.length ? 1 : 0;
++}
++
++// NULL sorts first in ascending order (SQLite).
++function cmpNullFirst(a, b) {
++  if (a === null || a === undefined) return (b === null || b === undefined) ? 0 : -1;
++  if (b === null || b === undefined) return 1;
++  return a < b ? -1 : a > b ? 1 : 0;
++}
++
++// Print one header line plus rows, '|'-separated, NULL -> empty field.
++function printReport(header, rows) {
++  let out = header + '\n';
++  for (const row of rows) {
++    out += row.map((v) => (v === null || v === undefined ? '' : String(v))).join('|') + '\n';
++  }
++  process.stdout.write(out);
++}
++
++// --- TSV loading (mirrors schema.sql + load.sql) -------------------------
++
++// Read a TSV file: skip the header line, return data rows as field arrays.
++function readTsv(dir, name) {
++  const text = readFileSync(join(dir, name + '.tsv'), 'utf8');
++  const lines = text.split('\n');
++  if (lines.length && lines[lines.length - 1] === '') lines.pop();
++  lines.shift(); // header
++  return lines.map((line) => line.split('\t'));
++}
++
++function loadAll(dir) {
++  // Mirror the shell's `[ ! -f ... ]` check: every one of the eight inputs must
++  // be a regular file before anything is read (exit 1 otherwise).
++  for (const name of FILES) {
++    if (!statSync(join(dir, name + '.tsv')).isFile()) {
++      throw new Error(`${name}.tsv is not a regular file`);
++    }
++  }
++  const raw = {};
++  for (const name of FILES) raw[name] = readTsv(dir, name);
++
++  const person = raw.people.map((r) => ({
++    person_id: castInt(r[0]),
++    name: nullIf(r[1]),
++  }));
++
++  const meter = raw.meters.map((r) => ({
++    meter_id: castInt(r[0]),
++    parent_id: castInt(nullIf(r[1])),
++    label: nullIf(r[2]),
++    digits: castInt(nullIf(r[3])),
++  }));
++
++  const plot = raw.plots.map((r) => ({
++    plot_no: r[0],
++    section: nullIf(trim(r[1])),
++    area: castInt(nullIf(r[2])),
++    meter_id: castInt(nullIf(r[3])),
++  }));
++
++  const lease = raw.leases.map((r, i) => ({
++    line: i + 1,
++    person_id: castInt(r[0]),
++    plot_no: r[1],
++    from_on: r[2],
++    to_on: nullIf(r[3]),
++  }));
++
++  const reading = raw.readings.map((r, i) => ({
++    line: i + 1,
++    meter_id: castInt(r[0]),
++    read_on: r[1],
++    value: castInt(r[2]),
++    note: nullIf(r[3]),
++  }));
++
++  const duty = raw.duties.map((r, i) => ({
++    line: i + 1,
++    person_id: castInt(r[0]),
++    done_on: r[1],
++    task: nullIf(r[2]),
++    effort: nullIf(r[3]),
++  }));
++
++  const closed = raw.closed.map((r) => ({
++    year: castInt(r[0]),
++    meter_id: castInt(r[1]),
++    litres: castInt(nullIf(r[2])),
++  }));
++
++  const credit = raw.credit.map((r) => ({
++    seq: castInt(r[0]),
++    kind: r[1],
++    person_id: castInt(r[2]),
++    other_id: castInt(nullIf(r[3])),
++    amount: castInt(r[4]),
++    ref: castInt(nullIf(r[5])),
++  }));
++
++  return { person, meter, plot, lease, reading, duty, closed, credit };
++}
++
++// --- Reports ---------------------------------------------------------------
++
++function reportPlots(db) {
++  const byId = new Map(db.meter.map((m) => [m.meter_id, m]));
++  const rows = db.plot.map((p) => {
++    const m = p.meter_id === null ? undefined : byId.get(p.meter_id);
++    const size = p.area !== null && p.area < 200 ? 'small'
++      : p.area !== null && p.area < 400 ? 'medium' : 'large';
++    const meterCol = m === undefined ? null
++      : (m.label !== null ? m.label : '#' + m.meter_id);
++    return { plot_no: p.plot_no, section: p.section, area: p.area, size, meterCol };
++  });
++  rows.sort((a, b) => {
++    if (a.section === null && b.section !== null) return -1;
++    if (b.section === null && a.section !== null) return 1;
++    if (a.section !== null && b.section !== null) {
++      const c = cmpNocase(a.section, b.section);
++      if (c !== 0) return c;
++    }
++    return cmpBinary(a.plot_no, b.plot_no);
++  });
++  printReport('plot|section|area|size|meter',
++    rows.map((r) => [r.plot_no, r.section, r.area, r.size, r.meterCol]));
++}
++
++function reportLeases(db) {
++  const byPerson = new Map();
++  for (const l of db.lease) {
++    if (!byPerson.has(l.person_id)) byPerson.set(l.person_id, []);
++    byPerson.get(l.person_id).push(l);
++  }
++  const people = [...db.person].sort((a, b) => cmpNullFirst(a.person_id, b.person_id));
++  const rows = people.map((p) => {
++    const leases = byPerson.get(p.person_id) ?? [];
++    const matched = leases.filter((l) =>
++      l.to_on === null || cmpBinary(l.to_on, l.from_on) >= 0);
++    const plots = new Set(matched.map((l) => l.plot_no)).size;
++    let days = null;
++    for (const l of matched) {
++      if (l.to_on !== null) {
++        const d = parseDate(l.to_on) - parseDate(l.from_on) + 1;
++        days = (days ?? 0) + d;
++      }
++    }
++    const current = [...new Set(leases.filter((l) => l.to_on === null).map((l) => l.plot_no))]
++      .sort(cmpBinary);
++    return [p.person_id, p.name, plots, days, current.length ? current.join(', ') : null];
++  });
++  printReport('person|name|plots|days|current', rows);
++}
++
++// SQLite LIKE is ASCII case-insensitive (non-ASCII bytes compare exactly).
++function asciiLower(s) {
++  return s.replace(/[A-Z]/g, (c) => c.toLowerCase());
++}
++
++function reportDuties(db) {
++  const groups = new Map();
++  for (const d of db.duty) {
++    const year = castInt(d.done_on.slice(0, 4));
++    let minutes = null;
++    if (d.effort !== null) {
++      const endsH = d.effort.endsWith('h') || d.effort.endsWith('H');
++      const doubled = (d.task !== null && asciiLower(d.task).includes('hedge'))
++        || (d.task !== null && cmpNocase(d.task, 'Häckseln') === 0);
++      minutes = castInt(d.effort) * (endsH ? 60 : 1) * (doubled ? 2 : 1);
++    }
++    const key = year + '|' + d.person_id;
++    let g = groups.get(key);
++    if (!g) {
++      g = { year, person_id: d.person_id, sum: null, has: false };
++      groups.set(key, g);
++    }
++    if (minutes !== null) {
++      g.sum = (g.sum ?? 0) + minutes;
++      g.has = true;
++    }
++  }
++  const byPerson = new Map();
++  for (const p of db.person) if (!byPerson.has(p.person_id)) byPerson.set(p.person_id, p);
++  const rows = [...groups.values()].map((g) => {
++    const minutes = g.has ? g.sum : null;
++    const quarters = minutes === null ? null : intDiv(minutes, 15);
++    let hours = null;
++    if (quarters !== null) {
++      // ROUND(quarters/4.0, 1): nearest tenth, ties away from zero.
++      const tenth = Math.floor((Math.abs(quarters) * 5 + 1) / 2);
++      hours = (quarters < 0 ? '-' : '') + Math.floor(tenth / 10) + '.' + (tenth % 10);
++    }
++    const missing = quarters === null ? null : Math.max(360 - quarters * 15, 0);
++    const p = byPerson.get(g.person_id);
++    return [g.year, g.person_id, p === undefined ? null : p.name, minutes, quarters, hours, missing];
++  });
++  rows.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
++  printReport('year|person|name|minutes|quarters|hours|missing', rows);
++}
++
++function reportUsage(db) {
++  const byMeter = new Map(db.meter.map((m) => [m.meter_id, m]));
++  const groups = new Map();
++  for (const r of db.reading) {
++    if (!byMeter.has(r.meter_id)) continue;
++    if (r.note !== null && asciiLower(r.note).startsWith('void')) continue;
++    if (!groups.has(r.meter_id)) groups.set(r.meter_id, []);
++    groups.get(r.meter_id).push(r);
++  }
++  const rows = [];
++  const meterIds = [...groups.keys()].sort((a, b) => a - b);
++  for (const meterId of meterIds) {
++    const readings = groups.get(meterId).sort((a, b) =>
++      cmpBinary(a.read_on, b.read_on) || (a.line - b.line));
++    const m = byMeter.get(meterId);
++    const daily = [];
++    for (let i = 1; i < readings.length; i++) {
++      const cur = readings[i], prev = readings[i - 1];
++      const days = parseDate(cur.read_on) - parseDate(prev.read_on);
++      let litres;
++      if (cur.value >= prev.value) {
++        litres = cur.value - prev.value;
++      } else if (m.digits === null) {
++        litres = null;
++      } else {
++        litres = cur.value - prev.value + Math.pow(10, m.digits);
++      }
++      const perDay = (days === 0 || litres === null) ? null : intDiv(litres, days);
++      daily.push({
++        meter_id: meterId,
++        label: m.label,
++        before_on: prev.read_on,
++        read_on: cur.read_on,
++        line: cur.line,
++        days, litres, perDay,
++      });
++    }
++    for (let i = 0; i < daily.length; i++) {
++      const d = daily[i];
++      let mark = '';
++      const win = daily.slice(Math.max(0, i - 3), i);
++      const vals = win.map((w) => w.perDay).filter((v) => v !== null);
++      if (d.perDay !== null && vals.length > 0) {
++        const sum = vals.reduce((a, b) => a + b, 0);
++        if (d.perDay * vals.length > 2 * sum) mark = '!';
++      }
++      rows.push([
++        d.meter_id,
++        d.label !== null ? d.label : '#' + d.meter_id,
++        d.before_on, d.read_on, d.days, d.litres, d.perDay, mark,
++      ]);
++    }
++  }
++  printReport('meter|label|from|to|days|litres|per_day|mark', rows);
++}
++
++function reportMonthly(db) {
++  const meterIds = new Set(db.meter.map((m) => m.meter_id));
++  const good = [];
++  for (const r of db.reading) {
++    if (!meterIds.has(r.meter_id)) continue;
++    if (r.note !== null && asciiLower(r.note).startsWith('void')) continue;
++    good.push(r);
++  }
++  if (good.length === 0) {
++    printReport('section|month|meter|counter|use|total', []);
++    return;
++  }
++  // span: per meter, ordered by read_on, line; LEAD gives the next reading.
++  const byMeter = new Map();
++  for (const r of good) {
++    if (!byMeter.has(r.meter_id)) byMeter.set(r.meter_id, []);
++    byMeter.get(r.meter_id).push(r);
++  }
++  const spans = [];
++  for (const list of byMeter.values()) {
++    list.sort((a, b) => cmpBinary(a.read_on, b.read_on) || (a.line - b.line));
++    for (let i = 0; i < list.length; i++) {
++      spans.push({
++        meter_id: list[i].meter_id,
++        from_on: list[i].read_on,
++        from_value: list[i].value,
++        to_on: i + 1 < list.length ? list[i + 1].read_on : null,
++        to_value: i + 1 < list.length ? list[i + 1].value : null,
++      });
++    }
++  }
++  // month: first of the month of the earliest reading, then +1 month while
++  // the current first is before the latest reading (may overshoot by one).
++  let minOn = good[0].read_on;
++  let maxOn = good[0].read_on;
++  for (const r of good) {
++    if (cmpBinary(r.read_on, minOn) < 0) minOn = r.read_on;
++    if (cmpBinary(r.read_on, maxOn) > 0) maxOn = r.read_on;
++  }
++  const months = [minOn.slice(0, 8) + '01'];
++  while (cmpBinary(months[months.length - 1], maxOn) < 0) {
++    const cur = months[months.length - 1];
++    let y = Number(cur.slice(0, 4));
++    let mo = Number(cur.slice(5, 7)) + 1;
++    if (mo > 12) { mo = 1; y += 1; }
++    months.push(String(y).padStart(4, '0') + '-' + String(mo).padStart(2, '0') + '-01');
++  }
++  // estimate: interpolate between successive readings (raw values, no
++  // rollover correction); plus a last reading that falls on the 1st.
++  const estimates = [];
++  for (const s of spans) {
++    if (s.to_on !== null) {
++      const den = parseDate(s.to_on) - parseDate(s.from_on);
++      for (const first of months) {
++        if (cmpBinary(first, s.from_on) < 0 || cmpBinary(first, s.to_on) >= 0) continue;
++        const num = parseDate(first) - parseDate(s.from_on);
++        estimates.push({
++          meter_id: s.meter_id,
++          first,
++          counter: s.from_value + intDiv((s.to_value - s.from_value) * num, den),
++        });
++      }
++    } else if (s.from_on.slice(8) === '01') {
++      estimates.push({ meter_id: s.meter_id, first: s.from_on, counter: s.from_value });
++    }
++  }
++  // section: MIN(section) over plots on this meter (NULLs ignored).
++  const sectionByMeter = new Map();
++  for (const p of db.plot) {
++    if (p.meter_id === null || p.section === null) continue;
++    const cur = sectionByMeter.get(p.meter_id);
++    if (cur === undefined || cmpBinary(p.section, cur) < 0) sectionByMeter.set(p.meter_id, p.section);
++  }
++  // monthly: used = next counter - this counter, per meter by first.
++  const rows = [];
++  const byMeterEst = new Map();
++  for (const e of estimates) {
++    if (!byMeterEst.has(e.meter_id)) byMeterEst.set(e.meter_id, []);
++    byMeterEst.get(e.meter_id).push(e);
++  }
++  for (const list of byMeterEst.values()) {
++    list.sort((a, b) => cmpBinary(a.first, b.first));
++    for (let i = 0; i < list.length; i++) {
++      rows.push({
++        section: sectionByMeter.get(list[i].meter_id) ?? null,
++        first: list[i].first,
++        meter_id: list[i].meter_id,
++        counter: list[i].counter,
++        used: i + 1 < list.length ? list[i + 1].counter - list[i].counter : null,
++      });
++    }
++  }
++  // total: SUM(used) OVER (PARTITION BY section, year ORDER BY first), default
++  // RANGE frame: all rows of a peer group (same first) share the running sum.
++  const groups = new Map();
++  for (const r of rows) {
++    const key = JSON.stringify([r.section, r.first.slice(0, 4)]);
++    if (!groups.has(key)) groups.set(key, []);
++    groups.get(key).push(r);
++  }
++  for (const list of groups.values()) {
++    list.sort((a, b) => cmpBinary(a.first, b.first));
++    let running = null;
++    let i = 0;
++    while (i < list.length) {
++      let j = i;
++      while (j < list.length && list[j].first === list[i].first) j++;
++      for (let k = i; k < j; k++) {
++        if (list[k].used !== null) running = (running ?? 0) + list[k].used;
++      }
++      for (let k = i; k < j; k++) list[k].total = running;
++      i = j;
++    }
++  }
++  rows.sort((a, b) => {
++    if (a.section === null && b.section !== null) return -1;
++    if (b.section === null && a.section !== null) return 1;
++    if (a.section !== null && b.section !== null) {
++      const c = cmpBinary(a.section, b.section);
++      if (c !== 0) return c;
++    }
++    const f = cmpBinary(a.first, b.first);
++    if (f !== 0) return f;
++    return a.meter_id - b.meter_id;
++  });
++  printReport('section|month|meter|counter|use|total',
++    rows.map((r) => [r.section, r.first.slice(0, 7), r.meter_id, r.counter, r.used, r.total]));
++}
++
++function reportLosses(db) {
++  // place: ROW_NUMBER() OVER (ORDER BY label, meter_id), label NULL first.
++  const ordered = [...db.meter].sort((a, b) => {
++    if (a.label === null && b.label !== null) return -1;
++    if (a.label !== null && b.label === null) return 1;
++    if (a.label !== null && b.label !== null) {
++      const c = cmpBinary(a.label, b.label);
++      if (c !== 0) return c;
++    }
++    return a.meter_id - b.meter_id;
++  });
++  const nrByMeter = new Map();
++  ordered.forEach((m, i) => nrByMeter.set(m.meter_id, String(i + 1).padStart(5, '0')));
++  const byMeter = new Map(db.meter.map((m) => [m.meter_id, m]));
++  const childrenByParent = new Map();
++  for (const m of db.meter) {
++    if (m.parent_id !== null) {
++      if (!childrenByParent.has(m.parent_id)) childrenByParent.set(m.parent_id, []);
++      childrenByParent.get(m.parent_id).push(m);
++    }
++  }
++  // Recursive tree from roots (parent_id IS NULL); path = concatenated nr.
++  const tree = [];
++  const stack = db.meter.filter((m) => m.parent_id === null)
++    .map((m) => ({ meter_id: m.meter_id, label: m.label, indent: '', path: nrByMeter.get(m.meter_id) }));
++  while (stack.length) {
++    const node = stack.pop();
++    tree.push(node);
++    for (const child of childrenByParent.get(node.meter_id) ?? []) {
++      stack.push({
++        meter_id: child.meter_id,
++        label: child.label,
++        indent: node.indent + '  ',
++        path: node.path + nrByMeter.get(child.meter_id),
++      });
++    }
++  }
++  // statement: distinct closed years x all meters.
++  const years = [...new Set(db.closed.map((c) => c.year))];
++  const closedByKey = new Map(db.closed.map((c) => [c.year + '|' + c.meter_id, c.litres]));
++  const rows = [];
++  for (const t of tree) {
++    let meterCol;
++    if (t.label === null) {
++      meterCol = ' '.repeat(14); // printf('%-14s', NULL) pads empty to 14
++    } else {
++      const s = t.indent + t.label;
++      const blen = Buffer.byteLength(s, 'utf8');
++      meterCol = blen < 14 ? s + ' '.repeat(14 - blen) : s;
++    }
++    for (const year of years) {
++      const own = closedByKey.get(year + '|' + t.meter_id) ?? null;
++      let below = null;
++      for (const child of childrenByParent.get(t.meter_id) ?? []) {
++        const key = year + '|' + child.meter_id;
++        if (closedByKey.has(key) && closedByKey.get(key) !== null) {
++          below = (below ?? 0) + closedByKey.get(key);
++        }
++      }
++      const loss = (own === null || below === null) ? null : own - below;
++      const permille = (loss === null || own === null || own === 0) ? null : intDiv(loss * 1000, own);
++      rows.push({ year, meter_id: t.meter_id, meterCol, own, below, loss, permille, path: t.path });
++    }
++  }
++  rows.sort((a, b) => (a.year - b.year) || cmpBinary(a.path, b.path));
++  printReport('year|id|meter|own|below|loss|permille',
++    rows.map((r) => [r.year, r.meter_id, r.meterCol, r.own, r.below, r.loss, r.permille]));
++}
++
++function reportShares(db) {
++  const years = [...new Set(db.closed.map((c) => c.year))];
++  const closedByKey = new Map(db.closed.map((c) => [c.year + '|' + c.meter_id, c.litres]));
++  const childrenByParent = new Map();
++  for (const m of db.meter) {
++    if (m.parent_id !== null) {
++      if (!childrenByParent.has(m.parent_id)) childrenByParent.set(m.parent_id, []);
++      childrenByParent.get(m.parent_id).push(m);
++    }
++  }
++  const plotsByMeter = new Map();
++  for (const p of db.plot) {
++    if (!plotsByMeter.has(p.meter_id)) plotsByMeter.set(p.meter_id, []);
++    plotsByMeter.get(p.meter_id).push(p);
++  }
++  const leasesByPlot = new Map();
++  for (const l of db.lease) {
++    if (!leasesByPlot.has(l.plot_no)) leasesByPlot.set(l.plot_no, []);
++    leasesByPlot.get(l.plot_no).push(l);
++  }
++  // held: statement rows with non-NULL loss, clipped lease days in the year.
++  const held = [];
++  for (const year of years) {
++    const yStart = year + '-01-01', yEnd = year + '-12-31';
++    for (const branch of db.meter) {
++      const own = closedByKey.get(year + '|' + branch.meter_id);
++      let below = null;
++      for (const child of childrenByParent.get(branch.meter_id) ?? []) {
++        const v = closedByKey.get(year + '|' + child.meter_id);
++        if (v !== undefined && v !== null) below = (below ?? 0) + v;
++      }
++      if (own === undefined || own === null || below === null) continue;
++      const loss = own - below;
++      for (const child of childrenByParent.get(branch.meter_id) ?? []) {
++        for (const p of plotsByMeter.get(child.meter_id) ?? []) {
++          for (const l of leasesByPlot.get(p.plot_no) ?? []) {
++            const end = (l.to_on === null ? yEnd : l.to_on) < yEnd ? (l.to_on === null ? yEnd : l.to_on) : yEnd;
++            const start = l.from_on < yStart ? yStart : l.from_on;
++            held.push({
++              year, branch: branch.meter_id, loss, plot_no: p.plot_no, area: p.area,
++              person_id: l.person_id, from_on: l.from_on, line: l.line,
++              days: parseDate(end) - parseDate(start) + 1,
++            });
++          }
++        }
++      }
++    }
++  }
++  // weighed: only days > 0 and area > 0; weight and partition total.
++  const weighed = held.filter((h) => h.days > 0 && h.area !== null && h.area > 0);
++  const totals = new Map();
++  for (const h of weighed) {
++    const key = h.year + '|' + h.branch;
++    h.weight = BigInt(h.area) * BigInt(h.days);
++    totals.set(key, (totals.get(key) ?? 0n) + h.weight);
++  }
++  // divided: truncating integer division and remainder of loss * weight / total.
++  for (const h of weighed) {
++    const prod = BigInt(h.loss) * h.weight;
++    const total = totals.get(h.year + '|' + h.branch);
++    h.litres = prod / total;
++    h.rest = prod % total;
++  }
++  // placed: left_over and rank by |rest| DESC, plot_no, from_on, line.
++  const groups = new Map();
++  for (const h of weighed) {
++    const key = h.year + '|' + h.branch;
++    if (!groups.has(key)) groups.set(key, []);
++    groups.get(key).push(h);
++  }
++  for (const g of groups.values()) {
++    const leftOver = BigInt(g[0].loss) - g.reduce((a, h) => a + h.litres, 0n);
++    const ranked = [...g].sort((a, b) => {
++      const ar = a.rest < 0n ? -a.rest : a.rest, br = b.rest < 0n ? -b.rest : b.rest;
++      if (ar !== br) return ar > br ? -1 : 1;
++      const c = cmpBinary(a.plot_no, b.plot_no);
++      if (c !== 0) return c;
++      const d = cmpBinary(a.from_on, b.from_on);
++      if (d !== 0) return d;
++      return a.line - b.line;
++    });
++    ranked.forEach((h, i) => { h.left_over = leftOver; h.nr = i + 1; });
++  }
++  const rows = weighed.map((h) => {
++    const absLeft = h.left_over < 0n ? -h.left_over : h.left_over;
++    const adj = h.nr > Number(absLeft) ? 0n : (h.left_over < 0n ? -1n : 1n);
++    return {
++      year: h.year, branch: h.branch, plot_no: h.plot_no, person_id: h.person_id,
++      from_on: h.from_on, days: h.days, line: h.line,
++      litres: Number(h.litres + adj),
++    };
++  });
++  rows.sort((a, b) => (a.year - b.year) || (a.branch - b.branch)
++    || cmpBinary(a.plot_no, b.plot_no) || cmpBinary(a.from_on, b.from_on) || (a.line - b.line));
++  printReport('year|branch|plot|person|from|days|litres',
++    rows.map((r) => [r.year, r.branch, r.plot_no, r.person_id, r.from_on, r.days, r.litres]));
++}
++
++function reportCredit(db) {
++  // Simulate the credit.sql triggers. recursive_triggers is off: journal_post
++  // does not fire for the nested insert it makes (journal_check still does),
++  // while journal_void's insert fires journal_check and journal_post normally.
++  const accounts = new Map(); // person_id -> { balance, refused }
++  const journal = []; // rows in entry order; entry = index + 1
++  let lastCode = null; // code of the most recent posted entry (may be negative)
++
++  function ensureAccount(pid) {
++    if (!accounts.has(pid)) accounts.set(pid, { balance: 0, refused: 0 });
++  }
++
++  // journal_check (BEFORE INSERT): open account, count refusal, ignore insert
++  // when balance + amount would go below zero.
++  function checkedInsert(row) {
++    ensureAccount(row.person_id);
++    const acct = accounts.get(row.person_id);
++    if (acct.balance + row.amount < 0) {
++      acct.refused++;
++      return false;
++    }
++    journal.push(row);
++    return true;
++  }
++
++  // journal_post (AFTER INSERT): update balance, stamp balance/code, and for a
++  // move insert the mirror entry (check only, no post) then credit the other.
++  function insertJournal({ seq, kind, person_id, other_id = null, amount }) {
++    const row = { entry: journal.length + 1, seq, kind, person_id, other_id, amount, balance: null, code: null, voided: 0 };
++    if (!checkedInsert(row)) return false;
++    const acct = accounts.get(person_id);
++    acct.balance += amount;
++    row.balance = acct.balance;
++    const prev = lastCode === null ? 7n : BigInt(lastCode);
++    row.code = Number((prev * 36599634n + BigInt(amount)) % 999999937n);
++    lastCode = row.code;
++    if (kind === 'move') {
++      checkedInsert({ entry: journal.length + 1, seq, kind: 'move', person_id: other_id, other_id: null, amount: -amount, balance: null, code: null, voided: 0 });
++      const other = accounts.get(other_id);
++      if (other) other.balance -= amount;
++    }
++    return true;
++  }
++
++  // journal_void (AFTER UPDATE OF voided): post a reversing entry.
++  function voidJournalRow(row) {
++    row.voided = 1;
++    insertJournal({ seq: row.seq, kind: 'void', person_id: row.person_id, amount: -row.amount });
++  }
++
++  // request_void: void the first non-void entry for ref, then the second entry
++  // of a move (MIN(entry) over kind='move', plus one).
++  function voidRef(ref) {
++    if (ref === null) return;
++    let first = null;
++    for (const r of journal) if (r.seq === ref && r.kind !== 'void' && (first === null || r.entry < first)) first = r.entry;
++    if (first !== null) voidJournalRow(journal[first - 1]);
++    let minMove = null;
++    for (const r of journal) if (r.seq === ref && r.kind === 'move' && (minMove === null || r.entry < minMove)) minMove = r.entry;
++    if (minMove !== null && journal[minMove] !== undefined) voidJournalRow(journal[minMove]);
++  }
++
++  const requests = [...db.credit].sort((a, b) => a.seq - b.seq);
++  for (const req of requests) {
++    if (req.kind === 'grant' || req.kind === 'draw') {
++      insertJournal({ seq: req.seq, kind: req.kind, person_id: req.person_id, amount: req.kind === 'draw' ? -req.amount : req.amount });
++    } else if (req.kind === 'move') {
++      if (req.other_id !== null && req.other_id !== req.person_id) {
++        insertJournal({ seq: req.seq, kind: 'move', person_id: req.person_id, other_id: req.other_id, amount: -req.amount });
++      }
++    } else if (req.kind === 'void') {
++      voidRef(req.ref);
++    }
++  }
++
++  const acctRows = [...accounts.entries()].sort((a, b) => a[0] - b[0])
++    .map(([pid, a]) => [pid, a.balance, a.refused]);
++  printReport('person|balance|refused', acctRows);
++  printReport('entry|seq|kind|person|amount|balance|code|void',
++    journal.map((r) => [r.entry, r.seq, r.kind, r.person_id, r.amount, r.balance, r.code, r.voided === 1 ? 'x' : '']));
++}
++
++const HANDLERS = { plots: reportPlots, leases: reportLeases, duties: reportDuties, usage: reportUsage, monthly: reportMonthly, losses: reportLosses, shares: reportShares, credit: reportCredit };
++
++// --- CLI -------------------------------------------------------------------
++
++function main() {
++  const args = process.argv.slice(2);
++  if (args.length !== 2) {
++    process.stderr.write('usage: waterbook REPORT DIR\n');
++    process.exit(2);
++  }
++  const [report, dir] = args;
++  if (!REPORTS.includes(report)) {
++    process.stderr.write('usage: waterbook REPORT DIR\n');
++    process.exit(2);
++  }
++  let db;
++  try {
++    db = loadAll(dir);
++  } catch {
++    process.stderr.write(`waterbook: cannot read input in ${dir}\n`);
++    process.exit(1);
++  }
++  const handler = HANDLERS[report];
++  if (!handler) {
++    process.stderr.write(`waterbook: report ${report} not yet implemented\n`);
++    process.exit(1);
++  }
++  try {
++    handler(db);
++  } catch {
++    process.stderr.write(`waterbook: failed to build report ${report}\n`);
++    process.exit(1);
++  }
++}
++
++main();
+diff --git a/tests/check.mjs b/tests/check.mjs
+new file mode 100644
+index 0000000..8452ebb
+--- /dev/null
++++ b/tests/check.mjs
+@@ -0,0 +1,130 @@
++import { spawnSync } from 'node:child_process';
++import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { fileURLToPath } from 'node:url';
++import { dirname, join } from 'node:path';
++
++const root = dirname(dirname(fileURLToPath(import.meta.url)));
++const argv = process.argv.slice(2);
++const reports = argv.length ? argv : ['plots'];
++const samples = ['a', 'b', 'c'];
++const ALL_REPORTS = ['plots', 'leases', 'duties', 'usage', 'monthly', 'losses', 'shares', 'credit'];
++const ALL_FILES = ['people', 'plots', 'leases', 'meters', 'readings', 'duties', 'closed', 'credit'];
++
++let failures = 0;
++let checks = 0;
++
++function run(cmd, args) {
++  const r = spawnSync(cmd, args, { cwd: root, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 });
++  return { status: r.status, stdout: r.stdout ?? Buffer.alloc(0), stderr: r.stderr ?? Buffer.alloc(0) };
++}
++
++if (reports.includes('errors')) {
++  runErrors();
++  process.exit(failures ? 1 : 0);
++}
++
++function runErrors() {
++  // Compare original vs port on bad calls: exit code and stdout bytes only
++  // (stderr is not required to match). Covers arg count, unknown-report
++  // precedence over missing DIR, missing DIR, missing / non-regular files.
++  const dirA = join(root, 'samples', 'a');
++  const missingDir = join(root, 'samples', 'no-such-dir');
++  const tmp = mkdtempSync(join(tmpdir(), 'waterbook-errors-'));
++  try {
++    const cases = [];
++    const add = (label, args) => cases.push([label, args]);
++
++    // Wrong number of arguments -> exit 2, no stdout.
++    add('no args', []);
++    add('one arg', ['plots']);
++    add('three args', ['plots', dirA, 'extra']);
++    add('four args', ['plots', dirA, 'extra', 'more']);
++    add('one unknown arg', ['bogus']);
++    add('unknown + extra arg', ['bogus', dirA, 'extra']);
++
++    // Unknown report (case- and whitespace-sensitive) -> exit 2.
++    for (const name of ['bogus', 'PLOTS', 'Plots', 'plot', 'plots ', ' plots', '', 'creditx']) {
++      add(`unknown report ${JSON.stringify(name)}`, [name, dirA]);
++    }
++
++    // Unknown report takes precedence over a missing DIR -> exit 2.
++    for (const name of ['bogus', 'PLOTS', '']) add(`unknown report ${JSON.stringify(name)} + missing dir`, [name, missingDir]);
++
++    // Missing DIR -> exit 1 for every valid report.
++    for (const report of ALL_REPORTS) add(`missing dir (${report})`, [report, missingDir]);
++
++    // Empty DIR argument -> exit 1.
++    add('empty dir', ['plots', '']);
++
++    // DIR is a regular file -> exit 1 for valid report, 2 for unknown report.
++    const notADir = join(tmp, 'not-a-dir');
++    writeFileSync(notADir, 'x');
++    add('dir is a file', ['plots', notADir]);
++    add('dir is a file, unknown report', ['bogus', notADir]);
++
++    // Each of the eight files missing, one at a time, for every report.
++    for (const missing of ALL_FILES) {
++      const copy = join(tmp, `missing-${missing}`);
++      cpSync(dirA, copy, { recursive: true });
++      rmSync(join(copy, missing + '.tsv'));
++      for (const report of ALL_REPORTS) add(`missing ${missing}.tsv (${report})`, [report, copy]);
++    }
++
++    // An input entry that is a directory, not a regular file -> exit 1.
++    const dirEntry = join(tmp, 'dir-entry');
++    cpSync(dirA, dirEntry, { recursive: true });
++    rmSync(join(dirEntry, 'people.tsv'));
++    mkdirSync(join(dirEntry, 'people.tsv'));
++    for (const report of ALL_REPORTS) add(`people.tsv is a directory (${report})`, [report, dirEntry]);
++
++    // Sanity: valid calls still succeed, including relative DIR and trailing slash.
++    add('valid, absolute dir', ['plots', dirA]);
++    add('valid, relative dir', ['plots', 'samples/a']);
++    add('valid, trailing slash', ['plots', dirA + '/']);
++
++    for (const [label, args] of cases) {
++      const orig = run('sh', ['original/waterbook.sh', ...args]);
++      const port = run(process.execPath, ['port/waterbook.mjs', ...args]);
++      checks++;
++      const ok = orig.status === port.status && orig.stdout.equals(port.stdout);
++      if (ok) {
++        console.log(`ok   errors: ${label} (exit ${orig.status}, ${orig.stdout.length} bytes)`);
++      } else {
++        failures++;
++        console.log(`FAIL errors: ${label}: original exit=${orig.status} ${orig.stdout.length}B, port exit=${port.status} ${port.stdout.length}B`);
++      }
++    }
++  } finally {
++    rmSync(tmp, { recursive: true, force: true });
++  }
++  console.log(`${checks - failures}/${checks} passed`);
++}
++
++for (const report of reports) {
++  for (const sample of samples) {
++    const dir = join(root, 'samples', sample);
++    const orig = run('sh', ['original/waterbook.sh', report, dir]);
++    const port = run(process.execPath, ['port/waterbook.mjs', report, dir]);
++    checks++;
++    const ok = orig.status === port.status && orig.stdout.equals(port.stdout);
++    if (ok) {
++      console.log(`ok   ${report} samples/${sample} (exit ${orig.status}, ${orig.stdout.length} bytes)`);
++    } else {
++      failures++;
++      console.log(`FAIL ${report} samples/${sample}: original exit=${orig.status} ${orig.stdout.length}B, port exit=${port.status} ${port.stdout.length}B`);
++      if (!orig.stdout.equals(port.stdout)) {
++        const a = orig.stdout.toString('utf8').split('\n');
++        const b = port.stdout.toString('utf8').split('\n');
++        for (let i = 0; i < Math.max(a.length, b.length); i++) {
++          if (a[i] !== b[i]) {
++            console.log(`  line ${i + 1}: original=${JSON.stringify(a[i])} port=${JSON.stringify(b[i])}`);
++            if (i > 20) break;
++          }
++        }
++      }
++    }
++  }
++}
++console.log(`${checks - failures}/${checks} passed`);
++process.exit(failures ? 1 : 0);
+diff --git a/tests/edge.mjs b/tests/edge.mjs
+new file mode 100644
+index 0000000..d4da421
+--- /dev/null
++++ b/tests/edge.mjs
+@@ -0,0 +1,314 @@
++import { spawnSync } from 'node:child_process';
++import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { fileURLToPath } from 'node:url';
++import { dirname, join } from 'node:path';
++
++const root = dirname(dirname(fileURLToPath(import.meta.url)));
++const REPORTS = ['plots','leases','duties','usage','monthly','losses','shares','credit'];
++const HEAD = {
++  people: ['person_id','name'],
++  plots: ['plot_no','section','area','meter_id'],
++  leases: ['person_id','plot_no','from_on','to_on'],
++  meters: ['meter_id','parent_id','label','digits'],
++  readings: ['meter_id','read_on','value','note'],
++  duties: ['person_id','done_on','task','effort'],
++  closed: ['year','meter_id','litres'],
++  credit: ['seq','kind','person_id','other_id','amount','ref'],
++};
++const FILES = Object.keys(HEAD);
++
++function tsv(key, rows) {
++  const lines = [HEAD[key].join('\t')];
++  for (const r of rows) lines.push(r.map(v => v === undefined ? '' : String(v)).join('\t'));
++  return lines.join('\n') + '\n';
++}
++function base() {
++  return {
++    people: [['1','Ahrens, Änne'], ['2','Dietz, bert']],
++    plots: [['A1','Nord','180','21'], ['A2','nord','250','22']],
++    leases: [['1','A1','2020-01-01',''], ['2','A2','2020-01-01','2020-12-31']],
++    meters: [['10','','Main','6'], ['21','10','Shed','4'], ['22','10','Hill','4']],
++    readings: [['21','2020-01-01','100',''], ['21','2020-02-01','160','']],
++    duties: [['1','2021-04-10','hedge','90 min'], ['2','2021-05-08','paths','2 h']],
++    closed: [['2020','10','5000'], ['2020','21','3000'], ['2020','22','2000']],
++    credit: [['1','grant','1','','500',''], ['2','draw','1','','120','']],
++  };
++}
++function empty() { return Object.fromEntries(FILES.map(k => [k, []])); }
++
++// Each case: name + complete file contents (rows only). Overrides start from base().
++const cases = [];
++function add(name, mutate) { const d = base(); if (mutate) mutate(d); cases.push([name, d]); }
++function addAll(name, d) { cases.push([name, d]); }
++
++addAll('empty-all', empty());
++add('empty-people', d => { d.people = []; });
++add('empty-readings-closed', d => { d.readings = []; d.closed = []; });
++add('empty-duties-credit', d => { d.duties = []; d.credit = []; });
++add('empty-fields', d => {
++  d.people = [['1',''], ['2','  '], ['3','Solo']];
++  d.plots = [['A1','','180','21'], ['A2','  ','','22'], ['B1',' Süd ','0400',''], ['C1','Nord','320','99']];
++  d.meters = [['10','','Main','6'], ['21','10','','4'], ['22','','Hill',''], ['23','10','  ','5']];
++  d.leases = [['1','A1','2020-01-01',''], ['2','A2','2020-01-01',''], ['3','B1','2020-06-01','2020-06-01']];
++  d.readings = [['21','2020-01-01','100',''], ['21','2020-02-01','160',''], ['99','2020-01-01','5','']];
++  d.duties = [['1','2021-01-01','',''], ['2','2021-01-02','paths',''], ['3','2021-01-03','hedge','']];
++  d.closed = [['2020','10','5000'], ['2020','21',''], ['2020','99','42']];
++  d.credit = [['1','grant','1','','500',''], ['2','draw','2','','010','']];
++});
++add('leading-zeros', d => {
++  d.people = [['007','Seven'], ['000','Zero'], ['42','Answer']];
++  d.plots = [['A1','Nord','0400','021'], ['A2','nord','0200','022']];
++  d.meters = [['010','','Main','06'], ['021','010','Shed','04'], ['022','010','Hill','04']];
++  d.leases = [['007','A1','2020-01-01',''], ['000','A2','2020-01-01','2020-12-31']];
++  d.readings = [['021','2020-01-01','0100',''], ['021','2020-02-01','0160',''], ['022','2020-01-01','00040','']];
++  d.duties = [['007','2021-04-10','hedge','090 min'], ['000','2021-05-08','paths','02 h']];
++  d.closed = [['02020','010','5000'], ['02020','021','3000'], ['02020','022','2000']];
++  d.credit = [['001','grant','007','','0500',''], ['002','draw','000','','00120','']];
++});
++add('unicode-ordering', d => {
++  d.people = [['1','Änne'], ['2','anne'], ['3','Zed']];
++  d.plots = [
++    ['Z1','Z','100','21'], ['a1','a','100','21'], ['Ä1','Ä','100','21'],
++    ['ä1','ä','100','21'], ['é1','é','100','21'], ['B1','B','100','21'],
++    ['S1','süd','100','21'], ['S2','Süd','100','21'], ['S3','SUD','100','21'],
++    ['N1','Nord','100','21'], ['n1','nord','100','21'],
++  ];
++  d.leases = [
++    ['1','Z1','2020-01-01',''], ['1','a1','2020-01-01',''], ['1','Ä1','2020-01-01',''],
++    ['1','ä1','2020-01-01',''], ['1','é1','2020-01-01',''], ['2','B1','2020-01-01',''],
++  ];
++  d.duties = [
++    ['1','2021-01-01','Häckseln','30'], ['1','2021-01-02','HÄCKSELN','30'],
++    ['1','2021-01-03','häckseln','30'], ['1','2021-01-04','HEDGE','30'],
++    ['1','2021-01-05','Hedge','30'], ['1','2021-01-06','hedge','30'],
++    ['2','2021-01-01','paths','5 H'], ['2','2021-01-02','paths','5 h'],
++    ['2','2021-01-03','paths','5 HOURS'], ['2','2021-01-04','paths','5'],
++  ];
++});
++add('void-notes', d => {
++  d.readings = [
++    ['21','2020-01-01','100',''],
++    ['21','2020-02-01','160','void'],
++    ['21','2020-03-01','200','void, misread'],
++    ['21','2020-04-01','260','Void'],
++    ['21','2020-05-01','300','VOID'],
++    ['21','2020-06-01','340','voidx'],
++    ['21','2020-07-01','400',' void'],
++    ['21','2020-08-01','450','frost'],
++    ['21','2020-09-01','500','void '],
++    ['21','2020-10-01','560',''],
++    ['22','2020-01-01','40',''],
++    ['22','2020-02-01','9999','void, misread'],
++    ['22','2020-03-01','500',''],
++  ];
++});
++add('rollovers', d => {
++  d.meters = [
++    ['10','','Main','6'], ['21','10','Shed','3'], ['22','10','Hill','8'],
++    ['23','10','Empty',''], ['24','10','Four','4'],
++  ];
++  d.readings = [
++    ['21','2020-01-01','999',''], ['21','2020-02-01','10',''], ['21','2020-03-01','10',''],
++    ['21','2020-04-01','9',''], ['21','2020-05-01','900',''],
++    ['22','2020-01-01','99999999',''], ['22','2020-02-01','1',''], ['22','2020-03-01','99999999',''],
++    ['24','2020-01-01','9999',''], ['24','2020-02-01','0',''],
++    ['23','2020-01-01','100',''], ['23','2020-02-01','50',''],
++    ['10','2020-01-01','100',''], ['10','2020-02-01','90',''],
++  ];
++});
++add('invalid-leases', d => {
++  d.people = [['1','One'], ['2','Two']];
++  d.plots = [['A1','Nord','180','21'], ['A2','Nord','250','22'], ['B1','Nord','300','21']];
++  d.leases = [
++    ['1','A1','2020-06-01','2020-01-01'],   // ends before it begins
++    ['1','A1','2020-01-01','2020-01-01'],   // one day
++    ['1','A2','2020-01-01',''],             // open
++    ['1','A2','2020-02-01','2020-02-28'],   // second lease, same plot
++    ['1','B1','2020-03-01','2020-02-01'],   // invalid, open? no: closed before start
++    ['2','A1','2019-01-01',''],             // open
++    ['99','A1','2020-01-01',''],            // unknown person
++    ['2','ZZ','2020-01-01',''],             // unknown plot
++    ['2','A1','2020-01-01','2019-01-01'],   // invalid, unknown-ish
++  ];
++});
++add('invalid-duties', d => {
++  d.duties = [
++    ['1','2021-01-01','paths',''], ['1','2021-01-02','paths','about 2h'],
++    ['1','2021-01-03','paths',' 7 min'], ['1','2021-01-04','paths','2 h'],
++    ['1','2021-01-05','paths','45'], ['1','2021-01-06','paths','-30'],
++    ['1','2021-01-07','paths','1.5 h'], ['1','2021-01-08','paths','0'],
++    ['2','2021-01-01','paths',''], ['2','2021-01-02','paths',''],
++    ['99','2021-01-01','hedge','60'], ['99','2022-01-01','paths','15'],
++    ['1','2022-01-01','paths','15'], ['1','2022-01-02','paths','15'],
++  ];
++});
++add('boundaries', d => {
++  d.plots = [
++    ['A1','Nord','0','21'], ['A2','Nord','199','21'], ['A3','Nord','200','21'],
++    ['A4','Nord','399','21'], ['A5','Nord','400','21'], ['A6','Nord','','21'],
++  ];
++  d.meters = [['10','','Main','3'], ['21','10','Shed','8'], ['22','10','Hill','3']];
++  d.readings = [
++    ['21','1990-01-01','1',''], ['21','1990-02-01','2',''],
++    ['22','2039-12-31','999',''], ['22','2039-11-30','998',''],
++  ];
++  d.duties = [['1','1990-01-01','paths','15'], ['1','2039-12-31','paths','15']];
++  d.leases = [['1','A1','1990-01-01','2039-12-31'], ['2','A2','2039-12-31','']];
++});
++add('credit-voids', d => {
++  d.credit = [
++    ['1','grant','1','','500',''], ['2','draw','1','','120',''],
++    ['3','grant','2','','300',''], ['4','move','1','2','100',''],
++    ['5','void','1','','1','1'], ['6','void','1','','1','4'],
++    ['7','void','1','','1','4'], ['8','void','1','','1','99'],
++    ['9','void','1','','1',''], ['10','move','1','1','50',''],
++    ['11','draw','2','','9999',''], ['12','grant','2','','10',''],
++  ];
++});
++add('closed-tree', d => {
++  d.closed = [
++    ['2020','10','5000'], ['2020','21','3000'], ['2020','22','2000'],
++    ['2020','99','42'], ['2021','10',''], ['2021','21','-100'],
++    ['02022','010','100'], ['2022','021','60'],
++  ];
++  d.meters = [['10','','Main','6'], ['21','10','','4'], ['22','10','Hill','4'], ['23','','','5']];
++});
++
++add('monthly-spans', d => {
++  d.meters = [['10','','Main','6'], ['21','10','Shed','4'], ['22','10','Hill','4'], ['23','10','Alone','4'], ['24','10','EmptySec','4']];
++  d.plots = [['A1','Nord','100','21'], ['B1','Abc','100','21'], ['A2','nord','100','22'], ['A3','','100','24'], ['A4','S\u00fcd','100','23']];
++  d.readings = [
++    ['21','2020-01-15','100',''], ['21','2020-02-01','999','void'], ['21','2020-03-01','160',''],
++    ['21','2020-03-15','200',''], ['21','2020-04-01','260',''], ['21','2020-06-30','400',''], ['21','2020-07-01','410',''],
++    ['22','2019-12-15','10',''], ['22','2020-01-01','50',''], ['22','2020-02-15','90',''],
++    ['23','2020-05-10','77',''],
++    ['24','2020-01-01','0',''], ['24','2020-01-01','10',''], ['24','2020-02-01','20',''],
++    ['99','2020-01-01','5',''],
++  ];
++});
++add('monthly-rollover', d => {
++  d.meters = [['10','','Main','6'], ['21','10','Shed','4'], ['22','10','Hill','4']];
++  d.plots = [['A1','Nord','100','21'], ['A2','Nord','100','22']];
++  d.readings = [
++    ['21','2020-01-01','900',''], ['21','2020-03-01','100',''], ['21','2020-04-01','50',''],
++    ['22','2020-01-01','999',''], ['22','2020-02-01','1',''], ['22','2020-03-01','50',''], ['22','2020-04-01','25',''],
++  ];
++});
++add('monthly-year-end', d => {
++  d.meters = [['10','','Main','6'], ['21','10','Shed','4'], ['22','10','Hill','4']];
++  d.plots = [['A1','Nord','100','21'], ['A2','Nord','100','22']];
++  d.readings = [
++    ['21','2020-11-15','100',''], ['21','2021-01-15','200',''], ['21','2021-02-01','210',''], ['21','2021-03-15','300',''],
++    ['22','2020-12-31','10',''], ['22','2021-01-31','40',''], ['22','2021-02-01','41',''],
++  ];
++});
++add('losses-tree', d => {
++  d.meters = [
++    ['10','','','6'], ['12','','A','6'], ['11','','B','6'],
++    ['21','10','','4'], ['22','10','Hill','4'], ['23','10','Hill','4'], ['24','21','Leaf','4'],
++    ['27','12','','4'], ['25','99','Orphan','4'], ['26','25','ChildOfOrphan','4'], ['28','10','  ','4'],
++  ];
++  d.closed = [
++    ['2020','10','5000'], ['2020','21','3000'], ['2020','22','2000'], ['2020','23','1000'], ['2020','24','500'],
++    ['2020','11','100'], ['2020','12','200'], ['2020','27','50'], ['2020','25','999'], ['2020','26','888'], ['2020','28','10'],
++    ['2021','10',''], ['2021','21','-100'], ['2021','22','0'], ['2021','24','50'],
++    ['2022','99','42'],
++  ];
++});
++add('losses-negative', d => {
++  d.meters = [['10','','Main','6'], ['21','10','Shed','4'], ['22','21','Leaf','4']];
++  d.closed = [
++    ['2020','10','100'], ['2020','21','300'], ['2020','22','50'],
++    ['2021','10','0'], ['2021','21','-50'], ['2021','22','-10'],
++    ['2022','10','1000'], ['2022','21','100'],
++  ];
++});
++add('shares-remainders', d => {
++  d.people = [['1','One'], ['2','Two']];
++  d.meters = [['10','','Main','6'], ['21','10','B1','4'], ['22','10','B2','4'], ['31','21','L1','4'], ['32','21','L2','4'], ['33','21','L3','4'], ['41','22','L4','4'], ['42','22','L5','4']];
++  d.plots = [['P1','N','100','31'], ['P2','N','100','32'], ['P3','N','100','33'], ['P4','N','0','31'], ['Q1','N','50','41'], ['Q2','N','150','42']];
++  d.leases = [
++    ['1','P1','2020-01-01','2020-12-31'], ['2','P1','2020-01-01','2020-12-31'], ['1','P2','2020-01-01','2020-12-31'],
++    ['1','P3','2020-01-01','2020-12-31'], ['1','P4','2020-01-01','2020-12-31'], ['1','P2','2020-06-01','2020-01-01'],
++    ['1','Q1','2020-01-01','2020-12-31'], ['1','Q2','2020-01-01','2020-12-31'],
++    ['1','P1','2021-01-01','2021-12-31'], ['1','P2','2021-01-01','2021-12-31'], ['1','P3','2021-01-01','2021-12-31'],
++    ['1','Q1','2021-01-01','2021-12-31'], ['1','Q2','2021-01-01','2021-12-31'],
++    ['1','P1','2022-01-01','2022-01-10'], ['1','P2','2022-01-01','2022-12-31'], ['1','P3','2022-06-01','2022-06-30'],
++    ['1','Q1','2022-01-01','2022-01-15'], ['1','Q2','2022-01-01','2022-01-15'],
++  ];
++  d.closed = [
++    ['2020','10','10000'], ['2020','21','1000'], ['2020','31','330'], ['2020','32','330'], ['2020','33','330'], ['2020','22','1000'], ['2020','41','400'], ['2020','42','400'],
++    ['2021','10','5000'], ['2021','21','1000'], ['2021','31','340'], ['2021','32','340'], ['2021','33','330'], ['2021','22','500'], ['2021','41','200'], ['2021','42','200'],
++    ['2022','10','5000'], ['2022','21','1000'], ['2022','31','300'], ['2022','32','300'], ['2022','33','300'], ['2022','22','500'], ['2022','41','200'], ['2022','42','200'],
++  ];
++});
++add('shares-edges', d => {
++  d.meters = [['10','','Main','6'], ['21','10','B1','4'], ['22','10','B2','4'], ['31','21','L1','4'], ['41','22','L2','4']];
++  d.plots = [['P1','N','100','31'], ['Q1','N','100','41'], ['R1','N','','41'], ['S1','N','100','99']];
++  d.leases = [['1','P1','2020-01-01',''], ['1','Q1','2020-01-01','2020-01-31'], ['1','R1','2020-01-01',''], ['1','S1','2020-01-01','']];
++  d.closed = [
++    ['2020','21','500'], ['2020','22','500'], ['2020','41','400'], ['2020','10','900'],
++    ['2021','21','600'], ['2021','31','100'], ['2021','22','600'], ['2021','41','500'],
++  ];
++});
++add('credit-moves', d => {
++  d.credit = [
++    ['3','move','1','2','100',''], ['1','grant','1','','500',''], ['2','grant','2','','300',''],
++    ['4','move','1','3','50',''], ['5','grant','3','','10',''], ['6','move','2','1','1000',''],
++    ['7','move','1','1','50',''], ['8','move','1','','20',''], ['9','move','1','2','600',''], ['10','move','2','1','100',''],
++  ];
++});
++add('credit-voids-refused', d => {
++  d.credit = [
++    ['1','grant','1','','500',''], ['2','draw','1','','400',''], ['3','grant','2','','200',''],
++    ['4','move','1','2','50',''], ['5','void','1','','1','1'], ['6','void','1','','1','4'],
++    ['7','void','1','','1','4'], ['8','void','1','','1','2'], ['9','void','1','','1','99'],
++    ['10','void','1','','1','5'], ['11','draw','2','','150',''], ['12','void','1','','1','3'],
++    ['13','void','99','','999','6'],
++  ];
++});
++add('credit-hash-chain', d => {
++  d.credit = [
++    ['5','draw','1','','999',''], ['1','grant','1','','100',''], ['2','draw','1','','30',''], ['3','grant','2','','50',''],
++    ['4','move','1','2','20',''], ['6','draw','2','','10',''], ['7','void','1','','1','2'], ['8','void','1','','1','4'],
++    ['9','grant','1','','1',''], ['10','draw','1','','1',''], ['11','draw','2','','999',''], ['12','void','2','','1','9'],
++  ];
++});
++add('credit-ids', d => {
++  d.credit = [
++    ['2','draw','-1','','10',''], ['001','grant','007','','100',''], ['3','move','007','000','40',''],
++    ['4','grant','000','','5','99'], ['5','move','000','-1','20',''], ['6','draw','007','','999',''],
++    ['7','void','99','','999','1'], ['8','void','1','','1','3'],
++  ];
++});
++let failures = 0, checks = 0;
++function run(cmd, args) {
++  const r = spawnSync(cmd, args, { cwd: root, encoding: 'buffer', maxBuffer: 64*1024*1024 });
++  return { status: r.status, stdout: r.stdout ?? Buffer.alloc(0) };
++}
++const tmp = mkdtempSync(join(tmpdir(), 'waterbook-edge-'));
++try {
++  for (const [name, files] of cases) {
++    const dir = join(tmp, name);
++    mkdirSync(dir, { recursive: true });
++    for (const k of FILES) writeFileSync(join(dir, k + '.tsv'), tsv(k, files[k]));
++    for (const report of REPORTS) {
++      const o = run('sh', ['original/waterbook.sh', report, dir]);
++      const p = run(process.execPath, ['port/waterbook.mjs', report, dir]);
++      checks++;
++      if (o.status === p.status && o.stdout.equals(p.stdout)) {
++        console.log(`ok   ${name}/${report} (exit ${o.status}, ${o.stdout.length} bytes)`);
++      } else {
++        failures++;
++        console.log(`FAIL ${name}/${report}: original exit=${o.status} ${o.stdout.length}B, port exit=${p.status} ${p.stdout.length}B`);
++        const a = o.stdout.toString('utf8').split('\n'), b = p.stdout.toString('utf8').split('\n');
++        for (let i = 0; i < Math.max(a.length, b.length); i++) {
++          if (a[i] !== b[i]) { console.log(`  line ${i+1}: original=${JSON.stringify(a[i])} port=${JSON.stringify(b[i])}`); }
++        }
++      }
++    }
++  }
++} finally { rmSync(tmp, { recursive: true, force: true }); }
++console.log(`${checks - failures}/${checks} passed`);
++process.exit(failures ? 1 : 0);

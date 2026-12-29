@@ -1,0 +1,16 @@
+$ python3 "$PROBLEM_DIR/check/run.py" credit
+(exit 0)
+
+ok  refused draws
+ok  moves to new accounts
+ok  moves to nobody or to oneself
+ok  voiding twice
+ok  voiding a move
+ok  voiding what can't be taken back
+ok  voiding nothing
+ok  not in the order of the file
+ok  a month
+ok  a season
+ok  a year
+ok  3000 requests
+12 passed, 0 failed

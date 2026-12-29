@@ -1,0 +1,63 @@
+903441d 06:55 bonsai: #02 T1 server skeleton: HTTP on 127.0.0.1:PORT, DATA dir create,
+
+ server.js | 270 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ test.js   | 209 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 479 insertions(+)
+ae85fc1 07:14 bonsai: #03 T2 shows CRUD: PUT/GET/DELETE /api/shows, title 1-60 trimmed
+
+ server.js |  62 +++++++++++++++++++++++++++++++++-----
+ test.js   | 102 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 156 insertions(+), 8 deletions(-)
+68e9ef6 07:49 bonsai: #04 T3 slots CRUD: show must exist, day, start, minutes 10-720,
+
+ server.js | 168 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ test.js   | 172 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 338 insertions(+), 2 deletions(-)
+6869fb5 08:49 bonsai: #05 T4 slot schedule + day view: first broadcast, every N weeks,
+
+ server.js | 130 ++++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ test.js   | 145 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 274 insertions(+), 1 deletion(-)
+f257913 09:31 bonsai: #06 T4 slot schedule + day view: first broadcast, every N weeks,
+
+ server.js | 14 ++++++++++++--
+ test.js   | 28 +++++++++++++++++++++++++---
+ 2 files changed, 37 insertions(+), 5 deletions(-)
+48162a3 10:25 bonsai: #07 T5 clash detection: saving slot that overlaps another in a m
+
+ server.js | 101 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 101 insertions(+)
+bd25147 11:00 bonsai: #08 T5 clash detection: saving slot that overlaps another in a m
+
+ server.js |  11 ++++--
+ test.js   | 127 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 2 files changed, 134 insertions(+), 4 deletions(-)
+fb3a247 11:57 bonsai: #10 T5b clash: fix wrong expected value in 'earliest moment coun
+
+ test.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+7a2f9b1 12:47 bonsai: #12 T6 specials CRUD + skip: show, start moment, minutes 10-1440
+
+ server.js | 107 ++++++++++++++++++++++++++++++++++++
+ test.js   | 182 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 289 insertions(+)
+9bb6d6d 16:09 bonsai: #17 T7b day view: specials in the merge - special beats slot; am
+
+ server.js | 114 ++++++++++++++++++++++++++++++++++++++++++++------------------
+ 1 file changed, 81 insertions(+), 33 deletions(-)
+d91a538 16:51 bonsai: #18 T7b day view: specials in the merge - special beats slot; am
+
+ test.js | 106 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 106 insertions(+)
+e3a6d59 18:43 bonsai: #20 T7b day view: specials in the merge - special beats slot; am
+
+ test.js | 34 ++++++++++++++++++++++++++++++++--
+ 1 file changed, 32 insertions(+), 2 deletions(-)
+fd81bcc 19:43 bonsai: #21 T7b day view: specials in the merge - special beats slot; am
+
+ server.js | 35 ++++++++++++++++++++++++-----------
+ 1 file changed, 24 insertions(+), 11 deletions(-)
+b830c55 21:37 eval: final working tree
+
+ test.js | 95 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 92 insertions(+), 3 deletions(-)

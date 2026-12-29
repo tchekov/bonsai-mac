@@ -1,0 +1,129 @@
+{
+  "id": "2026-12-27-1003-m1pro-16g-uplink-multi-pi-bonsai-fast",
+  "problem": "uplink",
+  "mode": "multi",
+  "harness": "pi",
+  "model": "bonsai",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "PTQ1_0",
+  "profile": "fast",
+  "local": true,
+  "context": 49152,
+  "kv": "f16",
+  "ubatch": 256,
+  "variant": "high",
+  "max_minutes": 960.0,
+  "repo": "source",
+  "commit": "0841413",
+  "baseline": "08414130e8f917e0b8f7856431aca0e4fe103933",
+  "started": "2026-12-27T10:03:36",
+  "status": "timeout",
+  "bonsai": "0.8.0",
+  "pi": "1.11.0",
+  "machine": "Apple M1 Pro · 16 GB",
+  "machine_tag": "m1pro-16g",
+  "macos": "26.7.3",
+  "llama_server": "prismml 12368 (cefef7c9d)",
+  "weights": "bonsai-ptq1",
+  "server_args": null,
+  "problems": "2.0",
+  "suite": "16g-jobs",
+  "suite_entry": "uplink --mode multi -p fast --max-minutes 960",
+  "suite_run": "2026-12-24-2231-m1pro-16g-bonsai",
+  "stop_reason": "reached --max-minutes 960 during T4",
+  "finished": "2026-12-28T02:03:45",
+  "seconds": 57608,
+  "changed_files": [
+    "codec/Makefile",
+    "codec/codec.c"
+  ],
+  "metrics": {
+    "sessions": 17,
+    "failed_sessions": 0,
+    "seconds": 57597,
+    "tools": 396,
+    "tool_errors": 35,
+    "input_tokens": 713292,
+    "cache_read_tokens": 8933485,
+    "output_tokens": 461684,
+    "cost": 0,
+    "peak_context": 45286,
+    "compactions": 0,
+    "first_compaction": null,
+    "context_full": 13,
+    "startup_seconds": 1618,
+    "tasks_done": "3/10",
+    "avg_tok_per_s": 11.73,
+    "peak_wired_gb": 10.91,
+    "min_available_gb": 1.02,
+    "swap_growth_gb": 23.43,
+    "memory_pressure": "warn",
+    "peak_swap_gb": 23.59,
+    "peak_server_footprint_gb": 4.29,
+    "peak_power_w": 47.8,
+    "avg_power_w": 39.9,
+    "energy_wh": 637.335,
+    "steps": 363,
+    "budget_hits": 102,
+    "length_stops": 0,
+    "reasoning_share": 0.959,
+    "reasoning_chars": 982140,
+    "tool_seconds": 0,
+    "requests": 363,
+    "prefill_seconds": 15402,
+    "prefill_tokens": 713292,
+    "decode_seconds": 40900,
+    "decode_tokens": 461684,
+    "decode_by_context": [
+      [
+        0,
+        22201,
+        1661.1,
+        68
+      ],
+      [
+        16000,
+        60736,
+        4902.0,
+        37
+      ],
+      [
+        24000,
+        149685,
+        12946.7,
+        118
+      ],
+      [
+        32000,
+        160283,
+        14727.3,
+        95
+      ],
+      [
+        40000,
+        68779,
+        6663.2,
+        45
+      ]
+    ]
+  },
+  "scored": {
+    "working": false,
+    "copy": 21061
+  },
+  "checks": [
+    {
+      "name": "bytes per reading",
+      "passed": true,
+      "exit": 0,
+      "summary": "level 0 of 8: 13.508 bytes per reading",
+      "seconds": 10.3,
+      "sandboxed": true,
+      "kind": "levels",
+      "output": "checks/bytes-per-reading.txt"
+    }
+  ],
+  "outside_allowed": [],
+  "secret_findings": [],
+  "hidden_access": []
+}

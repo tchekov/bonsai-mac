@@ -1,0 +1,34 @@
+$ python3 "$PROBLEM_DIR/check/run.py" free
+(exit 0)
+
+ok  a day with overlaps, neighbours and a call inside a workshop
+ok  exactly long enough
+ok  a whole day is 1440 minutes
+ok  no slot crosses midnight
+ok  still running from an earlier day
+ok  a night shift on every day
+ok  what takes no time
+ok  ends at midnight, starts at midnight
+ok  appointments that reach over the ends of the hours
+ok  a rule with an end and exceptions
+ok  end of February in a leap year
+ok  wrong numbers of minutes
+ok  hours that don't exist or end too early
+ok  with filters
+ok  filtered by tag
+ok  masked is still busy, or free
+ok  random calendar 0
+ok  random calendar 1
+ok  random calendar 2
+ok  random calendar 3
+ok  random calendar 4
+ok  random calendar 5
+ok  random calendar 6
+ok  random calendar 7
+ok  random calendar 8
+ok  random calendar 9
+ok  random calendar 10
+ok  random calendar 11
+ok  random calendar 12
+ok  random calendar 13
+30 passed, 0 failed

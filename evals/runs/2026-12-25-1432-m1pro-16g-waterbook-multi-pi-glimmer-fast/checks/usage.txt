@@ -1,0 +1,15 @@
+$ python3 "$PROBLEM_DIR/check/run.py" usage
+(exit 0)
+
+ok  the counter starts again
+ok  no digits known
+ok  two readings on one day
+ok  discarded readings
+ok  days without a value in the average
+ok  exactly twice the average
+ok  values too large for the counter
+ok  a few meters
+ok  a garden
+ok  more meters
+ok  nearly 3000 readings
+11 passed, 0 failed

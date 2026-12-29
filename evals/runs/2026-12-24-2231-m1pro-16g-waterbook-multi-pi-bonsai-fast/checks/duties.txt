@@ -1,0 +1,14 @@
+$ python3 "$PROBLEM_DIR/check/run.py" duties
+(exit 0)
+
+ok  odd efforts
+ok  corrections below zero
+ok  what counts double
+ok  nothing written down
+ok  quarters and whole hours
+ok  no rows at all
+ok  one year
+ok  a garden
+ok  busy people
+ok  3000 duties
+10 passed, 0 failed

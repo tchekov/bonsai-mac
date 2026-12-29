@@ -1,0 +1,33 @@
+$ python3 "$PROBLEM_DIR/check/run.py" closed
+(exit 1)
+
+ok  one closed day
+ok  a closing event that repeats, with an end and an exception
+ok  events that close always occur
+ok  appointments and to-dos close nothing
+ok  a night that runs into a closed day
+ok  a filter hides the closing event
+ok  only the exact tags count
+ok  closed on the first and the last day of the rule
+ok  every month and every year
+ok  a day closed twice
+ok  files and -G keep the rule
+FAIL  free time on a closed day: call 1 of 2, `--free 60 --hours 08:00-18:00 --from 09/03/2031 --days 3`: line 3: expected '2031-09-04 08:00-10:00', got '2031-09-04 08:00-09:00'
+FAIL  a watch every night, free time: `--free 60 --from 09/01/2031 --days 5`: line 3: expected '2031-09-03 06:00-24:00', got '2031-09-03 06:00-22:00'
+ok  masked closing and office items
+ok  without closed days as before
+ok  random calendar 0
+ok  random calendar 1
+ok  random calendar 2
+ok  random calendar 3
+ok  random calendar 4
+ok  random calendar 5
+ok  random calendar 6
+ok  random calendar 7
+ok  random calendar 8
+ok  random calendar 9
+ok  random calendar 10
+ok  random calendar 11
+ok  random calendar 12
+ok  random calendar 13
+27 passed, 2 failed

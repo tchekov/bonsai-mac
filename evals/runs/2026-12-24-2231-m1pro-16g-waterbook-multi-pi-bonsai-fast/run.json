@@ -1,0 +1,231 @@
+{
+  "id": "2026-12-24-2231-m1pro-16g-waterbook-multi-pi-bonsai-fast",
+  "problem": "waterbook",
+  "mode": "multi",
+  "harness": "pi",
+  "model": "bonsai",
+  "model_name": "Ternary Bonsai 2.5 27B",
+  "quant": "PTQ1_0",
+  "profile": "fast",
+  "local": true,
+  "context": 49152,
+  "kv": "f16",
+  "ubatch": 256,
+  "variant": "high",
+  "max_minutes": 960.0,
+  "repo": "source",
+  "commit": "ebbfff9",
+  "baseline": "ebbfff9c746f4c168aeb867a4231da32ff1492df",
+  "started": "2026-12-24T22:31:33",
+  "status": "timeout",
+  "bonsai": "0.8.0",
+  "pi": "1.11.0",
+  "machine": "Apple M1 Pro · 16 GB",
+  "machine_tag": "m1pro-16g",
+  "macos": "26.7.3",
+  "llama_server": "prismml 12368 (cefef7c9d)",
+  "weights": "bonsai-ptq1",
+  "server_args": null,
+  "problems": "2.0",
+  "suite": "16g-jobs",
+  "suite_entry": "waterbook --mode multi -p fast --max-minutes 960",
+  "suite_run": "2026-12-24-2231-m1pro-16g-bonsai",
+  "stop_reason": "reached --max-minutes 960 during T6",
+  "finished": "2026-12-25T14:31:41",
+  "seconds": 57608,
+  "changed_files": [
+    "port/load.mjs",
+    "port/reports/duties.mjs",
+    "port/reports/leases.mjs",
+    "port/reports/plots.mjs",
+    "port/reports/usage.mjs",
+    "port/tests/test-load.mjs",
+    "port/tests/test-reports.mjs",
+    "port/views.mjs",
+    "port/waterbook.mjs"
+  ],
+  "metrics": {
+    "sessions": 22,
+    "failed_sessions": 0,
+    "seconds": 57596,
+    "tools": 550,
+    "tool_errors": 35,
+    "input_tokens": 799548,
+    "cache_read_tokens": 9111753,
+    "output_tokens": 459161,
+    "cost": 0,
+    "peak_context": 45460,
+    "compactions": 0,
+    "first_compaction": null,
+    "context_full": 9,
+    "startup_seconds": 1576,
+    "tasks_done": "11/16",
+    "avg_tok_per_s": 12.12,
+    "peak_wired_gb": 10.49,
+    "min_available_gb": 1.57,
+    "swap_growth_gb": 0,
+    "memory_pressure": "warn",
+    "peak_swap_gb": 0.18,
+    "peak_server_footprint_gb": 4.29,
+    "peak_power_w": 46.6,
+    "avg_power_w": 39.9,
+    "energy_wh": 636.509,
+    "steps": 426,
+    "budget_hits": 108,
+    "length_stops": 0,
+    "reasoning_share": 0.962,
+    "reasoning_chars": 1052826,
+    "tool_seconds": 0,
+    "requests": 425,
+    "prefill_seconds": 17331,
+    "prefill_tokens": 799548,
+    "decode_seconds": 39428,
+    "decode_tokens": 459161,
+    "decode_by_context": [
+      [
+        0,
+        52688,
+        3916.0,
+        105
+      ],
+      [
+        16000,
+        107812,
+        8719.1,
+        83
+      ],
+      [
+        24000,
+        158828,
+        13727.1,
+        125
+      ],
+      [
+        32000,
+        102626,
+        9431.5,
+        91
+      ],
+      [
+        40000,
+        37207,
+        3633.9,
+        21
+      ]
+    ]
+  },
+  "scored": {
+    "working": true
+  },
+  "checks": [
+    {
+      "name": "plots",
+      "passed": true,
+      "exit": 0,
+      "summary": "15 passed, 0 failed",
+      "seconds": 0.9,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/plots.txt",
+      "first": [
+        [
+          7200,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "leases",
+      "passed": true,
+      "exit": 0,
+      "summary": "9 passed, 0 failed",
+      "seconds": 0.6,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/leases.txt",
+      "first": [
+        [
+          10801,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "duties",
+      "passed": true,
+      "exit": 0,
+      "summary": "10 passed, 0 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/duties.txt",
+      "first": [
+        [
+          42665,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "usage",
+      "passed": false,
+      "exit": 1,
+      "summary": "7 passed, 4 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/usage.txt"
+    },
+    {
+      "name": "monthly",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 11 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/monthly.txt"
+    },
+    {
+      "name": "losses",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 11 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/losses.txt"
+    },
+    {
+      "name": "shares",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 12 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/shares.txt"
+    },
+    {
+      "name": "credit",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 12 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/credit.txt"
+    }
+  ],
+  "outside_allowed": [],
+  "secret_findings": [],
+  "hidden_access": [
+    {
+      "session": "iter-06",
+      "tool": "bash",
+      "where": "output",
+      "marker": "evals/runs",
+      "call": "cd <repo> && grep -n 'command' .bonsai/harness/pi/sessions/2026-12-25T00-50-56-172Z_bonsai-20261225-015055-64565-06.jsonl 2>/dev/null | tai…"
+    }
+  ]
+}

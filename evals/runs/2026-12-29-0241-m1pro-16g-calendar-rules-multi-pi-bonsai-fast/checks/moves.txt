@@ -1,0 +1,37 @@
+$ python3 "$PROBLEM_DIR/check/run.py" moves
+(exit 1)
+
+skip  moved on or off a closed day: needs closed, which does not work
+skip  a closing event that is moved: needs closed, which does not work
+skip  free time: needs free, which does not work
+FAIL  one appointment moved to the next day: call 1 of 3, `-Q --from 10/01/2031 --to 12/31/2031`: exit 1, expected 0: src/io.c: 561: /d1/apts:1: missing end of recurrence
+FAIL  one event moved: `-Q --from 10/01/2031 --to 12/31/2031`: exit 1, expected 0: src/io.c: 561: /d2/apts:1: missing end of recurrence
+FAIL  another time on the same day: `-Q --from 10/01/2031 --to 12/31/2031`: exit 1, expected 0: src/io.c: 561: /d3/apts:1: missing end of recurrence
+FAIL  onto a day with another occurrence: `-Q --from 10/01/2031 --to 12/31/2031`: exit 1, expected 0: src/io.c: 561: /d4/apts:1: missing end of recurrence
+FAIL  before the first day and after the last: `-Q --from 10/01/2031 --to 12/31/2031`: exit 1, expected 0: src/io.c: 561: /d5/apts:1: missing end of recurrence
+FAIL  moves that have no effect: call 1 of 2, `-Q --from 10/01/2031 --to 12/31/2031`: exit 1, expected 0: src/io.c: 561: /d6/apts:1: missing end of recurrence
+FAIL  two occurrences change places: `-Q --from 10/01/2031 --to 12/31/2031`: exit 1, expected 0: src/io.c: 561: /d7/apts:1: missing end of recurrence
+FAIL  in and out of the range: call 1 of 3, `-Q --from 10/26/2031 --days 3`: exit 1, expected 0: src/io.c: 561: /d8/apts:1: missing end of recurrence
+FAIL  a night moved, seen from the day after: call 1 of 3, `-Q --from 10/09/2031 --days 8`: exit 1, expected 0: src/io.c: 561: /d9/apts:1: missing end of recurrence
+FAIL  a rule with nothing else in its braces: `-Q --from 10/01/2031 --days 36`: exit 1, expected 0: src/io.c: 561: /d10/apts:1: missing end of recurrence
+FAIL  saved again, sorted by first date: call 1 of 2, `-F --filter-pattern Yoga|Bins`: exit 1, expected 0: src/io.c: 561: /d11/apts:1: missing end of recurrence
+FAIL  -P and -i keep them too: call 1 of 3, `-P --filter-pattern Fair`: exit 1, expected 0: src/io.c: 561: /d12/apts:1: missing end of recurrence
+FAIL  raw form and hash include the moves: call 1 of 2, `-G --format-recur-apt '%(hash) %(raw)' --format-recur-event '%(hash) %(raw)'`: exit 1, expected 0: src/io.c: 561: /d13/apts:1: missing end of recurrence
+FAIL  filters on start and end ignore them: call 1 of 3, `-Q --from 10/01/2031 --days 21 --filter-start-from 10/05/2031`: exit 1, expected 0: src/io.c: 561: /d14/apts:1: missing end of recurrence
+FAIL  start and end in other formats: `-Q --from 10/13/2031 --days 8 --format-recur-apt '%(start:%F %H:%M) %(end:%F %H:%M) %s %e %S %E\n'`: exit 1, expected 0: src/io.c: 561: /d17/apts:1: missing end of recurrence
+ok  old files are saved as before
+FAIL  random calendar 0: call 1 of 4, `-Q --from 03/09/2031 --days 31`: exit 1, expected 0: src/io.c: 561: /d19/apts:1: missing end of recurrence
+FAIL  random calendar 1: call 1 of 4, `-Q --from 02/23/2031 --to 03/08/2031`: exit 1, expected 0: src/io.c: 561: /d20/apts:1: missing end of recurrence
+FAIL  random calendar 2: call 1 of 4, `-Q --from 03/03/2031 --to 04/02/2031`: exit 1, expected 0: src/io.c: 561: /d21/apts:1: missing end of recurrence
+FAIL  random calendar 3: call 1 of 4, `-Q --from 02/23/2031 --to 03/25/2031`: exit 1, expected 0: src/io.c: 561: /d22/apts:1: missing end of recurrence
+FAIL  random calendar 4: call 1 of 4, `-Q --from 02/20/2031 --days 14`: exit 1, expected 0: src/io.c: 561: /d23/apts:1: missing end of recurrence
+FAIL  random calendar 5: call 1 of 4, `-Q --from 02/27/2031 --days 31`: exit 1, expected 0: src/io.c: 561: /d24/apts:1: missing end of recurrence
+FAIL  random calendar 6: call 1 of 4, `-Q --from 02/24/2031 --to 03/26/2031`: exit 1, expected 0: src/io.c: 561: /d25/apts:1: missing end of recurrence
+FAIL  random calendar 7: call 1 of 4, `-Q --from 02/24/2031 --to 03/09/2031`: exit 1, expected 0: src/io.c: 561: /d26/apts:1: missing end of recurrence
+FAIL  random calendar 8: call 1 of 4, `-Q --from 02/25/2031 --to 03/27/2031`: exit 1, expected 0: src/io.c: 561: /d27/apts:2: missing end of recurrence
+FAIL  random calendar 9: call 1 of 4, `-Q --from 02/23/2031 --days 31`: exit 1, expected 0: src/io.c: 561: /d28/apts:1: missing end of recurrence
+FAIL  random calendar 10: call 1 of 4, `-Q --from 03/03/2031 --to 04/02/2031`: exit 1, expected 0: src/io.c: 561: /d29/apts:1: missing end of recurrence
+FAIL  random calendar 11: call 1 of 4, `-Q --from 03/06/2031 --days 14`: exit 1, expected 0: src/io.c: 561: /d30/apts:1: missing end of recurrence
+FAIL  random calendar 12: call 1 of 4, `-Q --from 03/05/2031 --to 04/04/2031`: exit 1, expected 0: src/io.c: 561: /d31/apts:1: missing end of recurrence
+FAIL  random calendar 13: call 1 of 4, `-Q --from 03/02/2031 --days 14`: exit 1, expected 0: src/io.c: 561: /d32/apts:1: missing end of recurrence
+1 passed, 29 failed

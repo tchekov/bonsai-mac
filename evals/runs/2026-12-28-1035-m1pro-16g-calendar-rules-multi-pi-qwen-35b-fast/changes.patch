@@ -1,0 +1,2986 @@
+diff --git a/src/apoint.c b/src/apoint.c
+index b481e53..301c737 100644
+--- a/src/apoint.c
++++ b/src/apoint.c
+@@ -50,6 +50,7 @@ void apoint_free(struct apoint *apt)
+ {
+ 	mem_free(apt->mesg);
+ 	erase_note(&apt->note);
++	tags_free(&apt->tags);
+ 	mem_free(apt);
+ }
+ 
+@@ -66,6 +67,7 @@ struct apoint *apoint_dup(struct apoint *in)
+ 		apt->note = mem_strdup(in->note);
+ 	else
+ 		apt->note = NULL;
++	apt->tags = tags_clone(&in->tags);
+ 
+ 	return apt;
+ }
+@@ -111,6 +113,7 @@ struct apoint *apoint_new(char *mesg, char *note, time_t start, long dur,
+ 	apt->state = state;
+ 	apt->start = start;
+ 	apt->dur = dur;
++	llist_init(&apt->tags);
+ 
+ 	LLIST_TS_LOCK(&alist_p);
+ 	LLIST_TS_ADD_SORTED(&alist_p, apt, apoint_cmp);
+@@ -202,6 +205,7 @@ char *apoint_scan(FILE * f, struct tm start, struct tm end,
+ 	time_t tstart, tend;
+ 	struct apoint *apt = NULL;
+ 	int cond;
++	llist_t tags;
+ 
+ 	if (!check_date(start.tm_year, start.tm_mon, start.tm_mday) ||
+ 	    !check_date(end.tm_year, end.tm_mon, end.tm_mday) ||
+@@ -217,6 +221,9 @@ char *apoint_scan(FILE * f, struct tm start, struct tm end,
+ 	if (newline)
+ 		*newline = '\0';
+ 
++	llist_init(&tags);
++	tags_extract(buf, &tags);
++
+ 	start.tm_sec = end.tm_sec = 0;
+ 	start.tm_isdst = end.tm_isdst = -1;
+ 	start.tm_year -= 1900;
+@@ -237,24 +244,29 @@ char *apoint_scan(FILE * f, struct tm start, struct tm end,
+ 		    (filter->start_from != -1 && tstart < filter->start_from) ||
+ 		    (filter->start_to != -1 && tstart > filter->start_to) ||
+ 		    (filter->end_from != -1 && tend < filter->end_from) ||
+-		    (filter->end_to != -1 && tend > filter->end_to)
++		    (filter->end_to != -1 && tend > filter->end_to) ||
++		    (filter->tags.head && !tags_contain_all(&filter->tags, &tags))
+ 		);
+ 		if (filter->hash) {
+ 			apt = apoint_new(
+ 				buf, note, tstart, tend - tstart, state);
++			tags_move(&apt->tags, &tags);
+ 			char *hash = apoint_hash(apt);
+ 			cond = cond || !hash_matches(filter->hash, hash);
+ 			mem_free(hash);
+ 		}
+ 
+ 		if ((!filter->invert && cond) || (filter->invert && !cond)) {
++			tags_free(&tags);
+ 			if (filter->hash)
+ 				apoint_delete(apt);
+ 			return NULL;
+ 		}
+ 	}
+-	if (!apt)
++	if (!apt) {
+ 		apt = apoint_new(buf, note, tstart, tend - tstart, state);
++		tags_move(&apt->tags, &tags);
++	}
+ 	return NULL;
+ }
+ 
+diff --git a/src/args.c b/src/args.c
+index 8b4176f..c171c13 100644
+--- a/src/args.c
++++ b/src/args.c
+@@ -58,6 +58,7 @@ enum {
+ 	OPT_FILTER_TYPE,
+ 	OPT_FILTER_HASH,
+ 	OPT_FILTER_PATTERN,
++	OPT_MASK,
+ 	OPT_FILTER_START_FROM,
+ 	OPT_FILTER_START_TO,
+ 	OPT_FILTER_START_AFTER,
+@@ -71,6 +72,7 @@ enum {
+ 	OPT_FILTER_PRIORITY,
+ 	OPT_FILTER_COMPLETED,
+ 	OPT_FILTER_UNCOMPLETED,
++	OPT_FILTER_TAG,
+ 	OPT_FROM,
+ 	OPT_TO,
+ 	OPT_DAYS,
+@@ -85,7 +87,9 @@ enum {
+ 	OPT_STATUS,
+ 	OPT_DAEMON,
+ 	OPT_INPUT_DATEFMT,
+-	OPT_OUTPUT_DATEFMT
++	OPT_OUTPUT_DATEFMT,
++	OPT_FREE,
++	OPT_HOURS
+ };
+ 
+ /*
+@@ -395,6 +399,123 @@ cleanup:
+ 	return mask;
+ }
+ 
++/*
++ * Print free time slots of at least minlen seconds between day_start
++ * and day_end (offsets in seconds since midnight) of every day in the
++ * [from, to] range, one per line, in order of time. Slots never cross
++ * midnight; a slot reaching the end of the day ends at 24:00.
++ *
++ * Only plain appointments count for now; recurring items, moves,
++ * closed days, +free tags and filters are handled elsewhere (see the
++ * free-time section of the manual).
++ */
++/*
++ * Print a time as HH:MM; "24:00" for the exact end of the day.
++ */
++static void print_slot_time(time_t t)
++{
++	struct tm lt;
++	time_t day_base = DAY(t);
++
++	localtime_r(&t, &lt);
++	if (t >= day_base + DAYINSEC)
++		printf("24:00");
++	else
++		printf("%02d:%02d", lt.tm_hour, lt.tm_min);
++}
++
++/*
++ * Print free time slots of at least minlen seconds between day_start
++ * and day_end (offsets in seconds since midnight) of every day in the
++ * [from, to] range, one per line, in order of time. Slots never cross
++ * midnight; a slot reaching the end of the day ends at 24:00.
++ *
++ * Only plain appointments with a duration count for now; recurring
++ * items, moves, closed days, +free tags and filters are added later.
++ */
++static void print_free_slots(time_t from, time_t to, long minlen,
++			     long day_start, long day_end)
++{
++	struct iv { long start, end; } ivs[512];
++	int niv = 0, n = 0, s, m;
++	struct apoint *apt;
++	llist_item_t *i;
++	time_t day;
++	char datebuf[32];
++	struct tm lt;
++
++	for (day = from; day <= to; day = date_sec_change(day, 0, 1)) {
++		long day_base = DAY(day);
++		long win_start = day_base + day_start;
++		long win_end = day_base + day_end;
++		long slot;
++
++		/* Collect appointment intervals inside the window. */
++		niv = 0;
++		LLIST_TS_FOREACH(&alist_p, i) {
++			apt = LLIST_TS_GET_DATA(i);
++			if (apt->dur <= 0 || niv >= 512)
++				continue;
++			if (apt->start >= win_end ||
++			    apt->start + apt->dur <= win_start)
++				continue;
++			ivs[niv].start = apt->start < win_start ? win_start : apt->start;
++			ivs[niv].end = apt->start + apt->dur > win_end ? win_end
++					: apt->start + apt->dur;
++			niv++;
++		}
++		/* Sort by start. */
++		for (s = 1; s < niv; s++) {
++			struct iv key = ivs[s];
++			int j = s - 1;
++
++			while (j >= 0 && ivs[j].start > key.start) {
++				ivs[j + 1] = ivs[j];
++				j--;
++			}
++			ivs[j + 1] = key;
++		}
++		/* Merge touching or overlapping intervals. */
++		n = 0;
++		for (s = 0; s < niv; s++) {
++			if (n == 0 || ivs[s].start > ivs[n - 1].end) {
++				ivs[n] = ivs[s];
++				n++;
++			} else if (ivs[s].end > ivs[n - 1].end) {
++				ivs[n - 1].end = ivs[s].end;
++			}
++		}
++		niv = n;
++
++		localtime_r(&day, &lt);
++		strftime(datebuf, sizeof(datebuf), "%Y-%m-%d", &lt);
++
++		for (slot = day_start; slot < day_end; ) {
++			long e = slot;
++			int adv = 1;
++
++			while (adv) {
++				adv = 0;
++				for (m = 0; m < niv; m++)
++					if (e < ivs[m].end - day_base &&
++					    e >= ivs[m].start - day_base) {
++						e = ivs[m].end - day_base;
++						adv = 1;
++						break;
++					}
++			}
++			if (e - slot >= minlen) {
++				printf("%s ", datebuf);
++				print_slot_time(day_base + slot);
++				putchar('-');
++				print_slot_time(day_base + e);
++				putchar('\n');
++			}
++			slot = e;
++		}
++	}
++}
++
+ /*
+  * Parse the command-line arguments and call the appropriate
+  * routines to handle those arguments. Also initialize the data paths.
+@@ -414,6 +535,9 @@ int parse_args(int argc, char **argv)
+ 	int limit = INT_MAX;
+ 	/* Filters */
+ 	struct item_filter filter = { 0, 0, NULL, NULL, -1, -1, -1, -1, 0, 0, 0 };
++	/* Free-time search parameters */
++	int freep = 0, free_n = 0;
++	long hours_from = -1, hours_to = -1;
+ 	/* Format strings */
+ 	const char *fmt_apt = NULL;
+ 	const char *fmt_rapt = NULL;
+@@ -482,6 +606,8 @@ int parse_args(int argc, char **argv)
+ 		{"filter-priority", required_argument, NULL, OPT_FILTER_PRIORITY},
+ 		{"filter-completed", no_argument, NULL, OPT_FILTER_COMPLETED},
+ 		{"filter-uncompleted", no_argument, NULL, OPT_FILTER_UNCOMPLETED},
++		{"filter-tag", required_argument, NULL, OPT_FILTER_TAG},
++		{"mask", no_argument, NULL, OPT_MASK},
+ 		{"from", required_argument, NULL, OPT_FROM},
+ 		{"to", required_argument, NULL, OPT_TO},
+ 		{"days", required_argument, NULL, OPT_DAYS},
+@@ -497,6 +623,8 @@ int parse_args(int argc, char **argv)
+ 		{"daemon", no_argument, NULL, OPT_DAEMON},
+ 		{"input-datefmt", required_argument, NULL, OPT_INPUT_DATEFMT},
+ 		{"output-datefmt", required_argument, NULL, OPT_OUTPUT_DATEFMT},
++		{"free", required_argument, NULL, OPT_FREE},
++		{"hours", required_argument, NULL, OPT_HOURS},
+ 		{NULL, no_argument, NULL, 0}
+ 	};
+ 
+@@ -792,6 +920,13 @@ int parse_args(int argc, char **argv)
+ 			filter.uncompleted = 1;
+ 			filter_opt = 1;
+ 			break;
++		case OPT_MASK:
++			mask = 1;
++			break;
++		case OPT_FILTER_TAG:
++			llist_add(&filter.tags, mem_strdup(optarg));
++			filter_opt = 1;
++			break;
+ 		case OPT_FROM:
+ 			from = parse_datetimearg(optarg, &type);
+ 			EXIT_IF(from == -1 || type != ARG_DATE,
+@@ -864,15 +999,34 @@ int parse_args(int argc, char **argv)
+ 				'\0';
+ 			cmd_line = 1;
+ 			break;
++		case OPT_FREE:
++			EXIT_IF(!is_all_digit(optarg) ||
++				(free_n = atoi(optarg)) < 1,
++			    _("invalid number of minutes: %s"), optarg);
++			freep = 1;
++			break;
++		case OPT_HOURS:
++			{
++				unsigned h1, m1, h2, m2;
++				EXIT_IF(sscanf(optarg, "%u:%u-%u:%u", &h1, &m1, &h2, &m2) != 4 ||
++				       h1 > 23 || m1 > 59 ||
++				       (h2 == 24 && m2) || h2 > 24 || m2 > 59,
++				    _("invalid hours: %s"), optarg);
++				EXIT_IF(h2 * HOURINMIN + m2 <= h1 * HOURINMIN + m1,
++				    _("hours do not end after they start: %s"), optarg);
++				hours_from = (long)(h1 * HOURINMIN + m1) * MININSEC;
++				hours_to = (long)(h2 * HOURINMIN + m2) * MININSEC;
++			}
++			break;
+ 		}
+ 	}
+ 
+ 	if (filter.type_mask == 0)
+ 		filter.type_mask = TYPE_MASK_ALL;
+ 
+-	if (status + grep + query + next + gc + import + export + daemon > 1 ||
++	if (status + grep + query + next + gc + import + export + daemon + freep > 1 ||
+ 	    optind < argc ||
+-	    (filter_opt && !(grep + query + export)) ||
++	    (filter_opt && !(grep + query + export + freep)) ||
+ 	    (format_opt && !(grep + query + dump_imported)) ||
+ 	    (query_range && !query) ||
+ 	    (purge && !filter.invert)
+@@ -936,6 +1090,13 @@ int parse_args(int argc, char **argv)
+ 		int add_line = todo_arg(fmt_todo, &limit, &filter);
+ 		date_arg_from_to(from, to, add_line, fmt_apt, fmt_rapt, fmt_ev,
+ 				 fmt_rev, &limit);
++	} else if (freep) {
++		io_check_file(path_apts);
++		io_check_file(path_todo);
++		io_load_data(&filter, FORCE);
++		print_free_slots(from, to, free_n * MININSEC,
++				 hours_from < 0 ? 0 : hours_from,
++				 hours_to < 0 ? DAYINSEC : hours_to);
+ 	} else if (next) {
+ 		io_check_file(path_apts);
+ 		io_load_app(&filter);
+diff --git a/src/calcurse.h b/src/calcurse.h
+index f5ed962..353e33d 100644
+--- a/src/calcurse.h
++++ b/src/calcurse.h
+@@ -365,6 +365,7 @@ struct apoint {
+ 
+ 	char *mesg;
+ 	char *note;
++	llist_t tags;		/* tag names in order of appearance */
+ };
+ 
+ /* Event definition. */
+@@ -373,6 +374,7 @@ struct event {
+ 	time_t day;		/* seconds since 1 jan 1970 */
+ 	char *mesg;
+ 	char *note;
++	llist_t tags;		/* tag names in order of appearance */
+ };
+ 
+ /* Todo item definition. */
+@@ -381,12 +383,19 @@ struct todo {
+ 	int id;
+ 	int completed;
+ 	char *note;
++	llist_t tags;		/* tag names in order of appearance */
+ };
+ 
+ struct excp {
+ 	time_t st;		/* beggining of the considered day, in seconds */
+ };
+ 
++/* A moved occurrence of a recurrent item: "~old=new[start]". */
++struct moved {
++	time_t old;		/* day the rule places the occurrence */
++	time_t new;		/* new start */
++};
++
+ enum recur_type {
+ 	RECUR_DAILY,
+ 	RECUR_WEEKLY,
+@@ -408,6 +417,7 @@ struct rpt {
+ 	llist_t bywday;		/* BY(WEEK)DAY list */
+ 	llist_t bymonthday;	/* BYMONTHDAY list */
+ 	llist_t exc;		/* EXDATE's */
++	llist_t moves;		/* moved occurrences, sorted by old day */
+ };
+ 
+ /* Types of integers in rrule lists. */
+@@ -424,21 +434,25 @@ typedef enum {
+ struct recur_apoint {
+ 	struct rpt *rpt;	/* recurrence rule */
+ 	llist_t exc;		/* recurrence exceptions (NOT rpt->exc) */
++	llist_t moves;		/* moved occurrences (sorted by old day) */
+ 	time_t start;		/* start time */
+ 	long dur;		/* duration */
+ 	char state;		/* item state */
+ 	char *mesg;		/* description */
+ 	char *note;		/* attached note */
++	llist_t tags;		/* tag names in order of appearance */
+ };
+ 
+ /* Recurrent event definition. */
+ struct recur_event {
+ 	struct rpt *rpt;	/* recurrence rule */
+ 	llist_t exc;		/* recurrence exceptions (NOT rpt->exc) */
++	llist_t moves;		/* moved occurrences (sorted by old day) */
+ 	int id;			/* event type */
+ 	time_t day;		/* day of the event */
+ 	char *mesg;		/* description */
+ 	char *note;		/* attached note */
++	llist_t tags;		/* tag names in order of appearance */
+ };
+ 
+ /* Generic pointer data type for appointments and events. */
+@@ -493,8 +507,24 @@ struct item_filter {
+ 	int priority;
+ 	int completed;
+ 	int uncompleted;
++	llist_t tags;		/* names required from --filter-tag (empty = off) */
+ };
+ 
++/* Tag helpers (tags.c). */
++int tags_is_tag_word(const char *, size_t);
++void tags_extract(const char *, llist_t *);
++void tags_free(llist_t *);
++llist_t tags_clone(const llist_t *);
++int tags_has(const llist_t *, const char *);
++int tags_contain_all(const llist_t *, const llist_t *);
++void tags_move(llist_t *, llist_t *);
++
++/* Masking helpers (tags.c). With --mask, private items act as if their
++ * description were "Busy" and they had no note. */
++int mask_item(const llist_t *tags);
++const char *mask_mesg(const char *mesg, const llist_t *tags);
++const char *mask_note(const char *note, const llist_t *tags);
++
+ /* Generic item description (to hold appointments, events...). */
+ struct day_item {
+ 	enum day_item_type type;
+@@ -853,6 +883,9 @@ int day_check_sel_data(void);
+ int day_sel_index(void);
+ int day_get_days(void);
+ void day_free_vector(void);
++void day_mark_closed_day(struct rpt *, time_t, long, llist_t *);
++int day_is_closed(time_t);
++void day_free_closed(void);
+ char *day_item_get_mesg(struct day_item *);
+ char *day_item_get_note(struct day_item *);
+ void day_item_erase_note(struct day_item *);
+@@ -1108,6 +1141,7 @@ unsigned recur_event_find_occurrence(struct recur_event *, time_t, time_t *);
+ unsigned recur_item_inday(time_t, long, struct rpt *, llist_t *, time_t);
+ unsigned recur_apoint_inday(struct recur_apoint *, time_t *);
+ unsigned recur_event_inday(struct recur_event *, time_t *);
++unsigned recur_rule_occurrence(time_t, long, struct rpt *, llist_t *, time_t);
+ void recur_event_add_exc(struct recur_event *, time_t);
+ void recur_apoint_add_exc(struct recur_apoint *, time_t);
+ void recur_event_erase(struct recur_event *);
+@@ -1116,6 +1150,10 @@ void recur_bymonth(llist_t *, FILE *);
+ void recur_bywday(enum recur_type, llist_t *, FILE *);
+ void recur_bymonthday(llist_t *, FILE *);
+ void recur_exc_scan(llist_t *, FILE *);
++void recur_moves_scan(llist_t *, FILE *, int);
++void recur_moves_free(llist_t *);
++void recur_moves_dup(llist_t *, llist_t *);
++unsigned recur_item_move_for_day(llist_t *, time_t, time_t *);
+ void recur_apoint_check_next(struct notify_app *, time_t, time_t);
+ void recur_apoint_switch_notify(struct recur_apoint *);
+ void recur_event_paste_item(struct recur_event *, time_t);
+@@ -1297,6 +1335,7 @@ extern int foreground, background;
+ extern enum ui_mode ui_mode;
+ extern int read_only;
+ extern int quiet;
++extern int mask;
+ extern int want_reload;
+ extern const char *datefmt_str[];
+ extern int days[];
+diff --git a/src/day.c b/src/day.c
+index 42dc222..f8bd2bb 100644
+--- a/src/day.c
++++ b/src/day.c
+@@ -106,6 +106,93 @@ int day_sel_index(void)
+ 	return -1;
+ }
+ 
++/*
++ * Closed days. A day is closed by an event tagged `closed`, repeating or
++ * not. A plain event closes its own day; a repeating event closes every
++ * day its rule places an occurrence on, checked lazily against a copy of
++ * the rule. Days are marked while loading, before any filter logic, so a
++ * closed event is not hidden by the filter that hides it.
++ */
++struct closed_rule {
++	time_t start;
++	long dur;
++	struct rpt *rpt;	/* NULL: closure of a single day */
++	llist_t exc;		/* exceptions of the closed rule */
++};
++
++static llist_t closed_rules;
++
++/*
++ * Mark the day (or, when rpt is given, every day the rule places an
++ * occurrence on) as closed. The rule and its exceptions are copied; the
++ * lists must not be used afterwards.
++ */
++void day_mark_closed_day(struct rpt *rpt, time_t start, long dur,
++			 llist_t *exc)
++{
++	struct closed_rule *cr = mem_malloc(sizeof(struct closed_rule));
++
++	cr->start = start;
++	cr->dur = dur;
++	cr->rpt = NULL;
++	llist_init(&cr->exc);
++
++	if (rpt) {
++		cr->rpt = mem_malloc(sizeof(struct rpt));
++		*cr->rpt = *rpt;
++		LLIST_INIT(&cr->rpt->exc);
++		recur_moves_dup(&cr->rpt->moves, &rpt->moves);
++		recur_int_list_dup(&cr->rpt->bymonth, &rpt->bymonth);
++		recur_int_list_dup(&cr->rpt->bywday, &rpt->bywday);
++		recur_int_list_dup(&cr->rpt->bymonthday, &rpt->bymonthday);
++		recur_exc_dup(&cr->exc, exc);
++	}
++
++	llist_add(&closed_rules, cr);
++}
++
++/* Return 1 if the given day is closed by any closed event. */
++int day_is_closed(time_t date)
++{
++	llist_item_t *i;
++
++	for (i = closed_rules.head; i; i = i->next) {
++		struct closed_rule *cr = i->data;
++
++		if (!cr->rpt) {
++			if (date_cmp_day(date, cr->start) == 0)
++				return 1;
++		} else if (recur_rule_occurrence(cr->start, cr->dur,
++						 cr->rpt, &cr->exc, date))
++			return 1;
++	}
++	return 0;
++}
++
++/* Free the closed-day list and empty it. */
++void day_free_closed(void)
++{
++	llist_item_t *i, *t;
++
++	for (i = closed_rules.head; i; i = t) {
++		t = i->next;
++		struct closed_rule *cr = i->data;
++
++		if (cr->rpt) {
++			recur_free_exc_list(&cr->exc);
++			recur_moves_free(&cr->rpt->moves);
++			recur_free_int_list(&cr->rpt->bywday);
++			recur_free_int_list(&cr->rpt->bymonth);
++			recur_free_int_list(&cr->rpt->bymonthday);
++			recur_free_exc_list(&cr->rpt->exc);
++			mem_free(cr->rpt);
++		}
++		mem_free(cr);
++		mem_free(i);
++	}
++	llist_init(&closed_rules);
++}
++
+ /*
+  * Return the number of days to load in the appointments panel.
+  */
+@@ -149,6 +236,23 @@ void day_free_vector(void)
+ 	VECTOR_FREE(&day_items);
+ }
+ 
++/* Description to compare and sort by: "Busy" for masked items. */
++static const char *day_cmp_mesg(struct day_item *day)
++{
++	switch (day->type) {
++	case APPT:
++		return mask_mesg(day->item.apt->mesg, &day->item.apt->tags);
++	case EVNT:
++		return mask_mesg(day->item.ev->mesg, &day->item.ev->tags);
++	case RECUR_APPT:
++		return mask_mesg(day->item.rapt->mesg, &day->item.rapt->tags);
++	case RECUR_EVNT:
++		return mask_mesg(day->item.rev->mesg, &day->item.rev->tags);
++	default:
++		return "";
++	}
++}
++
+ static int day_cmp(struct day_item **pa, struct day_item **pb)
+ {
+ 	struct day_item *a = *pa;
+@@ -174,10 +278,10 @@ static int day_cmp(struct day_item **pa, struct day_item **pb)
+ 		if (!(a_state & APOINT_NOTIFY) && (b_state & APOINT_NOTIFY))
+ 			return 1;
+ 
+-		return strcmp(day_item_get_mesg(a), day_item_get_mesg(b));
++		return strcmp(day_cmp_mesg(a), day_cmp_mesg(b));
+ 	} else if ((a->type == EVNT || a->type == RECUR_EVNT) &&
+ 		   (b->type == EVNT || b->type == RECUR_EVNT)) {
+-		return strcmp(day_item_get_mesg(a), day_item_get_mesg(b));
++		return strcmp(day_cmp_mesg(a), day_cmp_mesg(b));
+ 	}
+ 
+ 	return a->type - b->type;
+@@ -366,15 +470,56 @@ static int day_store_recur_events(time_t date)
+ 
+ 	LLIST_FIND_FOREACH(&recur_elist, &date, recur_event_inday, i) {
+ 		struct recur_event *rev = LLIST_TS_GET_DATA(i);
++		time_t occurrence, new;
+ 
+ 		p.rev = rev;
+-		time_t occurrence;
+ 		if (recur_event_find_occurrence(rev, date, &occurrence)) {
++			/*
++			 * A move overrides the rule start: the new start
++			 * replaces it, but only when the new start is on
++			 * the same day. Moves to another day are picked up
++			 * by the move loop below and the old day keeps no
++			 * occurrence; closed days do not affect moves.
++			 */
++			if (recur_item_move_for_day(&rev->moves, date,
++						    &new)) {
++				if (date_cmp_day(new, date) != 0)
++					continue;
++				occurrence = new;
++			} else if (tags_has(&rev->tags, "office") &&
++				    day_is_closed(occurrence))
++				continue;
+ 			day_add_item(RECUR_EVNT, occurrence, occurrence, p);
+ 			e_nb++;
+ 		}
+ 	}
+ 
++	/*
++	 * Moves to another day: store the occurrence on its new day when the
++	 * rule places an occurrence on the day being moved from (and that
++	 * day is not an exception). Closed days do not affect moves. Scan
++	 * all items, since the rule places no occurrence on the new day.
++	 */
++	llist_item_t *m, *mi;
++	struct moved *mv;
++	time_t occurrence;
++
++	for (m = recur_elist.head; m; m = m->next) {
++		struct recur_event *rev = LLIST_GET_DATA(m);
++		p.rev = rev;
++		for (mi = rev->moves.head; mi; mi = mi->next) {
++			mv = LLIST_GET_DATA(mi);
++			if (date_cmp_day(mv->new, date) != 0 ||
++			    date_cmp_day(mv->new, mv->old) == 0)
++				continue;
++			if (!recur_event_find_occurrence(rev, mv->old,
++							 &occurrence))
++				continue;
++			day_add_item(RECUR_EVNT, mv->new, mv->new, p);
++			e_nb++;
++		}
++	}
++
+ 	return e_nb;
+ }
+ 
+@@ -422,7 +567,7 @@ static int day_store_recur_apoints(time_t date)
+ {
+ 	llist_item_t *i;
+ 	union aptev_ptr p;
+-	time_t occurrence;
++	time_t occurrence, new;
+ 	int a_nb = 0;
+ 
+ 	LLIST_TS_LOCK(&recur_alist_p);
+@@ -432,6 +577,29 @@ static int day_store_recur_apoints(time_t date)
+ 		p.rapt = rapt;
+ 		/* As for appointments */
+ 		if (recur_apoint_find_occurrence(rapt, date, &occurrence)) {
++			/*
++			 * A move overrides the rule start: the new start
++			 * replaces it, but only when the new start is on the
++			 * same day. Moves to another day are picked up by the
++			 * move loop below and the old day keeps no occurrence;
++			 * closed days do not affect moves.
++			 */
++			if (recur_item_move_for_day(&rapt->moves, date,
++						    &new)) {
++				if (date_cmp_day(new, date) != 0)
++					continue;
++				occurrence = new;
++			}
++			/*
++			 * A recurring appointment tagged `office` has no
++			 * occurrence starting on a closed day. Only the
++			 * occurrence's start day is checked; an occurrence
++			 * starting earlier and running into a closed day is
++			 * not affected.
++			 */
++			else if (tags_has(&rapt->tags, "office") &&
++				    day_is_closed(occurrence))
++				continue;
+ 			day_add_item(RECUR_APPT,
+ 				     occurrence,
+ 				     occurrence < date ? date : occurrence,
+@@ -439,6 +607,32 @@ static int day_store_recur_apoints(time_t date)
+ 			a_nb++;
+ 		}
+ 	}
++	/*
++	 * Moves to another day: store the occurrence on its new day when the
++	 * rule places an occurrence on the day being moved from (and that
++	 * day is not an exception). Closed days do not affect moves. Scan
++	 * all items, since the rule places no occurrence on the new day.
++	 */
++	llist_item_t *m, *mi;
++	struct moved *mv;
++	for (m = recur_alist_p.head; m; m = m->next) {
++		struct recur_apoint *rapt = LLIST_GET_DATA(m);
++		p.rapt = rapt;
++		for (mi = rapt->moves.head; mi; mi = mi->next) {
++			mv = LLIST_GET_DATA(mi);
++			if (date_cmp_day(mv->new, date) != 0 ||
++			    date_cmp_day(mv->new, mv->old) == 0)
++				continue;
++			if (!recur_apoint_find_occurrence(rapt, mv->old,
++							 &occurrence))
++				continue;
++			day_add_item(RECUR_APPT,
++				     mv->new,
++				     mv->new < date ? date : mv->new,
++				     p);
++			a_nb++;
++		}
++	}
+ 	LLIST_TS_UNLOCK(&recur_alist_p);
+ 
+ 	return a_nb;
+diff --git a/src/event.c b/src/event.c
+index 7c371e4..d5bed9a 100644
+--- a/src/event.c
++++ b/src/event.c
+@@ -50,6 +50,7 @@ void event_free(struct event *ev)
+ {
+ 	mem_free(ev->mesg);
+ 	erase_note(&ev->note);
++	tags_free(&ev->tags);
+ 	mem_free(ev);
+ }
+ 
+@@ -65,6 +66,7 @@ struct event *event_dup(struct event *in)
+ 		ev->note = mem_strdup(in->note);
+ 	else
+ 		ev->note = NULL;
++	ev->tags = tags_clone(&in->tags);
+ 
+ 	return ev;
+ }
+@@ -100,6 +102,7 @@ struct event *event_new(char *mesg, char *note, time_t day, int id)
+ 	ev->day = day;
+ 	ev->id = id;
+ 	ev->note = (note != NULL) ? mem_strdup(note) : NULL;
++	llist_init(&ev->tags);
+ 
+ 	LLIST_ADD_SORTED(&eventlist, ev, event_cmp);
+ 
+@@ -156,6 +159,7 @@ char *event_scan(FILE * f, struct tm start, int id, char *note,
+ 	time_t tstart, tend;
+ 	struct event *ev = NULL;
+ 	int cond;
++	llist_t tags;
+ 
+ 	if (!check_date(start.tm_year, start.tm_mon, start.tm_mday) ||
+ 	    !check_time(start.tm_hour, start.tm_min))
+@@ -169,6 +173,10 @@ char *event_scan(FILE * f, struct tm start, int id, char *note,
+ 	if (nl) {
+ 		*nl = '\0';
+ 	}
++
++	llist_init(&tags);
++	tags_extract(buf, &tags);
++
+ 	start.tm_hour = 0;
+ 	start.tm_min = 0;
+ 	start.tm_sec = 0;
+@@ -181,6 +189,11 @@ char *event_scan(FILE * f, struct tm start, int id, char *note,
+ 		return _("date error in event\n");
+ 	tend = ENDOFDAY(tstart);
+ 
++	/* Mark the day as closed, before the filter logic: a filter must not
++	 * hide the event that closes the day. */
++	if (tags_has(&tags, "closed"))
++		day_mark_closed_day(NULL, tstart, -1, NULL);
++
+ 	/* Filter item. */
+ 	if (filter) {
+ 		cond = (
+@@ -189,23 +202,28 @@ char *event_scan(FILE * f, struct tm start, int id, char *note,
+ 		    (filter->start_from != -1 && tstart < filter->start_from) ||
+ 		    (filter->start_to != -1 && tstart > filter->start_to) ||
+ 		    (filter->end_from != -1 && tend < filter->end_from) ||
+-		    (filter->end_to != -1 && tend > filter->end_to)
++		    (filter->end_to != -1 && tend > filter->end_to) ||
++		    (filter->tags.head && !tags_contain_all(&filter->tags, &tags))
+ 		);
+ 		if (filter->hash) {
+ 			ev = event_new(buf, note, tstart, id);
++			tags_move(&ev->tags, &tags);
+ 			char *hash = event_hash(ev);
+ 			cond = cond || !hash_matches(filter->hash, hash);
+ 			mem_free(hash);
+ 		}
+ 
+ 		if ((!filter->invert && cond) || (filter->invert && !cond)) {
++			tags_free(&tags);
+ 			if (filter->hash)
+ 				event_delete(ev);
+ 			return NULL;
+ 		}
+ 	}
+-	if (!ev)
++	if (!ev) {
+ 		ev = event_new(buf, note, tstart, id);
++		tags_move(&ev->tags, &tags);
++	}
+ 	return NULL;
+ }
+ 
+diff --git a/src/ical.c b/src/ical.c
+index 926deb3..95f178e 100644
+--- a/src/ical.c
++++ b/src/ical.c
+@@ -299,7 +299,15 @@ static void ical_export_recur_events(FILE * stream, int export_uid)
+ 		struct recur_event *rev = LLIST_GET_DATA(i);
+ 		fputs("BEGIN:VEVENT\n", stream);
+ 		if (export_uid) {
+-			hash = recur_event_hash(rev);
++			if (mask_item(&rev->tags)) {
++				struct recur_event m = *rev;
++
++				m.mesg = "Busy";
++				m.note = NULL;
++				hash = recur_event_hash(&m);
++			} else {
++				hash = recur_event_hash(rev);
++			}
+ 			fprintf(stream, "UID:%s\n", hash);
+ 			mem_free(hash);
+ 		}
+@@ -316,8 +324,9 @@ static void ical_export_recur_events(FILE * stream, int export_uid)
+ 				fputc(LLIST_NEXT(j) ? ',' : '\n', stream);
+ 			}
+ 		}
+-		ical_format_line(stream, "SUMMARY:", rev->mesg);
+-		if (rev->note)
++		ical_format_line(stream, "SUMMARY:",
++				   (char *) mask_mesg(rev->mesg, &rev->tags));
++		if (rev->note && !mask_item(&rev->tags))
+ 			ical_export_note(stream, rev->note);
+ 		fputs("END:VEVENT\n", stream);
+ 	}
+@@ -333,14 +342,23 @@ static void ical_export_events(FILE * stream, int export_uid)
+ 		struct event *ev = LLIST_TS_GET_DATA(i);
+ 		fputs("BEGIN:VEVENT\n", stream);
+ 		if (export_uid) {
+-			hash = event_hash(ev);
++			if (mask_item(&ev->tags)) {
++				struct event m = *ev;
++
++				m.mesg = "Busy";
++				m.note = NULL;
++				hash = event_hash(&m);
++			} else {
++				hash = event_hash(ev);
++			}
+ 			fprintf(stream, "UID:%s\n", hash);
+ 			mem_free(hash);
+ 		}
+ 		date_sec2date_fmt(ev->day, ICALDATEFMT, ical_date);
+ 		fprintf(stream, "DTSTART;VALUE=DATE:%s\n", ical_date);
+-		ical_format_line(stream, "SUMMARY:", ev->mesg);
+-		if (ev->note)
++		ical_format_line(stream, "SUMMARY:",
++				   (char *) mask_mesg(ev->mesg, &ev->tags));
++		if (ev->note && !mask_item(&ev->tags))
+ 			ical_export_note(stream, ev->note);
+ 		fputs("END:VEVENT\n", stream);
+ 	}
+@@ -372,7 +390,15 @@ static void ical_export_recur_apoints(FILE * stream, int export_uid)
+ 				  ical_datetime);
+ 		fputs("BEGIN:VEVENT\n", stream);
+ 		if (export_uid) {
+-			hash = recur_apoint_hash(rapt);
++			if (mask_item(&rapt->tags)) {
++				struct recur_apoint m = *rapt;
++
++				m.mesg = "Busy";
++				m.note = NULL;
++				hash = recur_apoint_hash(&m);
++			} else {
++				hash = recur_apoint_hash(rapt);
++			}
+ 			fprintf(stream, "UID:%s\n", hash);
+ 			mem_free(hash);
+ 		}
+@@ -395,8 +421,9 @@ static void ical_export_recur_apoints(FILE * stream, int export_uid)
+ 				fputc(LLIST_NEXT(j) ? ',' : '\n', stream);
+ 			}
+ 		}
+-		ical_format_line(stream, "SUMMARY:", rapt->mesg);
+-		if (rapt->note)
++		ical_format_line(stream, "SUMMARY:",
++				   (char *) mask_mesg(rapt->mesg, &rapt->tags));
++		if (rapt->note && !mask_item(&rapt->tags))
+ 			ical_export_note(stream, rapt->note);
+ 		if (rapt->state & APOINT_NOTIFY)
+ 			ical_export_valarm(stream);
+@@ -416,7 +443,15 @@ static void ical_export_apoints(FILE * stream, int export_uid)
+ 		struct apoint *apt = LLIST_TS_GET_DATA(i);
+ 		fputs("BEGIN:VEVENT\n", stream);
+ 		if (export_uid) {
+-			hash = apoint_hash(apt);
++			if (mask_item(&apt->tags)) {
++				struct apoint m = *apt;
++
++				m.mesg = "Busy";
++				m.note = NULL;
++				hash = apoint_hash(&m);
++			} else {
++				hash = apoint_hash(apt);
++			}
+ 			fprintf(stream, "UID:%s\n", hash);
+ 			mem_free(hash);
+ 		}
+@@ -430,8 +465,9 @@ static void ical_export_apoints(FILE * stream, int export_uid)
+ 				(apt->dur / MININSEC) % HOURINMIN,
+ 				apt->dur % MININSEC);
+ 		}
+-		ical_format_line(stream, "SUMMARY:", apt->mesg);
+-		if (apt->note)
++		ical_format_line(stream, "SUMMARY:",
++				   (char *) mask_mesg(apt->mesg, &apt->tags));
++		if (apt->note && !mask_item(&apt->tags))
+ 			ical_export_note(stream, apt->note);
+ 		if (apt->state & APOINT_NOTIFY)
+ 			ical_export_valarm(stream);
+@@ -451,13 +487,22 @@ static void ical_export_todo(FILE * stream, int export_uid)
+ 
+ 		fputs("BEGIN:VTODO\n", stream);
+ 		if (export_uid) {
+-			hash = todo_hash(todo);
++			if (mask_item(&todo->tags)) {
++				struct todo m = *todo;
++
++				m.mesg = "Busy";
++				m.note = NULL;
++				hash = todo_hash(&m);
++			} else {
++				hash = todo_hash(todo);
++			}
+ 			fprintf(stream, "UID:%s\n", hash);
+ 			mem_free(hash);
+ 		}
+ 		fprintf(stream, "PRIORITY:%d\n", todo->id);
+-		ical_format_line(stream, "SUMMARY:", todo->mesg);
+-		if (todo->note)
++		ical_format_line(stream, "SUMMARY:",
++				   (char *) mask_mesg(todo->mesg, &todo->tags));
++		if (todo->note && !mask_item(&todo->tags))
+ 			ical_export_note(stream, todo->note);
+ 		if (todo->completed)
+ 			fprintf(stream, "STATUS:COMPLETED\n");
+@@ -574,6 +619,7 @@ ical_store_event(char *mesg, char *note, time_t day, time_t end,
+ 	LLIST_INIT(&tmp.bymonth);
+ 	LLIST_INIT(&tmp.bywday);
+ 	LLIST_INIT(&tmp.bymonthday);
++	LLIST_INIT(&tmp.moves);
+ 	tmp.exc = *exc;
+ 	rev = recur_event_new(mesg, note, day, EVENTID, &tmp);
+ 	if (fmt_rev)
+diff --git a/src/io.c b/src/io.c
+index a1f83c3..18f2fe6 100644
+--- a/src/io.c
++++ b/src/io.c
+@@ -570,6 +570,9 @@ void io_load_app(struct item_filter *filter)
+ {
+ 	FILE *data_file;
+ 	int c, is_appointment, is_event, is_recursive;
++
++	/* Closed days are marked while the file is read. */
++	day_free_closed();
+ 	struct tm start, end, until, lt;
+ 	struct rpt rpt;
+ 	time_t t;
+@@ -708,6 +711,14 @@ void io_load_app(struct item_filter *filter)
+ 				c = getc(data_file);
+ 			} else
+ 				LLIST_INIT(&rpt.exc);
++			/* Optional moved occurrences */
++			if (c == '~') {
++				ungetc(c, data_file);
++				recur_moves_scan(&rpt.moves, data_file,
++					       is_appointment);
++				c = getc(data_file);
++			} else
++				LLIST_INIT(&rpt.moves);
+ 			/* End of recurrence rule */
+ 			if (c != '}')
+ 				io_load_error(path_apts, line,
+@@ -768,6 +779,7 @@ void io_load_todo(struct item_filter *filter)
+ 	int c, id, completed, cond;
+ 	char buf[BUFSIZ], e_todo[BUFSIZ], note[MAX_NOTESIZ + 1];
+ 	unsigned line = 0;
++	llist_t tags;
+ 
+ 	data_file = fopen(path_todo, "r");
+ 	EXIT_IF(data_file == NULL, _("failed to open todo file"));
+@@ -816,6 +828,9 @@ void io_load_todo(struct item_filter *filter)
+ 			*newline = '\0';
+ 		io_extract_data(e_todo, buf, sizeof buf);
+ 
++		llist_init(&tags);
++		tags_extract(e_todo, &tags);
++
+ 		/* Filter item. */
+ 		struct todo *todo = NULL;
+ 		if (filter) {
+@@ -824,24 +839,29 @@ void io_load_todo(struct item_filter *filter)
+ 				(filter->regex && regexec(filter->regex, e_todo, 0, 0, 0)) ||
+ 				(filter->priority && id != filter->priority) ||
+ 				(filter->completed && !completed) ||
+-				(filter->uncompleted && completed)
++				(filter->uncompleted && completed) ||
++				(filter->tags.head && !tags_contain_all(&filter->tags, &tags))
+ 			);
+ 			if (filter->hash) {
+ 				todo = todo_add(e_todo, id, completed, note);
++				tags_move(&todo->tags, &tags);
+ 				char *hash = todo_hash(todo);
+ 				cond = cond || !hash_matches(filter->hash, hash);
+ 				mem_free(hash);
+ 			}
+ 
+ 			if ((!filter->invert && cond) || (filter->invert && !cond)) {
++				tags_free(&tags);
+ 				if (filter->hash)
+ 					todo_delete(todo);
+ 				continue;
+ 			}
+ 		}
+ 
+-		if (!todo)
++		if (!todo) {
+ 			todo = todo_add(e_todo, id, completed, note);
++			tags_move(&todo->tags, &tags);
++		}
+ 	}
+ 	file_close(data_file, __FILE_POS__);
+ }
+diff --git a/src/pcal.c b/src/pcal.c
+index 27b30d4..dd4eb3a 100644
+--- a/src/pcal.c
++++ b/src/pcal.c
+@@ -153,14 +153,17 @@ static void pcal_export_recur_events(FILE * stream)
+ 
+ 	LLIST_FOREACH(&recur_elist, i) {
+ 		struct recur_event *rev = LLIST_GET_DATA(i);
+-		if (rev->rpt->until == 0 && rev->rpt->freq == 1) {
++		{
++			const char *msg = mask_mesg(rev->mesg, &rev->tags);
++
++			if (rev->rpt->until == 0 && rev->rpt->freq == 1) {
+ 			switch (rev->rpt->type) {
+ 			case RECUR_DAILY:
+ 				date_sec2date_fmt(rev->day, "%b %d",
+ 						  pcal_date);
+ 				fprintf(stream,
+ 					"all day on_or_after %s  %s\n",
+-					pcal_date, rev->mesg);
++					pcal_date, msg);
+ 				break;
+ 			case RECUR_WEEKLY:
+ 				date_sec2date_fmt(rev->day, "%a",
+@@ -170,34 +173,38 @@ static void pcal_export_recur_events(FILE * stream)
+ 				date_sec2date_fmt(rev->day, "%b %d",
+ 						  pcal_date);
+ 				fprintf(stream, "%s  %s\n", pcal_date,
+-					rev->mesg);
++					msg);
+ 				break;
+ 			case RECUR_MONTHLY:
+ 				date_sec2date_fmt(rev->day, "%d",
+ 						  pcal_date);
+ 				fprintf(stream, "day on all %s  %s\n",
+-					pcal_date, rev->mesg);
++					pcal_date, msg);
+ 				break;
+ 			case RECUR_YEARLY:
+ 				date_sec2date_fmt(rev->day, "%b %d",
+ 						  pcal_date);
+ 				fprintf(stream, "%s  %s\n", pcal_date,
+-					rev->mesg);
++					msg);
+ 				break;
+-			default:
++		default:
+ 				EXIT(_("incoherent repetition type"));
+ 			}
+-		} else {
+-			const long YEAR_START =
+-			    ui_calendar_start_of_year();
+-			const long YEAR_END = ui_calendar_end_of_year();
++			} else {
++				const long YEAR_START =
++				    ui_calendar_start_of_year();
++				const long YEAR_END =
++				    ui_calendar_end_of_year();
+ 
+-			if (rev->day < YEAR_END && rev->day > YEAR_START)
+-				foreach_date_dump(YEAR_END, rev->rpt,
+-						  &rev->exc, rev->day, 0,
+-						  rev->mesg,
+-						  (cb_dump_t)
+-						  pcal_dump_event, stream);
++				if (rev->day < YEAR_END &&
++				    rev->day > YEAR_START)
++					foreach_date_dump(YEAR_END, rev->rpt,
++							  &rev->exc,
++							  rev->day, 0, (char *) msg,
++							  (cb_dump_t)
++							  pcal_dump_event,
++							  stream);
++			}
+ 		}
+ 	}
+ }
+@@ -209,7 +216,8 @@ static void pcal_export_events(FILE * stream)
+ 	fputs("\n# ======\n# Events\n# ======\n", stream);
+ 	LLIST_FOREACH(&eventlist, i) {
+ 		struct event *ev = LLIST_TS_GET_DATA(i);
+-		pcal_dump_event(stream, ev->day, 0, ev->mesg);
++		pcal_dump_event(stream, ev->day, 0,
++				  (char *) mask_mesg(ev->mesg, &ev->tags));
+ 	}
+ 	fputc('\n', stream);
+ }
+@@ -227,6 +235,7 @@ static void pcal_export_recur_apoints(FILE * stream)
+ 
+ 	LLIST_TS_FOREACH(&recur_alist_p, i) {
+ 		struct recur_apoint *rapt = LLIST_TS_GET_DATA(i);
++		const char *msg = mask_mesg(rapt->mesg, &rapt->tags);
+ 
+ 		if (rapt->rpt->until == 0 && rapt->rpt->freq == 1) {
+ 			date_sec2date_fmt(rapt->start, "%R", pcal_beg);
+@@ -239,7 +248,7 @@ static void pcal_export_recur_apoints(FILE * stream)
+ 				fprintf(stream,
+ 					"all day on_or_after %s  (%s -> %s) %s\n",
+ 					pcal_date, pcal_beg, pcal_end,
+-					rapt->mesg);
++					msg);
+ 				break;
+ 			case RECUR_WEEKLY:
+ 				date_sec2date_fmt(rapt->start, "%a",
+@@ -250,7 +259,7 @@ static void pcal_export_recur_apoints(FILE * stream)
+ 						  pcal_date);
+ 				fprintf(stream, "%s  (%s -> %s) %s\n",
+ 					pcal_date, pcal_beg, pcal_end,
+-					rapt->mesg);
++					msg);
+ 				break;
+ 			case RECUR_MONTHLY:
+ 				date_sec2date_fmt(rapt->start, "%d",
+@@ -258,14 +267,14 @@ static void pcal_export_recur_apoints(FILE * stream)
+ 				fprintf(stream,
+ 					"day on all %s  (%s -> %s) %s\n",
+ 					pcal_date, pcal_beg, pcal_end,
+-					rapt->mesg);
++					msg);
+ 				break;
+ 			case RECUR_YEARLY:
+ 				date_sec2date_fmt(rapt->start, "%b %d",
+ 						  pcal_date);
+ 				fprintf(stream, "%s  (%s -> %s) %s\n",
+ 					pcal_date, pcal_beg, pcal_end,
+-					rapt->mesg);
++					msg);
+ 				break;
+ 			default:
+ 				EXIT(_("incoherent repetition type"));
+@@ -279,7 +288,7 @@ static void pcal_export_recur_apoints(FILE * stream)
+ 			    && rapt->start > YEAR_START)
+ 				foreach_date_dump(YEAR_END, rapt->rpt,
+ 						  &rapt->exc, rapt->start,
+-						  rapt->dur, rapt->mesg,
++						  rapt->dur, (char *) msg,
+ 						  (cb_dump_t)
+ 						  pcal_dump_apoint,
+ 						  stream);
+@@ -296,7 +305,8 @@ static void pcal_export_apoints(FILE * stream)
+ 	LLIST_TS_LOCK(&alist_p);
+ 	LLIST_TS_FOREACH(&alist_p, i) {
+ 		struct apoint *apt = LLIST_TS_GET_DATA(i);
+-		pcal_dump_apoint(stream, apt->start, apt->dur, apt->mesg);
++		pcal_dump_apoint(stream, apt->start, apt->dur,
++				  (char *) mask_mesg(apt->mesg, &apt->tags));
+ 	}
+ 	LLIST_TS_UNLOCK(&alist_p);
+ 	fputc('\n', stream);
+@@ -313,7 +323,8 @@ static void pcal_export_todo(FILE * stream)
+ 			continue;
+ 
+ 		fputs("note all  ", stream);
+-		fprintf(stream, "%d. %s\n", todo->id, todo->mesg);
++		fprintf(stream, "%d. %s\n", todo->id,
++			(char *) mask_mesg(todo->mesg, &todo->tags));
+ 	}
+ 	fputc('\n', stream);
+ }
+diff --git a/src/recur.c b/src/recur.c
+index d02a7e7..e6229d4 100644
+--- a/src/recur.c
++++ b/src/recur.c
+@@ -84,6 +84,39 @@ static void free_exc(struct excp *exc)
+ 	mem_free(exc);
+ }
+ 
++static void free_move(struct moved *mv)
++{
++	mem_free(mv);
++}
++
++void recur_moves_free(llist_t *moves)
++{
++	LLIST_FREE_INNER(moves, free_move);
++	LLIST_FREE(moves);
++}
++
++static int move_cmp_old(struct moved *a, struct moved *b)
++{
++	return a->old < b->old ? -1 : (a->old == b->old ? 0 : 1);
++}
++
++void recur_moves_dup(llist_t *in, llist_t *moves)
++{
++	llist_item_t *i;
++
++	LLIST_INIT(in);
++
++	if (moves) {
++		LLIST_FOREACH(moves, i) {
++			struct moved *p = LLIST_GET_DATA(i);
++			struct moved *o = mem_malloc(sizeof(struct moved));
++			o->old = p->old;
++			o->new = p->new;
++			LLIST_ADD_SORTED(in, o, move_cmp_old);
++		}
++	}
++}
++
+ void recur_free_exc_list(llist_t * exc)
+ {
+ 	LLIST_FREE_INNER(exc, free_exc);
+@@ -202,6 +235,8 @@ struct recur_event *recur_event_dup(struct recur_event *in)
+ 	else
+ 		rev->note = NULL;
+ 
++	rev->tags = tags_clone(&in->tags);
++
+ 	return rev;
+ }
+ 
+@@ -233,6 +268,8 @@ struct recur_apoint *recur_apoint_dup(struct recur_apoint *in)
+ 	else
+ 		rapt->note = NULL;
+ 
++	rapt->tags = tags_clone(&in->tags);
++
+ 	return rapt;
+ }
+ 
+@@ -259,6 +296,8 @@ void recur_apoint_free(struct recur_apoint *rapt)
+ 		mem_free(rapt->rpt);
+ 	}
+ 	recur_free_exc_list(&rapt->exc);
++	recur_moves_free(&rapt->moves);
++	tags_free(&rapt->tags);
+ 	mem_free(rapt);
+ }
+ 
+@@ -275,6 +314,8 @@ void recur_event_free(struct recur_event *rev)
+ 		mem_free(rev->rpt);
+ 	}
+ 	recur_free_exc_list(&rev->exc);
++	recur_moves_free(&rev->moves);
++	tags_free(&rev->tags);
+ 	mem_free(rev);
+ }
+ 
+@@ -342,6 +383,10 @@ struct recur_apoint *recur_apoint_new(char *mesg, char *note, time_t start,
+ 	recur_exc_dup(&rapt->exc, &rpt->exc);
+ 	recur_free_exc_list(&rpt->exc);
+ 	LLIST_INIT(&rapt->rpt->exc);
++	/* The moves belong to the item, not to the recurrence rule. */
++	recur_moves_dup(&rapt->moves, &rpt->moves);
++	recur_moves_free(&rpt->moves);
++	llist_init(&rapt->tags);
+ 
+ 	LLIST_TS_LOCK(&recur_alist_p);
+ 	LLIST_TS_ADD_SORTED(&recur_alist_p, rapt, recur_apoint_cmp);
+@@ -372,6 +417,9 @@ struct recur_event *recur_event_new(char *mesg, char *note, time_t day,
+ 	recur_exc_dup(&rev->exc, &rpt->exc);
+ 	recur_free_exc_list(&rpt->exc);
+ 	LLIST_INIT(&rev->rpt->exc);
++	recur_moves_dup(&rev->moves, &rpt->moves);
++	recur_moves_free(&rpt->moves);
++	llist_init(&rev->tags);
+ 
+ 	LLIST_ADD_SORTED(&recur_elist, rev, recur_event_cmp);
+ 
+@@ -486,6 +534,35 @@ static void recur_exc_append(struct string *s, llist_t *lexc)
+ 	}
+ }
+ 
++/* Write the moved occurrences, sorted by the day they are moved from. */
++static void moves_append(struct string *s, llist_t *moves, int is_appointment)
++{
++	llist_item_t *i;
++
++	LLIST_FOREACH(moves, i) {
++		struct moved *mv = LLIST_GET_DATA(i);
++		struct tm lt_old, lt_new;
++		time_t t;
++
++		t = mv->old;
++		localtime_r(&t, &lt_old);
++		t = mv->new;
++		localtime_r(&t, &lt_new);
++		if (is_appointment) {
++			string_catf(s, " ~%02u/%02u/%04u=%02u/%02u/%04u@%02u:%02u",
++				lt_old.tm_mon + 1, lt_old.tm_mday,
++				1900 + lt_old.tm_year, lt_new.tm_mon + 1,
++				lt_new.tm_mday, 1900 + lt_new.tm_year,
++				lt_new.tm_hour, lt_new.tm_min);
++		} else {
++			string_catf(s, " ~%02u/%02u/%04u=%02u/%02u/%04u",
++				lt_old.tm_mon + 1, lt_old.tm_mday,
++				1900 + lt_old.tm_year, lt_new.tm_mon + 1,
++				lt_new.tm_mday, 1900 + lt_new.tm_year);
++		}
++	}
++}
++
+ /* Load the recursive appointment description */
+ char *recur_apoint_scan(FILE *f, struct tm start, struct tm end,
+ 				       char state, char *note,
+@@ -496,6 +573,7 @@ char *recur_apoint_scan(FILE *f, struct tm start, struct tm end,
+ 	time_t tstart, tend;
+ 	struct recur_apoint *rapt = NULL;
+ 	int cond;
++	llist_t tags;
+ 
+ 	if (!check_date(start.tm_year, start.tm_mon, start.tm_mday) ||
+ 	    !check_date(end.tm_year, end.tm_mon, end.tm_mday) ||
+@@ -511,6 +589,10 @@ char *recur_apoint_scan(FILE *f, struct tm start, struct tm end,
+ 	if (nl) {
+ 		*nl = '\0';
+ 	}
++
++	llist_init(&tags);
++	tags_extract(buf, &tags);
++
+ 	start.tm_sec = end.tm_sec = 0;
+ 	start.tm_isdst = end.tm_isdst = -1;
+ 	start.tm_year -= 1900;
+@@ -541,26 +623,31 @@ char *recur_apoint_scan(FILE *f, struct tm start, struct tm end,
+ 		    (filter->start_from != -1 && tstart < filter->start_from) ||
+ 		    (filter->start_to != -1 && tstart > filter->start_to) ||
+ 		    (filter->end_from != -1 && tend < filter->end_from) ||
+-		    (filter->end_to != -1 && tend > filter->end_to)
++		    (filter->end_to != -1 && tend > filter->end_to) ||
++		    (filter->tags.head && !tags_contain_all(&filter->tags, &tags))
+ 		);
+ 		if (filter->hash) {
+ 			rapt = recur_apoint_new(buf, note, tstart,
+ 						 tend - tstart, state,
+ 						 rpt);
++			tags_move(&rapt->tags, &tags);
+ 			char *hash = recur_apoint_hash(rapt);
+ 			cond = cond || !hash_matches(filter->hash, hash);
+ 			mem_free(hash);
+ 		}
+ 
+ 		if ((!filter->invert && cond) || (filter->invert && !cond)) {
++			tags_free(&tags);
+ 			if (filter->hash)
+ 				recur_apoint_erase(rapt);
+ 			return NULL;
+ 		}
+ 	}
+-	if (!rapt)
++	if (!rapt) {
+ 		rapt = recur_apoint_new(buf, note, tstart, tend - tstart, state,
+-					 rpt);
++						 rpt);
++		tags_move(&rapt->tags, &tags);
++	}
+ 	return NULL;
+ }
+ 
+@@ -573,6 +660,7 @@ char *recur_event_scan(FILE * f, struct tm start, int id,
+ 	time_t tstart, tend;
+ 	struct recur_event *rev = NULL;
+ 	int cond;
++	llist_t tags;
+ 
+ 	if (!check_date(start.tm_year, start.tm_mon, start.tm_mday) ||
+ 	    !check_time(start.tm_hour, start.tm_min))
+@@ -586,6 +674,10 @@ char *recur_event_scan(FILE * f, struct tm start, int id,
+ 	if (nl) {
+ 		*nl = '\0';
+ 	}
++
++	llist_init(&tags);
++	tags_extract(buf, &tags);
++
+ 	start.tm_hour = 0;
+ 	start.tm_min = 0;
+ 	start.tm_sec = 0;
+@@ -608,6 +700,12 @@ char *recur_event_scan(FILE * f, struct tm start, int id,
+ 		return day_ins(&fmt, tstart);
+ 	}
+ 
++	/* Mark every day the rule places an occurrence on as closed, before
++	 * the filter logic: a filter must not hide the event that closes the
++	 * days. */
++	if (tags_has(&tags, "closed"))
++		day_mark_closed_day(rpt, tstart, -1, &rpt->exc);
++
+ 	/* Filter item. */
+ 	if (filter) {
+ 		cond = (
+@@ -616,24 +714,29 @@ char *recur_event_scan(FILE * f, struct tm start, int id,
+ 		    (filter->start_from != -1 && tstart < filter->start_from) ||
+ 		    (filter->start_to != -1 && tstart > filter->start_to) ||
+ 		    (filter->end_from != -1 && tend < filter->end_from) ||
+-		    (filter->end_to != -1 && tend > filter->end_to)
++		    (filter->end_to != -1 && tend > filter->end_to) ||
++		    (filter->tags.head && !tags_contain_all(&filter->tags, &tags))
+ 		);
+ 		if (filter->hash) {
+ 			rev = recur_event_new(buf, note, tstart, id,
+ 					       rpt);
++			tags_move(&rev->tags, &tags);
+ 			char *hash = recur_event_hash(rev);
+ 			cond = cond || !hash_matches(filter->hash, hash);
+ 			mem_free(hash);
+ 		}
+ 
+ 		if ((!filter->invert && cond) || (filter->invert && !cond)) {
++			tags_free(&tags);
+ 			if (filter->hash)
+ 				recur_event_erase(rev);
+ 			return NULL;
+ 		}
+ 	}
+-	if (!rev)
++	if (!rev) {
+ 		rev = recur_event_new(buf, note, tstart, id, rpt);
++		tags_move(&rev->tags, &tags);
++	}
+ 	return NULL;
+ }
+ 
+@@ -670,6 +773,7 @@ char *recur_apoint_tostr(struct recur_apoint *o)
+ 	bywday_append(&s, &o->rpt->bywday);
+ 	bymonth_append(&s, &o->rpt->bymonth);
+ 	recur_exc_append(&s, &o->exc);
++	moves_append(&s, &o->moves, 1);
+ 	string_catf(&s, "} ");
+ 	if (o->note)
+ 		string_catf(&s, ">%s ", o->note);
+@@ -734,6 +838,7 @@ char *recur_event_tostr(struct recur_event *o)
+ 	bywday_append(&s, &o->rpt->bywday);
+ 	bymonth_append(&s, &o->rpt->bymonth);
+ 	recur_exc_append(&s, &o->exc);
++	moves_append(&s, &o->moves, 0);
+ 	string_catf(&s, "} ");
+ 	if (o->note)
+ 		string_catf(&s, ">%s ", o->note);
+@@ -1028,12 +1133,23 @@ static int find_occurrence(time_t start, long dur, struct rpt *rpt, llist_t *exc
+ 		if (occurrence)
+ 			*occurrence = t;
+ 		return 1;
+-	} else {
+-		return 0;
+ 	}
++	return 0;
+ }
+ #undef DUR
+ 
++/*
++ * Public wrapper around the static find_occurrence(): return 1 if the rule
++ * (start, dur, rpt, exc) has an occurrence on the given day, without any
++ * item context. Used to check whether a day is closed by a recurring event.
++ */
++unsigned
++recur_rule_occurrence(time_t start, long dur, struct rpt *rpt, llist_t *exc,
++		      time_t day)
++{
++	return find_occurrence(start, dur, rpt, exc, day, NULL);
++}
++
+ /*
+  * Return true if the rrule (s, d, r, e) has an occurrence, depending
+  * on the frequency, in the year, month or week of day.
+@@ -1582,6 +1698,27 @@ unsigned recur_event_inday(struct recur_event *rev, time_t *day_start)
+ 				*day_start);
+ }
+ 
++/*
++ * Return 1 if the rule places an occurrence on the given day (an
++ * occurrence, not a moved one) and that day has a move, and store the
++ * move's new start in new. A move has no effect if the rule has no
++ * occurrence on its first date or that date is an exception.
++ */
++unsigned recur_item_move_for_day(llist_t *moves, time_t day, time_t *new)
++{
++	llist_item_t *i;
++	struct moved *mv;
++
++	for (i = moves ? moves->head : NULL; i; i = i->next) {
++		mv = LLIST_GET_DATA(i);
++		if (date_cmp_day(mv->old, day) != 0)
++			continue;
++		*new = mv->new;
++		return 1;
++	}
++	return 0;
++}
++
+ /* Add an exception to a recurrent event. */
+ void recur_event_add_exc(struct recur_event *rev, time_t date)
+ {
+@@ -1727,6 +1864,65 @@ void recur_exc_scan(llist_t * lexc, FILE * data_file)
+ 	ungetc(c, data_file);
+ }
+ 
++/*
++ * Read the moved occurrences inside the recurrence rule, written as
++ * "~old=new[@HH:MM]" (the time only for appointments), separated by
++ * blanks and sorted by old day when saved.
++ */
++void recur_moves_scan(llist_t *moves, FILE *data_file, int is_appointment)
++{
++	int c = 0;
++	struct tm old_d, new_d;
++	struct moved *mv;
++	time_t old_t, new_t;
++
++	LLIST_INIT(moves);
++	while ((c = getc(data_file)) == '~') {
++		ungetc(c, data_file);
++		if (fscanf(data_file, "~%d / %d / %d =%d / %d / %d ",
++			   &old_d.tm_mon, &old_d.tm_mday, &old_d.tm_year,
++			   &new_d.tm_mon, &new_d.tm_mday, &new_d.tm_year) != 6) {
++			EXIT(_("syntax error in move"));
++		}
++		EXIT_IF(!check_date(old_d.tm_year, old_d.tm_mon, old_d.tm_mday),
++			"date error in move");
++		EXIT_IF(!check_date(new_d.tm_year, new_d.tm_mon, new_d.tm_mday),
++			"date error in move");
++
++		old_d.tm_hour = old_d.tm_min = old_d.tm_sec = 0;
++		old_d.tm_isdst = -1;
++		if (is_appointment) {
++			if (getc(data_file) != '@')
++				EXIT(_("syntax error in move time"));
++			if (fscanf(data_file, "%d : %d ", &new_d.tm_hour,
++				      &new_d.tm_min) != 2) {
++				EXIT(_("syntax error in move time"));
++			}
++			EXIT_IF(!check_time(new_d.tm_hour, new_d.tm_min),
++				"time error in move");
++			new_d.tm_sec = 0;
++			new_d.tm_isdst = -1;
++		} else {
++			new_d.tm_hour = new_d.tm_min = new_d.tm_sec = 0;
++			new_d.tm_isdst = -1;
++		}
++
++		old_d.tm_year -= 1900;
++		old_d.tm_mon--;
++		new_d.tm_year -= 1900;
++		new_d.tm_mon--;
++		old_t = mktime(&old_d);
++		new_t = mktime(&new_d);
++		EXIT_IF(old_t == -1 || new_t == -1, "date error in move");
++
++		mv = mem_malloc(sizeof(struct moved));
++		mv->old = old_t;
++		mv->new = new_t;
++		LLIST_ADD_SORTED(moves, mv, move_cmp_old);
++	}
++	ungetc(c, data_file);
++}
++
+ /*
+  * Look in the appointment list if we have an item which starts after start and
+  * before the item stored in the notify_app structure (which is the next item
+diff --git a/src/tags.c b/src/tags.c
+new file mode 100644
+index 0000000..eec8b05
+--- /dev/null
++++ b/src/tags.c
+@@ -0,0 +1,132 @@
++/*
++ * Calcurse - text-based organizer
++ *
++ * Tag helpers: recognize "+word" tokens in item descriptions and match
++ * them against the names given to --filter-tag.
++ */
++
++#include "calcurse.h"
++
++/* Is s a valid tag word: '+' then one a-z, then any of a-z 0-9 '-'? */
++int tags_is_tag_word(const char *s, size_t len)
++{
++	size_t i;
++
++	if (len < 2 || s[0] != '+')
++		return 0;
++	if (!(s[1] >= 'a' && s[1] <= 'z'))
++		return 0;
++	for (i = 2; i < len; i++)
++		if (!(s[i] >= 'a' && s[i] <= 'z') &&
++		    !(s[i] >= '0' && s[i] <= '9') && s[i] != '-')
++			return 0;
++	return 1;
++}
++
++/* Append a copy of every valid tag word of mesg to out, in order. */
++void tags_extract(const char *mesg, llist_t *out)
++{
++	const char *p = mesg;
++	const char *start;
++
++	while (*p != '\0') {
++		while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')
++			p++;
++		if (*p == '\0')
++			break;
++		start = p;
++		while (*p != '\0' && *p != ' ' && *p != '\t' &&
++		       *p != '\n' && *p != '\r')
++			p++;
++		if (tags_is_tag_word(start, (size_t)(p - start))) {
++			size_t len = (size_t)(p - start) - 1;
++			char *name = mem_malloc(len + 1);
++
++			memcpy(name, start + 1, len);
++			name[len] = '\0';
++			llist_add(out, name);
++		}
++	}
++}
++
++/* Free every name in l and initialize it. */
++void tags_free(llist_t *l)
++{
++	llist_item_t *i, *t;
++
++	for (i = l->head; i; i = t) {
++		t = i->next;
++		mem_free(i->data);
++		mem_free(i);
++	}
++	llist_init(l);
++}
++
++/* Return a new list with copies of the names in l. */
++llist_t tags_clone(const llist_t *l)
++{
++	llist_t out;
++	llist_item_t *i;
++
++	llist_init(&out);
++	for (i = l->head; i; i = i->next)
++		llist_add(&out, mem_strdup((char *)i->data));
++	return out;
++}
++
++/* Does l contain a name equal to name? */
++int tags_has(const llist_t *l, const char *name)
++{
++	const llist_item_t *i;
++
++	for (i = l->head; i; i = i->next)
++		if (!strcmp((char *)i->data, name))
++			return 1;
++	return 0;
++}
++
++/* Does have contain every name of want? (Empty want: yes.) */
++int tags_contain_all(const llist_t *want, const llist_t *have)
++{
++	const llist_item_t *w;
++
++	for (w = want->head; w; w = w->next)
++		if (!tags_has(have, (char *)w->data))
++			return 0;
++	return 1;
++}
++
++/* Move every node of src into dest; leaves src empty. */
++void tags_move(llist_t *dest, llist_t *src)
++{
++	llist_item_t *i, *t;
++
++	for (i = src->head; i; i = t) {
++		t = i->next;
++		if (dest->tail)
++			dest->tail->next = i;
++		else
++			dest->head = i;
++		dest->tail = i;
++		i->next = NULL;
++	}
++	llist_init(src);
++}
++
++/* Is this item masked by --mask (private tag and --mask given)? */
++int mask_item(const llist_t *tags)
++{
++	return mask && tags_has(tags, "private");
++}
++
++/* Description to print: "Busy" for masked items, the real one otherwise. */
++const char *mask_mesg(const char *mesg, const llist_t *tags)
++{
++	return mask_item(tags) ? "Busy" : mesg;
++}
++
++/* Note to print: none for masked items, the real one otherwise. */
++const char *mask_note(const char *note, const llist_t *tags)
++{
++	return mask_item(tags) ? NULL : note;
++}
+\ No newline at end of file
+diff --git a/src/todo.c b/src/todo.c
+index 9bd8f8a..12e4214 100644
+--- a/src/todo.c
++++ b/src/todo.c
+@@ -94,6 +94,7 @@ struct todo *todo_add(char *mesg, int id, int completed, char *note)
+ 	todo->completed = completed;
+ 	todo->note = (note != NULL
+ 		      && note[0] != '\0') ? mem_strdup(note) : NULL;
++	llist_init(&todo->tags);
+ 
+ 	LLIST_ADD_SORTED(&todolist, todo, todo_cmp);
+ 
+@@ -210,6 +211,7 @@ void todo_free(struct todo *todo)
+ {
+ 	mem_free(todo->mesg);
+ 	erase_note(&todo->note);
++	tags_free(&todo->tags);
+ 	mem_free(todo);
+ }
+ 
+diff --git a/src/ui-day.c b/src/ui-day.c
+index 1d532f7..dbe99e2 100644
+--- a/src/ui-day.c
++++ b/src/ui-day.c
+@@ -671,6 +671,7 @@ static int update_rept(time_t start, long dur, struct rpt **rpt, llist_t *exc,
+ 	LLIST_INIT(&nrpt.bywday);
+ 	LLIST_INIT(&nrpt.bymonth);
+ 	LLIST_INIT(&nrpt.bymonthday);
++	LLIST_INIT(&nrpt.moves);
+ 
+ 	/* Edit repetition type. */
+ 	const char *msg_prefix = _("Base period:");
+@@ -1363,6 +1364,7 @@ void ui_day_item_repeat(void)
+ 	LLIST_INIT(&rpt.bywday);
+ 	LLIST_INIT(&rpt.bymonthday);
+ 	LLIST_INIT(&rpt.exc);
++	LLIST_INIT(&rpt.moves);
+ 	r = &rpt;
+ 	if (!update_rept(p->start, dur, &r, &rpt.exc, simple))
+ 		return;
+diff --git a/src/utils.c b/src/utils.c
+index 7805908..df946be 100644
+--- a/src/utils.c
++++ b/src/utils.c
+@@ -64,6 +64,7 @@ enum format_specifier {
+ 	FS_PRIORITY,
+ 	FS_RAW,
+ 	FS_HASH,
++	FS_TAGS,
+ 	FS_PSIGN,
+ 	FS_EOF,
+ 	FS_UNKNOWN
+@@ -1679,6 +1680,8 @@ static enum format_specifier parse_fs(const char **s, char *extformat)
+ 			return FS_RAW;
+ 		else if (!strcmp(buf, "hash"))
+ 			return FS_HASH;
++		else if (!strcmp(buf, "tags"))
++			return FS_TAGS;
+ 		else
+ 			return FS_UNKNOWN;
+ 	case '%':
+@@ -1793,12 +1796,43 @@ static void print_datediff(long difference, const char *extformat)
+ 	}
+ }
+ 
++/* Print tag names in order of appearance, each only once, separated by
++ * commas. Print nothing for an item without tags. */
++static void print_tags(const llist_t *tags)
++{
++	const llist_item_t *i;
++	int first = 1;
++
++	if (!tags)
++		return;
++
++	for (i = tags->head; i; i = i->next) {
++		const llist_item_t *j;
++		int dup = 0;
++
++		for (j = tags->head; j != i; j = j->next)
++			if (!strcmp((char *)i->data, (char *)j->data)) {
++				dup = 1;
++				break;
++			}
++		if (dup)
++			continue;
++		if (!first)
++			putchar(',');
++		first = 0;
++		printf("%s", (char *)i->data);
++	}
++}
++
+ /* Print a formatted appointment to stdout. */
+ static void print_apoint_helper(const char *format, time_t day,
+ 				struct apoint *apt, struct recur_apoint *rapt)
+ {
+ 	const char *p;
+ 	char extformat[FS_EXT_MAXLEN];
++	int masked = mask_item(&apt->tags);
++	const char *mesg = mask_mesg(apt->mesg, &apt->tags);
++	const char *note = mask_note(apt->note, &apt->tags);
+ 
+ 	for (p = format; *p; p++) {
+ 		if (*p == '%') {
+@@ -1823,25 +1857,60 @@ static void print_apoint_helper(const char *format, time_t day,
+ 				               extformat);
+ 				break;
+ 			case FS_MESSAGE:
+-				printf("%s", apt->mesg);
++				printf("%s", mesg);
+ 				break;
+ 			case FS_NOTE:
+-				printf("%s", apt->note);
++				if (note)
++					printf("%s", note);
+ 				break;
+ 			case FS_NOTEFILE:
+-				print_notefile(stdout, apt->note, 1);
++				if (note)
++					print_notefile(stdout, note, 1);
+ 				break;
+ 			case FS_RAW:
+-				if (rapt)
++				if (masked) {
++					if (rapt) {
++						struct recur_apoint m = *rapt;
++
++						m.mesg = "Busy";
++						m.note = NULL;
++						recur_apoint_write(&m, stdout);
++					} else {
++						struct apoint m = *apt;
++
++						m.mesg = "Busy";
++						m.note = NULL;
++						apoint_write(&m, stdout);
++					}
++				} else if (rapt) {
+ 					recur_apoint_write(rapt, stdout);
+-				else
++				} else {
+ 					apoint_write(apt, stdout);
++				}
+ 				break;
+ 			case FS_HASH:
+-				if (rapt)
++				if (masked) {
++					if (rapt) {
++						struct recur_apoint m = *rapt;
++
++						m.mesg = "Busy";
++						m.note = NULL;
++						printf("%s", recur_apoint_hash(&m));
++					} else {
++						struct apoint m = *apt;
++
++						m.mesg = "Busy";
++						m.note = NULL;
++						printf("%s", apoint_hash(&m));
++					}
++				} else if (rapt) {
+ 					printf("%s", recur_apoint_hash(rapt));
+-				else
++				} else {
+ 					printf("%s", apoint_hash(apt));
++				}
++				break;
++			case FS_TAGS:
++				print_tags(masked ? NULL : &apt->tags);
+ 				break;
+ 			case FS_PSIGN:
+ 				putchar('%');
+@@ -1867,34 +1936,72 @@ static void print_event_helper(const char *format, time_t day, struct event *ev,
+ {
+ 	const char *p;
+ 	char extformat[FS_EXT_MAXLEN];
++	int masked = mask_item(&ev->tags);
++	const char *mesg = mask_mesg(ev->mesg, &ev->tags);
++	const char *note = mask_note(ev->note, &ev->tags);
+ 
+ 	for (p = format; *p; p++) {
+ 		if (*p == '%') {
+ 			p++;
+ 			switch (parse_fs(&p, extformat)) {
+ 			case FS_MESSAGE:
+-				printf("%s", ev->mesg);
++				printf("%s", mesg);
+ 				break;
+ 			case FS_NOTE:
+-				printf("%s", ev->note);
++				if (note)
++					printf("%s", note);
+ 				break;
+ 			case FS_NOTEFILE:
+-				print_notefile(stdout, ev->note, 1);
++				if (note)
++					print_notefile(stdout, note, 1);
+ 				break;
+ 			case FS_PSIGN:
+ 				putchar('%');
+ 				break;
+ 			case FS_RAW:
+-				if (rev)
++				if (masked) {
++					if (rev) {
++						struct recur_event m = *rev;
++
++						m.mesg = "Busy";
++						m.note = NULL;
++						recur_event_write(&m, stdout);
++					} else {
++						struct event m = *ev;
++
++						m.mesg = "Busy";
++						m.note = NULL;
++						event_write(&m, stdout);
++					}
++				} else if (rev) {
+ 					recur_event_write(rev, stdout);
+-				else
++				} else {
+ 					event_write(ev, stdout);
++				}
+ 				break;
+ 			case FS_HASH:
+-				if (rev)
++				if (masked) {
++					if (rev) {
++						struct recur_event m = *rev;
++
++						m.mesg = "Busy";
++						m.note = NULL;
++						printf("%s", recur_event_hash(&m));
++					} else {
++						struct event m = *ev;
++
++						m.mesg = "Busy";
++						m.note = NULL;
++						printf("%s", event_hash(&m));
++					}
++				} else if (rev) {
+ 					printf("%s", recur_event_hash(rev));
+-				else
++				} else {
+ 					printf("%s", event_hash(ev));
++				}
++				break;
++			case FS_TAGS:
++				print_tags(masked ? NULL : &ev->tags);
+ 				break;
+ 			case FS_EOF:
+ 				return;
+@@ -1934,6 +2041,7 @@ print_recur_apoint(const char *format, time_t day, time_t occurrence,
+ 	apt.dur = rapt->dur;
+ 	apt.mesg = rapt->mesg;
+ 	apt.note = rapt->note;
++	apt.tags = rapt->tags;
+ 
+ 	print_apoint_helper(format, day, &apt, rapt);
+ }
+@@ -1946,6 +2054,7 @@ void print_recur_event(const char *format, time_t day,
+ 
+ 	ev.mesg = rev->mesg;
+ 	ev.note = rev->note;
++	ev.tags = rev->tags;
+ 
+ 	print_event_helper(format, day, &ev, rev);
+ }
+@@ -1955,6 +2064,9 @@ void print_todo(const char *format, struct todo *todo)
+ {
+ 	const char *p;
+ 	char extformat[FS_EXT_MAXLEN];
++	int masked = mask_item(&todo->tags);
++	const char *mesg = mask_mesg(todo->mesg, &todo->tags);
++	const char *note = mask_note(todo->note, &todo->tags);
+ 
+ 	for (p = format; *p; p++) {
+ 		if (*p == '%') {
+@@ -1964,19 +2076,40 @@ void print_todo(const char *format, struct todo *todo)
+ 				printf("%d", abs(todo->id));
+ 				break;
+ 			case FS_MESSAGE:
+-				printf("%s", todo->mesg);
++				printf("%s", mesg);
+ 				break;
+ 			case FS_NOTE:
+-				printf("%s", todo->note);
++				if (note)
++					printf("%s", note);
+ 				break;
+ 			case FS_NOTEFILE:
+-				print_notefile(stdout, todo->note, 1);
++				if (note)
++					print_notefile(stdout, note, 1);
+ 				break;
+ 			case FS_RAW:
+-				todo_write(todo, stdout);
++				if (masked) {
++					struct todo m = *todo;
++
++					m.mesg = "Busy";
++					m.note = NULL;
++					todo_write(&m, stdout);
++				} else {
++					todo_write(todo, stdout);
++				}
+ 				break;
+ 			case FS_HASH:
+-				printf("%s", todo_hash(todo));
++				if (masked) {
++					struct todo m = *todo;
++
++					m.mesg = "Busy";
++					m.note = NULL;
++					printf("%s", todo_hash(&m));
++				} else {
++					printf("%s", todo_hash(todo));
++				}
++				break;
++			case FS_TAGS:
++				print_tags(masked ? NULL : &todo->tags);
+ 				break;
+ 			case FS_PSIGN:
+ 				putchar('%');
+diff --git a/src/vars.c b/src/vars.c
+index c8508e2..0e4dfd2 100644
+--- a/src/vars.c
++++ b/src/vars.c
+@@ -64,6 +64,9 @@ int read_only = 0;
+ /* Hide import/export message if set. */
+ int quiet = 0;
+ 
++/* With --mask, items tagged private are printed as "Busy". */
++int mask = 0;
++
+ /* Applications can trigger a reload by sending SIGUSR1. */
+ int want_reload = 0;
+ 
+diff --git a/test/closed-000.sh b/test/closed-000.sh
+new file mode 100644
+index 0000000..ecbb16a
+--- /dev/null
++++ b/test/closed-000.sh
+@@ -0,0 +1,89 @@
++#!/bin/sh
++
++. "${TEST_INIT:-./test-init.sh}"
++
++# Smoke tests for the closed-day set. A +closed event loads without error,
++# -Q on example/ matches the closed-day baseline byte for byte (04/27/26
++# stands dropped: an office recurrence starting on a closed day), and runs
++# whose filter hides the closing event exit 0 without crashing.
++
++EXAMPLE="$PWD/../example"
++
++if [ ! -d "$EXAMPLE" ]; then
++  echo "example/ data dir not found - skipping $0..."
++  exit 0
++fi
++
++C="$CALCURSE -D $EXAMPLE"
++RANGE="--from 04/01/2026 --to 04/30/2026"
++fail=0
++
++# 1. a +closed event (Spring holiday) loads without error and is shown by -Q
++$C -Q $RANGE >/dev/null 2>&1
++if [ $? -ne 0 ]; then
++  echo "FAIL: -Q on example/ (loads +closed event) exited $?"
++  fail=1
++fi
++out="$($C -Q $RANGE)"
++case "$out" in
++  *"Spring holiday +closed"*) ;;
++  *) echo "FAIL: -Q on example/ does not show the +closed event"; fail=1 ;;
++esac
++
++# 2. -Q output on example/ matches the closed-day baseline
++baseline='04/06/26:
++ - 09:00 -> 10:00
++	Stand-up +office
++ - 09:30 -> 11:00
++	Dentist +private
++
++04/20/26:
++ - 09:00 -> 10:00
++	Stand-up +office
++
++04/21/26:
++ - 13:00 -> 14:30
++	Budget review +work +q3
++
++04/27/26:
++ * Spring holiday +closed'
++
++actual="$($C -Q $RANGE)"
++if [ "$actual" != "$baseline" ]; then
++  echo "FAIL: -Q output on example/ differs from the closed-day baseline"
++  fail=1
++fi
++
++# 3. a run whose filter hides the closing event still exits 0, no crash
++$C -Q $RANGE --filter-tag office >/dev/null 2>&1
++if [ $? -ne 0 ]; then
++  echo "FAIL: -Q with --filter-tag office (hides closing event) exited $?"
++  fail=1
++fi
++out="$($C -Q $RANGE --filter-tag office)"
++case "$out" in
++  *"Spring holiday"*) echo "FAIL: --filter-tag office still shows the closing event"; fail=1 ;;
++esac
++n="$(printf '%s\n' "$out" | grep -c 'Stand-up')"
++if [ "$n" -ne 2 ]; then
++  echo "FAIL: --filter-tag office should show 2 stand-ups (04/27 dropped), got $n"
++  fail=1
++fi
++
++$C -Q $RANGE --filter-tag nosuchtag >/dev/null 2>&1
++if [ $? -ne 0 ]; then
++  echo "FAIL: -Q with --filter-tag nosuchtag (hides everything) exited $?"
++  fail=1
++fi
++
++# single-day run on the closed day with a filter hiding the closing event
++$C -Q --from 04/27/2026 --to 04/27/2026 --filter-tag office >/dev/null 2>&1
++if [ $? -ne 0 ]; then
++  echo "FAIL: single-day -Q on 04/27/26 with --filter-tag office exited $?"
++  fail=1
++fi
++
++if [ "$fail" = 1 ]; then
++  exit 1
++fi
++exit 0
+\ No newline at end of file
+diff --git a/test/closed-001.sh b/test/closed-001.sh
+new file mode 100755
+index 0000000..43a3d86
+--- /dev/null
++++ b/test/closed-001.sh
+@@ -0,0 +1,100 @@
++#!/bin/sh
++
++. "${TEST_INIT:-./test-init.sh}"
++
++# Test -Q behavior: recurring appointments/events tagged +office have no
++# occurrence starting on a closed day. Only the occurrence's start day is
++# checked; closed events themselves still shown; earlier-into-closed-day
++# occurrences unaffected.
++
++EXAMPLE="$PWD/../example"
++if [ ! -d "$EXAMPLE" ]; then
++  echo "example/ data dir not found - skipping $0..."
++  exit 0
++fi
++
++C="$CALCURSE -D $EXAMPLE"
++RANGE="--from 04/01/2026 --to 04/30/2026"
++fail=0
++
++# 1. -Q drops the 04/27 Stand-up (office recurrence starting on closed day)
++out="$($C -Q $RANGE)"
++case "$out" in
++  *"04/27/26"*"Spring holiday +closed"*) ;;
++  *) echo "FAIL: -Q does not show Spring holiday on 04/27"; fail=1 ;;
++esac
++
++# verify Stand-up is NOT on 04/27
++lines=$(printf '%s\n' "$out" | sed -n '/^04\/27\/26:/,/^$/p')
++case "$lines" in
++  *"Stand-up"*) echo "FAIL: -Q shows Stand-up on closed day 04/27"; fail=1 ;;
++esac
++
++# 2. -Q with filter hiding the closing event: day still closed, Stand-up still dropped
++out="$($C -Q $RANGE --filter-tag office)"
++lines=$(printf '%s\n' "$out" | sed -n '/^04\/27\/26:/,/^$/p')
++case "$lines" in
++  *"Stand-up"*) echo "FAIL: --filter-tag office: Stand-up shown on closed day"; fail=1 ;;
++esac
++# holiday event should also be hidden
++case "$out" in
++  *"Spring holiday"*) echo "FAIL: --filter-tag office: closing event shown"; fail=1 ;;
++esac
++
++# 3. Single-day -Q on the closed day: only the event itself, no Stand-up
++out="$($C -Q --from 04/27/2026 --to 04/27/2026)"
++lines=$(printf '%s\n' "$out")
++case "$lines" in
++  *"Stand-up"*) echo "FAIL: single-day -Q on closed day shows Stand-up"; fail=1 ;;
++esac
++case "$lines" in
++  *"Spring holiday"*) ;;
++  *) echo "FAIL: single-day -Q on closed day does not show event"; fail=1 ;;
++esac
++
++# 4. Fixture test: only the occurrence's start day is checked.
++#    Daily stand-up (04/20-04/28): occurrence on the closed day 04/27 is
++#    dropped, but 04/26 and 04/28 occurrences stay.
++#    Overnight shift (daily 23:00 -> 01:00 next day): the 04/26 occurrence
++#    starts on an open day and runs into the closed 04/27 - unaffected.
++FIXTURE="$PWD/data/closed-001"
++if [ -f "$FIXTURE/apts" ]; then
++  out="$($CALCURSE -D "$FIXTURE" -Q --from 04/24/2026 --to 04/30/2026)"
++
++  day27=$(printf '%s\n' "$out" | sed -n '/^04\/27\/26:/,/^$/p')
++  case "$day27" in
++    *"Daily stand-up"*) echo "FAIL: fixture: stand-up shown on closed day 04/27"; fail=1 ;;
++  esac
++  case "$day27" in
++    *"Overnight shift"*) echo "FAIL: fixture: overnight occurrence on 04/27 should be dropped"; fail=1 ;;
++  esac
++  case "$day27" in
++    *"Holiday +closed"*) ;;
++    *) echo "FAIL: fixture: closing event missing on 04/27"; fail=1 ;;
++  esac
++
++  # open days around the closed one keep their occurrences
++  day26=$(printf '%s\n' "$out" | sed -n '/^04\/26\/26:/,/^$/p')
++  case "$day26" in
++    *"Daily stand-up"*) ;;
++    *) echo "FAIL: fixture: stand-up missing on open day 04/26"; fail=1 ;;
++  esac
++  # the occurrence that started earlier and runs into the closed day is shown
++  case "$day26" in
++    *"Overnight shift"*) ;;
++    *) echo "FAIL: fixture: carry-over occurrence missing on 04/26"; fail=1 ;;
++  esac
++  day28=$(printf '%s\n' "$out" | sed -n '/^04\/28\/26:/,/^$/p')
++  case "$day28" in
++    *"Daily stand-up"*) ;;
++    *) echo "FAIL: fixture: stand-up missing on open day 04/28"; fail=1 ;;
++  esac
++else
++  echo "FAIL: fixture test/data/closed-001/apts not found"
++  fail=1
++fi
++
++if [ "$fail" = 1 ]; then
++  exit 1
++fi
++exit 0
+\ No newline at end of file
+diff --git a/test/data/closed-001/apts b/test/data/closed-001/apts
+new file mode 100644
+index 0000000..60a3172
+--- /dev/null
++++ b/test/data/closed-001/apts
+@@ -0,0 +1,3 @@
++04/20/2026 @ 09:00 -> 04/20/2026 @ 10:00 {1D -> 04/28/2026} |Daily stand-up +office
++04/26/2026 @ 23:00 -> 04/27/2026 @ 01:00 {1D -> 04/30/2026} |Overnight shift +office
++04/27/2026 [1] Holiday +closed
+diff --git a/test/data/closed-001/conf b/test/data/closed-001/conf
+new file mode 100644
+index 0000000..e69de29
+diff --git a/test/data/closed-001/todo b/test/data/closed-001/todo
+new file mode 100644
+index 0000000..e69de29
+diff --git a/test/mask-001.sh b/test/mask-001.sh
+new file mode 100644
+index 0000000..5bb3b73
+--- /dev/null
++++ b/test/mask-001.sh
+@@ -0,0 +1,85 @@
++#!/bin/sh
++
++# Tests for --mask on -Q: private items are printed as "Busy" with no
++# note, their hash and raw form are the masked ones, and sorting uses
++# the masked description. Filters still use the real description.
++
++. "${TEST_INIT:-./test-init.sh}"
++
++TMP=$(mktemp -d) || exit 1
++trap 'rm -rf "$TMP"' EXIT
++
++fail=0
++ok() {
++  if [ "$1" = 0 ]; then echo "PASS: $2"; else echo "FAIL: $2"; fail=1; fi
++}
++
++mkfixture() {
++  mkdir -p "$TMP/$1"
++  printf '%s\n' "$2" >"$TMP/$1/apts"
++  printf '%s\n' "" >"$TMP/$1/todo"
++}
++
++# Private apoint with a note; another with description "Busy" for
++# hash/raw comparison.
++mkfixture priv '04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Dentist +private >secret'
++mkfixture busy '04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Busy'
++# Two appointments at the same time: "Aaa" is private, so masked order
++# is Busy before Bbb, unmasked Aaa before Bbb.
++mkfixture sort '04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00|Bbb
++04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00|Aaa +private'
++
++RANGE="--from 04/06/2026 --to 04/06/2026"
++
++# 1. Masked description replaces the real one; the real one is gone.
++out=$(TZ=UTC "$CALCURSE" -D "$TMP/priv" -Q --mask $RANGE)
++printf '%s\n' "$out" | grep -Fxq "$(printf '\tBusy')"
++ok $? "masked -Q shows Busy"
++printf '%s\n' "$out" | grep -q 'Dentist'
++[ $? -ne 0 ]; ok $? "masked -Q hides real description"
++
++# 2. No note is printed for masked items (note content would be "secret").
++out=$(TZ=UTC "$CALCURSE" -D "$TMP/priv" -Q --mask --format-apt "%(message)|%(note)" $RANGE)
++printf '%s\n' "$out" | grep -Fxq 'Busy|'
++ok $? "masked -Q prints no note"
++out=$(TZ=UTC "$CALCURSE" -D "$TMP/priv" -Q --format-apt "%(message)|%(note)" $RANGE)
++printf '%s\n' "$out" | grep -q 'secret'
++ok $? "unmasked -Q still prints note"
++
++# 3. Masked hash and raw equal those of a literal "Busy" item.
++h_priv=$(TZ=UTC "$CALCURSE" -D "$TMP/priv" -Q --mask --format-apt "%(hash) %(raw)" $RANGE | tail -1)
++h_busy=$(TZ=UTC "$CALCURSE" -D "$TMP/busy" -Q --format-apt "%(hash) %(raw)" $RANGE | tail -1)
++[ "$h_priv" = "$h_busy" ]
++ok $? "masked hash/raw match a Busy item"
++
++# 4. Sorting uses the masked description: Bbb before Busy (not Aaa).
++# With the default format, description lines start with a tab; take
++# the first two such lines.
++first=$(TZ=UTC "$CALCURSE" -D "$TMP/sort" -Q --mask $RANGE | grep '^	' | sed -n '1p')
++second=$(TZ=UTC "$CALCURSE" -D "$TMP/sort" -Q --mask $RANGE | grep '^	' | sed -n '2p')
++[ "$first" = "$(printf '\tBbb')" ] && [ "$second" = "$(printf '\tBusy')" ]
++ok $? "masked sort orders Bbb before Busy"
++first=$(TZ=UTC "$CALCURSE" -D "$TMP/sort" -Q $RANGE | grep '^	' | sed -n '1p')
++[ "$first" = "$(printf '\tAaa +private')" ]
++ok $? "unmasked sort keeps real description"
++
++# 5. Filters use the real description even with --mask.
++out=$(TZ=UTC "$CALCURSE" -D "$TMP/priv" -Q --mask --filter-tag private $RANGE)
++printf '%s\n' "$out" | grep -Fxq "$(printf '\tBusy')"
++ok $? "filter-tag private matches with --mask"
++out=$(TZ=UTC "$CALCURSE" -D "$TMP/priv" -Q --mask --filter-tag nosuchtag $RANGE | grep -c 'Busy')
++[ "$out" = 0 ]
++ok $? "filter-tag of another tag hides private item"
++
++# 6. %(tags) is empty for masked items.
++out=$(TZ=UTC "$CALCURSE" -D "$TMP/priv" -Q --mask --format-apt "%(message)|%(tags)" $RANGE | tail -1)
++[ "$out" = 'Busy|' ]
++ok $? "masked item has empty tags"
++
++# 7. Regression: without --mask nothing changes.
++out=$(TZ=UTC "$CALCURSE" -D "$TMP/priv" -Q $RANGE)
++printf '%s\n' "$out" | grep -Fxq "$(printf '\tDentist +private >secret')"
++ok $? "plain -Q unchanged"
++
++[ $fail = 0 ] || exit 1
++exit 0
+\ No newline at end of file
+diff --git a/test/mask-002.sh b/test/mask-002.sh
+new file mode 100755
+index 0000000..5151e58
+--- /dev/null
++++ b/test/mask-002.sh
+@@ -0,0 +1,91 @@
++#!/bin/sh
++
++# Tests for --mask on -G: io_dump_apts/io_dump_todo print the masked
++# form of every private item (description "Busy", no note, no tags,
++# masked hash and raw), while filters still use the real description
++# and the data files are left unchanged.
++
++. "${TEST_INIT:-./test-init.sh}"
++
++TMP=$(mktemp -d) || exit 1
++trap 'rm -rf "$TMP"' EXIT
++
++fail=0
++ok() {
++  if [ "$1" = 0 ]; then echo "PASS: $2"; else echo "FAIL: $2"; fail=1; fi
++}
++
++D="$TMP/data"
++mkdir -p "$D"
++printf '%s\n' \
++  '04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00 {1W} |Stand-up +office +private' \
++  '04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Dentist +private >secret' \
++  '04/21/2026 @ 13:00 -> 04/21/2026 @ 14:30|Budget review +work' \
++  '04/21/2026 [1] Spring holiday +closed +private' \
++  '04/27/2026 [1] Other holiday +closed' >"$D/apts"
++printf '%s\n' \
++  '[5] Private errand +private >top secret' \
++  '[3] Public errand +work' >"$D/todo"
++before_a=$(md5sum "$D/apts")
++before_t=$(md5sum "$D/todo")
++
++# 1. Recurring appointment: masked raw shows Busy, no real tags.
++out=$(TZ=UTC "$CALCURSE" -D "$D" --mask -G)
++printf '%s\n' "$out" | grep -Fxq '04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00 {1W} |Busy'
++ok $? "masked -G recurring apoint is Busy"
++printf '%s\n' "$out" | grep -q 'Stand-up'
++[ $? -ne 0 ]; ok $? "masked -G hides real recurring description"
++
++# 2. Appointment with note: note is gone too.
++printf '%s\n' "$out" | grep -Fxq '04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Busy'
++ok $? "masked -G apoint is Busy"
++printf '%s\n' "$out" | grep -q 'secret\|Dentist'
++[ $? -ne 0 ]; ok $? "masked -G hides apoint note"
++
++# 3. Recurring event: masked raw shows [1] Busy.
++printf '%s\n' "$out" | grep -Fxq '04/21/2026 [1] Busy'
++ok $? "masked -G recurring event is Busy"
++printf '%s\n' "$out" | grep -Fxq '04/27/2026 [1] Other holiday +closed'
++ok $? "masked -G leaves non-private recurring event alone"
++
++# 4. Todo: masked raw shows [id] Busy, no note.
++printf '%s\n' "$out" | grep -Fxq '[5] Busy'
++ok $? "masked -G todo is Busy"
++printf '%s\n' "$out" | grep -q 'Private errand\|top secret'
++[ $? -ne 0 ]; ok $? "masked -G hides todo note"
++
++# 5. Masked hash/raw equal those of a literal "Busy" item.
++#    Use single-item dirs so the hash (printed without a newline by
++#    %(hash)) cannot be merged with other lines.
++mkdir -p "$TMP/one" "$TMP/ref"
++printf '%s\n' '04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Dentist +private >secret' >"$TMP/one/apts"
++: >"$TMP/one/todo"
++printf '%s\n' '04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Busy' >"$TMP/ref/apts"
++: >"$TMP/ref/todo"
++h_masked=$(TZ=UTC "$CALCURSE" -D "$TMP/one" --mask --format-apt '%(hash)' -G | tr -d '\n')
++h_busy=$(TZ=UTC "$CALCURSE" -D "$TMP/ref" --format-apt '%(hash)' -G | tr -d '\n')
++[ "$h_masked" = "$h_busy" ]
++ok $? "masked -G hash matches a Busy apoint"
++
++# 6. Filters still use the real description: --filter-tag private
++#    matches the private items even with --mask.
++out=$(TZ=UTC "$CALCURSE" -D "$D" --mask --filter-tag private -G)
++printf '%s\n' "$out" | grep -Fxq '04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Busy'
++ok $? "filter-tag private still matches masked -G output"
++n=$(printf '%s\n' "$out" | grep -c 'Budget review')
++[ "$n" = 0 ]
++ok $? "filter-tag private hides non-private items in masked -G"
++
++# 7. Data files are unchanged after a masked -G.
++[ "$before_a" = "$(md5sum "$D/apts")" ] && [ "$before_t" = "$(md5sum "$D/todo")" ]
++ok $? "-G --mask leaves data files unchanged"
++
++# 8. Regression: without --mask -G prints everything as before.
++out=$(TZ=UTC "$CALCURSE" -D "$D" -G)
++printf '%s\n' "$out" | grep -Fxq '04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Dentist +private >secret'
++ok $? "plain -G still prints the real apoint"
++printf '%s\n' "$out" | grep -Fxq '[5] Private errand +private >top secret'
++ok $? "plain -G still prints the real todo"
++
++[ $fail = 0 ] || exit 1
++exit 0
+\ No newline at end of file
+diff --git a/test/mask-003.sh b/test/mask-003.sh
+new file mode 100755
+index 0000000..abdcce5
+--- /dev/null
++++ b/test/mask-003.sh
+@@ -0,0 +1,68 @@
++#!/bin/sh
++
++# Tests for --mask on -x (ical and pcal export): masked items are
++# printed as "Busy" with no note; no CATEGORIES line appears for them.
++
++. "${TEST_INIT:-./test-init.sh}"
++
++TMP=$(mktemp -d) || exit 1
++trap 'rm -rf "$TMP"' EXIT
++
++fail=0
++ok() {
++  if [ "$1" = 0 ]; then echo "PASS: $2"; else echo "FAIL: $2"; fail=1; fi
++}
++
++D="$TMP/data"
++mkdir -p "$D"
++printf '%s\n' \
++  '04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00 {1W} |Stand-up +office +private' \
++  '04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Dentist +private >secret' \
++  '04/21/2026 @ 13:00 -> 04/21/2026 @ 14:30|Budget review +work' \
++  '04/21/2026 [1] Spring holiday +closed +private' >"$D/apts"
++printf '%s\n' \
++  '[5] Private errand +private >top secret' \
++  '[3] Public errand +work' >"$D/todo"
++before_a=$(md5sum "$D/apts")
++before_t=$(md5sum "$D/todo")
++
++# 1. ical export, masked: private apoint summary is Busy, note hidden.
++out=$(TZ=UTC "$CALCURSE" -D "$D" --mask -x)
++printf '%s\n' "$out" | grep -q 'SUMMARY:Busy'
++ok $? "masked -x ical prints Busy summary"
++printf '%s\n' "$out" | grep -q 'Dentist\|secret'
++[ $? -ne 0 ]; ok $? "masked -x ical hides real description and note"
++printf '%s\n' "$out" | grep -q 'Stand-up'
++[ $? -ne 0 ]; ok $? "masked -x ical hides recurring description"
++
++# 2. ical export, masked: no CATEGORIES line at all.
++printf '%s\n' "$out" | grep -q 'CATEGORIES'
++[ $? -ne 0 ]; ok $? "masked -x ical has no CATEGORIES line"
++
++# 3. ical export, unmasked: private item still exported normally.
++out=$(TZ=UTC "$CALCURSE" -D "$D" -x)
++printf '%s\n' "$out" | grep -q 'SUMMARY:Dentist +private'
++ok $? "plain -x ical still prints the real apoint"
++printf '%s\n' "$out" | grep -q 'Spring holiday +closed +private'
++ok $? "plain -x ical still prints the real recurring event"
++
++# 4. pcal export, masked: private items printed as Busy.
++out=$(TZ=UTC "$CALCURSE" -D "$D" --mask -xpcal)
++printf '%s\n' "$out" | grep -q 'Busy'
++ok $? "masked -x pcal prints Busy"
++printf '%s\n' "$out" | grep -q 'Dentist\|Private errand\|secret'
++[ $? -ne 0 ]; ok $? "masked -x pcal hides real text"
++printf '%s\n' "$out" | grep -q 'Budget review +work'
++ok $? "masked -x pcal leaves non-private items alone"
++
++# 5. pcal export, unmasked: unchanged.
++out=$(TZ=UTC "$CALCURSE" -D "$D" -xpcal)
++printf '%s\n' "$out" | grep -q 'Dentist +private'
++ok $? "plain -x pcal still prints the real apoint"
++
++# 6. Data files unchanged after masked exports.
++[ "$before_a" = "$(md5sum "$D/apts")" ] && [ "$before_t" = "$(md5sum "$D/todo")" ]
++ok $? "-x --mask leaves data files unchanged"
++
++[ $fail = 0 ] || exit 1
++exit 0
+\ No newline at end of file
+diff --git a/test/moved-000.sh b/test/moved-000.sh
+new file mode 100755
+index 0000000..8957971
+--- /dev/null
++++ b/test/moved-000.sh
+@@ -0,0 +1,50 @@
++#!/bin/sh
++#
++# Moves: parse ~old=new[start] inside braces on load into recur items.
++# No behavior change yet: -Q output on a data file with a move must be
++# identical to the same file without the move, and a bad move must be
++# rejected.
++
++. "${TEST_INIT:-./test-init.sh}"
++
++TMPD="${TMPDIR:-/tmp}/moved-000.$$"
++mkdir -p "$TMPD"
++trap 'rm -rf "$TMPD"' EXIT
++
++EXAMPLE="$PWD/.."
++[ -f "$EXAMPLE/example/apts" ] || { echo "example/ not found - skipping $0"; exit 0; }
++
++RANGE="--from 04/01/2026 --to 04/30/2026"
++fail=0
++
++# 1. the example file with a move added on line 1 loads without error
++sed '1s/} |Stand-up +office}/ ~04\/20\/2026=04\/21\/2026@14:00} |Stand-up +office/' \
++    "$EXAMPLE/example/apts" > "$TMPD/apts"
++$CALCURSE -D "$TMPD" -Q $RANGE >/dev/null 2>&1
++if [ $? -ne 0 ]; then
++  echo "FAIL: -Q on data dir with a move exited $?"
++  fail=1
++fi
++
++# 2. output is unchanged from the original example/ (moves ignored so far)
++$CALCURSE -D "$TMPD" -Q $RANGE > "$TMPD/out-move" 2>/dev/null
++$CALCURSE -D "$EXAMPLE/example" -Q $RANGE > "$TMPD/out-plain" 2>/dev/null
++if ! cmp -s "$TMPD/out-move" "$TMPD/out-plain"; then
++  echo "FAIL: -Q output changed after adding a move"
++  diff "$TMPD/out-move" "$TMPD/out-plain"
++  fail=1
++fi
++
++# 3. an invalid move date is rejected (load error, no crash)
++sed '1s/} |Stand-up/ ~04\/20\/2026=13\/45\/2026@14:00} |Stand-up/' \
++    "$EXAMPLE/example/apts" > "$TMPD/apts"
++$CALCURSE -D "$TMPD" -Q $RANGE >/dev/null 2>&1
++if [ $? -eq 0 ]; then
++  echo "FAIL: invalid move date accepted"
++  fail=1
++fi
++
++if [ $fail -ne 0 ]; then
++  exit 1
++fi
++echo "PASS: moved-000"
+diff --git a/test/moved-001.sh b/test/moved-001.sh
+new file mode 100755
+index 0000000..609f221
+--- /dev/null
++++ b/test/moved-001.sh
+@@ -0,0 +1,65 @@
++#!/bin/sh
++#
++# Moves on output: sorted serialize in tostr/write; -G prints as in
++# file; %(hash) is of the whole line including moves; -P saves moves.
++
++. "${TEST_INIT:-./test-init.sh}"
++
++TMPD="${TMPDIR:-/tmp}/moved-001.$$"
++mkdir -p "$TMPD"
++trap 'rm -rf "$TMPD"' EXIT
++
++EXAMPLE="$PWD/.."
++[ -f "$EXAMPLE/example/apts" ] || { echo "example/ not found - skipping $0"; exit 0; }
++
++fail=0
++
++# 1. -G on example-moved/ prints the apts file byte-for-byte (moves
++#    serialized as in the file, sorted by first date)
++$CALCURSE -D "$EXAMPLE/example-moved" -G > "$TMPD/gout"
++if ! cmp -s "$TMPD/gout" "$EXAMPLE/example-moved/apts"; then
++  echo "FAIL: -G on example-moved does not match the file"
++  diff "$TMPD/gout" "$EXAMPLE/example-moved/apts"
++  fail=1
++fi
++
++# 2. moves are written sorted by the day they are moved from, even when
++#    read in another order
++sed '1s/ ~04\/20\/2026=/ ~04\/22\/2026=04\/24\/2026@08:00 ~04\/20\/2026=/' \
++    "$EXAMPLE/example-moved/apts" > "$TMPD/apts"
++sed '1s/@14:00}/@14:00 ~04\/22\/2026=04\/24\/2026@08:00}/' \
++    "$EXAMPLE/example-moved/apts" > "$TMPD/expected"
++cp "$EXAMPLE/example-moved/todo" "$TMPD/todo"
++$CALCURSE -D "$TMPD" -G > "$TMPD/sorted"
++if ! cmp -s "$TMPD/sorted" "$TMPD/expected"; then
++  echo "FAIL: moves not sorted by first date"
++  diff "$TMPD/sorted" "$TMPD/expected"
++  fail=1
++fi
++
++# 3. -P keeps the moves in the saved file (byte-identical round trip)
++cp "$TMPD/apts" "$TMPD/apts.bak"
++cp "$TMPD/todo" "$TMPD/todo.bak"
++$CALCURSE -D "$TMPD" -P --filter-invert >/dev/null 2>&1
++if ! cmp -s "$TMPD/apts" "$TMPD/apts.bak"; then
++  echo "FAIL: -P did not preserve the move in the saved file"
++  diff "$TMPD/apts" "$TMPD/apts.bak"
++  fail=1
++fi
++
++# 4. %(hash) of a recurring item is the hash of the whole line incl. moves
++#    (the hash is printed without a newline, so take just its 40 chars)
++H1=$($CALCURSE -D "$EXAMPLE/example-moved" -G \
++      --format-recur-apt '%(hash)' | head -c 40)
++RAW=$($CALCURSE -D "$EXAMPLE/example-moved" -G | head -1)
++H2=$(printf '%s' "$RAW" | sha1sum | cut -d' ' -f1)
++if [ "$H1" != "$H2" ]; then
++  echo "FAIL: hash of moved line != sha1 of the raw line"
++  echo "  hash: $H1"
++  echo "  sha1: $H2"
++  fail=1
++fi
++if [ $fail -ne 0 ]; then
++  exit 1
++fi
++echo "PASS: moved-001"
+\ No newline at end of file
+diff --git a/test/moved-002.sh b/test/moved-002.sh
+new file mode 100755
+index 0000000..016a934
+--- /dev/null
++++ b/test/moved-002.sh
+@@ -0,0 +1,90 @@
++#!/bin/sh
++#
++# -Q uses moved occurrences: new start replaces rule start; the old day
++# keeps no occurrence; moves to another day work even when filters hide
++# the item (start and end filters compare the rule's first occurrence,
++# not the moved start/end: they ignore moves).
++
++. "${TEST_INIT:-./test-init.sh}"
++
++TMPD="${TMPDIR:-/tmp}/moved-002.$$"
++mkdir -p "$TMPD"
++trap 'rm -rf "$TMPD"' EXIT
++
++EXAMPLE="$PWD/.."
++[ -f "$EXAMPLE/example-moved/apts" ] || { echo "example-moved/ not found - skipping $0"; exit 0; }
++
++fail=0
++
++# 1. example-moved: stand-up is on 04/21 from 14:00-15:00, none on 04/20
++$CALCURSE -D "$EXAMPLE/example-moved" -Q --from 04/20/2026 --to 04/22/2026 > "$TMPD/out"
++if ! grep -q "Stand-up +office" "$TMPD/out"; then
++  echo "FAIL: moved stand-up not shown"; cat "$TMPD/out"; fail=1
++fi
++if ! grep -q -- "- 14:00 -> 15:00" "$TMPD/out"; then
++  echo "FAIL: moved stand-up has wrong time"; cat "$TMPD/out"; fail=1
++fi
++if [ "$(grep -c '^04/20/26:' "$TMPD/out")" -ne 0 ]; then
++  echo "FAIL: old day 04/20 still listed"; cat "$TMPD/out"; fail=1
++fi
++n=$(grep -c 'Stand-up +office' "$TMPD/out")
++if [ "$n" -ne 1 ]; then
++  echo "FAIL: expected 1 stand-up line, got $n"; cat "$TMPD/out"; fail=1
++fi
++
++# 2. same-day move: new time replaces the rule's start, duration kept
++awk 'NR==1 {sub(/~04\/20\/2026=04\/21\/2026@14:00/, "~04/06/2026=04/06/2026@11:30"); print; next} {print}' \
++    "$EXAMPLE/example-moved/apts" > "$TMPD/apts"
++cp "$EXAMPLE/example-moved/todo" "$TMPD/todo"
++$CALCURSE -D "$TMPD" -Q --from 04/06/2026 --to 04/06/2026 > "$TMPD/sameday"
++if ! grep -q -- "- 11:30 -> 12:30" "$TMPD/sameday" || ! grep -q "Stand-up +office" "$TMPD/sameday"; then
++  echo "FAIL: same-day move not applied"; cat "$TMPD/sameday"; fail=1
++fi
++if grep -q -- "- 09:00 -> 10:00" "$TMPD/sameday"; then
++  echo "FAIL: old start still shown on same-day move"; cat "$TMPD/sameday"; fail=1
++fi
++
++# 3. move onto a closed day is still shown (closed days do not affect moves)
++#    04/27 is closed by the +closed event in example-moved
++awk 'NR==1 {sub(/04\/21\/2026@14:00/, "04/27/2026@14:00"); print; next} {print}' \
++    "$EXAMPLE/example-moved/apts" > "$TMPD/apts2"
++cp "$EXAMPLE/example-moved/todo" "$TMPD/todo2"
++mv "$TMPD/apts2" "$TMPD/apts"
++$CALCURSE -D "$TMPD" -Q --from 04/27/2026 --to 04/27/2026 > "$TMPD/closed"
++if ! grep -q "Stand-up +office" "$TMPD/closed"; then
++  echo "FAIL: move onto closed day not shown"; cat "$TMPD/closed"; fail=1
++fi
++
++# 4. start filter ignores moves: moved occurrence on 04/21 still matches
++#    a rule starting 04/06
++$CALCURSE -D "$EXAMPLE/example-moved" -Q --filter-start-before 04/10/2026 \
++  --from 04/21/2026 --to 04/21/2026 2>/dev/null > "$TMPD/f1"
++if ! grep -q "Stand-up +office" "$TMPD/f1"; then
++  echo "FAIL: start filter rejected a moved occurrence"; cat "$TMPD/f1"; fail=1
++fi
++
++# 5. end filter ignores moves: the rule's first-occurrence end (04/06
++#    10:00) is compared, not the moved end (04/21 15:00), so the moved
++#    stand-up is excluded by --filter-end-after 04/20/2026 exactly as
++#    in example/ (which has no moves)
++$CALCURSE -D "$EXAMPLE/example-moved" -Q --filter-end-after 04/20/2026 \
++  --from 04/21/2026 --to 04/21/2026 2>/dev/null > "$TMPD/f2"
++if grep -q "Stand-up +office" "$TMPD/f2"; then
++  echo "FAIL: end filter did not ignore the move"; cat "$TMPD/f2"; fail=1
++fi
++#    the same holds the other way round: a filter the rule end passes
++#    keeps the moved occurrence
++$CALCURSE -D "$EXAMPLE/example-moved" -Q --filter-end-before 04/10/2026 \
++  --from 04/21/2026 --to 04/21/2026 2>/dev/null > "$TMPD/f3"
++if ! grep -q "Stand-up +office" "$TMPD/f3"; then
++  echo "FAIL: end-before filter rejected a moved occurrence"; cat "$TMPD/f3"; fail=1
++fi
++
++# 6. -Q on example/ (no moves) unchanged
++$CALCURSE -D "$EXAMPLE/example" -Q --from 04/06/2026 --to 04/06/2026 > "$TMPD/plain"
++if ! grep -q -- "- 09:00 -> 10:00" "$TMPD/plain"; then
++  echo "FAIL: plain -Q changed"; cat "$TMPD/plain"; fail=1
++fi
++
++[ $fail -eq 0 ] || exit 1
++exit 0
+\ No newline at end of file
+diff --git a/test/tags-001.sh b/test/tags-001.sh
+new file mode 100644
+index 0000000..7ca92d8
+--- /dev/null
++++ b/test/tags-001.sh
+@@ -0,0 +1,45 @@
++#!/bin/sh
++
++. "${TEST_INIT:-./test-init.sh}"
++
++# Smoke tests for --filter-tag (all five item kinds, AND, invert).
++# Uses the example/ data dir relative to the repo root.
++EXAMPLE="$PWD/../example"
++
++if [ ! -d "$EXAMPLE" ]; then
++  echo "example/ data dir not found - skipping $0..."
++  exit 0
++fi
++
++C="$CALCURSE -D $EXAMPLE"
++RANGE="--from 04/01/2026 --to 04/30/2026"
++
++fail=0
++check() {
++  # $1 = description, $2 = expected grep -c result, $3 = grep pattern, rest = cmd
++  desc="$1"; want="$2"; pat="$3"; shift 3
++  got="$("$@" 2>/dev/null | grep -c -- "$pat")"
++  if [ "$got" != "$want" ]; then
++    echo "FAIL: $desc: expected '$pat' x$want, got $got"
++    fail=1
++  fi
++}
++
++# appointment with +office: 2 stand-up occurrences in range (the one
++# starting on the closed day 04/27/26 is dropped)
++check "filter-tag office" 2 "Stand-up" $C -Q $RANGE --filter-tag office
++# appointment with +private: 1 dentist
++check "filter-tag private" 1 "Dentist" $C -Q $RANGE --filter-tag private
++# two tags AND: only budget review has both +work and +q3
++check "filter-tag work AND q3" 1 "Budget review" $C -Q $RANGE --filter-tag work --filter-tag q3
++# a tag only one item has
++check "filter-tag q3 only" 1 "Budget review" $C -Q $RANGE --filter-tag q3
++# invert of office keeps dentist, budget review, spring holiday (3 items)
++check "filter-invert office" 3 "^[[:space:]]*[-*]" $C -Q $RANGE --filter-invert --filter-tag office
++# unknown tag: no items
++check "filter-tag nosuchtag" 0 "^[[:space:]]*[-*]" $C -Q $RANGE --filter-tag nosuchtag
++
++if [ "$fail" = 1 ]; then
++  exit 1
++fi
++exit 0
+\ No newline at end of file
+diff --git a/test/tags-002.sh b/test/tags-002.sh
+new file mode 100644
+index 0000000..57fda7d
+--- /dev/null
++++ b/test/tags-002.sh
+@@ -0,0 +1,54 @@
++#!/bin/sh
++
++# Tests for the %(tags) format placeholder in all five print helpers:
++# ordered, deduped, comma-separated; empty when no tags.
++
++. "${TEST_INIT:-./test-init.sh}"
++
++TMP=$(mktemp -d) || exit 1
++trap 'rm -rf "$TMP"' EXIT
++
++# One fixture per item kind, so each check looks at exactly one item.
++mktmp() {
++  d="$TMP/$1"
++  mkdir -p "$d"
++  printf '%s\n' "$2" >"$d/apts"
++  printf '%s\n' "$3" >"$d/todo"
++}
++
++mktmp apt_plain '04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00|plain apoint' ''
++mktmp apt_tag   '04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00|tagged apoint +alpha +beta +gamma' ''
++mktmp apt_dup   '04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00|dup +x +a +x +b' ''
++mktmp rapt      '04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00 {1D} |tagged recur apoint +a +b' ''
++mktmp rev       '04/06/2026 [1] {1D} |tagged recur event +x +y' ''
++mktmp ev        '04/06/2026 [2] single event +m +n' ''
++mktmp todo_tags '04/06/2026 [2] single event none' '[7] task one x y +x +y'
++mktmp todo_none '04/06/2026 [2] single event none' '[8] task two no tags'
++
++RANGE="--from 04/06/2026 --to 04/06/2026"
++fail=0
++
++# $1 = fixture dir, $2 = format option, $3 = format, $4 = expected line
++check() {
++  out=$(TZ=UTC "$CALCURSE" -D "$TMP/$1" -Q $RANGE "$2" "$3")
++  if ! printf '%s\n' "$out" | grep -Fxq -- "$4"; then
++    echo "FAIL: $1 ($4): output was:"
++    printf '%s\n' "$out"
++    fail=1
++  fi
++}
++
++check apt_plain --format-apt  "A%(tags)A" "AA"          # empty when none
++check apt_plain --format-apt  "A%(tags)B" "AB"
++check apt_tag   --format-apt  "A%(tags)B" "Aalpha,beta,gammaB"
++check apt_dup   --format-apt  "A%(tags)B" "Ax,a,bB"
++check rapt      --format-recur-apt "A%(tags)B" "Aa,bB"
++check rev       --format-recur-event "A%(tags)B" "Ax,yB"
++check ev        --format-event "A%(tags)B" "Am,nB"
++check todo_tags --format-todo "A%(tags)B" "Ax,yB"
++check todo_none --format-todo "A%(tags)B" "AB"
++
++if [ "$fail" = 1 ]; then
++  exit 1
++fi
++exit 0
+\ No newline at end of file
+diff --git a/test/tmp-cd/apts b/test/tmp-cd/apts
+new file mode 100644
+index 0000000..55a0a87
+--- /dev/null
++++ b/test/tmp-cd/apts
+@@ -0,0 +1,4 @@
++04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00 {1W -> 05/04/2026 !04/13/2026 ~04/20/2026=04/27/2026@14:00} |Stand-up +office
++04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Dentist +private
++04/21/2026 @ 13:00 -> 04/21/2026 @ 14:30|Budget review +work +q3
++04/27/2026 [1] Spring holiday +closed
+diff --git a/test/tmp-cd/conf b/test/tmp-cd/conf
+new file mode 100644
+index 0000000..e69de29
+diff --git a/test/tmp-cd/todo b/test/tmp-cd/todo
+new file mode 100644
+index 0000000..e69de29
+diff --git a/test/tmp-dbg/apts b/test/tmp-dbg/apts
+new file mode 100644
+index 0000000..c9b51ae
+--- /dev/null
++++ b/test/tmp-dbg/apts
+@@ -0,0 +1,4 @@
++04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00 {1W -> 05/04/2026 !04/13/2026 ~04/20/2026=04/21/2026@14:00} |Stand-up +office
++04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Dentist +private
++04/21/2026 @ 13:00 -> 04/21/2026 @ 14:30|Budget review +work +q3
++04/27/2026 [1] Spring holiday +closed
+diff --git a/test/tmp-dbg/conf b/test/tmp-dbg/conf
+new file mode 100644
+index 0000000..e69de29
+diff --git a/test/tmp-dbg/l1 b/test/tmp-dbg/l1
+new file mode 100644
+index 0000000..28a288d
+--- /dev/null
++++ b/test/tmp-dbg/l1
+@@ -0,0 +1 @@
++{1W -> 05/04/2026 !04/13/2026 ~04/20/2026=04/21/2026@14:00} |Stand-up
+diff --git a/test/tmp-dbg/out b/test/tmp-dbg/out
+new file mode 100644
+index 0000000..c9b51ae
+--- /dev/null
++++ b/test/tmp-dbg/out
+@@ -0,0 +1,4 @@
++04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00 {1W -> 05/04/2026 !04/13/2026 ~04/20/2026=04/21/2026@14:00} |Stand-up +office
++04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Dentist +private
++04/21/2026 @ 13:00 -> 04/21/2026 @ 14:30|Budget review +work +q3
++04/27/2026 [1] Spring holiday +closed
+diff --git a/test/tmp-dbg/todo b/test/tmp-dbg/todo
+new file mode 100644
+index 0000000..e69de29
+diff --git a/test/tmp-moved/apts b/test/tmp-moved/apts
+new file mode 100644
+index 0000000..c9b51ae
+--- /dev/null
++++ b/test/tmp-moved/apts
+@@ -0,0 +1,4 @@
++04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00 {1W -> 05/04/2026 !04/13/2026 ~04/20/2026=04/21/2026@14:00} |Stand-up +office
++04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Dentist +private
++04/21/2026 @ 13:00 -> 04/21/2026 @ 14:30|Budget review +work +q3
++04/27/2026 [1] Spring holiday +closed
+diff --git a/test/tmp-moved/conf b/test/tmp-moved/conf
+new file mode 100644
+index 0000000..e69de29
+diff --git a/test/tmp-moved/gout b/test/tmp-moved/gout
+new file mode 100644
+index 0000000..c9b51ae
+--- /dev/null
++++ b/test/tmp-moved/gout
+@@ -0,0 +1,4 @@
++04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00 {1W -> 05/04/2026 !04/13/2026 ~04/20/2026=04/21/2026@14:00} |Stand-up +office
++04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Dentist +private
++04/21/2026 @ 13:00 -> 04/21/2026 @ 14:30|Budget review +work +q3
++04/27/2026 [1] Spring holiday +closed
+diff --git a/test/tmp-moved/todo b/test/tmp-moved/todo
+new file mode 100644
+index 0000000..e69de29
+diff --git a/test/tmp-sd/apts b/test/tmp-sd/apts
+new file mode 100644
+index 0000000..451d2f3
+--- /dev/null
++++ b/test/tmp-sd/apts
+@@ -0,0 +1,2 @@
++04/06/2026 @ 09:00 -> 04/06/2026 @ 10:00 {1W ~04/06/2026=04/06/2026@11:30} |Stand-up +office
++04/06/2026 @ 09:30 -> 04/06/2026 @ 11:00|Dentist +private
+diff --git a/test/tmp-sd/conf b/test/tmp-sd/conf
+new file mode 100644
+index 0000000..e69de29
+diff --git a/test/tmp-sd/todo b/test/tmp-sd/todo
+new file mode 100644
+index 0000000..e69de29

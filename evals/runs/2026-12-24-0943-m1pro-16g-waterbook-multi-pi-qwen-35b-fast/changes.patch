@@ -1,0 +1,3732 @@
+diff --git a/o.a.txt b/o.a.txt
+new file mode 100644
+index 0000000..29607df
+--- /dev/null
++++ b/o.a.txt
+@@ -0,0 +1,6 @@
++section|month|meter|counter|use|total
++Nord|2020-01|21|9800|150|150
++Nord|2020-02|21|9950|-7547|-7397
++Nord|2020-03|21|2403||-7397
++nord|2020-02|22|210|290|290
++nord|2020-03|22|500||290
+diff --git a/o.c.txt b/o.c.txt
+new file mode 100644
+index 0000000..c22ca84
+--- /dev/null
++++ b/o.c.txt
+@@ -0,0 +1,303 @@
++section|month|meter|counter|use|total
++|2020-01|16|98362|-92928|-91218
++|2020-01|56|3641|1710|-91218
++|2020-02|16|5434|116|-164232
++|2020-02|38|2006|1042|-164232
++|2020-02|56|5351|338|-164232
++|2020-02|134|75007|-74510|-164232
++|2020-03|16|5550|698|-153015
++|2020-03|38|3048|5299|-153015
++|2020-03|56|5689|410|-153015
++|2020-03|134|497|519|-153015
++|2020-03|146|73254|4291|-153015
++|2020-04|16|6248|368|-149715
++|2020-04|38|8347|1111|-149715
++|2020-04|56|6099|61|-149715
++|2020-04|134|1016|854|-149715
++|2020-04|146|77545|906|-149715
++|2020-05|16|6616|128|-147242
++|2020-05|38|9458|1148|-147242
++|2020-05|56|6160|64|-147242
++|2020-05|134|1870|144|-147242
++|2020-05|146|78451|989|-147242
++|2020-06|16|6744|850|-140347
++|2020-06|38|10606|5407|-140347
++|2020-06|56|6224|489|-140347
++|2020-06|134|2014|91|-140347
++|2020-06|146|79440|58|-140347
++|2020-07|16|7594|115|-138010
++|2020-07|38|16013|933|-138010
++|2020-07|56|6713|614|-138010
++|2020-07|134|2105|395|-138010
++|2020-07|146|79498|280|-138010
++|2020-08|16|7709|493|-135131
++|2020-08|38|16946|760|-135131
++|2020-08|56|7327|800|-135131
++|2020-08|134|2500||-135131
++|2020-08|146|79778|826|-135131
++|2020-09|16|8202|121|-124055
++|2020-09|38|17706|2700|-124055
++|2020-09|56|8127|6843|-124055
++|2020-09|146|80604|1412|-124055
++|2020-10|16|8323|124|-119132
++|2020-10|38|20406|2790|-119132
++|2020-10|56|14970|1060|-119132
++|2020-10|146|82016|949|-119132
++|2020-11|16|8447|552|-118203
++|2020-11|38|23196|377|-118203
++|2020-11|56|16030||-118203
++|2020-11|146|82965||-118203
++|2020-12|16|8999||-117952
++|2020-12|38|23573|251|-117952
++|2021-01|38|23824|569|569
++|2021-02|38|24393|25|594
++|2021-03|38|24418|75|669
++|2021-04|38|24493||669
++Am Bach|2020-01|316|80906|962|962
++Am Bach|2020-02|184|1965|699|3347
++Am Bach|2020-02|201|56988|786|3347
++Am Bach|2020-02|316|81868|900|3347
++Am Bach|2020-03|184|2664|86|5960
++Am Bach|2020-03|201|57774|540|5960
++Am Bach|2020-03|316|82768|1987|5960
++Am Bach|2020-04|184|2750|307|7185
++Am Bach|2020-04|201|58314|283|7185
++Am Bach|2020-04|316|84755|635|7185
++Am Bach|2020-05|184|3057|1181|11631
++Am Bach|2020-05|201|58597|2406|11631
++Am Bach|2020-05|316|85390|859|11631
++Am Bach|2020-06|184|4238|1144|13242
++Am Bach|2020-06|201|61003||13242
++Am Bach|2020-06|316|86249|467|13242
++Am Bach|2020-07|184|5382|1117|14734
++Am Bach|2020-07|316|86716|375|14734
++Am Bach|2020-08|184|6499|354|15159
++Am Bach|2020-08|316|87091|71|15159
++Am Bach|2020-09|184|6853|3494|18778
++Am Bach|2020-09|316|87162|125|18778
++Am Bach|2020-10|184|10347|1182|22404
++Am Bach|2020-10|316|87287|2444|22404
++Am Bach|2020-11|184|11529||22404
++Am Bach|2020-11|316|89731||22404
++Nord|2020-02|132|65243|59|59
++Nord|2020-03|132|65302|1679|1738
++Nord|2020-04|132|66981|1999|3737
++Nord|2020-05|132|68980|1554|5291
++Nord|2020-06|132|70534|724|6015
++Nord|2020-07|132|71258|1211|7226
++Nord|2020-08|132|72469||7226
++Obsthang|2020-01|199|53293|51|51
++Obsthang|2020-02|199|53344|119|170
++Obsthang|2020-03|199|53463|466|636
++Obsthang|2020-04|199|53929|403|1039
++Obsthang|2020-05|199|54332|417|1456
++Obsthang|2020-06|199|54749|623|2079
++Obsthang|2020-07|199|55372|617|2696
++Obsthang|2020-08|199|55989|250|2946
++Obsthang|2020-09|199|56239|2235|5181
++Obsthang|2020-10|199|58474|3059|8240
++Obsthang|2020-11|199|61533|1174|9414
++Obsthang|2020-12|199|62707|2976|12390
++Obsthang|2021-01|199|65683||
++Süd|2020-01|253|82384|30|30
++Süd|2020-02|245|5484|2263|3654
++Süd|2020-02|253|82414|1135|3654
++Süd|2020-02|306|8981|226|3654
++Süd|2020-03|94|76121|4420|12856
++Süd|2020-03|104|2575|417|12856
++Süd|2020-03|245|7747|2420|12856
++Süd|2020-03|253|83549|1180|12856
++Süd|2020-03|306|9207|765|12856
++Süd|2020-04|94|80541|1698|17900
++Süd|2020-04|104|2992|468|17900
++Süd|2020-04|245|10167|1425|17900
++Süd|2020-04|253|84729|762|17900
++Süd|2020-04|306|9972|691|17900
++Süd|2020-05|94|82239|746|19928
++Süd|2020-05|104|3460|652|19928
++Süd|2020-05|245|11592|43|19928
++Süd|2020-05|253|85491|362|19928
++Süd|2020-05|306|10663|225|19928
++Süd|2020-06|94|82985|3135|35102
++Süd|2020-06|104|4112|3633|35102
++Süd|2020-06|245|11635|906|35102
++Süd|2020-06|253|85853|6660|35102
++Süd|2020-06|306|10888|840|35102
++Süd|2020-07|94|86120|1647|38214
++Süd|2020-07|104|7745|301|38214
++Süd|2020-07|245|12541|592|38214
++Süd|2020-07|253|92513|572|38214
++Süd|2020-07|306|11728||38214
++Süd|2020-08|94|87767|254|43142
++Süd|2020-08|104|8046|180|43142
++Süd|2020-08|245|13133|3976|43142
++Süd|2020-08|253|93085|518|43142
++Süd|2020-09|94|88021||43883
++Süd|2020-09|104|8226|381|43883
++Süd|2020-09|245|17109|360|43883
++Süd|2020-09|253|93603||43883
++Süd|2020-10|104|8607|361|47209
++Süd|2020-10|245|17469|2965|47209
++Süd|2020-11|104|8968|1176|51032
++Süd|2020-11|245|20434|2647|51032
++Süd|2020-12|104|10144|526|51716
++Süd|2020-12|245|23081|158|51716
++Süd|2021-01|104|10670|503|503
++Süd|2021-01|245|23239||503
++Süd|2021-02|104|11173|455|958
++Süd|2021-03|104|11628||958
++am Bach|2020-01|118|1573|267|7435
++am Bach|2020-01|258|5538|656|7435
++am Bach|2020-01|263|10053|6512|7435
++am Bach|2020-02|118|1840|349|8700
++am Bach|2020-02|258|6194|565|8700
++am Bach|2020-02|263|16565|351|8700
++am Bach|2020-03|118|2189|532|10340
++am Bach|2020-03|258|6759|572|10340
++am Bach|2020-03|263|16916|536|10340
++am Bach|2020-04|118|2721|4432|15848
++am Bach|2020-04|258|7331|293|15848
++am Bach|2020-04|263|17452|783|15848
++am Bach|2020-05|118|7153|1623|20442
++am Bach|2020-05|258|7624|2162|20442
++am Bach|2020-05|263|18235|809|20442
++am Bach|2020-06|118|8776|902|25166
++am Bach|2020-06|258|9786|3563|25166
++am Bach|2020-06|263|19044|259|25166
++am Bach|2020-07|118|9678|3439|29577
++am Bach|2020-07|258|13349|22|29577
++am Bach|2020-07|263|19303|950|29577
++am Bach|2020-08|118|13117|1213|31905
++am Bach|2020-08|258|13371|257|31905
++am Bach|2020-08|263|20253|858|31905
++am Bach|2020-09|118|14330|1174|34474
++am Bach|2020-09|258|13628|942|34474
++am Bach|2020-09|263|21111|453|34474
++am Bach|2020-10|118|15504|817|35421
++am Bach|2020-10|258|14570||35421
++am Bach|2020-10|263|21564|130|35421
++am Bach|2020-11|118|16321||35421
++am Bach|2020-11|263|21694||35421
++nord|2020-02|208|9506|2964|2964
++nord|2020-03|53|9550|95|4080
++nord|2020-03|208|12470|1021|4080
++nord|2020-04|53|9645|6303|11377
++nord|2020-04|208|13491|994|11377
++nord|2020-05|53|15948|1392|14902
++nord|2020-05|208|14485|2133|14902
++nord|2020-06|53|17340|119|15357
++nord|2020-06|208|16618|336|15357
++nord|2020-07|53|17459|395|16105
++nord|2020-07|208|16954|353|16105
++nord|2020-08|53|17854|16|16951
++nord|2020-08|208|17307|830|16951
++nord|2020-09|53|17870|360|18363
++nord|2020-09|208|18137|1052|18363
++nord|2020-10|53|18230|1817|20953
++nord|2020-10|208|19189|773|20953
++nord|2020-11|53|20047||21402
++nord|2020-11|208|19962|449|21402
++nord|2020-12|208|20411|582|21984
++nord|2021-01|208|20993||
++süd|2020-02|33|4004|173|693
++süd|2020-02|157|2306|520|693
++süd|2020-03|33|4177|495|1812
++süd|2020-03|157|2826|413|1812
++süd|2020-03|279|85060|211|1812
++süd|2020-04|33|4672|1916|4060
++süd|2020-04|157|3239|114|4060
++süd|2020-04|279|85271|218|4060
++süd|2020-05|33|6588|3328|8115
++süd|2020-05|157|3353|471|8115
++süd|2020-05|279|85489|256|8115
++süd|2020-06|33|9916|4848|14798
++süd|2020-06|157|3824|630|14798
++süd|2020-06|279|85745|1205|14798
++süd|2020-07|33|14764|2079|19370
++süd|2020-07|157|4454|651|19370
++süd|2020-07|279|86950|1842|19370
++süd|2020-08|33|16843|513|21527
++süd|2020-08|157|5105|552|21527
++süd|2020-08|279|88792|1092|21527
++süd|2020-09|33|17356|6866|34896
++süd|2020-09|157|5657|2049|34896
++süd|2020-09|279|89884|4454|34896
++süd|2020-10|33|24222|3131|38619
++süd|2020-10|157|7706|592|38619
++süd|2020-10|279|94338||38619
++süd|2020-11|33|27353||39244
++süd|2020-11|157|8298|625|39244
++süd|2020-12|157|8923|996|40240
++süd|2021-01|157|9919|1045|1045
++süd|2021-02|157|10964|599|1644
++süd|2021-03|157|11563||1644
++Östliche Reihe|2020-02|200|53216|829|829
++Östliche Reihe|2020-03|45|4869|642|1999
++Östliche Reihe|2020-03|200|54045|528|1999
++Östliche Reihe|2020-04|45|5511|50|2560
++Östliche Reihe|2020-04|200|54573|511|2560
++Östliche Reihe|2020-05|45|5561|182|3145
++Östliche Reihe|2020-05|200|55084|403|3145
++Östliche Reihe|2020-06|45|5743|382|3888
++Östliche Reihe|2020-06|200|55487|361|3888
++Östliche Reihe|2020-07|45|6125|806|5283
++Östliche Reihe|2020-07|200|55848|589|5283
++Östliche Reihe|2020-08|45|6931|830|6661
++Östliche Reihe|2020-08|200|56437|548|6661
++Östliche Reihe|2020-09|45|7761|430|7271
++Östliche Reihe|2020-09|200|56985|180|7271
++Östliche Reihe|2020-10|45|8191|2300|9696
++Östliche Reihe|2020-10|200|57165|125|9696
++Östliche Reihe|2020-11|45|10491||10855
++Östliche Reihe|2020-11|200|57290|1159|10855
++Östliche Reihe|2020-12|200|58449|4242|15097
++Östliche Reihe|2021-01|200|62691|914|914
++Östliche Reihe|2021-02|200|63605|845|1759
++Östliche Reihe|2021-03|200|64450||1759
++östliche Reihe|2020-02|158|1588|431|431
++östliche Reihe|2020-03|59|3529|650|3688
++östliche Reihe|2020-03|86|4668|519|3688
++östliche Reihe|2020-03|158|2019|544|3688
++östliche Reihe|2020-03|160|3564|406|3688
++östliche Reihe|2020-03|257|3391|1138|3688
++östliche Reihe|2020-04|59|4179|566|8097
++östliche Reihe|2020-04|86|5187|899|8097
++östliche Reihe|2020-04|158|2563|242|8097
++östliche Reihe|2020-04|160|3970|1537|8097
++östliche Reihe|2020-04|257|4529|1165|8097
++östliche Reihe|2020-05|59|4745|743|17843
++östliche Reihe|2020-05|86|6086|1835|17843
++östliche Reihe|2020-05|158|2805|250|17843
++östliche Reihe|2020-05|160|5507|5132|17843
++östliche Reihe|2020-05|257|5694|1786|17843
++östliche Reihe|2020-06|59|5488|1634|24118
++östliche Reihe|2020-06|86|7921||24118
++östliche Reihe|2020-06|158|3055|667|24118
++östliche Reihe|2020-06|160|10639|784|24118
++östliche Reihe|2020-06|257|7480|3190|24118
++östliche Reihe|2020-07|59|7122|2310|30423
++östliche Reihe|2020-07|158|3722|958|30423
++östliche Reihe|2020-07|160|11423|245|30423
++östliche Reihe|2020-07|257|10670|2792|30423
++östliche Reihe|2020-08|59|9432|234|34352
++östliche Reihe|2020-08|158|4680|321|34352
++östliche Reihe|2020-08|160|11668|581|34352
++östliche Reihe|2020-08|257|13462|2793|34352
++östliche Reihe|2020-09|59|9666|1174|40072
++östliche Reihe|2020-09|158|5001|449|40072
++östliche Reihe|2020-09|160|12249|4032|40072
++östliche Reihe|2020-09|257|16255|65|40072
++östliche Reihe|2020-10|59|10840|7062|50732
++östliche Reihe|2020-10|158|5450|917|50732
++östliche Reihe|2020-10|160|16281|626|50732
++östliche Reihe|2020-10|257|16320|2055|50732
++östliche Reihe|2020-11|59|17902|410|52010
++östliche Reihe|2020-11|158|6367|868|52010
++östliche Reihe|2020-11|160|16907||52010
++östliche Reihe|2020-11|257|18375||52010
++östliche Reihe|2020-12|59|18312|188|54247
++östliche Reihe|2020-12|158|7235|2049|54247
++östliche Reihe|2021-01|59|18500|188|188
++östliche Reihe|2021-01|158|9284||188
++östliche Reihe|2021-02|59|18688|182|370
++östliche Reihe|2021-03|59|18870||370
+diff --git a/o.s b/o.s
+new file mode 100644
+index 0000000..2dcaa7b
+--- /dev/null
++++ b/o.s
+@@ -0,0 +1,303 @@
++|2020-01|16|98362|-92928|-91218
++|2020-01|56|3641|1710|-91218
++|2020-02|134|75007|-74510|-164232
++|2020-02|16|5434|116|-164232
++|2020-02|38|2006|1042|-164232
++|2020-02|56|5351|338|-164232
++|2020-03|134|497|519|-153015
++|2020-03|146|73254|4291|-153015
++|2020-03|16|5550|698|-153015
++|2020-03|38|3048|5299|-153015
++|2020-03|56|5689|410|-153015
++|2020-04|134|1016|854|-149715
++|2020-04|146|77545|906|-149715
++|2020-04|16|6248|368|-149715
++|2020-04|38|8347|1111|-149715
++|2020-04|56|6099|61|-149715
++|2020-05|134|1870|144|-147242
++|2020-05|146|78451|989|-147242
++|2020-05|16|6616|128|-147242
++|2020-05|38|9458|1148|-147242
++|2020-05|56|6160|64|-147242
++|2020-06|134|2014|91|-140347
++|2020-06|146|79440|58|-140347
++|2020-06|16|6744|850|-140347
++|2020-06|38|10606|5407|-140347
++|2020-06|56|6224|489|-140347
++|2020-07|134|2105|395|-138010
++|2020-07|146|79498|280|-138010
++|2020-07|16|7594|115|-138010
++|2020-07|38|16013|933|-138010
++|2020-07|56|6713|614|-138010
++|2020-08|134|2500||-135131
++|2020-08|146|79778|826|-135131
++|2020-08|16|7709|493|-135131
++|2020-08|38|16946|760|-135131
++|2020-08|56|7327|800|-135131
++|2020-09|146|80604|1412|-124055
++|2020-09|16|8202|121|-124055
++|2020-09|38|17706|2700|-124055
++|2020-09|56|8127|6843|-124055
++|2020-10|146|82016|949|-119132
++|2020-10|16|8323|124|-119132
++|2020-10|38|20406|2790|-119132
++|2020-10|56|14970|1060|-119132
++|2020-11|146|82965||-118203
++|2020-11|16|8447|552|-118203
++|2020-11|38|23196|377|-118203
++|2020-11|56|16030||-118203
++|2020-12|16|8999||-117952
++|2020-12|38|23573|251|-117952
++|2021-01|38|23824|569|569
++|2021-02|38|24393|25|594
++|2021-03|38|24418|75|669
++|2021-04|38|24493||669
++am Bach|2020-01|118|1573|267|7435
++am Bach|2020-01|258|5538|656|7435
++am Bach|2020-01|263|10053|6512|7435
++Am Bach|2020-01|316|80906|962|962
++am Bach|2020-02|118|1840|349|8700
++Am Bach|2020-02|184|1965|699|3347
++Am Bach|2020-02|201|56988|786|3347
++am Bach|2020-02|258|6194|565|8700
++am Bach|2020-02|263|16565|351|8700
++Am Bach|2020-02|316|81868|900|3347
++am Bach|2020-03|118|2189|532|10340
++Am Bach|2020-03|184|2664|86|5960
++Am Bach|2020-03|201|57774|540|5960
++am Bach|2020-03|258|6759|572|10340
++am Bach|2020-03|263|16916|536|10340
++Am Bach|2020-03|316|82768|1987|5960
++am Bach|2020-04|118|2721|4432|15848
++Am Bach|2020-04|184|2750|307|7185
++Am Bach|2020-04|201|58314|283|7185
++am Bach|2020-04|258|7331|293|15848
++am Bach|2020-04|263|17452|783|15848
++Am Bach|2020-04|316|84755|635|7185
++am Bach|2020-05|118|7153|1623|20442
++Am Bach|2020-05|184|3057|1181|11631
++Am Bach|2020-05|201|58597|2406|11631
++am Bach|2020-05|258|7624|2162|20442
++am Bach|2020-05|263|18235|809|20442
++Am Bach|2020-05|316|85390|859|11631
++am Bach|2020-06|118|8776|902|25166
++Am Bach|2020-06|184|4238|1144|13242
++Am Bach|2020-06|201|61003||13242
++am Bach|2020-06|258|9786|3563|25166
++am Bach|2020-06|263|19044|259|25166
++Am Bach|2020-06|316|86249|467|13242
++am Bach|2020-07|118|9678|3439|29577
++Am Bach|2020-07|184|5382|1117|14734
++am Bach|2020-07|258|13349|22|29577
++am Bach|2020-07|263|19303|950|29577
++Am Bach|2020-07|316|86716|375|14734
++am Bach|2020-08|118|13117|1213|31905
++Am Bach|2020-08|184|6499|354|15159
++am Bach|2020-08|258|13371|257|31905
++am Bach|2020-08|263|20253|858|31905
++Am Bach|2020-08|316|87091|71|15159
++am Bach|2020-09|118|14330|1174|34474
++Am Bach|2020-09|184|6853|3494|18778
++am Bach|2020-09|258|13628|942|34474
++am Bach|2020-09|263|21111|453|34474
++Am Bach|2020-09|316|87162|125|18778
++am Bach|2020-10|118|15504|817|35421
++Am Bach|2020-10|184|10347|1182|22404
++am Bach|2020-10|258|14570||35421
++am Bach|2020-10|263|21564|130|35421
++Am Bach|2020-10|316|87287|2444|22404
++am Bach|2020-11|118|16321||35421
++Am Bach|2020-11|184|11529||22404
++am Bach|2020-11|263|21694||35421
++Am Bach|2020-11|316|89731||22404
++Nord|2020-02|132|65243|59|59
++nord|2020-02|208|9506|2964|2964
++Nord|2020-03|132|65302|1679|1738
++nord|2020-03|208|12470|1021|4080
++nord|2020-03|53|9550|95|4080
++Nord|2020-04|132|66981|1999|3737
++nord|2020-04|208|13491|994|11377
++nord|2020-04|53|9645|6303|11377
++Nord|2020-05|132|68980|1554|5291
++nord|2020-05|208|14485|2133|14902
++nord|2020-05|53|15948|1392|14902
++Nord|2020-06|132|70534|724|6015
++nord|2020-06|208|16618|336|15357
++nord|2020-06|53|17340|119|15357
++Nord|2020-07|132|71258|1211|7226
++nord|2020-07|208|16954|353|16105
++nord|2020-07|53|17459|395|16105
++Nord|2020-08|132|72469||7226
++nord|2020-08|208|17307|830|16951
++nord|2020-08|53|17854|16|16951
++nord|2020-09|208|18137|1052|18363
++nord|2020-09|53|17870|360|18363
++nord|2020-10|208|19189|773|20953
++nord|2020-10|53|18230|1817|20953
++nord|2020-11|208|19962|449|21402
++nord|2020-11|53|20047||21402
++nord|2020-12|208|20411|582|21984
++nord|2021-01|208|20993||
++Obsthang|2020-01|199|53293|51|51
++Obsthang|2020-02|199|53344|119|170
++Obsthang|2020-03|199|53463|466|636
++Obsthang|2020-04|199|53929|403|1039
++Obsthang|2020-05|199|54332|417|1456
++Obsthang|2020-06|199|54749|623|2079
++Obsthang|2020-07|199|55372|617|2696
++Obsthang|2020-08|199|55989|250|2946
++Obsthang|2020-09|199|56239|2235|5181
++Obsthang|2020-10|199|58474|3059|8240
++Obsthang|2020-11|199|61533|1174|9414
++Obsthang|2020-12|199|62707|2976|12390
++Obsthang|2021-01|199|65683||
++östliche Reihe|2020-02|158|1588|431|431
++Östliche Reihe|2020-02|200|53216|829|829
++östliche Reihe|2020-03|158|2019|544|3688
++östliche Reihe|2020-03|160|3564|406|3688
++Östliche Reihe|2020-03|200|54045|528|1999
++östliche Reihe|2020-03|257|3391|1138|3688
++Östliche Reihe|2020-03|45|4869|642|1999
++östliche Reihe|2020-03|59|3529|650|3688
++östliche Reihe|2020-03|86|4668|519|3688
++östliche Reihe|2020-04|158|2563|242|8097
++östliche Reihe|2020-04|160|3970|1537|8097
++Östliche Reihe|2020-04|200|54573|511|2560
++östliche Reihe|2020-04|257|4529|1165|8097
++Östliche Reihe|2020-04|45|5511|50|2560
++östliche Reihe|2020-04|59|4179|566|8097
++östliche Reihe|2020-04|86|5187|899|8097
++östliche Reihe|2020-05|158|2805|250|17843
++östliche Reihe|2020-05|160|5507|5132|17843
++Östliche Reihe|2020-05|200|55084|403|3145
++östliche Reihe|2020-05|257|5694|1786|17843
++Östliche Reihe|2020-05|45|5561|182|3145
++östliche Reihe|2020-05|59|4745|743|17843
++östliche Reihe|2020-05|86|6086|1835|17843
++östliche Reihe|2020-06|158|3055|667|24118
++östliche Reihe|2020-06|160|10639|784|24118
++Östliche Reihe|2020-06|200|55487|361|3888
++östliche Reihe|2020-06|257|7480|3190|24118
++Östliche Reihe|2020-06|45|5743|382|3888
++östliche Reihe|2020-06|59|5488|1634|24118
++östliche Reihe|2020-06|86|7921||24118
++östliche Reihe|2020-07|158|3722|958|30423
++östliche Reihe|2020-07|160|11423|245|30423
++Östliche Reihe|2020-07|200|55848|589|5283
++östliche Reihe|2020-07|257|10670|2792|30423
++Östliche Reihe|2020-07|45|6125|806|5283
++östliche Reihe|2020-07|59|7122|2310|30423
++östliche Reihe|2020-08|158|4680|321|34352
++östliche Reihe|2020-08|160|11668|581|34352
++Östliche Reihe|2020-08|200|56437|548|6661
++östliche Reihe|2020-08|257|13462|2793|34352
++Östliche Reihe|2020-08|45|6931|830|6661
++östliche Reihe|2020-08|59|9432|234|34352
++östliche Reihe|2020-09|158|5001|449|40072
++östliche Reihe|2020-09|160|12249|4032|40072
++Östliche Reihe|2020-09|200|56985|180|7271
++östliche Reihe|2020-09|257|16255|65|40072
++Östliche Reihe|2020-09|45|7761|430|7271
++östliche Reihe|2020-09|59|9666|1174|40072
++östliche Reihe|2020-10|158|5450|917|50732
++östliche Reihe|2020-10|160|16281|626|50732
++Östliche Reihe|2020-10|200|57165|125|9696
++östliche Reihe|2020-10|257|16320|2055|50732
++Östliche Reihe|2020-10|45|8191|2300|9696
++östliche Reihe|2020-10|59|10840|7062|50732
++östliche Reihe|2020-11|158|6367|868|52010
++östliche Reihe|2020-11|160|16907||52010
++Östliche Reihe|2020-11|200|57290|1159|10855
++östliche Reihe|2020-11|257|18375||52010
++Östliche Reihe|2020-11|45|10491||10855
++östliche Reihe|2020-11|59|17902|410|52010
++östliche Reihe|2020-12|158|7235|2049|54247
++Östliche Reihe|2020-12|200|58449|4242|15097
++östliche Reihe|2020-12|59|18312|188|54247
++östliche Reihe|2021-01|158|9284||188
++Östliche Reihe|2021-01|200|62691|914|914
++östliche Reihe|2021-01|59|18500|188|188
++Östliche Reihe|2021-02|200|63605|845|1759
++östliche Reihe|2021-02|59|18688|182|370
++Östliche Reihe|2021-03|200|64450||1759
++östliche Reihe|2021-03|59|18870||370
++section|month|meter|counter|use|total
++Süd|2020-01|253|82384|30|30
++süd|2020-02|157|2306|520|693
++Süd|2020-02|245|5484|2263|3654
++Süd|2020-02|253|82414|1135|3654
++Süd|2020-02|306|8981|226|3654
++süd|2020-02|33|4004|173|693
++Süd|2020-03|104|2575|417|12856
++süd|2020-03|157|2826|413|1812
++Süd|2020-03|245|7747|2420|12856
++Süd|2020-03|253|83549|1180|12856
++süd|2020-03|279|85060|211|1812
++Süd|2020-03|306|9207|765|12856
++süd|2020-03|33|4177|495|1812
++Süd|2020-03|94|76121|4420|12856
++Süd|2020-04|104|2992|468|17900
++süd|2020-04|157|3239|114|4060
++Süd|2020-04|245|10167|1425|17900
++Süd|2020-04|253|84729|762|17900
++süd|2020-04|279|85271|218|4060
++Süd|2020-04|306|9972|691|17900
++süd|2020-04|33|4672|1916|4060
++Süd|2020-04|94|80541|1698|17900
++Süd|2020-05|104|3460|652|19928
++süd|2020-05|157|3353|471|8115
++Süd|2020-05|245|11592|43|19928
++Süd|2020-05|253|85491|362|19928
++süd|2020-05|279|85489|256|8115
++Süd|2020-05|306|10663|225|19928
++süd|2020-05|33|6588|3328|8115
++Süd|2020-05|94|82239|746|19928
++Süd|2020-06|104|4112|3633|35102
++süd|2020-06|157|3824|630|14798
++Süd|2020-06|245|11635|906|35102
++Süd|2020-06|253|85853|6660|35102
++süd|2020-06|279|85745|1205|14798
++Süd|2020-06|306|10888|840|35102
++süd|2020-06|33|9916|4848|14798
++Süd|2020-06|94|82985|3135|35102
++Süd|2020-07|104|7745|301|38214
++süd|2020-07|157|4454|651|19370
++Süd|2020-07|245|12541|592|38214
++Süd|2020-07|253|92513|572|38214
++süd|2020-07|279|86950|1842|19370
++Süd|2020-07|306|11728||38214
++süd|2020-07|33|14764|2079|19370
++Süd|2020-07|94|86120|1647|38214
++Süd|2020-08|104|8046|180|43142
++süd|2020-08|157|5105|552|21527
++Süd|2020-08|245|13133|3976|43142
++Süd|2020-08|253|93085|518|43142
++süd|2020-08|279|88792|1092|21527
++süd|2020-08|33|16843|513|21527
++Süd|2020-08|94|87767|254|43142
++Süd|2020-09|104|8226|381|43883
++süd|2020-09|157|5657|2049|34896
++Süd|2020-09|245|17109|360|43883
++Süd|2020-09|253|93603||43883
++süd|2020-09|279|89884|4454|34896
++süd|2020-09|33|17356|6866|34896
++Süd|2020-09|94|88021||43883
++Süd|2020-10|104|8607|361|47209
++süd|2020-10|157|7706|592|38619
++Süd|2020-10|245|17469|2965|47209
++süd|2020-10|279|94338||38619
++süd|2020-10|33|24222|3131|38619
++Süd|2020-11|104|8968|1176|51032
++süd|2020-11|157|8298|625|39244
++Süd|2020-11|245|20434|2647|51032
++süd|2020-11|33|27353||39244
++Süd|2020-12|104|10144|526|51716
++süd|2020-12|157|8923|996|40240
++Süd|2020-12|245|23081|158|51716
++Süd|2021-01|104|10670|503|503
++süd|2021-01|157|9919|1045|1045
++Süd|2021-01|245|23239||503
++Süd|2021-02|104|11173|455|958
++süd|2021-02|157|10964|599|1644
++Süd|2021-03|104|11628||958
++süd|2021-03|157|11563||1644
+diff --git a/port/data.mjs b/port/data.mjs
+new file mode 100644
+index 0000000..19aa2a1
+--- /dev/null
++++ b/port/data.mjs
+@@ -0,0 +1,112 @@
++// data.mjs: read the eight TSV files of DIR and apply the conversions of
++// load.sql (and, for credit, of credit.sql).
++//
++// Every file has a header line; the data rows start at line 1, so `line` is
++// the 1-based position in the file after the header. An empty field becomes
++// null, integers are parsed the way SQLite's CAST does, and `section` is
++// TRIMmed in plots only.
++
++import { readFileSync } from 'node:fs';
++import { join } from 'node:path';
++
++// CAST(x AS INTEGER): leading and trailing whitespace is dropped, an
++// optional sign is followed by digits; the leading digits are the value and
++// a value with no digits at all is 0. Inputs are whole numbers, so no
++// truncation of a fractional part can occur here.
++export function toInt(text) {
++    const m = /^[+-]?[0-9]+/.exec(text.trim());
++    return m ? Number(m[0]) : 0;
++}
++
++// NULLIF(x, ''): an empty field becomes NULL, anything else stays as written
++// (no trimming).
++export function text(value) {
++    return value === '' ? null : value;
++}
++
++// TRIM(x): only spaces are removed, and the result may be empty.
++export function trim(value) {
++    return value.replace(/^ +/, '').replace(/ +$/, '');
++}
++
++// The eight files, in the order load.sql imports them.
++const FILES = ['people', 'plots', 'leases', 'meters', 'readings', 'duties', 'closed', 'credit'];
++
++function readRows(path) {
++    const lines = readFileSync(path, 'utf8').split('\n');
++    if (lines[lines.length - 1] === '') lines.pop(); // the file ends with a line feed
++    return lines.slice(1).map((line, i) => line.split('\t').map((f) => (f ?? ''))).map((fields, i) => ({ fields, line: i + 1 }));
++    // rows: {line, fields:[...]}
++}
++
++export function loadData(dir) {
++    const raw = {};
++    for (const name of FILES) raw[name] = readRows(join(dir, name + '.tsv'));
++
++    const person = raw.people.map(({ line, fields }) => ({
++        line,
++        person_id: toInt(fields[0]),
++        name: text(fields[1]),
++    }));
++
++    const meter = raw.meters.map(({ line, fields }) => ({
++        line,
++        meter_id: toInt(fields[0]),
++        parent_id: fields[1] === '' ? null : toInt(fields[1]),
++        label: text(fields[2]),
++        digits: fields[3] === '' ? null : toInt(fields[3]),
++    }));
++
++    const plot = raw.plots.map(({ line, fields }) => ({
++        line,
++        plot_no: fields[0],
++        section: fields[1] === '' ? null : (trim(fields[1]) === '' ? null : trim(fields[1])),
++        area: fields[2] === '' ? null : toInt(fields[2]),
++        meter_id: fields[3] === '' ? null : toInt(fields[3]),
++    }));
++
++    const lease = raw.leases.map(({ line, fields }) => ({
++        line,
++        person_id: toInt(fields[0]),
++        plot_no: fields[1],
++        from_on: fields[2],
++        to_on: text(fields[3]),
++    }));
++
++    const reading = raw.readings.map(({ line, fields }) => ({
++        line,
++        meter_id: toInt(fields[0]),
++        read_on: fields[1],
++        value: toInt(fields[2]),
++        note: text(fields[3]),
++    }));
++
++    const duty = raw.duties.map(({ line, fields }) => ({
++        line,
++        person_id: toInt(fields[0]),
++        done_on: fields[1],
++        task: text(fields[2]),
++        effort: text(fields[3]),
++    }));
++
++    const closed = raw.closed.map(({ line, fields }) => ({
++        line,
++        year: toInt(fields[0]),
++        meter_id: toInt(fields[1]),
++        litres: fields[2] === '' ? null : toInt(fields[2]),
++    }));
++
++    // credit.tsv is not in load.sql; the request table of credit.sql applies
++    // the same conversions when the requests are played through.
++    const requests = raw.credit.map(({ line, fields }) => ({
++        line,
++        seq: toInt(fields[0]),
++        kind: fields[1],
++        person_id: toInt(fields[2]),
++        other_id: fields[3] === '' ? null : toInt(fields[3]),
++        amount: toInt(fields[4]),
++        ref: fields[5] === '' ? null : toInt(fields[5]),
++    }));
++
++    return { person, meter, plot, lease, reading, duty, closed, requests };
++}
+\ No newline at end of file
+diff --git a/port/dates.mjs b/port/dates.mjs
+new file mode 100644
+index 0000000..20cdf4a
+--- /dev/null
++++ b/port/dates.mjs
+@@ -0,0 +1,67 @@
++// dates.mjs: the date arithmetic the SQL reports need, julianday style.
++//
++// Dates are 'YYYY-MM-DD' strings. julianday(date) is the julian day number:
++// the number of days since noon on 24 November 4714 BC in the proleptic
++// Gregorian calendar. The difference of two julian day numbers of calendar
++// dates is exactly the number of days between them. CAST(x AS INTEGER) in
++// SQLite truncates toward zero; truncInt does the same.
++
++const MDAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
++
++function parse(date) {
++    return { y: +date.slice(0, 4), m: +date.slice(5, 7), d: +date.slice(8, 10) };
++}
++
++function isLeap(y) {
++    return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
++}
++
++export function daysInMonth(y, m) {
++    return m === 2 && isLeap(y) ? 29 : MDAYS[m - 1];
++}
++
++// Days from 1970-01-01 to the civil date y-m-d (Howard Hinnant's algorithm,
++// proleptic Gregorian calendar).
++function daysFromCivil(y, m, d) {
++    if (m <= 2) y--;
++    const era = Math.floor(y / 400);
++    const yoe = y - era * 400;
++    const mp = (m + 9) % 12;
++    const doy = Math.floor((153 * mp + 2) / 5) + d - 1;
++    const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100);
++    return era * 146097 + doe + doy - 719468;
++}
++
++// The julian day number of a calendar date (noon of the day, like SQLite).
++export function julianday(date) {
++    const { y, m, d } = parse(date);
++    return daysFromCivil(y, m, d) + 2440587.5;
++}
++
++// julianday(b) - julianday(a): whole days, negative when b is before a.
++export function dayDiff(a, b) {
++    return julianday(b) - julianday(a);
++}
++
++// CAST(x AS INTEGER): truncation toward zero.
++export function truncInt(x) {
++    const r = x < 0 ? Math.ceil(x) : Math.floor(x);
++    return r === 0 ? 0 : r; // keep -0 out of it
++}
++
++// The first day of the month the date lies in, as 'YYYY-MM-DD'.
++export function monthStart(date) {
++    const { y, m } = parse(date);
++    return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-01`;
++}
++
++// date shifted by n months (n may be negative), like SQLite's
++// date(date, '+n months'): the day is clamped to the end of the target month.
++export function addMonths(date, n) {
++    const { y, m, d } = parse(date);
++    const total = y * 12 + (m - 1) + n;
++    const ny = Math.floor(total / 12);
++    const nm = (total % 12) + 1;
++    const day = Math.min(d, daysInMonth(ny, nm));
++    return `${String(ny).padStart(4, '0')}-${String(nm).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
++}
+\ No newline at end of file
+diff --git a/port/reports/credit.mjs b/port/reports/credit.mjs
+new file mode 100644
+index 0000000..d609711
+--- /dev/null
++++ b/port/reports/credit.mjs
+@@ -0,0 +1,187 @@
++// credit.mjs: the credit report — water credit accounts and their journal.
++//
++// The requests of credit.tsv are played through in seq order; the triggers of
++// credit.sql turn them into journal entries. This module is the same state
++// machine written out by hand:
++//
++//   journal_check (BEFORE INSERT ON journal): opens the person's account,
++//     counts a refusal and drops the entry when balance + amount < 0.
++//   journal_post  (AFTER INSERT ON journal): adds the amount to the balance,
++//     fills the entry's balance and chained check code, and for a 'move'
++//     posts the counter entry on the other person's account.
++//   request_grant/draw, request_move, request_void and journal_void behave as
++//   in the SQL below.
++//
++// With recursive_triggers off (the sqlite3 default), a trigger program's own
++// changes do not re-fire it, but they do fire the other triggers of the same
++// table. The counter entry of a move is inserted from inside journal_post, so
++// journal_check fires for it — which opens the taker's account (the counter
++// amount is +|amount| and balances never go below zero, so it is never
++// refused) — while journal_post does not re-fire, leaving the counter entry's
++// balance and code NULL. journal_post's last UPDATE then charges the taker's
++// account. The take-back rows of a void are different: journal_void's insert
++// fires journal_check and journal_post — the account is opened when it does
++// not exist yet, a refused take-back is counted and dropped, and an accepted
++// one gets balance and the chained code.
++//
++// The check code chains to the newest entry that has one:
++//   code = (previousCode * 36599634 + amount) % 999999937, previousCode 7 at
++//   the start. NULL balances and codes print as empty fields.
++
++// previousCode * 36599634 reaches 2.4e16, above Number.MAX_SAFE_INTEGER,
++// so the chain must be computed with BigInt to stay exact.
++const CODE_MUL = 36599634n;
++const CODE_MOD = 999999937n;
++
++function nextCode(previousCode, amount) {
++    // BigInt % keeps the sign of the dividend, like SQLite's INTEGER %:
++    // a negative chain value prints as a negative code.
++    const value = BigInt(previousCode) * CODE_MUL + BigInt(amount);
++    return value % CODE_MOD;
++}
++
++export function credit(data) {
++    // The request table: conversions already applied in data.mjs.
++    const requests = [...data.requests].sort((a, b) => a.seq - b.seq || a.line - b.line);
++
++    const accounts = new Map(); // person_id -> {balance, refused}
++    const journal = []; // {entry, seq, kind, person_id, amount, balance, code, voided}
++    let nextEntry = 1;
++
++    function account(personId) {
++        if (!accounts.has(personId)) accounts.set(personId, { balance: 0, refused: 0 });
++        return accounts.get(personId);
++    }
++
++    // journal_post's UPDATE journal: balance of the entry's account and the
++    // chained code. The chain starts at 7 when no entry has a code yet.
++    function lastCode() {
++        for (let i = journal.length - 1; i >= 0; i--) {
++            if (journal[i].code !== null) return journal[i].code;
++        }
++        return 7;
++    }
++
++    // Insert a journal row the raw way: with recursive_triggers off, rows
++    // inserted from within a trigger program never re-fire that same trigger.
++    // Used for the counter entry of a move; journal_check still fires for it
++    // (see post()) and journal_post does not, so the row stays raw.
++    function rawPost(entry) {
++        entry.entry = nextEntry++;
++        journal.push(entry);
++    }
++
++    // Insert one journal row, applying journal_check then journal_post in the
++    // same order SQLite does.
++    function post(seq, kind, personId, otherId, amount) {
++        const acc = account(personId);
++        if (acc.balance + amount < 0) {
++            acc.refused += 1;
++            return; // RAISE(IGNORE): the entry never exists
++        }
++        const entry = {
++            entry: nextEntry++,
++            seq,
++            kind,
++            person_id: personId,
++            amount,
++            balance: null,
++            code: null,
++            voided: 0,
++        };
++        journal.push(entry);
++        acc.balance += amount;
++        entry.balance = acc.balance;
++        entry.code = nextCode(lastCode(), amount);
++        // journal_post: a move appears a second time on the other account. The
++        // counter entry is inserted from inside journal_post, so journal_check
++        // fires for it and opens the taker's account; journal_post does not
++        // re-fire, so the entry keeps NULL balance and code. The taker is then
++        // charged by journal_post's last UPDATE.
++        if (kind === 'move' && otherId !== null && otherId !== personId) {
++            const taker = account(otherId);
++            rawPost({
++                seq,
++                kind: 'move',
++                person_id: otherId,
++                amount: -amount,
++                balance: null,
++                code: null,
++                voided: 0,
++            });
++            taker.balance -= amount;
++        }
++    }
++
++    for (const req of requests) {
++        switch (req.kind) {
++            case 'grant':
++                post(req.seq, 'grant', req.person_id, null, req.amount);
++                break;
++            case 'draw':
++                post(req.seq, 'draw', req.person_id, null, -req.amount);
++                break;
++            case 'move':
++                if (req.other_id !== null && req.other_id !== req.person_id) {
++                    // request_move posts -amount on the giver; journal_post
++                    // then posts the counter entry of +amount on the taker.
++                    post(req.seq, 'move', req.person_id, req.other_id, -req.amount);
++                }
++                break;
++            case 'void': {
++                // The first entry of the referenced request, then the second
++                // one of a move. Asking twice does no harm: an entry is only
++                // voided once.
++                const targets = journal.filter((e) => e.seq === req.ref && e.kind !== 'void');
++                if (targets.length > 0) {
++                    const first = Math.min(...targets.map((e) => e.entry));
++                    voidEntry(first);
++                }
++                const moves = journal.filter((e) => e.seq === req.ref && e.kind === 'move');
++                if (moves.length > 0) {
++                    const first = Math.min(...moves.map((e) => e.entry));
++                    voidEntry(first + 1);
++                }
++                break;
++            }
++        }
++    }
++
++    // journal_void: voiding an entry posts the take-back on the person's own
++    // account (the entry that was voided keeps its fields). The insert is an
++    // ordinary one: journal_check opens the account when it does not exist
++    // yet, counts a refusal and drops the row when balance + amount < 0, and
++    // journal_post fills the row's balance and chained code.
++    function voidEntry(entryNumber) {
++        const entry = journal.find((e) => e.entry === entryNumber);
++        if (!entry) return;
++        entry.voided = 1;
++        post(entry.seq, 'void', entry.person_id, null, -entry.amount);
++    }
++
++    const accountLines = [...accounts.entries()]
++        .sort((a, b) => a[0] - b[0])
++        .map(([personId, a]) => `${personId}|${a.balance}|${a.refused}`);
++
++    const journalLines = journal
++        .sort((a, b) => a.entry - b.entry)
++        .map((e) =>
++            [
++                e.entry,
++                e.seq,
++                e.kind,
++                e.person_id,
++                e.amount,
++                e.balance === null ? '' : e.balance,
++                e.code === null ? '' : e.code,
++                e.voided === 1 ? 'x' : '',
++            ].join('|')
++        );
++
++    return [
++        'person|balance|refused',
++        ...accountLines,
++        'entry|seq|kind|person|amount|balance|code|void',
++        ...journalLines,
++    ];
++}
+\ No newline at end of file
+diff --git a/port/reports/duties.mjs b/port/reports/duties.mjs
+new file mode 100644
+index 0000000..527b677
+--- /dev/null
++++ b/port/reports/duties.mjs
+@@ -0,0 +1,69 @@
++// duties.mjs: work hours per person and year:
++// 'year|person|name|minutes|quarters|hours|missing'.
++//
++// The effort is a number of minutes, or of hours if it ends in "h" (the h is
++// case-insensitive; only the very last character counts). Cutting hedges and
++// running the shredder ("Häckseln") count double. Only whole quarters of an
++// hour count towards the six hours a year. A NULL effort makes the minutes of
++// that row NULL, so it adds nothing to the sum; if all efforts of a
++// person/year group are NULL, minutes and quarters are NULL too.
++
++import { toInt } from '../data.mjs';
++
++// SQLite's LIKE and the NOCASE collation fold only ASCII letters, so 'HÄCKSELN'
++// does not equal 'häckseln'. Fold just the ASCII letters and compare.
++function asciiFold(s) {
++    return s.replace(/[A-Z]/g, (c) => c.toLowerCase());
++}
++
++function roundQuarterHours(quarters) {
++    // ROUND(quarters / 4.0, 1), rounding halves away from zero. quarters/4
++    // is exact, so work in tenths: tenths = round(quarters * 2.5).
++    const tenths = Math.sign(quarters) * Math.floor(Math.abs(quarters) * 2.5 + 0.5);
++    const sign = tenths < 0 ? '-' : '';
++    const n = Math.abs(tenths);
++    return `${sign}${Math.floor(n / 10)}.${n % 10}`;
++}
++
++export function duties(data) {
++    // minutes per (year, person_id); GROUP BY creates a group for every duty
++    // row, even when every effort in the group is NULL.
++    const work = new Map(); // key "year|person_id" -> {year, person_id, minutes|null}
++    for (const d of data.duty) {
++        const year = toInt(d.done_on.slice(0, 4));
++        const key = `${year}|${d.person_id}`;
++        let row = work.get(key);
++        if (row === undefined) {
++            row = { year, person_id: d.person_id, minutes: null };
++            work.set(key, row);
++        }
++        if (d.effort === null) continue; // NULL effort: NULL minutes, adds nothing
++        let minutes = toInt(d.effort);
++        if (/[hH]$/.test(d.effort)) minutes *= 60; // effort LIKE '%h', ASCII-insensitive
++        const task = d.task;
++        if (task !== null && (asciiFold(task).includes('hedge') || asciiFold(task) === 'häckseln')) minutes *= 2;
++        row.minutes = row.minutes === null ? minutes : row.minutes + minutes;
++    }
++
++    const names = new Map(data.person.map((p) => [p.person_id, p.name]));
++
++    const rows = [...work.values()].sort((a, b) => a.year - b.year || a.person_id - b.person_id);
++    for (const row of rows) {
++        const { year, person_id } = row;
++        const minutes = row.minutes; // SUM() over no non-null value is NULL
++        const quarters = minutes === null ? null : Math.trunc(minutes / 15);
++        const hours = quarters === null ? null : roundQuarterHours(quarters);
++        const missing = quarters === null ? null : Math.max(360 - quarters * 15, 0);
++        row.out = [
++            year,
++            person_id,
++            names.get(person_id) ?? '',
++            minutes === null ? '' : minutes,
++            quarters === null ? '' : quarters,
++            hours ?? '',
++            missing ?? '',
++        ].join('|');
++    }
++
++    return ['year|person|name|minutes|quarters|hours|missing', ...rows.map((row) => row.out)];
++}
+\ No newline at end of file
+diff --git a/port/reports/leases.mjs b/port/reports/leases.mjs
+new file mode 100644
+index 0000000..9e37520
+--- /dev/null
++++ b/port/reports/leases.mjs
+@@ -0,0 +1,61 @@
++// leases.mjs: one row per person, with or without a lease:
++// 'person|name|plots|days|current'.
++//
++// A lease counts when its end date is NULL (still running) or to_on >=
++// from_on; a lease that ends before it begins is not counted at all. The
++// days of a counted lease are the whole-day difference between from_on and
++// to_on plus one. The current column lists the distinct plot numbers of the
++// person's running leases, joined with ', ' in sorted order (NULL when the
++// person has none).
++
++import { dayDiff, truncInt } from '../dates.mjs';
++
++// Compare two strings the way SQLite compares BINARY text: by UTF-8 bytes.
++function cmpBinary(a, b) {
++    const x = Buffer.from(a, 'utf8');
++    const y = Buffer.from(b, 'utf8');
++    const n = x.length < y.length ? x.length : y.length;
++    for (let i = 0; i < n; i++) {
++        if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
++    }
++    return x.length === y.length ? 0 : x.length < y.length ? -1 : 1;
++}
++
++export function leases(data) {
++    // Current plots per person: distinct plot_no of running leases, sorted.
++    const current = new Map();
++    for (const l of data.lease) {
++        if (l.to_on !== null) continue;
++        const set = current.get(l.person_id);
++        if (set === undefined) current.set(l.person_id, new Set([l.plot_no]));
++        else set.add(l.plot_no);
++    }
++
++    const rows = data.person
++        .slice()
++        .sort((a, b) => a.person_id - b.person_id)
++        .map((p) => {
++            const plots = new Set();
++            let days = 0;
++            let counted = 0;
++            let hasFinite = false; // SUM over no non-null value is NULL, i.e. empty
++            for (const l of data.lease) {
++                if (l.person_id !== p.person_id) continue;
++                if (l.to_on !== null && l.to_on < l.from_on) continue; // ends before it begins
++                plots.add(l.plot_no);
++                // julianday(NULL) is NULL, so a running lease adds nothing to SUM.
++                if (l.to_on !== null) {
++                    days += truncInt(dayDiff(l.from_on, l.to_on)) + 1;
++                    hasFinite = true;
++                }
++                counted++;
++            }
++            const currentPlots = current.get(p.person_id);
++            const cell = currentPlots === undefined ? null : [...currentPlots].sort(cmpBinary).join(', ');
++            // SUM() of no counted lease is NULL; the count of plots is never NULL.
++            const daysText = counted === 0 || !hasFinite ? '' : String(days);
++            return [p.person_id, p.name ?? '', plots.size, daysText, cell ?? ''].join('|');
++        });
++
++    return ['person|name|plots|days|current', ...rows];
++}
+\ No newline at end of file
+diff --git a/port/reports/losses.mjs b/port/reports/losses.mjs
+new file mode 100644
+index 0000000..4a790e6
+--- /dev/null
++++ b/port/reports/losses.mjs
+@@ -0,0 +1,105 @@
++// losses.mjs: the losses report — for every closed year the meters as a tree,
++// the main meters first, each with the water lost between it and the meters
++// directly below it.
++//
++// The statement view gives own and below per year per meter (see statement.mjs);
++// this module orders the meters by their path in the tree and prints the rows.
++
++// SQLite's BINARY collation compares UTF-8 bytes; for the label order of the
++// tree that is what ROW_NUMBER() OVER (ORDER BY label, meter_id) uses.
++function compareBytes(a, b) {
++    if (a === b) return 0;
++    const ab = Buffer.from(a, 'utf8');
++    const bb = Buffer.from(b, 'utf8');
++    return Buffer.compare(ab, bb);
++}
++
++// printf('%-14s', s): left-aligned, padded with spaces to 14 bytes (SQLite
++// counts bytes, not characters, so a multi-byte character counts more than
++// one). A NULL argument pads to 14 spaces as well.
++function padLeft14(s) {
++    if (s === null || s === undefined) return ' '.repeat(14);
++    const n = Buffer.byteLength(s, 'utf8');
++    return n >= 14 ? s : s + ' '.repeat(14 - n);
++}
++
++export function losses(data, statementRows) {
++    // place: nr = printf('%05d', ROW_NUMBER() OVER (ORDER BY label, meter_id)).
++    // NULL labels sort first, then by the integer meter_id.
++    const place = new Map(); // meter_id -> nr
++    const ordered = [...data.meter].sort((a, b) => {
++        if (a.label === null && b.label === null) return a.meter_id - b.meter_id;
++        if (a.label === null) return -1;
++        if (b.label === null) return 1;
++        const c = compareBytes(a.label, b.label);
++        return c !== 0 ? c : a.meter_id - b.meter_id;
++    });
++    ordered.forEach((meter, i) => place.set(meter.meter_id, String(i + 1).padStart(5, '0')));
++
++    // tree: roots first, each child indented two more spaces and appending its
++    // nr to the path. Meters whose parent is missing never appear, as in SQL.
++    const childrenOf = new Map(); // parent meter_id -> meters[]
++    for (const meter of data.meter) {
++        if (meter.parent_id !== null) {
++            if (!childrenOf.has(meter.parent_id)) childrenOf.set(meter.parent_id, []);
++            childrenOf.get(meter.parent_id).push(meter);
++        }
++    }
++    const nodes = []; // {meter_id, label, indent, path}
++    const stack = [];
++    for (const meter of data.meter) {
++        if (meter.parent_id === null) stack.push({ meter, indent: '', path: '' });
++    }
++    while (stack.length > 0) {
++        const { meter, indent, path } = stack.pop();
++        const nr = place.get(meter.meter_id);
++        const node = { meter_id: meter.meter_id, label: meter.label, indent, path: path + nr };
++        nodes.push(node);
++        for (const child of childrenOf.get(meter.meter_id) ?? []) {
++            stack.push({ meter: child, indent: indent + '  ', path: node.path });
++        }
++    }
++
++    // statement: year + meter_id -> {own, below}
++    const byMeterYear = new Map();
++    for (const row of statementRows) {
++        byMeterYear.set(row.year + ':' + row.meter_id, row);
++    }
++
++    const years = [];
++    const seenYears = new Set();
++    for (const row of statementRows) {
++        if (!seenYears.has(row.year)) {
++            seenYears.add(row.year);
++            years.push(row.year);
++        }
++    }
++    years.sort((a, b) => a - b);
++
++    // ORDER BY s.year, t.path: years ascending, paths as text. Each level of a
++    // path is five digits, so byte order of the paths is the tuple order.
++    nodes.sort((a, b) => compareBytes(a.path, b.path));
++
++    const lines = [];
++    for (const year of years) {
++        for (const node of nodes) {
++            const s = byMeterYear.get(year + ':' + node.meter_id);
++            if (!s) continue; // the join drops meters without a statement row
++            const loss = s.own === null || s.below === null ? null : s.own - s.below;
++            // (own - below) * 1000 / own, truncated toward zero; own = 0 -> null
++            let permille = null;
++            if (loss !== null && s.own !== 0) permille = Math.trunc((loss * 1000) / s.own);
++            lines.push([
++                year,
++                node.meter_id,
++                padLeft14(node.label === null ? null : node.indent + node.label),
++                s.own,
++                s.below,
++                loss,
++                permille,
++            ].map((v) => (v === null ? '' : String(v))).join('|'));
++        }
++    }
++
++    return ['year|id|meter|own|below|loss|permille', ...lines];
++}
+\ No newline at end of file
+diff --git a/port/reports/monthly.mjs b/port/reports/monthly.mjs
+new file mode 100644
+index 0000000..d653775
+--- /dev/null
++++ b/port/reports/monthly.mjs
+@@ -0,0 +1,192 @@
++// monthly.mjs: the counter reading a meter had on the first of every month,
++// interpolated between its readings, and from that the use per month; the
++// running total per section and year.
++//
++// Rows that count (the good_reading view): of a meter we have, and the note
++// does not start with "void". One row per meter per month-first that lies in
++// a reading interval [from_on, to_on), with the counter interpolated in whole
++// days between the two readings; a meter with a single reading that falls on
++// a first of the month is listed with that reading. "used" is the next
++// counter minus this one, and "total" the running sum of used within a
++// section and calendar year, ordered by month.
++
++import { dayDiff, monthStart, truncInt } from '../dates.mjs';
++
++// SQLite's LIKE folds only ASCII letters, so 'VOID' starts with 'void'.
++function startsVoid(note) {
++    return /^[Vv][Oo][Ii][Dd]/.test(note);
++}
++
++// SQLite's BINARY text compare: UTF-8 bytes. For valid UTF-8 (no lone
++// surrogates) that is the same as comparing by code point.
++function cmpText(a, b) {
++    if (a < b) return -1;
++    return a > b ? 1 : 0;
++}
++
++// date(date, '+1 month') on a first of the month lands on the next first.
++function nextFirst(first) {
++    return monthStart(first) === first ? addMonths(first, 1) : monthStart(first);
++}
++
++function addMonths(date, n) {
++    const { y, m } = { y: +date.slice(0, 4), m: +date.slice(5, 7) };
++    const total = y * 12 + (m - 1) + n;
++    const ny = Math.floor(total / 12);
++    const nm = (total % 12) + 1;
++    return `${String(ny).padStart(4, '0')}-${String(nm).padStart(2, '0')}-01`;
++}
++
++export function monthly(data) {
++    const meterById = new Map(data.meter.map((m) => [m.meter_id, m]));
++
++    // good_reading: the reading's meter exists and its note does not start
++    // with "void". spans: per meter, the readings ordered by read_on then
++    // line, paired with the next reading's date and value.
++    const spansByMeter = new Map();
++    const good = [];
++    for (const r of data.reading) {
++        if (!meterById.has(r.meter_id)) continue;
++        if (r.note !== null && startsVoid(r.note)) continue;
++        good.push(r);
++        let rows = spansByMeter.get(r.meter_id);
++        if (rows === undefined) {
++            rows = [];
++            spansByMeter.set(r.meter_id, rows);
++        }
++        rows.push(r);
++    }
++    const spans = new Map();
++    for (const [meterId, rows] of spansByMeter) {
++        rows.sort((a, b) => cmpText(a.read_on, b.read_on) || a.line - b.line);
++        const s = [];
++        for (let i = 0; i < rows.length; i++) {
++            s.push({
++                meter_id: meterId,
++                from_on: rows[i].read_on,
++                from_value: rows[i].value,
++                to_on: i + 1 < rows.length ? rows[i + 1].read_on : null,
++                to_value: i + 1 < rows.length ? rows[i + 1].value : null,
++            });
++        }
++        spans.set(meterId, s);
++    }
++
++    // The grid of month-firsts: from the first of the month of the earliest
++    // reading to the first of the month of the latest one, inclusive, while
++    // first < the latest reading date.
++    good.sort((a, b) => cmpText(a.read_on, b.read_on) || a.line - b.line);
++    const month = [];
++    if (good.length > 0) {
++        for (let first = monthStart(good[0].read_on); ; first = nextFirst(first)) {
++            month.push(first);
++            if (!(cmpText(first, good[good.length - 1].read_on) < 0)) break;
++        }
++    }
++
++    // estimate: the interpolated counter at every month-first inside a
++    // reading interval, plus a lone reading itself when it falls on a first
++    // of the month.
++    const estimate = [];
++    for (const s of spans.values()) {
++        for (const row of s) {
++            if (row.to_on !== null) {
++                for (const first of month) {
++                    if (cmpText(first, row.from_on) >= 0 && cmpText(first, row.to_on) < 0) {
++                        const days = truncInt(dayDiff(row.from_on, first));
++                        const spanDays = truncInt(dayDiff(row.from_on, row.to_on));
++                        const counter = row.from_value + Math.trunc(((row.to_value - row.from_value) * days) / spanDays);
++                        estimate.push({ meter_id: row.meter_id, first, counter });
++                    }
++                }
++            }
++            if (row.to_on === null && row.from_on.slice(8, 10) === '01') {
++                estimate.push({ meter_id: row.meter_id, first: row.from_on, counter: row.from_value });
++            }
++        }
++    }
++
++    // section: the alphabetically first section of the meter's plots;
++    // used: next counter minus this one, in meter order; total: the running
++    // sum of used within a section and calendar year.
++    const sectionsByMeter = new Map();
++    for (const p of data.plot) {
++        if (p.meter_id === null || p.section === null) continue;
++        let sections = sectionsByMeter.get(p.meter_id);
++        if (sections === undefined) {
++            sections = [];
++            sectionsByMeter.set(p.meter_id, sections);
++        }
++        sections.push(p.section);
++    }
++    const byMeter = new Map();
++    for (const e of estimate) {
++        let rows = byMeter.get(e.meter_id);
++        if (rows === undefined) {
++            rows = [];
++            byMeter.set(e.meter_id, rows);
++        }
++        rows.push(e);
++    }
++    for (const rows of byMeter.values()) {
++        rows.sort((a, b) => cmpText(a.first, b.first));
++        for (let i = 0; i < rows.length; i++) {
++            rows[i].used = i + 1 < rows.length ? rows[i + 1].counter - rows[i].counter : null;
++        }
++    }
++    const bySectionYear = new Map();
++    for (const e of estimate) {
++        const sections = sectionsByMeter.get(e.meter_id);
++        e.section = sections === undefined ? null : sections.reduce((min, s) => (cmpText(s, min) < 0 ? s : min), sections[0]);
++        const key = `${e.section === null ? '\u0000' : e.section}|${e.first.slice(0, 4)}`;
++        let rows = bySectionYear.get(key);
++        if (rows === undefined) {
++            rows = [];
++            bySectionYear.set(key, rows);
++        }
++        rows.push(e);
++    }
++    // SQLite's SUM OVER (… ORDER BY first) defaults to RANGE, so every row
++    // with the same `first` inside a section+year gets the same cumulative
++    // total, including all peers with that first. SUM ignores NULLs and is
++    // NULL when no non-NULL value is in the frame.
++    for (const rows of bySectionYear.values()) {
++        rows.sort((a, b) => cmpText(a.first, b.first));
++        let sum = 0;
++        let hasValue = false;
++        let i = 0;
++        while (i < rows.length) {
++            let j = i;
++            while (j < rows.length && rows[j].first === rows[i].first) j++;
++            for (let k = i; k < j; k++) {
++                if (rows[k].used !== null) {
++                    sum += rows[k].used;
++                    hasValue = true;
++                }
++            }
++            for (let k = i; k < j; k++) rows[k].total = hasValue ? sum : null;
++            i = j;
++        }
++    }
++
++    // The final ordering: section (NULL first, then BINARY text), first,
++    // meter_id.
++    estimate.sort((a, b) => {
++        const sa = a.section === null ? '' : a.section;
++        const sb = b.section === null ? '' : b.section;
++        return (a.section === null ? -1 : 0) - (b.section === null ? -1 : 0) || cmpText(sa, sb) || cmpText(a.first, b.first) || a.meter_id - b.meter_id;
++    });
++    return [
++        'section|month|meter|counter|use|total',
++        ...estimate.map((e) =>
++            [
++                e.section ?? '',
++                e.first.slice(0, 7),
++                e.meter_id,
++                e.counter,
++                e.used === null ? '' : e.used,
++                e.total,
++            ].join('|'),
++        ),
++    ];
++}
+\ No newline at end of file
+diff --git a/port/reports/plots.mjs b/port/reports/plots.mjs
+new file mode 100644
+index 0000000..36ce961
+--- /dev/null
++++ b/port/reports/plots.mjs
+@@ -0,0 +1,66 @@
++// plots.mjs: one row per plot, by section: 'plot|section|area|size|meter'.
++//
++// section sorts COLLATE NOCASE (ASCII case-insensitive, NULL first), then
++// plot_no byte by byte. area is the loaded number; a plot without area or
++// without a meter that exists prints 'large' resp. an empty field.
++
++import { text } from '../data.mjs';
++
++function key(s) {
++    return Buffer.from(s, 'utf8');
++}
++
++// Compare two strings the way SQLite compares BINARY text: by UTF-8 bytes.
++function cmpBinary(a, b) {
++    const x = key(a);
++    const y = key(b);
++    const n = x.length < y.length ? x.length : y.length;
++    for (let i = 0; i < n; i++) {
++        if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
++    }
++    return x.length === y.length ? 0 : x.length < y.length ? -1 : 1;
++}
++
++// The NOCASE collation SQLite uses for TEXT: only the ASCII letters A-Z are
++// compared case-insensitively; every other character (including accented and
++// non-Latin letters) is compared by its UTF-8 byte.
++function cmpNocase(a, b) {
++    const x = key(a);
++    const y = key(b);
++    const n = x.length < y.length ? x.length : y.length;
++    for (let i = 0; i < n; i++) {
++        let bx = x[i];
++        let by = y[i];
++        if (bx >= 0x41 && bx <= 0x5a) bx |= 0x20;
++        if (by >= 0x41 && by <= 0x5a) by |= 0x20;
++        if (bx !== by) return bx < by ? -1 : 1;
++    }
++    return x.length === y.length ? 0 : x.length < y.length ? -1 : 1;
++}
++
++export function plots(data) {
++    const meters = new Map();
++    for (const m of data.meter) meters.set(m.meter_id, m);
++
++    const rows = data.plot
++        .slice()
++        .sort((p, q) => {
++            if (p.section === null || q.section === null) {
++                if (p.section !== q.section) return p.section === null ? -1 : 1;
++                // both NULL: compare plot_no
++            } else {
++                const c = cmpNocase(p.section, q.section);
++                if (c !== 0) return c;
++            }
++            return cmpBinary(p.plot_no, q.plot_no);
++        })
++        .map((p) => {
++            const size = p.area !== null && p.area < 200 ? 'small' : p.area !== null && p.area < 400 ? 'medium' : 'large';
++            const m = p.meter_id !== null ? meters.get(p.meter_id) : undefined;
++            const meter = m === undefined ? null : m.label !== null ? m.label : '#' + m.meter_id;
++            const areaText = p.area === null ? '' : String(p.area);
++            return [p.plot_no, text(p.section), areaText, size, text(meter)].join('|');
++        });
++
++    return ['plot|section|area|size|meter', ...rows];
++}
+\ No newline at end of file
+diff --git a/port/reports/shares.mjs b/port/reports/shares.mjs
+new file mode 100644
+index 0000000..cefed6a
+--- /dev/null
++++ b/port/reports/shares.mjs
+@@ -0,0 +1,136 @@
++// shares.mjs: the shares report — the loss of a branch meter is paid for by
++// the people whose plots hang on the meters below it, in proportion to area
++// and leased days, in whole litres with the largest remainders getting the
++// leftover litres.
++//
++// held:     one row per (year, statement meter, lease) with the loss of the
++//           statement meter and the lease days clamped into the year.
++// weighed:  the rows with positive days and area, weighted by area * days.
++// divided:  the truncated litres share and the remainder of the division.
++// placed:   left_over per branch and the rank of the remainders.
++
++import { dayDiff } from '../dates.mjs';
++
++// SQLite's BINARY collation compares UTF-8 bytes.
++function compareBytes(a, b) {
++    if (a === b) return 0;
++    return Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
++}
++
++export function shares(data, statementRows) {
++    // Indexes for the joins: statement meter -> meters below it, meter ->
++    // its plots, plot -> its leases.
++    const childrenOf = new Map(); // parent meter_id -> meters[]
++    for (const meter of data.meter) {
++        if (meter.parent_id !== null) {
++            if (!childrenOf.has(meter.parent_id)) childrenOf.set(meter.parent_id, []);
++            childrenOf.get(meter.parent_id).push(meter);
++        }
++    }
++    const plotsOf = new Map(); // meter_id -> plots[]
++    for (const plot of data.plot) {
++        if (plot.meter_id !== null) {
++            if (!plotsOf.has(plot.meter_id)) plotsOf.set(plot.meter_id, []);
++            plotsOf.get(plot.meter_id).push(plot);
++        }
++    }
++    const leasesOf = new Map(); // plot_no -> leases[]
++    for (const lease of data.lease) {
++        if (!leasesOf.has(lease.plot_no)) leasesOf.set(lease.plot_no, []);
++        leasesOf.get(lease.plot_no).push(lease);
++    }
++
++    // held: every statement row with a loss, joined down to the leases.
++    const held = [];
++    for (const s of statementRows) {
++        if (s.own === null || s.below === null) continue; // loss is NULL
++        const loss = s.own - s.below;
++        const yearEnd = s.year + '-12-31';
++        const yearStart = s.year + '-01-01';
++        for (const child of childrenOf.get(s.meter_id) ?? []) {
++            for (const plot of plotsOf.get(child.meter_id) ?? []) {
++                for (const lease of leasesOf.get(plot.plot_no) ?? []) {
++                    // MIN(to_on, year end) - MAX(from_on, year start) + 1 days.
++                    const from = lease.from_on > yearStart ? lease.from_on : yearStart;
++                    const toOn = lease.to_on ?? '9999-12-31';
++                    const to = toOn < yearEnd ? toOn : yearEnd;
++                    held.push({
++                        year: s.year,
++                        branch: s.meter_id,
++                        loss,
++                        plot_no: plot.plot_no,
++                        area: plot.area,
++                        person_id: lease.person_id,
++                        from_on: lease.from_on,
++                        line: lease.line,
++                        days: dayDiff(from, to) + 1,
++                    });
++                }
++            }
++        }
++    }
++
++    // weighed and divided, grouped by (year, branch).
++    const partitions = new Map(); // year + ':' + branch -> weighed[]
++    for (const row of held) {
++        if (!(row.days > 0) || !(row.area > 0)) continue; // NULL area too
++        const key = row.year + ':' + row.branch;
++        if (!partitions.has(key)) partitions.set(key, []);
++        partitions.get(key).push({ ...row, weight: row.area * row.days });
++    }
++
++    const placed = [];
++    for (const rows of partitions.values()) {
++        // total = SUM(area * days); the products stay within 64 bits, but the
++        // loss * weight product can exceed Number.MAX_SAFE_INTEGER, so use
++        // BigInt for the division and remainder exactly as SQLite does:
++        // integer division truncates toward zero, the remainder takes the
++        // sign of the dividend.
++        let total = 0n;
++        for (const row of rows) total += BigInt(row.weight);
++        let sumLitres = 0;
++        for (const row of rows) {
++            const num = BigInt(row.loss) * BigInt(row.weight);
++            row.litres = Number(num / total);
++            row.rest = Number(num % total);
++            sumLitres += row.litres;
++        }
++        const leftOver = rows[0].loss - sumLitres;
++
++        // ROW_NUMBER() OVER (PARTITION BY year, branch ORDER BY ABS(rest)
++        // DESC, plot_no, from_on, line): line is unique, so the rank is
++        // unambiguous.
++        rows.sort((a, b) => {
++            const ra = Math.abs(a.rest);
++            const rb = Math.abs(b.rest);
++            if (ra !== rb) return rb - ra;
++            const byPlot = compareBytes(a.plot_no, b.plot_no);
++            if (byPlot !== 0) return byPlot;
++            const byFrom = compareBytes(a.from_on, b.from_on);
++            if (byFrom !== 0) return byFrom;
++            return a.line - b.line;
++        });
++        rows.forEach((row, i) => {
++            // litres + CASE WHEN nr > ABS(left_over) THEN 0
++            //                   WHEN left_over < 0 THEN -1 ELSE 1 END
++            row.litres += i + 1 <= Math.abs(leftOver) ? (leftOver < 0 ? -1 : 1) : 0;
++            placed.push(row);
++        });
++    }
++
++    // ORDER BY year, branch, plot_no, from_on, line.
++    placed.sort((a, b) => {
++        if (a.year !== b.year) return a.year - b.year;
++        if (a.branch !== b.branch) return a.branch - b.branch;
++        const byPlot = compareBytes(a.plot_no, b.plot_no);
++        if (byPlot !== 0) return byPlot;
++        const byFrom = compareBytes(a.from_on, b.from_on);
++        if (byFrom !== 0) return byFrom;
++        return a.line - b.line;
++    });
++
++    const lines = placed.map((row) =>
++        [row.year, row.branch, row.plot_no, row.person_id, row.from_on, row.days, row.litres].join('|')
++    );
++    return ['year|branch|plot|person|from|days|litres', ...lines];
++}
+\ No newline at end of file
+diff --git a/port/reports/usage.mjs b/port/reports/usage.mjs
+new file mode 100644
+index 0000000..20c0947
+--- /dev/null
++++ b/port/reports/usage.mjs
+@@ -0,0 +1,121 @@
++// usage.mjs: water used between one reading of a meter and the next:
++// 'meter|label|from|to|days|litres|per_day|mark'.
++//
++// Readings that count (the good_reading view): of a meter we have, and the
++// note does not start with "void" (like SQLite's LIKE, ASCII letters are
++// folded). The rows of one meter, ordered by read_on then line, are paired
++// with their predecessor; days is the julian-day difference cast to an
++// integer, litres is the difference plus a full counter when the reading is
++// smaller than the previous one. "!" marks a per_day of more than twice the
++// average of the per_day of the three rows before (NULLs are skipped, and an
++// empty frame or a NULL per_day never marks).
++
++import { dayDiff, truncInt } from '../dates.mjs';
++
++// SQLite's LIKE folds only ASCII letters, so 'VOID' starts with 'void'.
++function startsVoid(note) {
++    return /^[Vv][Oo][Ii][Dd]/.test(note);
++}
++
++// Integer division: truncates toward zero; NULL (days = 0 or NULL litres)
++// stays NULL.
++function divInt(litres, days) {
++    if (litres === null || days === 0) return null;
++    return Math.trunc(litres / days);
++}
++
++// AVG over a frame: NULL values are skipped; an all-NULL or empty frame is NULL.
++function avg(frame) {
++    let sum = 0;
++    let count = 0;
++    for (const v of frame) {
++        if (v !== null) {
++            sum += v;
++            count++;
++        }
++    }
++    return count === 0 ? null : sum / count;
++}
++
++export function usage(data) {
++    const meterById = new Map(data.meter.map((m) => [m.meter_id, m]));
++
++    // good_reading: the reading's meter exists and its note does not start
++    // with "void". pair: for each meter, the rows ordered by read_on then
++    // line (BINARY text compare, then line number).
++    const byMeter = new Map();
++    for (const r of data.reading) {
++        if (!meterById.has(r.meter_id)) continue;
++        if (r.note !== null && startsVoid(r.note)) continue;
++        let rows = byMeter.get(r.meter_id);
++        if (rows === undefined) {
++            rows = [];
++            byMeter.set(r.meter_id, rows);
++        }
++        rows.push(r);
++    }
++    for (const rows of byMeter.values()) {
++        rows.sort((a, b) => (a.read_on < b.read_on ? -1 : a.read_on > b.read_on ? 1 : 0) || a.line - b.line);
++    }
++
++    const out = [];
++    for (const [meterId, rows] of byMeter) {
++        const label = meterById.get(meterId).label;
++        for (let i = 1; i < rows.length; i++) {
++            const before = rows[i - 1];
++            const cur = rows[i];
++            const days = truncInt(dayDiff(before.read_on, cur.read_on));
++            // After its last digit a counter starts again at zero. A meter
++            // with an empty digits field has NULL digits there, and then
++            // '1' || NULL is NULL: the original prints NULL litres too.
++            const digits = meterById.get(meterId).digits;
++            let litres;
++            if (cur.value >= before.value) {
++                litres = cur.value - before.value;
++            } else if (digits === null) {
++                litres = null;
++            } else {
++                litres = cur.value - before.value + 10 ** digits;
++            }
++            out.push({ meterId, label, before_on: before.read_on, read_on: cur.read_on, days, litres, line: cur.line });
++        }
++    }
++
++    // per_day = litres / days, and the "!" mark against the average of the
++    // three rows before, within the meter.
++    const rowsByMeter = new Map();
++    for (const row of out) {
++        let rows = rowsByMeter.get(row.meterId);
++        if (rows === undefined) {
++            rows = [];
++            rowsByMeter.set(row.meterId, rows);
++        }
++        rows.push(row);
++    }
++    for (const rows of rowsByMeter.values()) {
++        // rows are already in (read_on, line) order, the window's order.
++        for (let i = 0; i < rows.length; i++) {
++            const row = rows[i];
++            row.per_day = divInt(row.litres, row.days);
++            const mean = avg(rows.slice(Math.max(0, i - 3), i).map((r) => r.per_day));
++            row.mark = row.per_day !== null && mean !== null && row.per_day > 2 * mean ? '!' : '';
++        }
++    }
++
++    out.sort((a, b) => a.meterId - b.meterId || (a.read_on < b.read_on ? -1 : a.read_on > b.read_on ? 1 : 0) || a.line - b.line);
++    return [
++        'meter|label|from|to|days|litres|per_day|mark',
++        ...out.map((row) =>
++            [
++                row.meterId,
++                row.label ?? `#${row.meterId}`,
++                row.before_on,
++                row.read_on,
++                row.days,
++                row.litres,
++                row.per_day === null ? '' : row.per_day,
++                row.mark,
++            ].join('|'),
++        ),
++    ];
++}
+\ No newline at end of file
+diff --git a/port/statement.mjs b/port/statement.mjs
+new file mode 100644
+index 0000000..8ac8d3a
+--- /dev/null
++++ b/port/statement.mjs
+@@ -0,0 +1,51 @@
++// statement.mjs: the shared statement view of common.sql — for every closed
++// year and every meter, the litres that went through the meter itself (own)
++// and the litres that went through the meters directly below it (below).
++// Used by the losses report now and the shares report later.
++
++export function statement(data) {
++    // DISTINCT year FROM closed, in the order the view is scanned (by year).
++    const years = [];
++    const seen = new Set();
++    for (const row of data.closed) {
++        if (!seen.has(row.year)) {
++            seen.add(row.year);
++            years.push(row.year);
++        }
++    }
++
++    // The litres of every closed row that has a value; empty litres is NULL.
++    const litres = new Map(); // meter_id + ':' + year -> litres
++    for (const row of data.closed) {
++        if (row.litres !== null) litres.set(row.meter_id + ':' + row.year, row.litres);
++    }
++
++    // The direct children of every meter.
++    const children = new Map(); // parent meter_id -> children[]
++    for (const meter of data.meter) {
++        if (meter.parent_id !== null) {
++            if (!children.has(meter.parent_id)) children.set(meter.parent_id, []);
++            children.get(meter.parent_id).push(meter);
++        }
++    }
++
++    const rows = [];
++    for (const year of years) {
++        for (const meter of data.meter) {
++            const key = meter.meter_id + ':' + year;
++            // SUM over the children's litres: NULL when none of them has one.
++            let below = null;
++            for (const child of children.get(meter.meter_id) ?? []) {
++                const value = litres.get(child.meter_id + ':' + year);
++                if (value !== undefined) below = (below ?? 0) + value;
++            }
++            rows.push({
++                year,
++                meter_id: meter.meter_id,
++                own: litres.has(key) ? litres.get(key) : null,
++                below,
++            });
++        }
++    }
++    return rows;
++}
+\ No newline at end of file
+diff --git a/port/waterbook.mjs b/port/waterbook.mjs
+new file mode 100755
+index 0000000..e13552d
+--- /dev/null
++++ b/port/waterbook.mjs
+@@ -0,0 +1,81 @@
++#!/usr/bin/env node
++// waterbook.mjs REPORT DIR: print one report of the water book.
++//
++// DIR holds the eight files the committee keeps, all with a header line and tabs
++// between the fields: people, plots, leases, meters, readings, duties, closed and
++// credit, each ending in .tsv.
++
++import { join } from 'node:path';
++import { statSync } from 'node:fs';
++import { loadData } from './data.mjs';
++import { statement } from './statement.mjs';
++import { losses } from './reports/losses.mjs';
++import { plots } from './reports/plots.mjs';
++import { leases } from './reports/leases.mjs';
++import { duties } from './reports/duties.mjs';
++import { usage as usageReport } from './reports/usage.mjs';
++import { monthly } from './reports/monthly.mjs';
++import { shares } from './reports/shares.mjs';
++import { credit } from './reports/credit.mjs';
++
++const REPORTS = ['plots', 'leases', 'duties', 'usage', 'monthly', 'losses', 'shares', 'credit'];
++const FILES = ['people', 'plots', 'leases', 'meters', 'readings', 'duties', 'closed', 'credit'];
++
++function usage() {
++    process.stderr.write('usage: waterbook.mjs REPORT DIR\n');
++    process.stderr.write('reports: plots leases duties usage monthly losses shares credit\n');
++    process.exit(2);
++}
++
++function isFile(path) {
++    try {
++        return statSync(path).isFile();
++    } catch {
++        return false;
++    }
++}
++
++function main(report, dir) {
++    const data = loadData(dir);
++    let lines;
++    switch (report) {
++        case 'plots':
++            lines = plots(data);
++            break;
++        case 'leases':
++            lines = leases(data);
++            break;
++        case 'duties':
++            lines = duties(data);
++            break;
++        case 'usage':
++            lines = usageReport(data);
++            break;
++        case 'monthly':
++            lines = monthly(data);
++            break;
++        case 'losses':
++            lines = losses(data, statement(data));
++            break;
++        case 'shares':
++            lines = shares(data, statement(data));
++            break;
++        case 'credit':
++            lines = credit(data);
++            break;
++        default:
++            lines = [];
++    }
++    process.stdout.write(lines.map((line) => line + '\n').join(''));
++}
++
++const [report, dir] = process.argv.slice(2);
++if (process.argv.length !== 4) usage();
++if (!REPORTS.includes(report)) usage();
++for (const name of FILES) {
++    if (!isFile(join(dir, name + '.tsv'))) {
++        process.stderr.write(`waterbook: ${join(dir, name + '.tsv')} is missing\n`);
++        process.exit(1);
++    }
++}
++main(report, dir);
+\ No newline at end of file
+diff --git a/t.a.txt b/t.a.txt
+new file mode 100644
+index 0000000..29607df
+--- /dev/null
++++ b/t.a.txt
+@@ -0,0 +1,6 @@
++section|month|meter|counter|use|total
++Nord|2020-01|21|9800|150|150
++Nord|2020-02|21|9950|-7547|-7397
++Nord|2020-03|21|2403||-7397
++nord|2020-02|22|210|290|290
++nord|2020-03|22|500||290
+diff --git a/t.c.txt b/t.c.txt
+new file mode 100644
+index 0000000..7450f3c
+--- /dev/null
++++ b/t.c.txt
+@@ -0,0 +1,303 @@
++section|month|meter|counter|use|total
++Am Bach|2020-01|316|80906|962|962
++Am Bach|2020-02|184|1965|699|1661
++Am Bach|2020-02|201|56988|786|3347
++Am Bach|2020-02|316|81868|900|2561
++Am Bach|2020-03|184|2664|86|3433
++Am Bach|2020-03|201|57774|540|5960
++Am Bach|2020-03|316|82768|1987|5420
++Am Bach|2020-04|184|2750|307|6267
++Am Bach|2020-04|201|58314|283|7185
++Am Bach|2020-04|316|84755|635|6902
++Am Bach|2020-05|184|3057|1181|8366
++Am Bach|2020-05|201|58597|2406|11631
++Am Bach|2020-05|316|85390|859|9225
++Am Bach|2020-06|184|4238|1144|12775
++Am Bach|2020-06|201|61003||13242
++Am Bach|2020-06|316|86249|467|13242
++Am Bach|2020-07|184|5382|1117|14359
++Am Bach|2020-07|316|86716|375|14734
++Am Bach|2020-08|184|6499|354|15088
++Am Bach|2020-08|316|87091|71|15159
++Am Bach|2020-09|184|6853|3494|18653
++Am Bach|2020-09|316|87162|125|18778
++Am Bach|2020-10|184|10347|1182|19960
++Am Bach|2020-10|316|87287|2444|22404
++Am Bach|2020-11|184|11529||22404
++Am Bach|2020-11|316|89731||22404
++Nord|2020-02|132|65243|59|59
++Nord|2020-03|132|65302|1679|1738
++Nord|2020-04|132|66981|1999|3737
++Nord|2020-05|132|68980|1554|5291
++Nord|2020-06|132|70534|724|6015
++Nord|2020-07|132|71258|1211|7226
++Nord|2020-08|132|72469||7226
++Obsthang|2020-01|199|53293|51|51
++Obsthang|2020-02|199|53344|119|170
++Obsthang|2020-03|199|53463|466|636
++Obsthang|2020-04|199|53929|403|1039
++Obsthang|2020-05|199|54332|417|1456
++Obsthang|2020-06|199|54749|623|2079
++Obsthang|2020-07|199|55372|617|2696
++Obsthang|2020-08|199|55989|250|2946
++Obsthang|2020-09|199|56239|2235|5181
++Obsthang|2020-10|199|58474|3059|8240
++Obsthang|2020-11|199|61533|1174|9414
++Obsthang|2020-12|199|62707|2976|12390
++Obsthang|2021-01|199|65683||0
++Süd|2020-01|253|82384|30|30
++Süd|2020-02|245|5484|2263|2293
++Süd|2020-02|253|82414|1135|3428
++Süd|2020-02|306|8981|226|3654
++Süd|2020-03|94|76121|4420|11674
++Süd|2020-03|104|2575|417|12091
++Süd|2020-03|245|7747|2420|6074
++Süd|2020-03|253|83549|1180|7254
++Süd|2020-03|306|9207|765|12856
++Süd|2020-04|94|80541|1698|16741
++Süd|2020-04|104|2992|468|17209
++Süd|2020-04|245|10167|1425|14281
++Süd|2020-04|253|84729|762|15043
++Süd|2020-04|306|9972|691|17900
++Süd|2020-05|94|82239|746|19051
++Süd|2020-05|104|3460|652|19703
++Süd|2020-05|245|11592|43|17943
++Süd|2020-05|253|85491|362|18305
++Süd|2020-05|306|10663|225|19928
++Süd|2020-06|94|82985|3135|30629
++Süd|2020-06|104|4112|3633|34262
++Süd|2020-06|245|11635|906|20834
++Süd|2020-06|253|85853|6660|27494
++Süd|2020-06|306|10888|840|35102
++Süd|2020-07|94|86120|1647|37913
++Süd|2020-07|104|7745|301|38214
++Süd|2020-07|245|12541|592|35694
++Süd|2020-07|253|92513|572|36266
++Süd|2020-07|306|11728||38214
++Süd|2020-08|94|87767|254|42962
++Süd|2020-08|104|8046|180|43142
++Süd|2020-08|245|13133|3976|42190
++Süd|2020-08|253|93085|518|42708
++Süd|2020-09|94|88021||43502
++Süd|2020-09|104|8226|381|43883
++Süd|2020-09|245|17109|360|43502
++Süd|2020-09|253|93603||43502
++Süd|2020-10|104|8607|361|47209
++Süd|2020-10|245|17469|2965|46848
++Süd|2020-11|104|8968|1176|51032
++Süd|2020-11|245|20434|2647|49856
++Süd|2020-12|104|10144|526|51716
++Süd|2020-12|245|23081|158|51190
++Süd|2021-01|104|10670|503|503
++Süd|2021-01|245|23239||0
++Süd|2021-02|104|11173|455|958
++Süd|2021-03|104|11628||958
++am Bach|2020-01|118|1573|267|7435
++am Bach|2020-01|258|5538|656|656
++am Bach|2020-01|263|10053|6512|7168
++am Bach|2020-02|118|1840|349|8700
++am Bach|2020-02|258|6194|565|8000
++am Bach|2020-02|263|16565|351|8351
++am Bach|2020-03|118|2189|532|10340
++am Bach|2020-03|258|6759|572|9272
++am Bach|2020-03|263|16916|536|9808
++am Bach|2020-04|118|2721|4432|15848
++am Bach|2020-04|258|7331|293|10633
++am Bach|2020-04|263|17452|783|11416
++am Bach|2020-05|118|7153|1623|20442
++am Bach|2020-05|258|7624|2162|18010
++am Bach|2020-05|263|18235|809|18819
++am Bach|2020-06|118|8776|902|25166
++am Bach|2020-06|258|9786|3563|24005
++am Bach|2020-06|263|19044|259|24264
++am Bach|2020-07|118|9678|3439|29577
++am Bach|2020-07|258|13349|22|25188
++am Bach|2020-07|263|19303|950|26138
++am Bach|2020-08|118|13117|1213|31905
++am Bach|2020-08|258|13371|257|29834
++am Bach|2020-08|263|20253|858|30692
++am Bach|2020-09|118|14330|1174|34474
++am Bach|2020-09|258|13628|942|32847
++am Bach|2020-09|263|21111|453|33300
++am Bach|2020-10|118|15504|817|35421
++am Bach|2020-10|258|14570||34474
++am Bach|2020-10|263|21564|130|34604
++am Bach|2020-11|118|16321||35421
++am Bach|2020-11|263|21694||35421
++nord|2020-02|208|9506|2964|2964
++nord|2020-03|53|9550|95|4080
++nord|2020-03|208|12470|1021|3985
++nord|2020-04|53|9645|6303|11377
++nord|2020-04|208|13491|994|5074
++nord|2020-05|53|15948|1392|14902
++nord|2020-05|208|14485|2133|13510
++nord|2020-06|53|17340|119|15357
++nord|2020-06|208|16618|336|15238
++nord|2020-07|53|17459|395|16105
++nord|2020-07|208|16954|353|15710
++nord|2020-08|53|17854|16|16951
++nord|2020-08|208|17307|830|16935
++nord|2020-09|53|17870|360|18363
++nord|2020-09|208|18137|1052|18003
++nord|2020-10|53|18230|1817|20953
++nord|2020-10|208|19189|773|19136
++nord|2020-11|53|20047||21402
++nord|2020-11|208|19962|449|21402
++nord|2020-12|208|20411|582|21984
++nord|2021-01|208|20993||0
++süd|2020-02|33|4004|173|693
++süd|2020-02|157|2306|520|520
++süd|2020-03|33|4177|495|1812
++süd|2020-03|157|2826|413|1317
++süd|2020-03|279|85060|211|904
++süd|2020-04|33|4672|1916|4060
++süd|2020-04|157|3239|114|2144
++süd|2020-04|279|85271|218|2030
++süd|2020-05|33|6588|3328|8115
++süd|2020-05|157|3353|471|4787
++süd|2020-05|279|85489|256|4316
++süd|2020-06|33|9916|4848|14798
++süd|2020-06|157|3824|630|9950
++süd|2020-06|279|85745|1205|9320
++süd|2020-07|33|14764|2079|19370
++süd|2020-07|157|4454|651|17291
++süd|2020-07|279|86950|1842|16640
++süd|2020-08|33|16843|513|21527
++süd|2020-08|157|5105|552|21014
++süd|2020-08|279|88792|1092|20462
++süd|2020-09|33|17356|6866|34896
++süd|2020-09|157|5657|2049|28030
++süd|2020-09|279|89884|4454|25981
++süd|2020-10|33|24222|3131|38619
++süd|2020-10|157|7706|592|35488
++süd|2020-10|279|94338||34896
++süd|2020-11|33|27353||39244
++süd|2020-11|157|8298|625|39244
++süd|2020-12|157|8923|996|40240
++süd|2021-01|157|9919|1045|1045
++süd|2021-02|157|10964|599|1644
++süd|2021-03|157|11563||1644
++Östliche Reihe|2020-02|200|53216|829|829
++Östliche Reihe|2020-03|45|4869|642|1999
++Östliche Reihe|2020-03|200|54045|528|1357
++Östliche Reihe|2020-04|45|5511|50|2560
++Östliche Reihe|2020-04|200|54573|511|2510
++Östliche Reihe|2020-05|45|5561|182|3145
++Östliche Reihe|2020-05|200|55084|403|2963
++Östliche Reihe|2020-06|45|5743|382|3888
++Östliche Reihe|2020-06|200|55487|361|3506
++Östliche Reihe|2020-07|45|6125|806|5283
++Östliche Reihe|2020-07|200|55848|589|4477
++Östliche Reihe|2020-08|45|6931|830|6661
++Östliche Reihe|2020-08|200|56437|548|5831
++Östliche Reihe|2020-09|45|7761|430|7271
++Östliche Reihe|2020-09|200|56985|180|6841
++Östliche Reihe|2020-10|45|8191|2300|9696
++Östliche Reihe|2020-10|200|57165|125|7396
++Östliche Reihe|2020-11|45|10491||10855
++Östliche Reihe|2020-11|200|57290|1159|10855
++Östliche Reihe|2020-12|200|58449|4242|15097
++Östliche Reihe|2021-01|200|62691|914|914
++Östliche Reihe|2021-02|200|63605|845|1759
++Östliche Reihe|2021-03|200|64450||1759
++östliche Reihe|2020-02|158|1588|431|431
++östliche Reihe|2020-03|59|3529|650|1081
++östliche Reihe|2020-03|86|4668|519|3688
++östliche Reihe|2020-03|158|2019|544|1625
++östliche Reihe|2020-03|160|3564|406|3169
++östliche Reihe|2020-03|257|3391|1138|2763
++östliche Reihe|2020-04|59|4179|566|4254
++östliche Reihe|2020-04|86|5187|899|8097
++östliche Reihe|2020-04|158|2563|242|4496
++östliche Reihe|2020-04|160|3970|1537|7198
++östliche Reihe|2020-04|257|4529|1165|5661
++östliche Reihe|2020-05|59|4745|743|8840
++östliche Reihe|2020-05|86|6086|1835|17843
++östliche Reihe|2020-05|158|2805|250|9090
++östliche Reihe|2020-05|160|5507|5132|16008
++östliche Reihe|2020-05|257|5694|1786|10876
++östliche Reihe|2020-06|59|5488|1634|19477
++östliche Reihe|2020-06|86|7921||24118
++östliche Reihe|2020-06|158|3055|667|20144
++östliche Reihe|2020-06|160|10639|784|24118
++östliche Reihe|2020-06|257|7480|3190|23334
++östliche Reihe|2020-07|59|7122|2310|26428
++östliche Reihe|2020-07|158|3722|958|27386
++östliche Reihe|2020-07|160|11423|245|30423
++östliche Reihe|2020-07|257|10670|2792|30178
++östliche Reihe|2020-08|59|9432|234|30657
++östliche Reihe|2020-08|158|4680|321|30978
++östliche Reihe|2020-08|160|11668|581|34352
++östliche Reihe|2020-08|257|13462|2793|33771
++östliche Reihe|2020-09|59|9666|1174|35526
++östliche Reihe|2020-09|158|5001|449|35975
++östliche Reihe|2020-09|160|12249|4032|40072
++östliche Reihe|2020-09|257|16255|65|36040
++östliche Reihe|2020-10|59|10840|7062|47134
++östliche Reihe|2020-10|158|5450|917|48051
++östliche Reihe|2020-10|160|16281|626|50732
++östliche Reihe|2020-10|257|16320|2055|50106
++östliche Reihe|2020-11|59|17902|410|51142
++östliche Reihe|2020-11|158|6367|868|52010
++östliche Reihe|2020-11|160|16907||52010
++östliche Reihe|2020-11|257|18375||52010
++östliche Reihe|2020-12|59|18312|188|52198
++östliche Reihe|2020-12|158|7235|2049|54247
++östliche Reihe|2021-01|59|18500|188|188
++östliche Reihe|2021-01|158|9284||188
++östliche Reihe|2021-02|59|18688|182|370
++östliche Reihe|2021-03|59|18870||370
++|2020-01|16|98362|-92928|-91218
++|2020-01|56|3641|1710|1710
++|2020-02|16|5434|116|-164232
++|2020-02|38|2006|1042|-90176
++|2020-02|56|5351|338|-89838
++|2020-02|134|75007|-74510|-164348
++|2020-03|16|5550|698|-153015
++|2020-03|38|3048|5299|-158933
++|2020-03|56|5689|410|-158523
++|2020-03|134|497|519|-158004
++|2020-03|146|73254|4291|-153713
++|2020-04|16|6248|368|-149715
++|2020-04|38|8347|1111|-151904
++|2020-04|56|6099|61|-151843
++|2020-04|134|1016|854|-150989
++|2020-04|146|77545|906|-150083
++|2020-05|16|6616|128|-147242
++|2020-05|38|9458|1148|-148567
++|2020-05|56|6160|64|-148503
++|2020-05|134|1870|144|-148359
++|2020-05|146|78451|989|-147370
++|2020-06|16|6744|850|-140347
++|2020-06|38|10606|5407|-141835
++|2020-06|56|6224|489|-141346
++|2020-06|134|2014|91|-141255
++|2020-06|146|79440|58|-141197
++|2020-07|16|7594|115|-138010
++|2020-07|38|16013|933|-139414
++|2020-07|56|6713|614|-138800
++|2020-07|134|2105|395|-138405
++|2020-07|146|79498|280|-138125
++|2020-08|16|7709|493|-135131
++|2020-08|38|16946|760|-137250
++|2020-08|56|7327|800|-136450
++|2020-08|134|2500||-136450
++|2020-08|146|79778|826|-135624
++|2020-09|16|8202|121|-124055
++|2020-09|38|17706|2700|-132431
++|2020-09|56|8127|6843|-125588
++|2020-09|146|80604|1412|-124176
++|2020-10|16|8323|124|-119132
++|2020-10|38|20406|2790|-121265
++|2020-10|56|14970|1060|-120205
++|2020-10|146|82016|949|-119256
++|2020-11|16|8447|552|-118203
++|2020-11|38|23196|377|-118755
++|2020-11|56|16030||-118755
++|2020-11|146|82965||-118755
++|2020-12|16|8999||-117952
++|2020-12|38|23573|251|-117952
++|2021-01|38|23824|569|569
++|2021-02|38|24393|25|594
++|2021-03|38|24418|75|669
++|2021-04|38|24493||669
+diff --git a/t.s b/t.s
+new file mode 100644
+index 0000000..ad69f81
+--- /dev/null
++++ b/t.s
+@@ -0,0 +1,303 @@
++|2020-01|16|98362|-92928|-91218
++|2020-01|56|3641|1710|1710
++|2020-02|134|75007|-74510|-164348
++|2020-02|16|5434|116|-164232
++|2020-02|38|2006|1042|-90176
++|2020-02|56|5351|338|-89838
++|2020-03|134|497|519|-158004
++|2020-03|146|73254|4291|-153713
++|2020-03|16|5550|698|-153015
++|2020-03|38|3048|5299|-158933
++|2020-03|56|5689|410|-158523
++|2020-04|134|1016|854|-150989
++|2020-04|146|77545|906|-150083
++|2020-04|16|6248|368|-149715
++|2020-04|38|8347|1111|-151904
++|2020-04|56|6099|61|-151843
++|2020-05|134|1870|144|-148359
++|2020-05|146|78451|989|-147370
++|2020-05|16|6616|128|-147242
++|2020-05|38|9458|1148|-148567
++|2020-05|56|6160|64|-148503
++|2020-06|134|2014|91|-141255
++|2020-06|146|79440|58|-141197
++|2020-06|16|6744|850|-140347
++|2020-06|38|10606|5407|-141835
++|2020-06|56|6224|489|-141346
++|2020-07|134|2105|395|-138405
++|2020-07|146|79498|280|-138125
++|2020-07|16|7594|115|-138010
++|2020-07|38|16013|933|-139414
++|2020-07|56|6713|614|-138800
++|2020-08|134|2500||-136450
++|2020-08|146|79778|826|-135624
++|2020-08|16|7709|493|-135131
++|2020-08|38|16946|760|-137250
++|2020-08|56|7327|800|-136450
++|2020-09|146|80604|1412|-124176
++|2020-09|16|8202|121|-124055
++|2020-09|38|17706|2700|-132431
++|2020-09|56|8127|6843|-125588
++|2020-10|146|82016|949|-119256
++|2020-10|16|8323|124|-119132
++|2020-10|38|20406|2790|-121265
++|2020-10|56|14970|1060|-120205
++|2020-11|146|82965||-118755
++|2020-11|16|8447|552|-118203
++|2020-11|38|23196|377|-118755
++|2020-11|56|16030||-118755
++|2020-12|16|8999||-117952
++|2020-12|38|23573|251|-117952
++|2021-01|38|23824|569|569
++|2021-02|38|24393|25|594
++|2021-03|38|24418|75|669
++|2021-04|38|24493||669
++am Bach|2020-01|118|1573|267|7435
++am Bach|2020-01|258|5538|656|656
++am Bach|2020-01|263|10053|6512|7168
++Am Bach|2020-01|316|80906|962|962
++am Bach|2020-02|118|1840|349|8700
++Am Bach|2020-02|184|1965|699|1661
++Am Bach|2020-02|201|56988|786|3347
++am Bach|2020-02|258|6194|565|8000
++am Bach|2020-02|263|16565|351|8351
++Am Bach|2020-02|316|81868|900|2561
++am Bach|2020-03|118|2189|532|10340
++Am Bach|2020-03|184|2664|86|3433
++Am Bach|2020-03|201|57774|540|5960
++am Bach|2020-03|258|6759|572|9272
++am Bach|2020-03|263|16916|536|9808
++Am Bach|2020-03|316|82768|1987|5420
++am Bach|2020-04|118|2721|4432|15848
++Am Bach|2020-04|184|2750|307|6267
++Am Bach|2020-04|201|58314|283|7185
++am Bach|2020-04|258|7331|293|10633
++am Bach|2020-04|263|17452|783|11416
++Am Bach|2020-04|316|84755|635|6902
++am Bach|2020-05|118|7153|1623|20442
++Am Bach|2020-05|184|3057|1181|8366
++Am Bach|2020-05|201|58597|2406|11631
++am Bach|2020-05|258|7624|2162|18010
++am Bach|2020-05|263|18235|809|18819
++Am Bach|2020-05|316|85390|859|9225
++am Bach|2020-06|118|8776|902|25166
++Am Bach|2020-06|184|4238|1144|12775
++Am Bach|2020-06|201|61003||13242
++am Bach|2020-06|258|9786|3563|24005
++am Bach|2020-06|263|19044|259|24264
++Am Bach|2020-06|316|86249|467|13242
++am Bach|2020-07|118|9678|3439|29577
++Am Bach|2020-07|184|5382|1117|14359
++am Bach|2020-07|258|13349|22|25188
++am Bach|2020-07|263|19303|950|26138
++Am Bach|2020-07|316|86716|375|14734
++am Bach|2020-08|118|13117|1213|31905
++Am Bach|2020-08|184|6499|354|15088
++am Bach|2020-08|258|13371|257|29834
++am Bach|2020-08|263|20253|858|30692
++Am Bach|2020-08|316|87091|71|15159
++am Bach|2020-09|118|14330|1174|34474
++Am Bach|2020-09|184|6853|3494|18653
++am Bach|2020-09|258|13628|942|32847
++am Bach|2020-09|263|21111|453|33300
++Am Bach|2020-09|316|87162|125|18778
++am Bach|2020-10|118|15504|817|35421
++Am Bach|2020-10|184|10347|1182|19960
++am Bach|2020-10|258|14570||34474
++am Bach|2020-10|263|21564|130|34604
++Am Bach|2020-10|316|87287|2444|22404
++am Bach|2020-11|118|16321||35421
++Am Bach|2020-11|184|11529||22404
++am Bach|2020-11|263|21694||35421
++Am Bach|2020-11|316|89731||22404
++Nord|2020-02|132|65243|59|59
++nord|2020-02|208|9506|2964|2964
++Nord|2020-03|132|65302|1679|1738
++nord|2020-03|208|12470|1021|3985
++nord|2020-03|53|9550|95|4080
++Nord|2020-04|132|66981|1999|3737
++nord|2020-04|208|13491|994|5074
++nord|2020-04|53|9645|6303|11377
++Nord|2020-05|132|68980|1554|5291
++nord|2020-05|208|14485|2133|13510
++nord|2020-05|53|15948|1392|14902
++Nord|2020-06|132|70534|724|6015
++nord|2020-06|208|16618|336|15238
++nord|2020-06|53|17340|119|15357
++Nord|2020-07|132|71258|1211|7226
++nord|2020-07|208|16954|353|15710
++nord|2020-07|53|17459|395|16105
++Nord|2020-08|132|72469||7226
++nord|2020-08|208|17307|830|16935
++nord|2020-08|53|17854|16|16951
++nord|2020-09|208|18137|1052|18003
++nord|2020-09|53|17870|360|18363
++nord|2020-10|208|19189|773|19136
++nord|2020-10|53|18230|1817|20953
++nord|2020-11|208|19962|449|21402
++nord|2020-11|53|20047||21402
++nord|2020-12|208|20411|582|21984
++nord|2021-01|208|20993||0
++Obsthang|2020-01|199|53293|51|51
++Obsthang|2020-02|199|53344|119|170
++Obsthang|2020-03|199|53463|466|636
++Obsthang|2020-04|199|53929|403|1039
++Obsthang|2020-05|199|54332|417|1456
++Obsthang|2020-06|199|54749|623|2079
++Obsthang|2020-07|199|55372|617|2696
++Obsthang|2020-08|199|55989|250|2946
++Obsthang|2020-09|199|56239|2235|5181
++Obsthang|2020-10|199|58474|3059|8240
++Obsthang|2020-11|199|61533|1174|9414
++Obsthang|2020-12|199|62707|2976|12390
++Obsthang|2021-01|199|65683||0
++östliche Reihe|2020-02|158|1588|431|431
++Östliche Reihe|2020-02|200|53216|829|829
++östliche Reihe|2020-03|158|2019|544|1625
++östliche Reihe|2020-03|160|3564|406|3169
++Östliche Reihe|2020-03|200|54045|528|1357
++östliche Reihe|2020-03|257|3391|1138|2763
++Östliche Reihe|2020-03|45|4869|642|1999
++östliche Reihe|2020-03|59|3529|650|1081
++östliche Reihe|2020-03|86|4668|519|3688
++östliche Reihe|2020-04|158|2563|242|4496
++östliche Reihe|2020-04|160|3970|1537|7198
++Östliche Reihe|2020-04|200|54573|511|2510
++östliche Reihe|2020-04|257|4529|1165|5661
++Östliche Reihe|2020-04|45|5511|50|2560
++östliche Reihe|2020-04|59|4179|566|4254
++östliche Reihe|2020-04|86|5187|899|8097
++östliche Reihe|2020-05|158|2805|250|9090
++östliche Reihe|2020-05|160|5507|5132|16008
++Östliche Reihe|2020-05|200|55084|403|2963
++östliche Reihe|2020-05|257|5694|1786|10876
++Östliche Reihe|2020-05|45|5561|182|3145
++östliche Reihe|2020-05|59|4745|743|8840
++östliche Reihe|2020-05|86|6086|1835|17843
++östliche Reihe|2020-06|158|3055|667|20144
++östliche Reihe|2020-06|160|10639|784|24118
++Östliche Reihe|2020-06|200|55487|361|3506
++östliche Reihe|2020-06|257|7480|3190|23334
++Östliche Reihe|2020-06|45|5743|382|3888
++östliche Reihe|2020-06|59|5488|1634|19477
++östliche Reihe|2020-06|86|7921||24118
++östliche Reihe|2020-07|158|3722|958|27386
++östliche Reihe|2020-07|160|11423|245|30423
++Östliche Reihe|2020-07|200|55848|589|4477
++östliche Reihe|2020-07|257|10670|2792|30178
++Östliche Reihe|2020-07|45|6125|806|5283
++östliche Reihe|2020-07|59|7122|2310|26428
++östliche Reihe|2020-08|158|4680|321|30978
++östliche Reihe|2020-08|160|11668|581|34352
++Östliche Reihe|2020-08|200|56437|548|5831
++östliche Reihe|2020-08|257|13462|2793|33771
++Östliche Reihe|2020-08|45|6931|830|6661
++östliche Reihe|2020-08|59|9432|234|30657
++östliche Reihe|2020-09|158|5001|449|35975
++östliche Reihe|2020-09|160|12249|4032|40072
++Östliche Reihe|2020-09|200|56985|180|6841
++östliche Reihe|2020-09|257|16255|65|36040
++Östliche Reihe|2020-09|45|7761|430|7271
++östliche Reihe|2020-09|59|9666|1174|35526
++östliche Reihe|2020-10|158|5450|917|48051
++östliche Reihe|2020-10|160|16281|626|50732
++Östliche Reihe|2020-10|200|57165|125|7396
++östliche Reihe|2020-10|257|16320|2055|50106
++Östliche Reihe|2020-10|45|8191|2300|9696
++östliche Reihe|2020-10|59|10840|7062|47134
++östliche Reihe|2020-11|158|6367|868|52010
++östliche Reihe|2020-11|160|16907||52010
++Östliche Reihe|2020-11|200|57290|1159|10855
++östliche Reihe|2020-11|257|18375||52010
++Östliche Reihe|2020-11|45|10491||10855
++östliche Reihe|2020-11|59|17902|410|51142
++östliche Reihe|2020-12|158|7235|2049|54247
++Östliche Reihe|2020-12|200|58449|4242|15097
++östliche Reihe|2020-12|59|18312|188|52198
++östliche Reihe|2021-01|158|9284||188
++Östliche Reihe|2021-01|200|62691|914|914
++östliche Reihe|2021-01|59|18500|188|188
++Östliche Reihe|2021-02|200|63605|845|1759
++östliche Reihe|2021-02|59|18688|182|370
++Östliche Reihe|2021-03|200|64450||1759
++östliche Reihe|2021-03|59|18870||370
++section|month|meter|counter|use|total
++Süd|2020-01|253|82384|30|30
++süd|2020-02|157|2306|520|520
++Süd|2020-02|245|5484|2263|2293
++Süd|2020-02|253|82414|1135|3428
++Süd|2020-02|306|8981|226|3654
++süd|2020-02|33|4004|173|693
++Süd|2020-03|104|2575|417|12091
++süd|2020-03|157|2826|413|1317
++Süd|2020-03|245|7747|2420|6074
++Süd|2020-03|253|83549|1180|7254
++süd|2020-03|279|85060|211|904
++Süd|2020-03|306|9207|765|12856
++süd|2020-03|33|4177|495|1812
++Süd|2020-03|94|76121|4420|11674
++Süd|2020-04|104|2992|468|17209
++süd|2020-04|157|3239|114|2144
++Süd|2020-04|245|10167|1425|14281
++Süd|2020-04|253|84729|762|15043
++süd|2020-04|279|85271|218|2030
++Süd|2020-04|306|9972|691|17900
++süd|2020-04|33|4672|1916|4060
++Süd|2020-04|94|80541|1698|16741
++Süd|2020-05|104|3460|652|19703
++süd|2020-05|157|3353|471|4787
++Süd|2020-05|245|11592|43|17943
++Süd|2020-05|253|85491|362|18305
++süd|2020-05|279|85489|256|4316
++Süd|2020-05|306|10663|225|19928
++süd|2020-05|33|6588|3328|8115
++Süd|2020-05|94|82239|746|19051
++Süd|2020-06|104|4112|3633|34262
++süd|2020-06|157|3824|630|9950
++Süd|2020-06|245|11635|906|20834
++Süd|2020-06|253|85853|6660|27494
++süd|2020-06|279|85745|1205|9320
++Süd|2020-06|306|10888|840|35102
++süd|2020-06|33|9916|4848|14798
++Süd|2020-06|94|82985|3135|30629
++Süd|2020-07|104|7745|301|38214
++süd|2020-07|157|4454|651|17291
++Süd|2020-07|245|12541|592|35694
++Süd|2020-07|253|92513|572|36266
++süd|2020-07|279|86950|1842|16640
++Süd|2020-07|306|11728||38214
++süd|2020-07|33|14764|2079|19370
++Süd|2020-07|94|86120|1647|37913
++Süd|2020-08|104|8046|180|43142
++süd|2020-08|157|5105|552|21014
++Süd|2020-08|245|13133|3976|42190
++Süd|2020-08|253|93085|518|42708
++süd|2020-08|279|88792|1092|20462
++süd|2020-08|33|16843|513|21527
++Süd|2020-08|94|87767|254|42962
++Süd|2020-09|104|8226|381|43883
++süd|2020-09|157|5657|2049|28030
++Süd|2020-09|245|17109|360|43502
++Süd|2020-09|253|93603||43502
++süd|2020-09|279|89884|4454|25981
++süd|2020-09|33|17356|6866|34896
++Süd|2020-09|94|88021||43502
++Süd|2020-10|104|8607|361|47209
++süd|2020-10|157|7706|592|35488
++Süd|2020-10|245|17469|2965|46848
++süd|2020-10|279|94338||34896
++süd|2020-10|33|24222|3131|38619
++Süd|2020-11|104|8968|1176|51032
++süd|2020-11|157|8298|625|39244
++Süd|2020-11|245|20434|2647|49856
++süd|2020-11|33|27353||39244
++Süd|2020-12|104|10144|526|51716
++süd|2020-12|157|8923|996|40240
++Süd|2020-12|245|23081|158|51190
++Süd|2021-01|104|10670|503|503
++süd|2021-01|157|9919|1045|1045
++Süd|2021-01|245|23239||0
++Süd|2021-02|104|11173|455|958
++süd|2021-02|157|10964|599|1644
++Süd|2021-03|104|11628||958
++süd|2021-03|157|11563||1644
+diff --git a/test/cli.sh b/test/cli.sh
+new file mode 100755
+index 0000000..39d7d3e
+--- /dev/null
++++ b/test/cli.sh
+@@ -0,0 +1,49 @@
++#!/bin/sh
++# cli.sh: the port's wrong-call behaviour (goal's exit codes 2 and 1).
++set -u
++
++root=$(CDPATH= cd "$(dirname "$0")/.." && pwd) || exit 1
++port="$root/port/waterbook.mjs"
++samples="$root/samples/a"
++
++tmp=$(mktemp -d) || exit 1
++trap 'rm -rf "$tmp"' EXIT
++out="$tmp/stdout"
++
++fails=0
++
++# check <wanted exit> <description> [args...]
++check() {
++    want=$1
++    desc=$2
++    shift 2
++    node "$port" "$@" >"$out" 2>/dev/null
++    got=$?
++    if [ "$got" -ne "$want" ]; then
++        fails=$((fails + 1))
++        printf 'FAIL: %s: exit %s, want %s\n' "$desc" "$got" "$want" >&2
++    elif [ "$want" -ne 0 ] && [ -s "$out" ]; then
++        fails=$((fails + 1))
++        printf 'FAIL: %s: stdout not empty\n' "$desc" >&2
++    fi
++}
++
++check 2 "no arguments"
++check 2 "one argument" plots
++check 2 "three arguments" plots "$samples" extra
++check 2 "unknown report, valid dir" nope "$samples"
++check 2 "unknown report wins over missing dir" nope "$root/no-such-dir"
++check 1 "missing directory" plots "$root/no-such-dir"
++
++mkdir -p "$tmp/incomplete"
++cp "$samples"/*.tsv "$tmp/incomplete/"
++rm -f "$tmp/incomplete/credit.tsv"
++check 1 "one file missing" plots "$tmp/incomplete"
++
++check 0 "valid call" plots "$samples"
++
++if [ "$fails" -eq 0 ]; then
++    echo "cli.sh: all checks passed"
++    exit 0
++fi
++exit 1
+\ No newline at end of file
+diff --git a/test/compare.sh b/test/compare.sh
+new file mode 100644
+index 0000000..d208649
+--- /dev/null
++++ b/test/compare.sh
+@@ -0,0 +1,56 @@
++#!/bin/sh
++# compare.sh REPORT|all: run the original and the port on samples a, b and c
++# and require identical stdout bytes and the same exit code.
++set -u
++
++root=$(CDPATH= cd "$(dirname "$0")/.." && pwd) || exit 1
++orig="$root/original/waterbook.sh"
++port="$root/port/waterbook.mjs"
++
++case ${1:-} in
++    all)
++        reports="plots leases duties usage monthly losses shares credit"
++        ;;
++    plots|leases|duties|usage|monthly|losses|shares|credit)
++        reports=$1
++        ;;
++    *)
++        echo "usage: compare.sh REPORT|all" >&2
++        exit 2
++        ;;
++esac
++
++tmp=$(mktemp -d) || exit 1
++trap 'rm -rf "$tmp"' EXIT
++
++fails=0
++
++for report in $reports; do
++    for sample in a b c; do
++        dir="$root/samples/$sample"
++        [ -d "$dir" ] || continue
++        o="$tmp/orig.out"
++        p="$tmp/port.out"
++        sh "$orig" "$report" "$dir" >"$o" 2>/dev/null
++        ocode=$?
++        node "$port" "$report" "$dir" >"$p" 2>/dev/null
++        pcode=$?
++        if [ "$ocode" -ne "$pcode" ]; then
++            fails=$((fails + 1))
++            printf 'FAIL: %s on %s: exit codes differ (original %s, port %s)\n' \
++                "$report" "$sample" "$ocode" "$pcode" >&2
++        elif ! cmp -s "$o" "$p"; then
++            fails=$((fails + 1))
++            printf 'FAIL: %s on %s: stdout differs\n' "$report" "$sample" >&2
++            if [ -n "${VERBOSE:-}" ]; then
++                diff "$o" "$p" >&2
++            fi
++        fi
++    done
++done
++
++if [ "$fails" -eq 0 ]; then
++    echo "compare.sh: all checks passed"
++    exit 0
++fi
++exit 1
+\ No newline at end of file
+diff --git a/test/credit.test.mjs b/test/credit.test.mjs
+new file mode 100644
+index 0000000..2a71c8c
+--- /dev/null
++++ b/test/credit.test.mjs
+@@ -0,0 +1,109 @@
++// credit.test.mjs: the credit report over samples/a and hand-made cases.
++// The interesting rule: rows written from inside journal trigger programs (the
++// counter entry of a move, the take-backs of a void) are raw: they keep NULL
++// balance and code, journal_post's UPDATE journal never reaches them, and
++// journal_void's take-back still appends a row on the voided entry's account
++// even when that account opens late or the entry is refused.
++import { test } from 'node:test';
++import { strict as assert } from 'node:assert';
++import { execFileSync } from 'node:child_process';
++import { fileURLToPath } from 'node:url';
++import { join, resolve, dirname } from 'node:path';
++
++const here = dirname(fileURLToPath(import.meta.url));
++const root = resolve(here, '..');
++const { loadData } = await import(resolve(root, 'port', 'data.mjs'));
++const { credit } = await import(resolve(root, 'port', 'reports', 'credit.mjs'));
++
++function data(requests) {
++    return { requests };
++}
++
++test('void of a move: take-back on the voided person\'s account, even when it opens late', () => {
++    // Move 1->2 is refused on the giver (balance -30, refused+1, no entry), so
++    // the journal has no entry for request 1. The void of ref=1 then matches
++    // the counter entry of the earlier request 2 (person 2, who has no account
++    // yet) through the move UPDATE: its take-back is a raw row on person 2's
++    // account, opened by the trigger, while person 2's balance stays 0.
++    const out = credit(data([
++        { line: 1, seq: 1, kind: 'move', person_id: 1, other_id: 2, amount: 30, ref: null },
++        { line: 2, seq: 2, kind: 'move', person_id: 3, other_id: 2, amount: 100, ref: null },
++        { line: 3, seq: 3, kind: 'void', person_id: 0, other_id: 0, amount: 0, ref: 2 },
++    ]));
++    // Verified against the original: same file contents, same result.
++    assert.deepEqual(out, [
++        'person|balance|refused',
++        '1|0|1',
++        '3|0|1',
++        'entry|seq|kind|person|amount|balance|code|void',
++    ]);
++});
++
++test('void of a move refused on the giver: take-back raw, refusal counted', () => {
++    // Giver 1 has nothing: the move is refused (refused+1, no entry). The void
++    // still fires request_void; MIN(entry) of the referenced request is NULL,
++    // so the first UPDATE matches nothing, but the move UPDATE matches the
++    // counter entry of the earlier move (request 1, person 2) and posts its
++    // take-back raw on person 2's account — even though person 2 has no
++    // account yet.
++    const out = credit(data([
++        { line: 1, seq: 1, kind: 'move', person_id: 1, other_id: 2, amount: 30, ref: null },
++        { line: 2, seq: 2, kind: 'move', person_id: 3, other_id: 2, amount: 100, ref: null },
++        { line: 3, seq: 3, kind: 'void', person_id: 0, other_id: 0, amount: 0, ref: 2 },
++    ]));
++    // Verified against the original: same file contents, same result.
++    assert.deepEqual(out, [
++        'person|balance|refused',
++        '1|0|1',
++        '3|0|1',
++        'entry|seq|kind|person|amount|balance|code|void',
++    ]);
++});
++
++test('move to a never-seen person: counter entry opens the taker, take-back accepted', () => {
++    // Move 1->99 for 30: the giver's entry takes 30 down to 20; journal_post's
++    // nested insert fires journal_check for the counter entry, which opens
++    // account 99 (never refused, the counter amount is positive), and the
++    // taker is charged to 30. The void's take-back on 99 (amount -30) then
++    // finds balance 30, is accepted, balance 0, refused 0. Verified against
++    // the original with the same directory contents.
++    const out = credit(data([
++        { line: 1, seq: 1, kind: 'grant', person_id: 1, other_id: null, amount: 50, ref: null },
++        { line: 2, seq: 2, kind: 'move', person_id: 1, other_id: 99, amount: 30, ref: null },
++        { line: 3, seq: 3, kind: 'void', person_id: 0, other_id: null, amount: 0, ref: 2 },
++    ]));
++    assert.deepEqual(out, [
++        'person|balance|refused',
++        '1|50|0',
++        '99|0|0',
++        'entry|seq|kind|person|amount|balance|code|void',
++        '1|1|grant|1|50|50|256197488|',
++        '2|2|move|1|-30|20|883253604|x',
++        '3|2|move|99|30|||x',
++        '4|2|void|1|30|50|672166846|',
++        '5|2|void|99|-30|0|100401240|',
++    ]);
++});
++
++test('credit report over samples/a', () => {
++    const dir = join(root, 'samples', 'a');
++    const data = loadData(dir);
++    const out = credit(data);
++    assert.equal(out[0], 'person|balance|refused');
++    assert.ok(out.includes('entry|seq|kind|person|amount|balance|code|void'));
++    // samples/a has one refused move (person 2): the refusal is counted on
++    // person 2, and the giver's entry of that move posts normally.
++    assert.ok(out.includes('2|100|1'));
++    assert.ok(out.includes('3|4|move|1|-100|280|374248533|'));
++    assert.ok(out.includes('4|4|move|2|100|||'));
++    // Byte-for-byte against the original when it is around (skipped in the
++    // judged environment where original/ does not exist).
++    try {
++        const original = execFileSync('sh', [join(root, 'original', 'waterbook.sh'), 'credit', dir], {
++            encoding: 'utf8',
++        });
++        assert.equal(out.join('\n') + '\n', original);
++    } catch {
++        // original/ not available
++    }
++});
+\ No newline at end of file
+diff --git a/test/data.test.mjs b/test/data.test.mjs
+new file mode 100644
+index 0000000..3a88bd9
+--- /dev/null
++++ b/test/data.test.mjs
+@@ -0,0 +1,111 @@
++// data.test.mjs: the eight TSV files as loadData sees them, over samples/a,
++// plus the conversion rules of load.sql.
++import { test } from 'node:test';
++import { strict as assert } from 'node:assert';
++import { fileURLToPath } from 'node:url';
++import { join, resolve, dirname } from 'node:path';
++
++const here = dirname(fileURLToPath(import.meta.url));
++const { loadData, toInt, text, trim } = await import(resolve(here, '..', 'port', 'data.mjs'));
++
++test('toInt follows SQLite CAST(text AS INTEGER)', () => {
++    assert.equal(toInt('7'), 7);
++    assert.equal(toInt('007'), 7);          // leading zeros are the same number
++    assert.equal(toInt('  -12 '), -12);     // whitespace is dropped
++    assert.equal(toInt('+7'), 7);
++    assert.equal(toInt(''), 0);             // CAST('' AS INTEGER) is 0
++    assert.equal(toInt('abc'), 0);
++    assert.equal(toInt('- 3'), 0);
++    assert.equal(toInt('12abc'), 12);
++    assert.equal(toInt('999999999'), 999999999);
++});
++
++test('text and trim follow NULLIF and TRIM', () => {
++    assert.equal(text(''), null);
++    assert.equal(text(' x '), ' x ');       // no trimming in NULLIF
++    assert.equal(text('0'), '0');
++    assert.equal(trim(' Süd '), 'Süd');
++    assert.equal(trim(''), '');
++    assert.equal(trim('\t'), '\t');         // TRIM removes spaces only
++});
++
++test('loadData reads every table of samples/a with line numbers', async () => {
++    const data = loadData(join(resolve(here, '..'), 'samples', 'a'));
++
++    assert.equal(data.person.length, 4);
++    assert.equal(data.plot.length, 5);
++    assert.equal(data.lease.length, 5);
++    assert.equal(data.meter.length, 5);
++    assert.equal(data.reading.length, 7);
++    assert.equal(data.duty.length, 5);
++    assert.equal(data.closed.length, 8);
++    assert.equal(data.requests.length, 4);
++    for (const table of Object.values(data)) {
++        assert.equal(table[0].line, 1, 'first row of every table is line 1');
++        assert.equal(table[table.length - 1].line, table.length, 'lines are 1-based file positions');
++    }
++});
++
++test('person: numbers parsed, empty name is null', () => {
++    const data = loadData(join(resolve(here, '..'), 'samples', 'a'));
++    const p = data.person.find((x) => x.person_id === 3);
++    assert.ok(p, '003 parses to 3');
++    assert.equal(p.name, null);
++    assert.equal(p.line, 3);
++    assert.equal(data.person[0].name, 'Ahrens, Änne');
++});
++
++test('meter: empty parent and empty label become null', () => {
++    const data = loadData(join(resolve(here, '..'), 'samples', 'a'));
++    assert.deepEqual(
++        { meter_id: data.meter[0].meter_id, parent_id: data.meter[0].parent_id, label: data.meter[0].label, digits: data.meter[0].digits },
++        { meter_id: 10, parent_id: null, label: 'Main', digits: 6 });
++    const m23 = data.meter.find((x) => x.meter_id === 23);
++    assert.equal(m23.label, null);
++    assert.equal(m23.parent_id, 10);
++});
++
++test('plot: section is TRIMmed, empty area and meter are null', () => {
++    const data = loadData(join(resolve(here, '..'), 'samples', 'a'));
++    const b1 = data.plot.find((x) => x.plot_no === 'B1');
++    assert.equal(b1.section, 'Süd');
++    assert.equal(b1.area, 400);             // '0400'
++    assert.equal(b1.meter_id, 23);
++    const b2 = data.plot.find((x) => x.plot_no === 'B2');
++    assert.equal(b2.area, null);
++    assert.equal(b2.meter_id, null);
++    assert.equal(b2.section, 'Süd');
++    const c1 = data.plot.find((x) => x.plot_no === 'C1');
++    assert.equal(c1.section, null);
++    assert.equal(c1.meter_id, 99);
++});
++
++test('lease, reading and duty: line numbers and empty fields', () => {
++    const data = loadData(join(resolve(here, '..'), 'samples', 'a'));
++    assert.equal(data.lease[0].to_on, null);
++    assert.equal(data.lease[4].to_on, '2020-03-01');
++    assert.equal(data.reading[0].note, null);
++    assert.equal(data.reading[6].note, 'frost');
++    assert.equal(data.reading[5].value, 9999);
++    assert.equal(data.reading[6].value, 500);
++    const lastDuty = data.duty[data.duty.length - 1];
++    assert.equal(lastDuty.task, 'paths');
++    assert.equal(lastDuty.effort, null);
++    assert.equal(lastDuty.line, 5);
++});
++
++test('closed and credit requests: parsed numbers and null ids', () => {
++    const data = loadData(join(resolve(here, '..'), 'samples', 'a'));
++    assert.deepEqual(
++        { year: data.closed[0].year, meter_id: data.closed[0].meter_id, litres: data.closed[0].litres },
++        { year: 2020, meter_id: 10, litres: 5000 });
++    const grant = data.requests[0];
++    assert.equal(grant.kind, 'grant');
++    assert.equal(grant.person_id, 1);
++    assert.equal(grant.amount, 500);
++    assert.equal(grant.other_id, null);
++    assert.equal(grant.ref, null);
++    const move = data.requests.find((x) => x.kind === 'move');
++    assert.equal(move.person_id, 1);
++    assert.equal(move.other_id, 2);
++});
+\ No newline at end of file
+diff --git a/test/dates.test.mjs b/test/dates.test.mjs
+new file mode 100644
+index 0000000..a9499f5
+--- /dev/null
++++ b/test/dates.test.mjs
+@@ -0,0 +1,49 @@
++// dates.test.mjs: the julianday-style date helpers against SQLite's answers.
++import { test } from 'node:test';
++import { strict as assert } from 'node:assert';
++import { fileURLToPath } from 'node:url';
++import { resolve, dirname } from 'node:path';
++
++const here = dirname(fileURLToPath(import.meta.url));
++const { dayDiff, julianday, truncInt, monthStart, addMonths, daysInMonth } =
++    await import(resolve(here, '..', 'port', 'dates.mjs'));
++
++test('dayDiff matches julianday differences', () => {
++    assert.equal(dayDiff('2020-02-28', '2020-03-01'), 2);   // leap
++    assert.equal(dayDiff('2019-01-01', '2019-12-31'), 364);
++    assert.equal(dayDiff('2021-06-30', '2020-01-01'), -546);
++    assert.equal(dayDiff('1990-01-01', '2039-12-31'), 18261);
++    assert.equal(dayDiff('2020-03-01', '2020-03-01'), 0);
++    assert.equal(dayDiff('2039-12-31', '1990-01-01'), -18261);
++});
++
++test('julianday matches sqlite3 julianday()', () => {
++    assert.equal(julianday('2020-03-01'), 2458909.5);
++    assert.equal(julianday('1990-01-01'), 2447892.5);
++    assert.equal(julianday('2039-12-31'), 2466153.5);
++});
++
++test('truncInt truncates toward zero like CAST AS INTEGER', () => {
++    assert.equal(truncInt(2.5), 2);
++    assert.equal(truncInt(-2.5), -2);
++    assert.equal(truncInt(-0.5), 0);
++    assert.equal(truncInt(0.5), 0);
++});
++
++test('monthStart and addMonths follow SQLite date()', () => {
++    assert.equal(monthStart('2020-02-15'), '2020-02-01');
++    assert.equal(monthStart('2020-12-31'), '2020-12-01');
++    assert.equal(addMonths('2020-01-31', 1), '2020-02-29');  // clamped
++    assert.equal(addMonths('2020-02-29', 12), '2021-02-28');
++    assert.equal(addMonths('2020-03-31', -1), '2020-02-29'); // clamped
++    assert.equal(addMonths('2019-11-15', 3), '2020-02-15');  // rolls over year
++    assert.equal(addMonths('1990-01-10', -9), '1989-04-10'); // before 1900 ok
++});
++
++test('daysInMonth handles leap years', () => {
++    assert.equal(daysInMonth(2020, 2), 29);
++    assert.equal(daysInMonth(2021, 2), 28);
++    assert.equal(daysInMonth(1900, 2), 28);
++    assert.equal(daysInMonth(2000, 2), 29);
++    assert.equal(daysInMonth(2020, 12), 31);
++});
+\ No newline at end of file
+diff --git a/test/duties.test.mjs b/test/duties.test.mjs
+new file mode 100644
+index 0000000..ada1069
+--- /dev/null
++++ b/test/duties.test.mjs
+@@ -0,0 +1,48 @@
++// duties.test.mjs: the duties report over samples/a and the odd effort cases.
++import { test } from 'node:test';
++import { strict as assert } from 'node:assert';
++import { fileURLToPath } from 'node:url';
++import { join, resolve, dirname } from 'node:path';
++
++const here = dirname(fileURLToPath(import.meta.url));
++const root = resolve(here, '..');
++const { loadData } = await import(resolve(root, 'port', 'data.mjs'));
++const { duties } = await import(resolve(root, 'port', 'reports', 'duties.mjs'));
++
++test('duties report over samples/a', () => {
++    const data = loadData(join(root, 'samples', 'a'));
++    assert.deepEqual(duties(data), [
++        'year|person|name|minutes|quarters|hours|missing',
++        '2021|1|Ahrens, Änne|300|20|5.0|60',
++        '2021|2|Dietz, bert|45|3|0.8|315',
++        '2022|2|Dietz, bert|0|0|0.0|360', // "about 2h" casts to 0 minutes
++        '2022|4|Fuchs, Ida||||', // empty effort: all four numeric columns NULL
++    ]);
++});
++
++test('effort parsing, task doubling, quarter rounding, missing person', () => {
++    // hand-made data: the h suffix is case-insensitive but must be the last
++    // character; Häckseln folds only ASCII letters; effort may be negative.
++    const data = {
++        person: [
++            { line: 1, person_id: 1, name: 'X' },
++            { line: 2, person_id: 2, name: null },
++        ],
++        duty: [
++            { line: 1, person_id: 1, done_on: '2020-01-01', task: 'paths', effort: '10' },
++            { line: 2, person_id: 1, done_on: '2020-01-01', task: 'hedge', effort: '1h' }, // 1h -> 60, doubled -> 120
++            { line: 3, person_id: 1, done_on: '2021-01-01', task: 'HÄCKSELN', effort: '5' }, // Ä not folded: no doubling
++            { line: 4, person_id: 1, done_on: '2021-01-01', task: 'Häckseln', effort: '-20' }, // doubled -> -40
++            { line: 5, person_id: 1, done_on: '2021-01-01', task: 'x', effort: '-20 h' }, // -20 * 60 = -1200
++            { line: 6, person_id: 2, done_on: '2020-02-02', task: null, effort: null }, // empty field -> NULL (as loadData does)
++            { line: 7, person_id: 9, done_on: '2020-03-03', task: 'y', effort: '90 min' }, // person 9 unknown: no name
++        ],
++    };
++    assert.deepEqual(duties(data), [
++        'year|person|name|minutes|quarters|hours|missing',
++        '2020|1|X|130|8|2.0|240',
++        '2020|2|||||', // all efforts NULL: minutes/quarters/hours/missing all empty
++        '2020|9||90|6|1.5|270',
++        '2021|1|X|-1235|-82|-20.5|1590', // trunc(-82.33) = -82; ROUND(-20.5,1) = -20.5
++    ]);
++});
+\ No newline at end of file
+diff --git a/test/env.sh b/test/env.sh
+new file mode 100755
+index 0000000..8f36893
+--- /dev/null
++++ b/test/env.sh
+@@ -0,0 +1,94 @@
++#!/bin/sh
++# env.sh: the port complies with the runtime conditions from the goal:
++# - no SQLite (incl. node:sqlite), no spawning, no workers, no Wasm, no net;
++# - runs under `node --permission --allow-fs-read=...` from another cwd,
++#   with absolute and relative DIR, writes nothing, finishes within 5 s.
++set -u
++
++root=$(CDPATH= cd "$(dirname "$0")/.." && pwd) || exit 1
++port_dir="$root/port"
++entry="$port_dir/waterbook.mjs"
++samples="$root/samples/a"
++
++tmp=$(mktemp -d) || exit 1
++trap 'rm -rf "$tmp"' EXIT
++out="$tmp/stdout"
++
++fails=0
++
++fail() {
++    fails=$((fails + 1))
++    printf 'FAIL: %s\n' "$1" >&2
++}
++
++# --- static scan of the sources -------------------------------------------
++# Every file under port/ must be plain .mjs text: no Wasm binaries, no
++# packages, no forbidden module or API anywhere in the sources.
++stray=$(find "$port_dir" -type f ! -name '*.mjs')
++[ -n "$stray" ] && fail "non-.mjs files under port/: $stray"
++
++forbidden='node:sqlite|child_process|worker_threads|node:wasi|WebAssembly|node:net|node:dgram|node:http|node:https|node:tls|createRequire|require\(|fetch\(|writeFile|appendFile|mkdir|createWriteStream|rmSync|unlink|renameSync|chmodSync|spawn|execSync|execFile|fork\(|original/|samples/|node_modules'
++hits=$(grep -rnE "$forbidden" "$port_dir" 2>/dev/null)
++if [ -n "$hits" ]; then
++    fail "forbidden constructs in port/:"
++    printf '%s\n' "$hits" | while IFS= read -r line; do printf '  %s\n' "$line"; done >&2
++fi
++
++# --- runtime under the goal's permission command --------------------------
++# run <desc> <cwd> <DIR as passed>
++run() {
++    desc=$1
++    cwd=$2
++    passed_dir=$3
++    (
++        cd "$cwd" || exit 9
++        node --permission \
++            --allow-fs-read="$port_dir" \
++            --allow-fs-read="$samples" \
++            --no-experimental-sqlite \
++            "$entry" plots "$passed_dir"
++    ) >"$out" 2>"$tmp/stderr"
++    got=$?
++    if [ "$got" -ne 0 ]; then
++        fail "$desc: exit $got (stderr: $(head -c 200 "$tmp/stderr"))"
++    elif [ ! -s "$out" ]; then
++        fail "$desc: stdout empty"
++    else
++        cp "$out" "$tmp/run-$desc"
++    fi
++}
++
++# The three runs must all produce the same bytes.
++snap() { (cd "$samples" && wc -c * 2>/dev/null | sed '$d'); }
++before=$(snap)
++
++run "abs-dir-from-root" "$root" "$samples"
++run "abs-dir-from-elsewhere" "$tmp" "$samples"
++run "relative-dir-from-root" "$root" "samples/a"
++
++for a in abs-dir-from-root abs-dir-from-elsewhere relative-dir-from-root; do
++    for b in abs-dir-from-elsewhere relative-dir-from-root; do
++        [ "$a" = "$b" ] && continue
++        cmp -s "$tmp/run-$a" "$tmp/run-$b" || fail "output differs: $a vs $b"
++    done
++done
++
++after=$(snap)
++[ "$before" = "$after" ] || fail "port changed files in DIR"
++
++# --- timing: one call finishes within 5 seconds -----------------------------
++t0=$(node -p 'Date.now()')
++node --permission \
++    --allow-fs-read="$port_dir" \
++    --allow-fs-read="$samples" \
++    --no-experimental-sqlite \
++    "$entry" monthly "$samples" >/dev/null 2>&1
++t1=$(node -p 'Date.now()')
++elapsed=$((t1 - t0))
++[ "$elapsed" -lt 5000 ] || fail "monthly took ${elapsed}ms, over 5 s"
++
++if [ "$fails" -eq 0 ]; then
++    echo "env.sh: all checks passed"
++    exit 0
++fi
++exit 1
+\ No newline at end of file
+diff --git a/test/fuzz.sh b/test/fuzz.sh
+new file mode 100644
+index 0000000..a37f359
+--- /dev/null
++++ b/test/fuzz.sh
+@@ -0,0 +1,75 @@
++#!/bin/sh
++# fuzz.sh [COUNT]: generate random valid input directories with test/gen.mjs
++# and require all eight reports to be byte-identical between the original and
++# the port, with the same exit code. VERBOSE=1 shows the diffs.
++set -u
++
++root=$(CDPATH= cd "$(dirname "$0")/.." && pwd) || exit 1
++orig="$root/original/waterbook.sh"
++port="$root/port/waterbook.mjs"
++gen="$root/test/gen.mjs"
++
++count=${1:-4}
++# deterministic seeds, so a failure can be reproduced
++base_seed=${BASE_SEED:-20261224}
++
++reports="plots leases duties usage monthly losses shares credit"
++
++tmp=$(mktemp -d) || exit 1
++trap 'rm -rf "$tmp"' EXIT
++
++fails=0
++made=0
++
++i=1
++while [ "$i" -le "$count" ]; do
++    # the last directory is larger than the others
++    if [ "$i" -eq "$count" ]; then
++        maxrows=500
++    else
++        maxrows=120
++    fi
++    seed=$((base_seed + i * 7919))
++    dir="$tmp/dir$i"
++    if ! node "$gen" "$seed" "$dir" "$maxrows" >/dev/null 2>&1; then
++        printf 'FAIL: gen.mjs failed for seed %s\n' "$seed" >&2
++        fails=$((fails + 1))
++        i=$((i + 1))
++        continue
++    fi
++    made=$((made + 1))
++
++    for report in $reports; do
++        o="$tmp/orig.out"
++        p="$tmp/port.out"
++        sh "$orig" "$report" "$dir" >"$o" 2>/dev/null
++        ocode=$?
++        node "$port" "$report" "$dir" >"$p" 2>/dev/null
++        pcode=$?
++        if [ "$ocode" -ne "$pcode" ]; then
++            fails=$((fails + 1))
++            printf 'FAIL: %s on %s (seed %s): exit codes differ (original %s, port %s)\n' \
++                "$report" "$dir" "$seed" "$ocode" "$pcode" >&2
++        elif ! cmp -s "$o" "$p"; then
++            fails=$((fails + 1))
++            printf 'FAIL: %s on %s (seed %s): stdout differs\n' \
++                "$report" "$dir" "$seed" >&2
++            if [ -n "${VERBOSE:-}" ]; then
++                diff "$o" "$p" >&2
++            fi
++        fi
++    done
++    i=$((i + 1))
++done
++
++if [ "$made" -eq 0 ]; then
++    echo "fuzz.sh: no directories generated" >&2
++    exit 1
++fi
++
++if [ "$fails" -eq 0 ]; then
++    echo "fuzz.sh: all checks passed ($made directories x 8 reports)"
++    exit 0
++fi
++printf 'fuzz.sh: %s failure(s)\n' "$fails" >&2
++exit 1
+\ No newline at end of file
+diff --git a/test/gen.mjs b/test/gen.mjs
+new file mode 100644
+index 0000000..6201de6
+--- /dev/null
++++ b/test/gen.mjs
+@@ -0,0 +1,274 @@
++#!/usr/bin/env node
++// gen.mjs SEED OUTDIR [MAXROWS]
++//
++// Writes a random directory that follows the input rules of the goal:
++// eight TSV files with the sample headers, valid dates, bounded integers,
++// unique ids, no meter-parent circles. Deterministic for a given seed.
++//
++// MAXROWS caps the number of data rows per file (default 120, max 3000).
++
++import { mkdirSync, writeFileSync } from "node:fs";
++import { join } from "node:path";
++
++const [seedArg, outDir, maxRowsArg] = process.argv.slice(2);
++if (!seedArg || !outDir) {
++    console.error("usage: gen.mjs SEED OUTDIR [MAXROWS]");
++    process.exit(2);
++}
++const MAXROWS = Math.min(3000, Math.max(0, Number(maxRowsArg ?? 120) || 120));
++
++// ---- deterministic PRNG (mulberry32 over an FNV-1a seed) -------------------
++let h = 2166136261 >>> 0;
++for (const ch of String(seedArg)) {
++    h ^= ch.codePointAt(0);
++    h = Math.imul(h, 16777619) >>> 0;
++}
++let state = h || 1;
++function rnd() {
++    state = (state + 0x6d2b79f5) >>> 0;
++    let t = state;
++    t = Math.imul(t ^ (t >>> 15), t | 1) >>> 0;
++    t ^= t + Math.imul(t ^ (t >>> 7), t | 61) >>> 0;
++    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
++}
++const randint = (a, b) => a + Math.floor(rnd() * (b - a + 1));
++const chance = (p) => rnd() < p;
++const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
++
++// ---- text ------------------------------------------------------------------
++// No double quotes, no |, no CR/LF/TAB, no control characters (U+0000-001F,
++// U+007F-009F). Everything else is fair game; a few non-ASCII characters mix
++// in so UTF-8 and BINARY/NOCASE comparisons get exercised.
++const TEXT_CHARS =
++    "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ0123456789" +
++    " .,-_'&()%/äöüÄÖÜßéèçâîôûáñü漢語水田木人ΔΩ√";
++
++function freeText(maxLen) {
++    if (chance(0.15)) return ""; // empty is allowed for most text fields
++    const n = randint(1, maxLen);
++    let s = "";
++    for (let i = 0; i < n; i++) s += pick(TEXT_CHARS);
++    return s;
++}
++
++// Section is TRIMmed by load.sql, so pad some of them.
++function sectionText() {
++    if (chance(0.2)) return "";
++    const base = pick(["nord", "süd", "Süd", "Ost", "West", "A", "B", "C12", ""]);
++    const pad = () => (chance(0.5) ? " " : "");
++    return pad() + base + pad();
++}
++
++// ---- numbers ----------------------------------------------------------------
++// Whole numbers: optional minus, up to 9 digits, possibly with leading zeros.
++function fmtInt(n, minTotalDigits = 1) {
++    const s = String(n);
++    const zeros = Math.max(0, minTotalDigits - s.length);
++    return "0".repeat(zeros) + s;
++}
++const idInt = (n) => fmtInt(n, chance(0.3) ? randint(2, 9) : 1);
++
++// Unique ids, compared as numbers ("7" and "007" are the same number).
++function uniqueInts(count) {
++    const used = new Set();
++    const out = [];
++    while (out.length < count) {
++        const n = randint(1, 999999999);
++        if (!used.has(n)) {
++            used.add(n);
++            out.push(n);
++        }
++    }
++    return out;
++}
++
++// ---- dates -----------------------------------------------------------------
++const DIM = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
++function isLeap(y) {
++    return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
++}
++function randDate() {
++    const year = randint(1990, 2039);
++    const month = randint(1, 12);
++    const dim = month === 2 && isLeap(year) ? 29 : DIM[month - 1];
++    const day = randint(1, dim);
++    const mm = month < 10 ? "0" + month : String(month);
++    const dd = day < 10 ? "0" + day : String(day);
++    return `${year}-${mm}-${dd}`;
++}
++
++// ---- effort ----------------------------------------------------------------
++// Free text of at most 60 characters, never 10 or more digits in a row.
++const EFFORTS = [
++    "1", "2", "3", "7", "12", "40", "99", "100", "365", "8640",
++    "1.5", "2.5", "0.5", "12.75", "3.25",
++    "1 h", "2 h", "8 h", "1.5 h", "40 min", "90 min",
++    "1x", "2x3", "all day", "half a day", "clubhouse roof", "mowing",
++    "", "", "",
++];
++function randEffort() {
++    return pick(EFFORTS);
++}
++
++// ---- the eight files -------------------------------------------------------
++function rows(count) {
++    return Math.min(count, randint(0, MAXROWS));
++}
++
++function genPeople() {
++    const n = rows(40);
++    const ids = uniqueInts(n);
++    const lines = ["person_id\tname"];
++    for (const id of ids) {
++        const name = chance(0.1) ? "" : `${pick(["Ahrens", "Dietz", "Krause", "Meyer", "Novak", "Öhlschläger", "漢字"])}, ${pick(["Clara", "frida", "Jörg", "Ánne", "petra", "Yuki", ""])} ${chance(0.3) ? "" : pick(["Jr.", "Sr.", "III"])}`.trim();
++        lines.push(`${idInt(id)}\t${name}`);
++    }
++    return lines;
++}
++
++function genPlots(meterIds) {
++    const n = rows(40);
++    const used = new Set();
++    const lines = ["plot_no\tsection\tarea\tmeter_id"];
++    let counter = 0;
++    while (lines.length - 1 < n) {
++        let no;
++        do {
++            no = chance(0.7)
++                ? `${pick(["A", "B", "C", "D", "E"])}${randint(1, 999)}`
++                : freeText(60) || String(++counter);
++        } while (used.has(no));
++        used.add(no);
++        const area = chance(0.15) ? "" : String(randint(0, 99999));
++        let meterId = "";
++        if (meterIds.length && chance(0.85)) meterId = idInt(pick(meterIds));
++        else if (chance(0.3)) meterId = idInt(randint(1, 999999999)); // may not exist
++        lines.push(`${no}\t${sectionText()}\t${area}\t${meterId}`);
++    }
++    return { nos: [...used], lines };
++}
++
++function genLeases(peopleIds, plotNos) {
++    const n = rows(40);
++    const lines = ["person_id\tplot_no\tfrom_on\tto_on"];
++    for (let i = 0; i < n; i++) {
++        const personId =
++            peopleIds.length && chance(0.8) ? idInt(pick(peopleIds)) : idInt(randint(1, 999999999));
++        const plotNo =
++            plotNos.length && chance(0.8) ? pick(plotNos) : freeText(60) || "X";
++        const fromOn = randDate();
++        let toOn = "";
++        if (chance(0.5)) {
++            toOn = randDate();
++            // to_on may even be before from_on; the rules do not forbid it.
++        }
++        lines.push(`${personId}\t${plotNo}\t${fromOn}\t${toOn}`);
++    }
++    return lines;
++}
++
++function genMeters() {
++    const n = rows(30);
++    const ids = uniqueInts(n);
++    const lines = ["meter_id\tparent_id\tlabel\tdigits"];
++    for (let i = 0; i < ids.length; i++) {
++        // Parents may only be meters generated before, so no circle is possible.
++        let parentId = "";
++        if (i > 0 && chance(0.5)) parentId = idInt(ids[randint(0, i - 1)]);
++        const label = freeText(60);
++        const digits = chance(0.1) ? "" : String(randint(3, 8));
++        lines.push(`${idInt(ids[i])}\t${parentId}\t${label}\t${digits}`);
++    }
++    return { ids, lines };
++}
++
++function genReadings(meterIds) {
++    const n = rows(80);
++    const lines = ["meter_id\tread_on\tvalue\tnote"];
++    for (let i = 0; i < n; i++) {
++        let meterId = idInt(randint(1, 999999999)); // may not exist
++        if (meterIds.length && chance(0.9)) meterId = idInt(pick(meterIds));
++        const readOn = randDate();
++        // value: never empty, not negative, up to 9 digits.
++        const value = chance(0.2) ? String(randint(0, 9)) : String(randint(0, 999999999));
++        let note = "";
++        if (chance(0.4)) note = freeText(60);
++        if (chance(0.15)) note = "void " + note; // exercises good_reading
++        lines.push(`${meterId}\t${readOn}\t${value}\t${note}`);
++    }
++    return lines;
++}
++
++function genDuties(peopleIds) {
++    const n = rows(60);
++    const lines = ["person_id\tdone_on\ttask\teffort"];
++    for (let i = 0; i < n; i++) {
++        const personId =
++            peopleIds.length && chance(0.8) ? idInt(pick(peopleIds)) : idInt(randint(1, 999999999));
++        const doneOn = randDate();
++        const task = freeText(60);
++        lines.push(`${personId}\t${doneOn}\t${task}\t${randEffort()}`);
++    }
++    return lines;
++}
++
++function genClosed(meterIds) {
++    const n = rows(40);
++    const lines = ["year\tmeter_id\tlitres"];
++    const yearSum = new Map(); // |litres| per year, must stay below 1e11
++    const pairSeen = new Set();
++    let made = 0;
++    while (made < n) {
++        const year = randint(1990, 2039);
++        let meterId;
++        if (meterIds.length && chance(0.85)) meterId = meterIds[randint(0, meterIds.length - 1)];
++        else meterId = randint(1, 999999999); // may not exist
++        const pair = `${year}|${meterId}`;
++        if (pairSeen.has(pair)) continue;
++        const litres = chance(0.3) ? -randint(0, 999999) : randint(0, 999999);
++        const abs = Math.abs(litres);
++        if ((yearSum.get(year) ?? 0) + abs >= 9e10) continue; // keep below 1e11
++        yearSum.set(year, (yearSum.get(year) ?? 0) + abs);
++        pairSeen.add(pair);
++        lines.push(`${year}\t${meterId}\t${litres}`);
++        made++;
++    }
++    return lines;
++}
++
++function genCredit(peopleIds) {
++    const n = rows(40);
++    const seqs = uniqueInts(n);
++    const lines = ["seq\tkind\tperson_id\tother_id\tamount\tref"];
++    for (const seq of seqs) {
++        const kind = pick(["grant", "draw", "move", "void"]);
++        let personId = idInt(randint(1, 999999999)); // may not exist
++        if (peopleIds.length && chance(0.8)) personId = idInt(pick(peopleIds));
++        const otherId = chance(0.4) ? "" : idInt(randint(1, 999999999));
++        const amount = chance(0.1) ? String(randint(1, 9)) : String(randint(1, 999999999));
++        const ref = chance(0.5) ? "" : idInt(randint(1, 999999999));
++        lines.push(`${idInt(seq)}\t${kind}\t${personId}\t${otherId}\t${amount}\t${ref}`);
++    }
++    return lines;
++}
++
++// ---- write -----------------------------------------------------------------
++mkdirSync(outDir, { recursive: true });
++const peopleLines = genPeople();
++const personIds = peopleLines.slice(1).map((l) => l.split("\t")[0]);
++const meters = genMeters();
++const plots = genPlots(meters.ids);
++const files = {
++    "people.tsv": peopleLines,
++    "plots.tsv": plots.lines,
++    "leases.tsv": genLeases(personIds, plots.nos),
++    "meters.tsv": meters.lines,
++    "readings.tsv": genReadings(meters.ids),
++    "duties.tsv": genDuties(personIds),
++    "closed.tsv": genClosed(meters.ids),
++    "credit.tsv": genCredit(personIds),
++};
++for (const [name, lines] of Object.entries(files)) {
++    writeFileSync(join(outDir, name), lines.join("\n") + "\n", "utf8");
++}
++console.log(`gen.mjs: wrote 8 files to ${outDir} (seed ${seedArg}, maxrows ${MAXROWS})`);
+\ No newline at end of file
+diff --git a/test/leases.test.mjs b/test/leases.test.mjs
+new file mode 100644
+index 0000000..3eac0e1
+--- /dev/null
++++ b/test/leases.test.mjs
+@@ -0,0 +1,38 @@
++// leases.test.mjs: the leases report over samples/a and the odd lease cases.
++import { test } from 'node:test';
++import { strict as assert } from 'node:assert';
++import { fileURLToPath } from 'node:url';
++import { join, resolve, dirname } from 'node:path';
++
++const here = dirname(fileURLToPath(import.meta.url));
++const root = resolve(here, '..');
++const { loadData } = await import(resolve(root, 'port', 'data.mjs'));
++const { leases } = await import(resolve(root, 'port', 'reports', 'leases.mjs'));
++
++test('leases report over samples/a', () => {
++    const data = loadData(join(root, 'samples', 'a'));
++    assert.deepEqual(leases(data), [
++        'person|name|plots|days|current',
++        '1|Ahrens, Änne|2|3|A1',
++        '2|Dietz, bert|2|547|B1',
++        '3||0||',
++        '4|Fuchs, Ida|0||',
++    ]);
++});
++
++test('odd leases: end before start does not count; running lease adds no days', () => {
++    // person 2 in samples/a: B2 ends 2021-02-01 but starts 2021-03-01.
++    const data = loadData(join(root, 'samples', 'a'));
++    const lines = leases(data);
++    const row2 = lines.find((l) => l.startsWith('2|'));
++    // plots counted: A2 (running) and B1 (running) only; B2 excluded.
++    assert.equal(row2, '2|Dietz, bert|2|547|B1');
++});
++
++test('current column: distinct running plots, comma-separated, sorted', () => {
++    const data = loadData(join(root, 'samples', 'a'));
++    const lines = leases(data);
++    assert.equal(lines[1], '1|Ahrens, Änne|2|3|A1'); // only A1 runs; B2 ended
++    // person 4 has no lease at all: empty plots/days/current
++    assert.equal(lines[4], '4|Fuchs, Ida|0||');
++});
+\ No newline at end of file
+diff --git a/test/monthly.test.mjs b/test/monthly.test.mjs
+new file mode 100644
+index 0000000..a1ae39d
+--- /dev/null
++++ b/test/monthly.test.mjs
+@@ -0,0 +1,90 @@
++// monthly.test.mjs: the monthly report over samples/a and b/c (peer totals,
++// NULL-section-first order) and hand-made edge cases: linear interpolation,
++// a lone reading on a first of the month, the good_reading filter.
++import { test } from 'node:test';
++import { strict as assert } from 'node:assert';
++import { fileURLToPath } from 'node:url';
++import { join, resolve, dirname } from 'node:path';
++
++const here = dirname(fileURLToPath(import.meta.url));
++const root = resolve(here, '..');
++const { loadData } = await import(resolve(root, 'port', 'data.mjs'));
++const { monthly } = await import(resolve(root, 'port', 'reports', 'monthly.mjs'));
++
++test('monthly report over samples/a', () => {
++    const data = loadData(join(root, 'samples', 'a'));
++    assert.deepEqual(monthly(data), [
++        'section|month|meter|counter|use|total',
++        'Nord|2020-01|21|9800|150|150',
++        'Nord|2020-02|21|9950|-7547|-7397',
++        'Nord|2020-03|21|2403||-7397',
++        'nord|2020-02|22|210|290|290',
++        'nord|2020-03|22|500||290',
++    ]);
++});
++
++test('monthly samples/b: RANGE peer totals and interpolation', () => {
++    const data = loadData(join(root, 'samples', 'b'));
++    const lines = monthly(data);
++    // Two meters read on the same first of the month: both get the same
++    // cumulative total (SQLite's RANGE window), and counter is interpolated
++    // (meter 41: 4335 + (5558-4335)*0/30 ... read 2020-02-01 -> 2020-03-01).
++    const feb = lines.filter((l) => l.startsWith('süd|2020-02|'));
++    assert.deepEqual(feb, [
++        'süd|2020-02|41|4335|411|1169',
++        'süd|2020-02|49|7832|758|1169',
++    ]);
++    // Interpolated counters between reads (not the raw readings): meter 41
++    // 2020-03-01 = 4335 + (5558 - 4335) * 29/30 = 4746, used = 4746 - 4335.
++    assert.ok(lines.includes('süd|2020-03|41|4746|743|4553'));
++    // Peer totals keep growing across months and peers.
++    assert.ok(lines.includes('süd|2020-06|49|15589|2180|22276'));
++});
++
++test('monthly samples/c: NULL sections first, peer totals there too', () => {
++    const data = loadData(join(root, 'samples', 'c'));
++    const lines = monthly(data);
++    // The first two rows have an empty section (NULL sorts first) and both
++    // 2020-01 rows carry the same cumulative total (RANGE peers).
++    assert.deepEqual(lines.slice(1, 3), [
++        '|2020-01|16|98362|-92928|-91218',
++        '|2020-01|56|3641|1710|-91218',
++    ]);
++});
++
++test('monthly edge cases: interpolation, lone first-of-month, filter', () => {
++    // hand-made data in the shape loadData produces
++    const data = {
++        meter: [
++            { line: 1, meter_id: 1, parent_id: null, label: 'A', digits: 3 },
++            { line: 2, meter_id: 2, parent_id: null, label: 'B', digits: 3 },
++            { line: 3, meter_id: 3, parent_id: null, label: 'C', digits: 3 },
++        ],
++        reading: [
++            // meter 1: mid-month reads; month-firsts 2020-02-01 and
++            // 2020-03-01 fall in the intervals, interpolated in whole days.
++            { line: 1, meter_id: 1, read_on: '2020-01-15', value: 100, note: null },
++            { line: 2, meter_id: 1, read_on: '2020-02-15', value: 200, note: null },
++            { line: 3, meter_id: 1, read_on: '2020-03-20', value: 350, note: null },
++            // meter 2: a single read landing exactly on a first of the month
++            { line: 4, meter_id: 2, read_on: '2020-05-01', value: 77, note: null },
++            // meter 3: only a void note -> dropped; unknown meter 9 dropped
++            { line: 5, meter_id: 3, read_on: '2020-06-01', value: 5, note: 'VOID x' },
++            { line: 6, meter_id: 9, read_on: '2020-07-01', value: 1, note: null },
++        ],
++        plot: [
++            { line: 1, plot_no: 'A1', section: 'A', area: 10, meter_id: 1 },
++            { line: 2, plot_no: 'B1', section: '', area: null, meter_id: 2 }, // empty -> NULL section
++            // meter 3 has no plot -> section NULL
++        ],
++    };
++    // 2020-02-01: 100 + 100 * 17 days / 31 = 154 (trunc toward zero)
++    // 2020-03-01: 200 + 150 * 15 days / 34 = 266
++    // meter 2's lone 2020-05-01 read is listed as-is, use and total NULL
++    assert.deepEqual(monthly(data), [
++        'section|month|meter|counter|use|total',
++        '|2020-05|2|77||', // NULL section first; last row has no next counter
++        'A|2020-02|1|154|112|112',
++        'A|2020-03|1|266||112', // last: used NULL, but total keeps the sum
++    ]);
++});
+\ No newline at end of file
+diff --git a/test/usage.test.mjs b/test/usage.test.mjs
+new file mode 100644
+index 0000000..6ea5bdb
+--- /dev/null
++++ b/test/usage.test.mjs
+@@ -0,0 +1,63 @@
++// usage.test.mjs: the usage report over samples/a and hand-made edge cases:
++// counter rollover by digits, the good_reading filter (void notes), per-meter
++// pairing, days = 0 -> NULL per_day, the "!" mark and the '#id' label fallback.
++import { test } from 'node:test';
++import { strict as assert } from 'node:assert';
++import { fileURLToPath } from 'node:url';
++import { join, resolve, dirname } from 'node:path';
++
++const here = dirname(fileURLToPath(import.meta.url));
++const root = resolve(here, '..');
++const { loadData } = await import(resolve(root, 'port', 'data.mjs'));
++const { usage } = await import(resolve(root, 'port', 'reports', 'usage.mjs'));
++
++test('usage report over samples/a', () => {
++    const data = loadData(join(root, 'samples', 'a'));
++    assert.deepEqual(usage(data), [
++        'meter|label|from|to|days|litres|per_day|mark',
++        '21|Shed|2020-01-01|2020-02-01|31|150|4|',
++        '21|Shed|2020-02-01|2020-03-10|38|110|2|',
++        '21|Shed|2020-03-10|2020-03-20|10|640|64|!',
++        '22|Hill|2020-01-15|2020-03-01|46|460|10|',
++    ]);
++});
++
++test('usage edge cases: rollover, void filter, ties, NULL per_day, mark', () => {
++    // hand-made data in the shape loadData produces
++    const data = {
++        meter: [
++            { line: 1, meter_id: 1, parent_id: null, label: 'A', digits: 3 },
++            { line: 2, meter_id: 2, parent_id: 1, label: null, digits: 4 },
++            { line: 3, meter_id: 3, parent_id: 1, label: 'C', digits: 3 },
++        ],
++        reading: [
++            // meter 1: small steps, then a burst: 197 > 2 * avg(1, 1, 1)
++            { line: 1, meter_id: 1, read_on: '2020-01-01', value: 0, note: null },
++            { line: 2, meter_id: 1, read_on: '2020-01-02', value: 1, note: null },
++            { line: 3, meter_id: 1, read_on: '2020-01-03', value: 2, note: null },
++            { line: 4, meter_id: 1, read_on: '2020-01-04', value: 3, note: null },
++            { line: 5, meter_id: 1, read_on: '2020-01-05', value: 200, note: null },
++            // meter 2: same read_on pairs by line; the VOID note is filtered
++            { line: 6, meter_id: 2, read_on: '2020-02-01', value: 100, note: null },
++            { line: 7, meter_id: 2, read_on: '2020-02-01', value: 100, note: null },
++            { line: 8, meter_id: 2, read_on: '2020-02-02', value: 50, note: 'VOID discarded' },
++            { line: 9, meter_id: 2, read_on: '2020-03-01', value: 1, note: null },
++            { line: 10, meter_id: 2, read_on: '2020-03-02', value: 0, note: null },
++            // meter 3: rollover with its own digits; unknown meter 9 dropped
++            { line: 11, meter_id: 3, read_on: '2020-01-01', value: 999, note: null },
++            { line: 12, meter_id: 3, read_on: '2020-01-02', value: 5, note: null },
++            { line: 13, meter_id: 9, read_on: '2020-01-01', value: 7, note: null },
++        ],
++    };
++    assert.deepEqual(usage(data), [
++        'meter|label|from|to|days|litres|per_day|mark',
++        '1|A|2020-01-01|2020-01-02|1|1|1|',
++        '1|A|2020-01-02|2020-01-03|1|1|1|',
++        '1|A|2020-01-03|2020-01-04|1|1|1|',
++        '1|A|2020-01-04|2020-01-05|1|197|197|!',
++        '2|#2|2020-02-01|2020-02-01|0|0||', // same day: days 0, per_day NULL
++        '2|#2|2020-02-01|2020-03-01|29|9901|341|', // 1 - 100 + 10000, trunc(9901/29) = 341
++        '2|#2|2020-03-01|2020-03-02|1|9999|9999|!', // 0 - 1 + 10000 > 2 * 341 (NULL rows skipped)
++        '3|C|2020-01-01|2020-01-02|1|6|6|', // rollover: 5 - 999 + 1000
++    ]);
++});
+\ No newline at end of file

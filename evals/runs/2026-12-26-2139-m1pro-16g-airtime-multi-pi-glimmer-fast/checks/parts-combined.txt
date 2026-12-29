@@ -1,0 +1,30 @@
+$ python3 "$PROBLEM_DIR/check/run.py" combined
+(exit 0)
+
+ok  import and undo: import is one change
+ok  import and undo: past midnight, with a special
+ok  import and undo: undo an import: a special uses its show
+ok  import and undo: undo an import
+ok  import and undo: the shows before it
+ok  import and undo: several items changed since
+ok  import and undo: undo that would clash
+ok  import and undo: import: clashes with the plan and with lines above
+ok  drafts: a special past midnight is one entry
+ok  drafts: import into a draft
+ok  drafts: a clash in a draft
+ok  drafts: publishing that would clash
+ok  drafts: publishing is one change
+ok  drafts: the live day afterwards
+ok  drafts: undo a publication after a restart
+ok  drafts: the slots before it
+ok  keys and dates everywhere: a bad key for a slot
+ok  keys and dates everywhere: a bad key for a draft
+ok  keys and dates everywhere: skip with a date that doesn't exist
+ok  keys and dates everywhere: a special on a date that doesn't exist
+ok  keys and dates everywhere: import from a date that doesn't exist
+ok  lists and restarts: all slots, sorted by key, after a restart
+ok  lists and restarts: all specials, sorted by key, after a restart
+ok  lists and restarts: a day after a restart
+ok  lists and restarts: a clash after a restart
+ok  lists and restarts: a show in use after a restart
+26 passed, 0 failed

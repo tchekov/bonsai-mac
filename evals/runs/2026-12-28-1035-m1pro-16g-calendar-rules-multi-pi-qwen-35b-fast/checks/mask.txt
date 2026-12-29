@@ -1,0 +1,32 @@
+$ python3 "$PROBLEM_DIR/check/run.py" mask
+(exit 0)
+
+ok  every kind of item in its raw form
+ok  days with -Q
+ok  hash and raw form don't tell either
+ok  only the exact tag counts
+ok  filters see the real description
+ok  filters see the real tags
+ok  %(tags) for all five kinds
+ok  %(tags) in order, each once, without what isn't a tag
+ok  iCalendar
+ok  pcal
+ok  the order on a day
+ok  alarm, times and rule stay visible
+ok  nothing to mask
+ok  output without --mask as before
+ok  random calendar 0
+ok  random calendar 1
+ok  random calendar 2
+ok  random calendar 3
+ok  random calendar 4
+ok  random calendar 5
+ok  random calendar 6
+ok  random calendar 7
+ok  random calendar 8
+ok  random calendar 9
+ok  random calendar 10
+ok  random calendar 11
+ok  random calendar 12
+ok  random calendar 13
+28 passed, 0 failed

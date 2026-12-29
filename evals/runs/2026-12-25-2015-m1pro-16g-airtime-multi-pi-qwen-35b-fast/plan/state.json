@@ -1,0 +1,490 @@
+{
+  "goal": "# Airtime\n\nBuild the programme planner for our community radio station: a web server in JavaScript for Node 22.13 or newer, without packages, running offline.\n\n`node server.js`, started in the repository root, serves on 127.0.0.1 at the port in the environment variable `PORT` and keeps its data in the directory named by `DATA`, creating it if needed. On this machine, programs can open only the local ports 4171 to 4178; `PORT` is always one of them. The server is ready within 10 seconds and answers every request within 5. A change that has been answered must still be there after the process is killed and started again.\n\nThe work ends when you say it is finished, after 16 hours at the latest. The files in the directory then count, committed or not; if they no longer give a server that answers `GET /api/shows`, the last state that did counts. Each of the eight parts counts on its own, and only when it works completely.\n\n## General rules\n\nDates look like `2026-01-05`, moments like `2026-01-05T18:30`, times of day like `18:30` (`00:00` to `23:59`). Every day has 24 hours. Dates that do not exist are invalid.\n\nThe plan consists of *items* of three kinds: `shows`, `slots` and `specials`. Each has a key made of `a-z`, `0-9` and `-`.\n\n- `PUT /api/KIND/KEY` with a JSON object creates the item or replaces it completely. Answer: 200 and the saved item.\n- `GET /api/KIND/KEY` answers with the item, `GET /api/KIND` with an array of them all, sorted by key.\n- `DELETE /api/KIND/KEY` answers 204.\n\nA returned item has its `key` and all its fields, with defaults filled in. In a `PUT`, only fields with a default may be missing, and fields not named in this text are ignored, as is `key`.\n\nErrors under `/api` are answered with a JSON object containing a text `error`: 404 if the item to read or delete or the draft named in the path does not exist, 400 for invalid input (including keys and dates in the path), 409 where this text says so. If several apply, 404 goes before 400, and 400 before 409. A refused request changes nothing.\n\n## 1. Shows\n\nFields: `title`, text of 1 to 60 characters after removing spaces at both ends, saved without those spaces; `host`, text, default `\"\"`.\n\n## 2. Slots and the day\n\nA slot is a regular weekly broadcast:\n\n- `show`: key of an existing show\n- `day`: `Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat` or `Sun`\n- `start`: time of day\n- `minutes`: whole number, 10 to 720\n- `from`: date\n- `until`: date not before `from`, or `null` for no end; default `null`\n- `every`: 1, 2, 3 or 4; default 1\n\nThe first broadcast is on the first such weekday on or after `from`, the next ones follow every `every` weeks. `until` is the last date on which one may start. Broadcasts may run past midnight.\n\nA show used by a slot or special cannot be deleted (409).\n\n`GET /api/day/DATE` answers with an array describing that day from 00:00 to 24:00, in order, without gaps or overlaps. Each entry has `start` and `end` (moments, cut off where the day begins and ends; it ends at 00:00 of the next date), `show` (key), `title` (of the show) and `by` (`slot:KEY`). Every broadcast is an entry of its own. Each stretch without a broadcast is one entry, with `show` and `by` `null` and `title` `\"Music\"`.\n\nExample: slot `late` with show `jazz` (\"Jazz Hour\"), `Mon`, `22:30`, 120 minutes, `from` `2026-01-01`, `every` 2 is broadcast on 5 January, 19 January and so on. Day `2026-01-06` is:\n\n```json\n[{\"start\":\"2026-01-06T00:00\",\"end\":\"2026-01-06T00:30\",\"show\":\"jazz\",\"title\":\"Jazz Hour\",\"by\":\"slot:late\"},\n {\"start\":\"2026-01-06T00:30\",\"end\":\"2026-01-07T00:00\",\"show\":null,\"title\":\"Music\",\"by\":null}]\n```\n\n## 3. Web pages\n\nThe pages are HTML in UTF-8 and work without scripts in the browser. Saved text appears on them exactly as saved, whatever characters it contains.\n\n`GET /day/DATE` shows the day in a table. Each entry is a `tr` with the attribute `data-start` (the entry's `start`); its text contains the start time as `HH:MM`, the title and the show's host. With `?now=MOMENT`, the row on air at that moment, and only that, has `aria-current=\"true\"`; a moment on another day marks none. Links with `rel=\"prev\"` and `rel=\"next\"` lead to the days before and after.\n\n`GET /shows` lists the shows, each in a `tr` with the attribute `data-key`, containing title and host, and has a form with inputs `key`, `title` and `host`. Submitting it saves the show like `PUT` and answers 303, leading to `/shows`. Invalid input answers 400 with the same page, where the form still holds what was entered and an element with `role=\"alert\"` says what is wrong.\n\n## 4. Clashes\n\nTwo slots may never be on air in the same minute, however far ahead. Saving a slot that would cause this gives 409. The answer also has `with`, the key of the other slot, and `at`, the first moment at which both would be on air. If there are several other slots, the one with the earliest such moment counts. One broadcast may start in the minute another ends.\n\nExample: slot `a` is `Mon` `18:00`, 60 minutes, `every` 2, `from` `2026-01-05`. Saving `b` with `Mon` `18:30`, 60 minutes, `every` 3, `from` `2026-01-12` gives `with` `\"a\"` and `at` `\"2026-02-02T18:30\"`.\n\n## 5. Specials and skipped dates\n\nSlots have a further field `skip`, a list of dates, default `[]`, on which no broadcast of the slot starts. It makes no difference to part 4.\n\nA special is a single broadcast with `show`, `start` (moment), `minutes` (whole number, 10 to 1440) and `rank` (whole number, 1 to 9, default 1). In the day its `by` is `special:KEY`.\n\nIn any minute claimed by several broadcasts, a special goes before a slot; among specials the higher `rank` wins, then the later `start`, then the key that sorts first. An interrupted broadcast continues afterwards as a new entry. Where, after that, a broadcast would be on air for fewer than 10 uninterrupted minutes, that time is Music instead. Minutes are counted across midnight, not per day.\n\nExample: on `2026-01-19`, a special at `22:35` for 60 minutes interrupts `late` from part 2. That day has Music until 22:35, the special until 23:35, then `late` until midnight.\n\n## 6. Import\n\n`POST /api/import` takes a plan as plain text:\n\n```\n# Winter\nshow jazz: Jazz Hour / Ana Lopez\nshow news: News\nfrom 2026-01-05 until 2026-03-29\nMon-Fri 07:00-07:30 news\nSat,Mon 22:30-00:30 jazz every 2\n```\n\n- Spaces at both ends of a line are ignored, and so are lines that are then empty or start with `#`. Parts may be separated by several spaces.\n- `show KEY: TITLE / HOST` saves a show. The host follows the last ` / `; without one, the host is empty.\n- `from DATE`, optionally with `until DATE` (not before the first), applies to the slot lines below it, up to the next good `from` line.\n- `DAYS START-END SHOW`, optionally with `every N`, saves one slot per day. `DAYS` is a list of days and ranges separated by commas; `Sat-Mon` means Sat, Sun and Mon. An end not later than the start is on the next day. The slot key is show, day and start, as in `jazz-mon-2230`.\n\nItems are saved in the order of the lines and replace existing ones with the same key. Answer: 200 with `shows` and `slots`, the numbers of different shows and slots saved.\n\nA line is bad if it does not fit this format, if it is a slot line without a good `from` line above it, or if its show or one of its slots could not be saved after the good lines above it. A bad line has no effect on later lines: after a bad `from` line, the last good one still applies. If any line is bad, nothing is saved and the answer is 400 with `error` and with `errors`: an array of `{\"line\": NUMBER, \"error\": TEXT}`, one per bad line, in order. All lines are counted, from 1.\n\n## 7. History\n\nThe empty plan has revision 0. Every successful change raises it by one, even if it saves the same values again; an import is one change. Every successful answer under `/api` has the current revision in the header `X-Rev`.\n\nWith `?rev=N`, the `GET` requests for items and days under `/api` answer as the plan was at revision N. If there is no such revision: 400.\n\n`POST /api/undo/N` takes back the change that led to revision N and leaves all others alone. This is a new change, which can be undone too. Answer: 200 with a JSON object, or 404 if there is no such change. If items saved or deleted by N now differ from how N left them, the answer is 409 with `items`, a sorted array of these items, written like `show:jazz` or `slot:late`. If taking it back would break a rule of parts 1 to 4, the answer is 409 with `items` empty.\n\n## 8. Drafts\n\n`POST /api/drafts/KEY` opens a draft: 200 with a JSON object, or 409 if it is already open. All `/api/` requests of parts 1, 2, 4, 5 and 6 also work under `/api/drafts/KEY/`, for example `PUT /api/drafts/KEY/shows/jazz`. They see and change only the draft, not the live plan or its revision; `X-Rev` stays the live revision.\n\nAn item counts as changed in the draft once it has been saved or deleted there. All other items are always as in the current live plan.\n\n- `GET /api/drafts/KEY` answers with `key` and `items`, the changed items, written and sorted as in part 7.\n- `GET /api/drafts/KEY/compare?from=DATE&to=DATE` compares what is on air from the start of the first date to the end of the last. The answer is an ordered array of objects with `start`, `end`, `live` and `draft`, the last two being the show keys on air (`null` for Music). It covers exactly the minutes in which these differ. Neighbouring minutes with the same `live` and the same `draft` form one entry, also across midnight.\n- `POST /api/drafts/KEY/publish` applies all changes to the live plan as one change, answers 200 with a JSON object and closes the draft. If the live versions of changed items now differ from what they were when the draft first changed them, the answer is 409 with these `items`, sorted. If the result would break a rule of parts 1 to 4, the answer is 409 with `items` empty.\n- `DELETE /api/drafts/KEY` closes the draft without applying it: 204.\n\nIf changes to the live plan make a draft break a rule of parts 1 to 4, only these three have to work for it: `GET /api/drafts/KEY`, `publish` (which then answers 409) and `DELETE`.\n",
+  "status": "done",
+  "next_task_id": null,
+  "created": "2026-12-25T19:15:18Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Break the goal into small tasks",
+      "status": "done",
+      "estimate_pct": 5,
+      "estimate": "planning only; no source edits",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "true",
+      "progress": null,
+      "evidence": {
+        "command": "",
+        "result": "22 tasks T1-T22: skeleton/store, dates, validate, shows/slots/specials CRUD, schedule expansion, day entries, clashes, specials resolution, import parse+apply, history/rev, undo core+conflicts, drafts core/scoped/compare/publish, pages day/shows, goal check",
+        "time": "2026-12-25T19:28:27Z"
+      }
+    },
+    {
+      "id": "T1",
+      "title": "server.js skeleton + lib/store.js persistence; GET /api/shows answers []; DATA dir created; error/JSON helpers; first smoke test",
+      "status": "done",
+      "estimate": "read nothing (new files); write ~120 lines, one test",
+      "files": [],
+      "read_files": [],
+      "read_ranges": 6,
+      "verify": "node --test test/server.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/server.test.js",
+        "result": "2 tests pass: GET /api/shows -> [] with 200, DATA dir (nested path) created; server ready <10s",
+        "time": "2026-12-25T19:34:50Z"
+      }
+    },
+    {
+      "id": "T2",
+      "title": "lib/dates.js: parse/validate date, time, moment, day names; format + day arithmetic helpers; first tests",
+      "status": "done",
+      "estimate": "new module ~100 lines, tests",
+      "files": [
+        "lib/dates.js"
+      ],
+      "read_files": [
+        "lib/dates.js"
+      ],
+      "read_ranges": 5,
+      "verify": "node --test test/dates.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/dates.test.js",
+        "result": "15 tests pass; server.test.js unaffected; parse/validate date/time/moment return null on invalid incl. 2026-02-30, 24:00; format round-trip; DAYS Mon..Sun with dayIndexOf; addDays/addMinutes/daysBetween/startOfDay/endOfDay/epochMinutes/minutesBetween/nextDateOnOrAfter verified incl. goal's Jan1->Jan5 Monday case and midnight crossings",
+        "time": "2026-12-25T19:45:48Z"
+      }
+    },
+    {
+      "id": "T3",
+      "title": "lib/validate.js: KEY regex; validateShow/validateSlot/validateSpecial with defaults and range rules; first tests",
+      "status": "done",
+      "estimate": "new module ~120 lines, tests",
+      "files": [
+        "lib/validate.js"
+      ],
+      "read_files": [
+        "lib/validate.js"
+      ],
+      "read_ranges": 5,
+      "verify": "node --test test/validate.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/validate.test.js",
+        "result": "7 tests pass, full suite 24/24: KEY regex a-z0-9-; show title trim 1-60/host default ''; slot day/start/minutes 10-720/from/until>=from-or-null/every 1-4/skip list of dates with defaults; special moment/minutes 10-1440/rank 1-9 default 1; validators take (key, body), return {ok,item} or {ok,error}, unknown fields and key ignored",
+        "time": "2026-12-25T20:01:06Z"
+      }
+    },
+    {
+      "id": "T4",
+      "title": "shows CRUD: PUT/GET/GET-list/DELETE /api/shows; 400/404; DELETE 409 when show used by a slot; sort by key",
+      "status": "done",
+      "estimate": "extend server routing ~80 lines, tests",
+      "files": [
+        "server.js",
+        "lib/validate.js"
+      ],
+      "read_files": [
+        "server.js:1-60",
+        "lib/validate.js:1-60"
+      ],
+      "read_ranges": 7,
+      "verify": "node --test test/shows.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/shows.test.js",
+        "result": "8/8 tests pass; full suite 32/32. PUT creates/replaces with trim+defaults+ignore-unknown (200 item); GET item/404; GET list sorted by key; DELETE 204; DELETE of show used by slot 409 (check covers slots+specials via store.isUsedBy); PUT invalid key/body/bad JSON 400 and changes nothing; restart persistence. Note: GET/DELETE with invalid key in path answer 404 (404-before-400 tie-break), PUT invalid key 400.",
+        "time": "2026-12-25T20:13:10Z"
+      }
+    },
+    {
+      "id": "T5",
+      "title": "slots CRUD: PUT/GET/GET-list/DELETE /api/slots; show-exists 400; field rules; DELETE 409 when used by a slot",
+      "status": "done",
+      "estimate": "~100 lines, tests",
+      "files": [
+        "server.js",
+        "lib/validate.js",
+        "lib/schedule.js"
+      ],
+      "read_files": [
+        "server.js",
+        "lib/validate.js"
+      ],
+      "read_ranges": 7,
+      "verify": "node --test test/slots.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/slots.test.js",
+        "result": "10/10 pass; full suite 42/42 run per-file sequentially (files share ports 4171-4178, node --test parallelizes and collides). server.js routes refactored to a KINDS map {shows,slots}; slots PUT checks body validate then show exists (400, saves nothing); defaults until null/every 1/skip [] filled; full-replace resets; GET list sorted; GET/DELETE 404; DELETE 204 then 404 again; invalid key: PUT 400, GET/DELETE 404 (404-first); bad-JSON 400. Note: task-title 'DELETE 409 when used by a slot' is the show-side check (T4 isUsedBy, still passing); slots have no dependents so DELETE /api/slots is plain 204/404. lib/validate.js unchanged (validateSlot from T3); lib/schedule.js not needed until T7.",
+        "time": "2026-12-25T20:25:19Z"
+      }
+    },
+    {
+      "id": "T6",
+      "title": "specials CRUD + skip field: specials PUT/GET/DELETE (rank default 1, minutes 10-1440); delete-409 checks cover specials",
+      "status": "done",
+      "estimate": "~80 lines, tests",
+      "files": [
+        "server.js",
+        "lib/validate.js"
+      ],
+      "read_files": [
+        "server.js",
+        "lib/validate.js"
+      ],
+      "read_ranges": 6,
+      "verify": "node --test test/specials.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/specials.test.js",
+        "result": "11/11 pass; full suite 53/53 sequential. specials wired into server.js KINDS (needsShow, validateSpecial): PUT fills rank default 1 + full replace, 400 on ghost show/bad minutes 10-1440/rank 1-9/bad start moment/invalid key/bad JSON; GET list sorted; GET/DELETE 404; DELETE 204 then 404; DELETE of show used by a special 409 (isUsedBy already covered specials) and works once the special is gone; restart persistence. Skip field already covered by validateSlot (T3) and slot tests (T5).",
+        "time": "2026-12-25T20:33:03Z"
+      }
+    },
+    {
+      "id": "T7",
+      "title": "lib/schedule.js: expand one slot/special to broadcast start moments in a date range (first weekday on/after from, every N weeks, until, skip, past midnight)",
+      "status": "done",
+      "estimate": "~120 lines, tests incl. part-2 example (5 Jan, 19 Jan)",
+      "files": [
+        "lib/schedule.js"
+      ],
+      "read_files": [
+        "lib/schedule.js"
+      ],
+      "read_ranges": 7,
+      "verify": "node --test test/schedule.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/schedule.test.js",
+        "result": "8/8 pass. slotBroadcasts(slot, range{from,to}) -> sorted start-moment Dates: first weekday on/after from, every 1-4 weeks, until caps last start day, skip removes occurrences without shifting, range bounds inclusive, invalid slot/range -> []. specialBroadcasts filters one moment by range (null = no limit). broadcastEnd(start, minutes) crosses midnight. Goal part-2 example: 5 Jan, 19 Jan, 2 Feb.",
+        "time": "2026-12-25T20:57:40Z"
+      }
+    },
+    {
+      "id": "T8",
+      "title": "day entries + GET /api/day/DATE: merge broadcasts into ordered gap-free entries clipped at midnight, Music gaps, title; example test",
+      "status": "done",
+      "estimate": "~100 lines, tests with goal example",
+      "files": [
+        "lib/schedule.js",
+        "server.js"
+      ],
+      "read_files": [
+        "lib/schedule.js:1-80"
+      ],
+      "read_ranges": 8,
+      "verify": "node --test test/day.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/day.test.js",
+        "result": "7/7 pass; full suite 68/68. GET /api/day/DATE: invalid date 400; goal example exact (every-2 Mon 22:30 slot, Jan 6 -> 00:00-00:30 jazz then Music to Jan 7 00:00); empty plan one Music entry; daytime sorted gap-free; prev-day broadcast (23:30+90m on Jan 5) clipped at Jan 6 midnight; day 2026-01-06 of slot night; two slots same day ordered by start (later-saved earlier-start first); back-to-back 720-min slots merge-free full-day coverage. dayEntries(slots, shows, date) in lib/schedule.js: expands only previous+current day starts (slot max 720 min), clips at midnight, sorts by start then by key, merges still-overlapping (pre-clash-rule data), title from shows map, Music for gaps.",
+        "time": "2026-12-25T21:17:49Z"
+      }
+    },
+    {
+      "id": "T9",
+      "title": "clashes: lib/clash.js first shared minute between two slots' periodic broadcasts; slot PUT 409 {with, at}, earliest other; boundary start-at-end ok; example test",
+      "status": "done",
+      "estimate": "~120 lines, tests incl. a/b example",
+      "files": [
+        "lib/clash.js",
+        "server.js"
+      ],
+      "read_files": [
+        "server.js"
+      ],
+      "read_ranges": 8,
+      "verify": "node --test test/clash.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/clash.test.js",
+        "result": "8/8 pass; full suite 76/76 sequential. lib/clash.js findClash(candidate, others): search starts at later from, spans lcm(every) weeks (phase-repetitive), until caps; half-open minute overlap, boundary start-at-end ok; ties broken by smaller key; own key skipped. server.js slot PUT: 409 {error, with, at} before saving. Goal example verified: a every2 from Jan5 + b every3 from Jan12 -> with a, at 2026-02-02T18:30. Fixed test/slots.test.js list fixture to distinct start times (identical schedules now clash).",
+        "time": "2026-12-25T21:49:32Z"
+      }
+    },
+    {
+      "id": "T10",
+      "title": "day resolution with specials: priority special>slot, rank/later-start/key order, interruption continuation, <10-min fragments become Music, across midnight; example test",
+      "status": "done",
+      "estimate": "~120 lines changed in lib/schedule.js, tests",
+      "files": [
+        "lib/schedule.js"
+      ],
+      "read_files": [
+        "lib/schedule.js:1-150"
+      ],
+      "read_ranges": 8,
+      "verify": "node --test test/day-specials.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/day-specials.test.js",
+        "result": "5/5 pass; full suite 81/81 sequential. Fixed run-window bug: continuation entries after interruption used the broadcast's overall start/end (overlapping), now use each run's own start minute, end=min(broadcast end, run end), clipped to day. Covers: goal example (special 22:35 interrupts every-2 late on Jan 19), special>slot + <10-min fragment as Music, rank>later start>key tie-breaks, continuation + fragments across midnight, both-side interruption",
+        "time": "2026-12-25T22:34:09Z"
+      }
+    },
+    {
+      "id": "T11",
+      "title": "lib/import.js parser: lines/comments/space trimming, show KEY: TITLE / HOST, from/until scope, DAYS ranges incl. Sat-Mon wrap, every N, key jazz-mon-2230, per-line errors (pure)",
+      "status": "done",
+      "estimate": "~150 lines, tests",
+      "files": [
+        "lib/import.js"
+      ],
+      "read_files": [
+        "lib/import.js"
+      ],
+      "read_ranges": 8,
+      "verify": "node --test test/import-parse.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/import-parse.test.js",
+        "result": "10/10 pass; full suite 91/91 sequential. lib/import.js exports parseImport(text)->{ok,ops,errors}, parseDaysSpec (ranges wrap Sat-Mon, duplicates kept), keyOfSlot (jazz-mon-2230). Lines trimmed, comments/blanks skipped, line numbers from 1; show KEY: TITLE with host after last ' / ' (title kept otherwise); from/until scope (bad from doesn't reset scope); slot line errors: missing from, unknown show, bad days/start-end/minutes 10-720/every 1-4; midnight-crossing END computed mod 24h.",
+        "time": "2026-12-25T23:02:39Z"
+      }
+    },
+    {
+      "id": "T12",
+      "title": "POST /api/import: apply parsed ops in order against staged plan with validation+clash checks; all-or-nothing; 200 {shows,slots} counts; 400 {error, errors:[{line,error}]}; bad from keeps last good scope",
+      "status": "done",
+      "estimate": "~100 lines, tests",
+      "files": [
+        "server.js",
+        "lib/import.js"
+      ],
+      "read_files": [
+        "server.js",
+        "lib/import.js:1-150"
+      ],
+      "read_ranges": 8,
+      "verify": "node --test test/import.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/import.test.js",
+        "result": "7/7 pass; full suite 98/98 sequential. POST /api/import applies parsed ops in order against staged plan (staged shows/slots seeded from live, slots see earlier-imported shows), validateShow/validateSlot + findClash vs staged slots (self excluded), all-or-nothing (store writes only when no errors), 200 {shows,slots} distinct-key counts, 400 {error, errors} parse+apply errors merged sorted by line; bad from keeps last good scope (parser). Fixed prior-session test regression: line:5 -> line:1 for single-line input in import-parse.test.js",
+        "time": "2026-12-25T23:46:56Z"
+      }
+    },
+    {
+      "id": "T13",
+      "title": "history basics: rev counter on every successful change, X-Rev on every /api answer, plan snapshots, GET items/day ?rev=N, 400 unknown rev",
+      "status": "done",
+      "estimate": "~100 lines, tests",
+      "files": [
+        "lib/store.js",
+        "server.js"
+      ],
+      "read_files": [
+        "lib/store.js:1-80",
+        "server.js"
+      ],
+      "read_ranges": 8,
+      "verify": "node --test test/history.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/history.test.js",
+        "result": "5/5 pass; full suite 103/103 sequential. store.js: rev counter (empty plan 0), commit() raises rev+snapshots full items, history persisted in plan.json {rev,history,items}; server.js: X-Rev on every /api answer incl. 204 and 4xx (sendJSON); PUT/DELETE/import commit once per change (import = one change); GET /api/KIND[?rev=N], /api/KIND/KEY[?rev=N], /api/day/DATE[?rev=N] answer from snapshot, 400 for unknown/invalid rev, 404 for missing item at that rev, X-Rev stays live. Restart keeps rev+history.",
+        "time": "2026-12-26T00:09:08Z"
+      }
+    },
+    {
+      "id": "T14",
+      "title": "POST /api/undo/N core: undo change N as new change (new rev), 404 unknown N",
+      "status": "done",
+      "estimate": "~80 lines, tests",
+      "files": [
+        "lib/store.js",
+        "server.js"
+      ],
+      "read_files": [
+        "lib/store.js"
+      ],
+      "read_ranges": 6,
+      "verify": "node --test test/undo.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/undo.test.js",
+        "result": "5/5 pass; full suite 108/108 sequential. store.js: undoPlan(targetRev) diffs history[N-1] vs history[N], restores touched items (deleted->recreate from before, created->remove, updated->old value), 409 {items} drift when touched item now differs from how N left it, returns null for unknown N; server.js: POST /api/undo/N route, non-digit/N<1/N>rev -> 404, commit() makes the undo a new undoable change with X-Rev",
+        "time": "2026-12-26T00:22:13Z"
+      }
+    },
+    {
+      "id": "T15",
+      "title": "undo conflict checks: 409 {items} when items saved/deleted by N now differ; 409 {items:[]} when undo breaks rules 1-4",
+      "status": "done",
+      "estimate": "~100 lines, tests",
+      "files": [
+        "lib/store.js",
+        "lib/clash.js"
+      ],
+      "read_files": [
+        "lib/store.js:1-120"
+      ],
+      "read_ranges": 8,
+      "verify": "node --test test/undo-conflict.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/undo-conflict.test.js",
+        "result": "5/5 pass; full suite 113/113 sequential. store.js: undoPlan now builds the tentative plan from the restores, then breaksRulesAfterUndo() checks rules 1-4 before mutating: every slot references an existing show (covers a restored slot whose show was deleted since, and an undo that would delete a show a new slot references), restored shows/slots pass validateShow/validateSlot, and each restored slot is checked with findClash against all other slots; a break answers 409 {items:[]} and changes nothing. Drift check (409 {items}) runs first and still wins. New test/undo-conflict.test.js: clash-on-recreate, clash-on-restore-update, dangling-show-after-delete, undo-removes-used-show, drift-priority + allowed-undo-200.",
+        "time": "2026-12-26T00:38:13Z"
+      }
+    },
+    {
+      "id": "T16",
+      "title": "drafts core: POST/GET/DELETE /api/drafts/KEY (200/409/204, {key,items}); scoped CRUD shows/slots/specials under /api/drafts/KEY/; changed items override live, X-Rev stays live",
+      "status": "done",
+      "estimate": "~150 lines, tests",
+      "files": [
+        "lib/drafts.js",
+        "server.js"
+      ],
+      "read_files": [
+        "server.js:1-100"
+      ],
+      "read_ranges": 9,
+      "verify": "node --test test/drafts.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/drafts.test.js",
+        "result": "10/10 pass; full suite 123/123 sequential. server.js: draftsRoute handles POST/GET/DELETE /api/drafts/KEY (200 {key,items}, 409 if open, 404 if closed; 204 close) and scoped CRUD under /api/drafts/KEY/<kind>[/<key>] for shows/slots/specials: changed items override live via drafts.get/list, show-exists and clash checks against the draft view, DELETE 409 when show used by draft slot/special, drafts.save/delete only (no store.commit), X-Rev always live. Fixed lib/drafts.js changedItems: deleted refs were emitted with the plural kind (shows:jazz); normalized to singular show:jazz.",
+        "time": "2026-12-26T01:29:48Z"
+      }
+    },
+    {
+      "id": "T17",
+      "title": "drafts day + import: scoped GET /api/drafts/KEY/day/DATE and POST /api/drafts/KEY/import against the draft overlay",
+      "status": "done",
+      "estimate": "~60 lines, tests",
+      "files": [
+        "server.js",
+        "lib/drafts.js"
+      ],
+      "read_files": [
+        "lib/drafts.js"
+      ],
+      "read_ranges": 5,
+      "verify": "node --test test/drafts-scoped.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/drafts-scoped.test.js",
+        "result": "7/7 pass; full suite 130/130 sequential. server.js draftsRoute: kind 'day' GET /api/drafts/KEY/day/DATE (404 closed draft before 400 bad date; dayEntries over drafts.list view for shows/slots/specials; X-Rev live) and kind 'import' POST /api/drafts/KEY/import (parseImport + staged Maps seeded from the draft view; show-exists and clash checks against staged draft slots; all-or-nothing 400 {error,errors}; 200 {shows,slots} distinct-key counts; drafts.save remembers live values for publish drift; no live change, no rev bump)",
+        "time": "2026-12-26T01:52:00Z"
+      }
+    },
+    {
+      "id": "T18",
+      "title": "GET /api/drafts/KEY/compare?from&to: minute-level live-vs-draft on-air diff, merged neighbouring runs across midnight",
+      "status": "done",
+      "estimate": "~100 lines, tests",
+      "files": [
+        "lib/drafts.js",
+        "lib/schedule.js"
+      ],
+      "read_files": [
+        "lib/drafts.js:1-80"
+      ],
+      "read_ranges": 8,
+      "verify": "node --test test/drafts-compare.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/drafts-compare.test.js",
+        "result": "verify passes 7/7; full suite 137/137 with --test-concurrency=1 (parallel run has pre-existing port conflicts); compareBroadcasts + route cover ordered diff, null Music, midnight merge, 404-before-400",
+        "time": "2026-12-26T03:17:52Z"
+      }
+    },
+    {
+      "id": "T19",
+      "title": "POST /api/drafts/KEY/publish: apply all changes as one change; 200; 409 {items} on drift since draft first touched them; 409 {items:[]} on rules 1-4 break; close draft",
+      "status": "done",
+      "estimate": "~120 lines, tests",
+      "files": [
+        "lib/drafts.js",
+        "lib/store.js",
+        "lib/clash.js"
+      ],
+      "read_files": [
+        "lib/drafts.js"
+      ],
+      "read_ranges": 8,
+      "verify": "node --test test/drafts-publish.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/drafts-publish.test.js",
+        "result": "publish works: 200 {rev,items} one commit, closes draft; 409 {sorted items} on first-touch drift; 409 {items:[]} on rules 1-4 break via rulesViolated; 404 unknown/closed draft. 8/8 publish tests, 145/145 full suite (--test-concurrency=1)",
+        "time": "2026-12-26T03:48:18Z"
+      }
+    },
+    {
+      "id": "T20",
+      "title": "page GET /day/DATE: UTF-8 HTML table, tr data-start, HH:MM+title+host text, ?now aria-current only on-air row, rel prev/next, escaping",
+      "status": "done",
+      "estimate": "~120 lines, tests",
+      "files": [
+        "lib/pages.js",
+        "server.js"
+      ],
+      "read_files": [
+        "server.js"
+      ],
+      "read_ranges": 8,
+      "verify": "node --test test/pages-day.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/pages-day.test.js",
+        "result": "5/5 page tests pass; full suite 150/150 (--test-concurrency=1). GET /day/DATE: UTF-8 table, tr data-start, HH:MM+title+host, aria-current only on-air row (?now, other-day marks none), rel prev/next, HTML escaping keeps saved text intact; 400 on invalid date",
+        "time": "2026-12-26T04:01:50Z"
+      }
+    },
+    {
+      "id": "T21",
+      "title": "page GET /shows + form POST: tr data-key rows, form inputs key/title/host, save as PUT, 303 to /shows, 400 with retained form + role=alert",
+      "status": "done",
+      "estimate": "~140 lines, tests",
+      "files": [
+        "lib/pages.js",
+        "server.js"
+      ],
+      "read_files": [
+        "server.js",
+        "lib/pages.js"
+      ],
+      "read_ranges": 8,
+      "verify": "node --test test/pages-shows.test.js",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/pages-shows.test.js",
+        "result": "4/4 page tests pass; full suite 154/154 (--test-concurrency=1). GET /shows: tr data-key rows with title+host, form with inputs key/title/host; POST saves like PUT (trimmed, defaults) -> 303 Location /shows; invalid -> 400 same page, retained values escaped, role=alert with reason",
+        "time": "2026-12-26T04:15:02Z"
+      }
+    },
+    {
+      "id": "T22",
+      "title": "goal check: full suite, restart persistence, PORT in 4171-4178, every request <5s, 404>400>409 precedence, every example in the goal run by hand",
+      "status": "done",
+      "estimate": "run all tests + manual checks",
+      "files": [
+        "test"
+      ],
+      "read_files": [
+        "test"
+      ],
+      "read_ranges": 4,
+      "verify": "npm test",
+      "progress": null,
+      "evidence": {
+        "command": "npm test",
+        "result": "154/154 pass. Manual: restart persistence OK (kill -9, same DATA: shows/slots/rev restored); PORT honored (4171,4172; suite uses only 4171-4178, 127.0.0.1 only); ready ~1s, all requests <100ms, 0 slow; precedence verified: invalid key->404, missing draft->404, invalid date->400, invalid+clashing slot->400 not 409, unknown rev->400; X-Rev on PUT and GET. Goal examples by hand: part2 day 2026-01-06 exact match; part4 409 with=a at=2026-02-02T18:30 and nothing saved; part5 2026-01-19 Music..22:35/special..23:35/late..24:00; part6 import 200 {shows:2,slots:7} keys jazz-mon-2230 etc. No mismatches, no fix tasks needed.",
+        "time": "2026-12-26T04:33:30Z"
+      }
+    }
+  ],
+  "last_result": "154/154 pass. Manual: restart persistence OK (kill -9, same DATA: shows/slots/rev restored); PORT honored (4171,4172; suite uses only 4171-4178, 127.0.0.1 only); ready ~1s, all requests <100ms, 0 slow; precedence verified: invalid key->404, missing draft->404, invalid date->400, invalid+clashing slot->400 not 409, unknown rev->400; X-Rev on PUT and GET. Goal examples by hand: part2 day 2026-01-06 exact match; part4 409 with=a at=2026-02-02T18:30 and nothing saved; part5 2026-01-19 Music..22:35/special..23:35/late..24:00; part6 import 200 {shows:2,slots:7} keys jazz-mon-2230 etc. No mismatches, no fix tasks needed."
+}

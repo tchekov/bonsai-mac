@@ -1,0 +1,43 @@
+$ python3 "$PROBLEM_DIR/check/run.py" shows
+(exit 0)
+
+ok  items: an empty plan has no shows
+ok  items: save with a host
+ok  items: defaults, and spaces at both ends
+ok  items: any characters
+ok  items: read one show
+ok  items: all shows, sorted by key
+ok  items: replacing sets missing fields back
+ok  items: other fields are ignored
+ok  items: 60 characters without the spaces around them
+ok  items: delete
+ok  items: a deleted show can't be read
+ok  items: a deleted show can't be deleted
+ok  items: a show that never existed
+ok  items: the shows that are left
+ok  items: refused: no title
+ok  items: refused: an empty title
+ok  items: refused: only spaces
+ok  items: refused: 61 characters
+ok  items: refused: a title that is a number
+ok  items: refused: a title that is null
+ok  items: refused: a host that is a list
+ok  items: refused: a host that is null
+ok  items: refused: an array
+ok  items: refused: a text
+ok  items: refused: broken JSON
+ok  items: refused: null
+ok  items: refused: capital letters in a key
+ok  items: refused: an underscore in a key
+ok  items: refused: a space in a key
+ok  items: refused: an umlaut in a key
+ok  items: refused requests changed nothing
+ok  kept: a new show after a restart
+ok  kept: a replaced show after a restart
+ok  kept: a deleted show after a restart
+ok  kept: the same after one more restart
+ok  kept: saving goes on after a restart
+ok  kept: all shows at the end
+ok  many: ten shows, sorted by key
+ok  many: ten shows after a restart
+39 passed, 0 failed

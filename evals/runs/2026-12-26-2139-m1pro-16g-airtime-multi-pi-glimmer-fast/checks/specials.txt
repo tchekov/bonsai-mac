@@ -1,0 +1,70 @@
+$ python3 "$PROBLEM_DIR/check/run.py" specials
+(exit 0)
+
+ok  items: save with the default
+ok  items: the longest, with a rank
+ok  items: all specials
+ok  items: refused: an unknown show
+ok  items: refused: a start without a time
+ok  items: refused: a space instead of T
+ok  items: refused: 24:00
+ok  items: refused: 9 minutes
+ok  items: refused: 1441 minutes
+ok  items: refused: rank 0
+ok  items: refused: rank 10
+ok  items: refused: rank 1.5
+ok  items: a show in use can't be deleted
+ok  items: delete
+ok  items: and it's gone
+ok  items: then the show can be deleted
+ok  items: skip is empty by default
+ok  items: save skip
+ok  items: refused: skip is a date of another form
+ok  items: refused: skip is a text
+ok  items: refused: skip is null
+ok  items: refused values of skip weren't saved
+ok  skipped dates: no broadcast on a skipped date
+ok  skipped dates: nor its rest on the next day
+ok  skipped dates: skipping doesn't move the others
+ok  skipped dates: the rest of a broadcast isn't a start
+ok  interruptions: in the middle: it continues afterwards
+ok  interruptions: a week later nothing is interrupted
+ok  interruptions: covered completely
+ok  interruptions: 9 minutes before it are Music
+ok  interruptions: 10 minutes are enough
+ok  interruptions: 9 minutes after it are Music
+ok  interruptions: 5 minutes between two specials are Music
+ok  interruptions: a deleted special is gone
+ok  specials among themselves: the same rank: the later start
+ok  specials among themselves: the higher rank
+ok  specials among themselves: the same rank and start: the key
+ok  specials among themselves: three of them
+ok  specials among themselves: short pieces are Music, not the next in line
+ok  specials among themselves: a slot under two specials
+ok  specials among themselves: 24 hours cover the slots
+ok  specials among themselves: until noon of the next day
+ok  around midnight: 5 minutes before midnight belong to a longer piece
+ok  around midnight: and go on after it
+ok  around midnight: 4 minutes more after midnight: 9 are too few
+ok  around midnight: on neither side of it
+ok  around midnight: 10 minutes across midnight are enough
+ok  around midnight: on both sides of it
+ok  around midnight: a short special before midnight
+ok  around midnight: and its 2 minutes after it
+ok  generated: 4 specials on 2027-07-07
+ok  generated: the day after 2027-07-07
+ok  generated: 3 specials on 2027-07-14
+ok  generated: 4 specials on 2027-07-21
+ok  generated: 4 specials on 2027-07-28
+ok  generated: the day after 2027-07-28
+ok  generated: 3 specials on 2027-08-04
+ok  generated: 2 specials on 2027-08-11
+ok  generated: 4 specials on 2027-08-18
+ok  generated: the day after 2027-08-18
+ok  generated: 3 specials on 2027-08-25
+ok  generated: 3 specials on 2027-09-01
+ok  generated: 3 specials on 2027-09-08
+ok  generated: the day after 2027-09-08
+ok  generated: 2 specials on 2027-09-15
+ok  generated: 4 specials on 2027-09-22
+66 passed, 0 failed

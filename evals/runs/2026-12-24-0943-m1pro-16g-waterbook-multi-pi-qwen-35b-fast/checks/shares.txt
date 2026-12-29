@@ -1,0 +1,16 @@
+$ python3 "$PROBLEM_DIR/check/run.py" shares
+(exit 0)
+
+ok  equal remainders
+ok  losses below zero
+ok  three equal shares of a loss below zero
+ok  a change of tenant
+ok  very large numbers
+ok  areas missing or zero
+ok  statements with gaps
+ok  a very large loss below zero
+ok  a small garden
+ok  a garden
+ok  another garden
+ok  nearly 3000 statements
+12 passed, 0 failed

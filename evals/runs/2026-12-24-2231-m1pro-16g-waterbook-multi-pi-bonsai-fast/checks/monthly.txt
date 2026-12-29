@@ -1,0 +1,15 @@
+$ python3 "$PROBLEM_DIR/check/run.py" monthly
+(exit 1)
+
+FAIL  a counter that falls: exit 1: waterbook: report monthly is not implemented yet
+FAIL  a long gap over leap years: exit 1: waterbook: report monthly is not implemented yet
+FAIL  readings on the first: exit 1: waterbook: report monthly is not implemented yet
+FAIL  several meters in a section: exit 1: waterbook: report monthly is not implemented yet
+FAIL  one meter for several plots: exit 1: waterbook: report monthly is not implemented yet
+FAIL  meters without a section: exit 1: waterbook: report monthly is not implemented yet
+FAIL  one reading or none: exit 1: waterbook: report monthly is not implemented yet
+FAIL  a few meters: exit 1: waterbook: report monthly is not implemented yet
+FAIL  a garden: exit 1: waterbook: report monthly is not implemented yet
+FAIL  long gaps: exit 1: waterbook: report monthly is not implemented yet
+FAIL  nearly 3000 readings: exit 1: waterbook: report monthly is not implemented yet
+0 passed, 11 failed

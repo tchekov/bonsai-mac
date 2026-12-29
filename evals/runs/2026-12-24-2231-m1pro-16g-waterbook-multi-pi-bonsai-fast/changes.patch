@@ -1,0 +1,1234 @@
+diff --git a/port/load.mjs b/port/load.mjs
+new file mode 100644
+index 0000000..744f2b3
+--- /dev/null
++++ b/port/load.mjs
+@@ -0,0 +1,108 @@
++// load.mjs — reads the eight TSV files of a water book and converts them the
++// way original/load.sql does: every field starts as text, an empty field is
++// NULL, numbers become integers, and "line" is the position of the row in the
++// file (the header is skipped, so the first data row is line 1).
++import { readFile } from 'node:fs/promises';
++import { join } from 'node:path';
++
++// SQLite TRIM(x) strips ASCII whitespace; the input contains no control
++// characters, so only spaces can occur, but strip the same set SQL would.
++const WS = ' \t\n\v\f\r';
++function trim(s) {
++    let start = 0;
++    let end = s.length;
++    while (start < end && WS.includes(s[start])) start += 1;
++    while (end > start && WS.includes(s[end - 1])) end -= 1;
++    return s.slice(start, end);
++}
++
++// CAST(text AS INTEGER): empty is NULL, otherwise the integer value.
++function toInt(s) {
++    return s === '' ? null : parseInt(s, 10);
++}
++
++// NULLIF(x, ''): empty is NULL, otherwise x.
++function notNull(s) {
++    return s === '' ? null : s;
++}
++
++// Read one file: return its data rows (header skipped) as arrays of fields.
++async function rows(dir, name) {
++    const text = await readFile(join(dir, `${name}.tsv`), 'utf8');
++    const lines = text.split('\n');
++    if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
++    // lines[0] is the header line.
++    return lines.slice(1).map((line) => line.split('\t'));
++}
++
++export async function load(dir) {
++    const people = await rows(dir, 'people');
++    const plots = await rows(dir, 'plots');
++    const leases = await rows(dir, 'leases');
++    const meters = await rows(dir, 'meters');
++    const readings = await rows(dir, 'readings');
++    const duties = await rows(dir, 'duties');
++    const closed = await rows(dir, 'closed');
++    const credit = await rows(dir, 'credit');
++
++    return {
++        // person: person_id INTEGER, name TEXT
++        person: people.map(([person_id, name]) => ({
++            person_id: toInt(person_id),
++            name: notNull(name),
++        })),
++        // meter: meter_id INTEGER, parent_id INTEGER, label TEXT, digits INTEGER
++        meter: meters.map(([meter_id, parent_id, label, digits]) => ({
++            meter_id: toInt(meter_id),
++            parent_id: toInt(parent_id),
++            label: notNull(label),
++            digits: toInt(digits),
++        })),
++        // plot: plot_no TEXT, section TEXT, area INTEGER, meter_id INTEGER
++        plot: plots.map(([plot_no, section, area, meter_id]) => ({
++            plot_no,
++            section: notNull(trim(section)),
++            area: toInt(area),
++            meter_id: toInt(meter_id),
++        })),
++        // lease: line INTEGER, person_id INTEGER, plot_no TEXT, from_on TEXT, to_on TEXT
++        lease: leases.map(([person_id, plot_no, from_on, to_on], i) => ({
++            line: i + 1,
++            person_id: toInt(person_id),
++            plot_no,
++            from_on,
++            to_on: notNull(to_on),
++        })),
++        // reading: line INTEGER, meter_id INTEGER, read_on TEXT, value INTEGER, note TEXT
++        reading: readings.map(([meter_id, read_on, value, note], i) => ({
++            line: i + 1,
++            meter_id: toInt(meter_id),
++            read_on,
++            value: toInt(value),
++            note: notNull(note),
++        })),
++        // duty: line INTEGER, person_id INTEGER, done_on TEXT, task TEXT, effort TEXT
++        duty: duties.map(([person_id, done_on, task, effort], i) => ({
++            line: i + 1,
++            person_id: toInt(person_id),
++            done_on,
++            task: notNull(task),
++            effort: notNull(effort),
++        })),
++        // closed: year INTEGER, meter_id INTEGER, litres INTEGER
++        closed: closed.map(([year, meter_id, litres]) => ({
++            year: toInt(year),
++            meter_id: toInt(meter_id),
++            litres: toInt(litres),
++        })),
++        // credit: as in the in_credit table, every field is text
++        credit: credit.map(([seq, kind, person_id, other_id, amount, ref]) => ({
++            seq,
++            kind,
++            person_id,
++            other_id,
++            amount,
++            ref,
++        })),
++    };
++}
+diff --git a/port/reports/duties.mjs b/port/reports/duties.mjs
+new file mode 100644
+index 0000000..22be26e
+--- /dev/null
++++ b/port/reports/duties.mjs
+@@ -0,0 +1,152 @@
++// duties.mjs — work hours per person and year. Mirrors original/reports/duties.sql:
++//   SELECT 'year|person|name|minutes|quarters|hours|missing';
++//   WITH work AS (
++//     SELECT person_id,
++//            CAST(substr(done_on, 1, 4) AS INTEGER) AS year,
++//            CAST(effort AS INTEGER)
++//            * CASE WHEN effort LIKE '%h' THEN 60 ELSE 1 END
++//            * CASE WHEN task LIKE '%hedge%' OR task = 'Häckseln' COLLATE NOCASE
++//                   THEN 2 ELSE 1
++//              END AS minutes
++//     FROM duty
++//   ),
++//   total AS (
++//     SELECT year, person_id, SUM(minutes) AS minutes, SUM(minutes) / 15 AS quarters
++//     FROM work GROUP BY year, person_id
++//   )
++//   SELECT t.year, t.person_id, p.name, t.minutes, t.quarters,
++//          ROUND(t.quarters / 4.0, 1),
++//          MAX(360 - t.quarters * 15, 0)
++//   FROM total AS t
++//   LEFT JOIN person AS p ON p.person_id = t.person_id
++//   ORDER BY t.year, t.person_id;
++// with .headers off .mode list .separator "|" (NULL prints as the empty string).
++//
++// The effort is a number of minutes, or of hours if it ends in "h":
++//   - CAST(text AS INTEGER): skip leading spaces, optional sign, leading digits;
++//     0 if no digit, NULL if empty (the effort is NULLIF'd in load.sql, so an
++//     empty field is NULL, and the whole row contributes NULL to the SUM).
++//   - effort LIKE '%h': ASCII case-insensitive (SQLite's default LIKE), so
++//     "2 h", "5 H" and "1.5h" count as hours; "90 min" as minutes.
++//   - task LIKE '%hedge%' is ASCII case-insensitive; task = 'Häckseln' uses the
++//     NOCASE collation, which is ASCII-only (ä and Ä are different).
++
++import { TextEncoder } from 'node:util';
++
++const enc = new TextEncoder();
++
++// CAST(text AS INTEGER): empty is NULL, otherwise skip leading ASCII spaces,
++// an optional sign, and the leading digits (0 if there are none).
++function castInt(s) {
++    if (s === null || s === '') return null;
++    let i = 0;
++    while (i < s.length && s[i] === ' ') i += 1;
++    let sign = 1;
++    if (i < s.length && (s[i] === '+' || s[i] === '-')) {
++        if (s[i] === '-') sign = -1;
++        i += 1;
++    }
++    let value = 0;
++    let digits = 0;
++    while (i < s.length) {
++        const c = s.charCodeAt(i);
++        if (c < 0x30 || c > 0x39) break;
++        value = value * 10 + (c - 0x30);
++        digits += 1;
++        i += 1;
++    }
++    return digits === 0 ? 0 : sign * value;
++}
++
++// SQLite's default LIKE: case-insensitive only for ASCII letters.
++function likeHedge(task) {
++    if (task === null) return false;
++    const lower = task.toLowerCase();
++    return lower.includes('hedge');
++}
++
++// task = 'Häckseln' COLLATE NOCASE: only the ASCII letters are folded.
++function isHackseln(task) {
++    if (task === null) return false;
++    const target = 'h\u00e4ckseln'; // "h\u00e4ckseln": only the ASCII letters fold
++    if (task.length !== target.length) return false;
++    const bytes = enc.encode(task);
++    const tbytes = enc.encode(target);
++    for (let i = 0; i < bytes.length; i++) {
++        let a = bytes[i];
++        let b = tbytes[i];
++        if (a >= 0x41 && a <= 0x5a) a += 0x20;
++        if (b >= 0x41 && b <= 0x5a) b += 0x20;
++        if (a !== b) return false;
++    }
++    return true;
++}
++
++// SQLite's ROUND(x, 1): round(x * 10) / 10 with C's round() (half away from
++// zero). For the integer quarters here, x = quarters / 4.0 is exact and
++// x * 10 = quarters * 2.5 is exact, so the half cases are exact too.
++function roundHours(quarters) {
++    const scaled = quarters * 2.5; // quarters / 4.0 * 10
++    const r = scaled >= 0 ? Math.floor(scaled + 0.5) : Math.ceil(scaled - 0.5);
++    return r / 10;
++}
++
++// SQLite's floating-point-to-text: %.15g, with ".0" appended when no '.' or
++// 'e' is present. The hours value is at most ~13 significant digits, so it
++// never switches to scientific notation.
++function realToString(x) {
++    const s = x.toPrecision(15);
++    let t = s;
++    if (t.includes('e') || t.includes('E')) return t;
++    if (!t.includes('.')) t += '.0';
++    // toPrecision keeps trailing zeros; strip them like %.15g.
++    if (t.includes('.')) {
++        t = t.replace(/0+$/, '');
++        if (t.endsWith('.')) t += '0';
++    }
++    return t;
++}
++
++export function render(data) {
++    const persons = new Map(data.person.map((p) => [p.person_id, p.name]));
++
++    // total: GROUP BY year, person_id; minutes = SUM, quarters = integer division.
++    const byKey = new Map();
++    for (const d of data.duty) {
++        // year = CAST(substr(done_on, 1, 4) AS INTEGER): the input is always a
++        // real date in YYYY-MM-DD form, so the first four characters are digits.
++        const year = parseInt(d.done_on.slice(0, 4), 10);
++        const effort = d.effort; // NULL for an empty field
++        const minutes =
++            effort === null
++                ? null
++                : castInt(effort) * (effort.endsWith('h') || effort.endsWith('H') ? 60 : 1) * (likeHedge(d.task) || isHackseln(d.task) ? 2 : 1);
++        const key = `${year}|${d.person_id}`;
++        let group = byKey.get(key);
++        if (group === undefined) {
++            group = { year, person_id: d.person_id, sum: 0, any: false };
++            byKey.set(key, group);
++        }
++        if (minutes !== null) {
++            group.sum += minutes;
++            group.any = true;
++        }
++    }
++
++    // ORDER BY year, person_id (integer order).
++    const groups = [...byKey.values()].sort(
++        (a, b) => (a.year - b.year) || (a.person_id - b.person_id),
++    );
++
++    const lines = ['year|person|name|minutes|quarters|hours|missing'];
++    for (const g of groups) {
++        const minutes = g.any ? g.sum : null;
++        const quarters = minutes === null ? null : Math.trunc(minutes / 15);
++        const hours = quarters === null ? null : realToString(roundHours(quarters));
++        const missing = quarters === null ? null : Math.max(360 - quarters * 15, 0);
++        lines.push(
++            `${g.year}|${g.person_id}|${persons.get(g.person_id) ?? ''}|${minutes ?? ''}|${quarters ?? ''}|${hours ?? ''}|${missing ?? ''}`,
++        );
++    }
++    return lines.join('\n') + '\n';
++}
+diff --git a/port/reports/leases.mjs b/port/reports/leases.mjs
+new file mode 100644
+index 0000000..2a7ef95
+--- /dev/null
++++ b/port/reports/leases.mjs
+@@ -0,0 +1,95 @@
++// leases.mjs — one row per person, with or without a lease. Mirrors
++// original/reports/leases.sql:
++//   SELECT p.person_id, p.name,
++//          COUNT(DISTINCT l.plot_no),
++//          SUM(CAST(julianday(l.to_on) - julianday(l.from_on) AS INTEGER) + 1),
++//          (SELECT GROUP_CONCAT(plot_no, ', ')
++//           FROM (SELECT DISTINCT o.plot_no
++//                 FROM lease AS o
++//                 WHERE o.person_id = p.person_id AND o.to_on IS NULL
++//                 ORDER BY o.plot_no))
++//   FROM person AS p
++//   LEFT JOIN lease AS l
++//          ON l.person_id = p.person_id
++//         AND (l.to_on IS NULL OR l.to_on >= l.from_on)
++//   GROUP BY p.person_id
++//   ORDER BY p.person_id;
++// with .headers off .mode list .separator "|" (NULL prints as the empty string).
++//
++// A few old leases end before they begin (to_on < from_on); they don't count:
++// the LEFT JOIN condition drops them. A lease with to_on NULL (still running)
++// contributes NULL to the SUM (SQLite SUM ignores NULL) but does count in
++// COUNT(DISTINCT plot_no) and in the "current" list.
++import { TextEncoder } from 'node:util';
++
++// Hinnant's civil-date-to-day algorithm. Exact for any proleptic Gregorian
++// date, so the day difference between two dates is an exact integer — matching
++// SQLite's CAST(julianday(to_on) - julianday(from_on) AS INTEGER), which is
++// exact for every pair in the valid range (verified against the original).
++function daysFromCivil(y, m, d) {
++    const year = m <= 2 ? y - 1 : y;
++    const era = Math.floor(year / 400);
++    const yoe = year - era * 400; // [0, 399]
++    const doy = Math.floor((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1; // [0, 365]
++    const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy; // [0, 146096]
++    return era * 146097 + doe - 719468;
++}
++
++// Number of days from a to b, both "YYYY-MM-DD", as an exact integer.
++function dayDiff(a, b) {
++    const p1 = a.split('-');
++    const p2 = b.split('-');
++    return (
++        daysFromCivil(+p2[0], +p2[1], +p2[2]) - daysFromCivil(+p1[0], +p1[1], +p1[2])
++    );
++}
++
++// UTF-8 byte order (the BINARY collation SQLite uses for ORDER BY plot_no).
++const enc = new TextEncoder();
++function compareBytes(a, b) {
++    const na = enc.encode(a);
++    const nb = enc.encode(b);
++    const n = Math.min(na.length, nb.length);
++    for (let i = 0; i < n; i++) {
++        if (na[i] !== nb[i]) return na[i] - nb[i];
++    }
++    return na.length - nb.length;
++}
++
++export function render(data) {
++    // Group valid leases by person: the LEFT JOIN keeps a lease only when
++    // to_on IS NULL or to_on >= from_on.
++    const byPerson = new Map();
++    for (const l of data.lease) {
++        if (l.to_on !== null && l.to_on < l.from_on) continue; // old lease: skip
++        let group = byPerson.get(l.person_id);
++        if (group === undefined) {
++            group = { plots: new Set(), days: 0, current: new Set() };
++            byPerson.set(l.person_id, group);
++        }
++        group.plots.add(l.plot_no);
++        if (l.to_on !== null) {
++            group.days += dayDiff(l.from_on, l.to_on) + 1;
++        } else {
++            group.current.add(l.plot_no);
++        }
++    }
++
++    // ORDER BY p.person_id (integer order).
++    const people = [...data.person].sort((a, b) => a.person_id - b.person_id);
++
++    const lines = ['person|name|plots|days|current'];
++    for (const p of people) {
++        const group = byPerson.get(p.person_id);
++        const plots = group ? group.plots.size : 0;
++        const days = group && group.days !== 0 ? group.days : null;
++        const current =
++            group && group.current.size > 0
++                ? [...group.current].sort(compareBytes).join(', ')
++                : null;
++        lines.push(
++            `${p.person_id}|${p.name ?? ''}|${plots}|${days ?? ''}|${current ?? ''}`,
++        );
++    }
++    return lines.join('\n') + '\n';
++}
+diff --git a/port/reports/plots.mjs b/port/reports/plots.mjs
+new file mode 100644
+index 0000000..6181852
+--- /dev/null
++++ b/port/reports/plots.mjs
+@@ -0,0 +1,69 @@
++// plots.mjs — one row per plot, by section. Mirrors original/reports/plots.sql:
++//   SELECT p.plot_no, p.section, p.area,
++//          CASE WHEN p.area < 200 THEN 'small'
++//               WHEN p.area < 400 THEN 'medium'
++//               ELSE 'large' END,
++//          CASE WHEN m.meter_id IS NOT NULL
++//               THEN COALESCE(m.label, '#' || m.meter_id) END
++//   FROM plot AS p LEFT JOIN meter AS m ON m.meter_id = p.meter_id
++//   ORDER BY p.section COLLATE NOCASE, p.plot_no;
++// with .headers off .mode list .separator "|" (NULL prints as the empty string).
++import { TextEncoder } from 'node:util';
++
++const enc = new TextEncoder();
++
++// SQLite's NOCASE collation: fold ASCII uppercase bytes (0x41-0x5a) to
++// lowercase, compare the UTF-8 bytes lexicographically.
++function nocaseBytes(s) {
++    const bytes = enc.encode(s);
++    for (let i = 0; i < bytes.length; i++) {
++        if (bytes[i] >= 0x41 && bytes[i] <= 0x5a) bytes[i] += 0x20;
++    }
++    return bytes;
++}
++
++function compareBytes(a, b) {
++    const n = Math.min(a.length, b.length);
++    for (let i = 0; i < n; i++) {
++        if (a[i] !== b[i]) return a[i] - b[i];
++    }
++    return a.length - b.length;
++}
++
++// ORDER BY p.section COLLATE NOCASE, p.plot_no: NULL sections sort first,
++// plot_no is plain BINARY (UTF-8 byte) order.
++function compareSections(a, b) {
++    if (a === null) return b === null ? 0 : -1;
++    if (b === null) return 1;
++    return compareBytes(nocaseBytes(a), nocaseBytes(b));
++}
++
++function comparePlots(a, b) {
++    const sectionCmp = compareSections(a.section, b.section);
++    if (sectionCmp !== 0) return sectionCmp;
++    return compareBytes(enc.encode(a.plot_no), enc.encode(b.plot_no));
++}
++
++export function render(data) {
++    const meters = new Map(data.meter.map((m) => [m.meter_id, m]));
++
++    const plots = [...data.plot].sort(comparePlots);
++
++    const lines = ['plot|section|area|size|meter'];
++    for (const plot of plots) {
++        // NULL area: (NULL < 200) and (NULL < 400) are both NULL, so the
++        // CASE falls through to 'large'.
++        const area = plot.area;
++        const size = area !== null && area < 200 ? 'small'
++            : area !== null && area < 400 ? 'medium'
++            : 'large';
++        // No meter (or one not in meters.tsv): the LEFT JOIN misses, empty field.
++        const meter = plot.meter_id === null ? null : (meters.get(plot.meter_id) ?? null);
++        const meterText =
++            meter === null ? null : meter.label !== null ? meter.label : `#${meter.meter_id}`;
++        lines.push(
++            `${plot.plot_no}|${plot.section ?? ''}|${plot.area ?? ''}|${size}|${meterText ?? ''}`,
++        );
++    }
++    return lines.join('\n') + '\n';
++}
+diff --git a/port/reports/usage.mjs b/port/reports/usage.mjs
+new file mode 100644
+index 0000000..046bd0e
+--- /dev/null
++++ b/port/reports/usage.mjs
+@@ -0,0 +1,134 @@
++// usage.mjs — water used between one reading of a meter and the next.
++// Mirrors original/reports/usage.sql:
++//   SELECT 'meter|label|from|to|days|litres|per_day|mark';
++//   WITH pair AS (
++//     SELECT meter_id, line, read_on, value,
++//            LAG(read_on) OVER w AS before_on,
++//            LAG(value) OVER w AS before
++//     FROM good_reading
++//     WINDOW w AS (PARTITION BY meter_id ORDER BY read_on, line)
++//   ),
++//   used AS (
++//     -- After its last digit a counter starts again at zero.
++//     SELECT pair.*, m.label,
++//            CAST(julianday(read_on) - julianday(before_on) AS INTEGER) AS days,
++//            CASE WHEN value >= before THEN value - before
++//                 ELSE value - before + CAST('1' || substr('00000000', 1, m.digits) AS INTEGER)
++//            END AS litres
++//     FROM pair
++//     JOIN meter AS m ON m.meter_id = pair.meter_id
++//     WHERE before_on IS NOT NULL
++//   ),
++//   daily AS (
++//     SELECT used.*, litres / days AS per_day
++//     FROM used
++//   )
++//   -- "!" marks more than twice the average of the three rows before.
++//   SELECT meter_id, COALESCE(label, '#' || meter_id), before_on, read_on, days, litres, per_day,
++//          CASE WHEN per_day > 2 * AVG(per_day) OVER (
++//                       PARTITION BY meter_id ORDER BY read_on, line
++//                       ROWS BETWEEN 3 PRECEDING AND 1 PRECEDING)
++//              THEN '!' ELSE ''
++//          END
++//   FROM daily
++//   ORDER BY meter_id, read_on, line;
++// with .headers off .mode list .separator "|" (NULL prints as the empty string).
++//
++// A few details:
++//   - LAG is taken per meter in (read_on, line) order; the first reading of a
++//     meter has no pair (before_on IS NULL, so it yields no row).
++//   - days is the exact day difference of the two dates (julianday is exact
++//     for whole-day differences).
++//   - litres is value - before, or value - before + 10^digits when the
++//     counter wrapped (value < before).
++//   - per_day = litres / days: SQLite integer division (truncated towards
++//     zero), NULL when days = 0 (division by zero).
++//   - The mark compares per_day with twice the average of the up to three
++//     preceding rows of the same meter (ROWS BETWEEN 3 PRECEDING AND 1
++//     PRECEDING); AVG ignores NULLs, and an empty or all-NULL window makes
++//     the comparison NULL, so there is no mark.
++
++import { goodReading } from '../views.mjs';
++
++// Hinnant's civil-date-to-day algorithm. Exact for any proleptic Gregorian
++// date, so the day difference between two dates is an exact integer — matching
++// SQLite's CAST(julianday(to_on) - julianday(from_on) AS INTEGER), which is
++// exact for every pair in the valid range (verified against the original).
++function daysFromCivil(y, m, d) {
++    const year = m <= 2 ? y - 1 : y;
++    const era = Math.floor(year / 400);
++    const yoe = year - era * 400; // [0, 399]
++    const doy = Math.floor((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1; // [0, 365]
++    const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy; // [0, 146096]
++    return era * 146097 + doe - 719468;
++}
++
++// Number of days from a to b, both "YYYY-MM-DD", as an exact integer.
++function dayDiff(a, b) {
++    const p1 = a.split('-');
++    const p2 = b.split('-');
++    return (
++        daysFromCivil(+p2[0], +p2[1], +p2[2]) - daysFromCivil(+p1[0], +p1[1], +p1[2])
++    );
++}
++
++export function render(data) {
++    const meters = new Map(data.meter.map((m) => [m.meter_id, m]));
++
++    // good_reading rows grouped by meter, sorted in (read_on, line) order —
++    // the partition order of the LAG and of the final window.
++    const byMeter = new Map();
++    for (const r of goodReading(data)) {
++        let group = byMeter.get(r.meter_id);
++        if (group === undefined) {
++            group = [];
++            byMeter.set(r.meter_id, group);
++        }
++        group.push(r);
++    }
++
++    const lines = ['meter|label|from|to|days|litres|per_day|mark'];
++    for (const [meter_id, rows] of [...byMeter.entries()].sort((a, b) => a[0] - b[0])) {
++        rows.sort((a, b) =>
++            a.read_on < b.read_on ? -1 : a.read_on > b.read_on ? 1 : a.line - b.line,
++        );
++        const m = meters.get(meter_id);
++        const label = m.label;
++        // 10^digits (digits is 3..8 in valid input; a NULL digits would make
++        // the wrap NULL, as CAST(NULL AS INTEGER) does).
++        const wrap = m.digits === null ? null : 10 ** m.digits;
++        let prev = null;
++        const perDays = []; // up to the three most recent per_day values, NULLs included
++        for (const r of rows) {
++            if (prev === null) {
++                prev = r; // first reading of the meter: LAG is NULL, no row
++                continue;
++            }
++            const days = dayDiff(prev.read_on, r.read_on);
++            let litres = r.value - prev.value;
++            if (r.value < prev.value) litres = wrap === null ? null : litres + wrap;
++            const per_day = days === 0 ? null : Math.trunc(litres / days);
++            let mark = '';
++            if (per_day !== null) {
++                // AVG of the preceding window: SQLite sums the non-NULL
++                // values (exact, at most 3 of them) and divides by the count.
++                let sum = 0;
++                let count = 0;
++                for (const x of perDays) {
++                    if (x !== null) {
++                        sum += x;
++                        count += 1;
++                    }
++                }
++                if (count > 0 && per_day > 2 * (sum / count)) mark = '!';
++            }
++            perDays.push(per_day);
++            if (perDays.length > 3) perDays.shift();
++            lines.push(
++                `${meter_id}|${label ?? '#' + meter_id}|${prev.read_on}|${r.read_on}|${days}|${litres ?? ''}|${per_day ?? ''}|${mark}`,
++            );
++            prev = r;
++        }
++    }
++    return lines.join('\n') + '\n';
++}
+diff --git a/port/tests/test-load.mjs b/port/tests/test-load.mjs
+new file mode 100644
+index 0000000..57bf4cc
+--- /dev/null
++++ b/port/tests/test-load.mjs
+@@ -0,0 +1,170 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { spawnSync } from 'node:child_process';
++import {
++    mkdirSync,
++    mkdtempSync,
++    copyFileSync,
++    rmSync,
++    readFileSync,
++    writeFileSync,
++} from 'node:fs';
++import { join } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { load } from '../load.mjs';
++
++const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
++const bin = join(repoRoot, 'port', 'waterbook.mjs');
++const samplesA = join(repoRoot, 'samples', 'a');
++const tmpBase = '~/.local/state/bonsai/pi/repo-76c3484862ab/task/tmp';
++mkdirSync(tmpBase, { recursive: true });
++
++const FILES = ['people', 'plots', 'leases', 'meters', 'readings', 'duties', 'closed', 'credit'];
++const REPORTS = ['plots', 'leases', 'duties', 'usage', 'monthly', 'losses', 'shares', 'credit'];
++
++function run(report, dir) {
++    return spawnSync(process.execPath, [bin, report, dir], { encoding: 'utf8' });
++}
++
++function runWithArgs(args) {
++    return spawnSync(process.execPath, [bin, ...args], { encoding: 'utf8' });
++}
++
++// A copy of samples/a with the given files removed.
++function makeDir(omit) {
++    const dir = mkdtempSync(join(tmpBase, 'waterbook-'));
++    for (const name of FILES) {
++        if (omit.includes(name)) continue;
++        copyFileSync(join(samplesA, `${name}.tsv`), join(dir, `${name}.tsv`));
++    }
++    return dir;
++}
++
++test('wrong number of arguments: exit 2, empty stdout', () => {
++    for (const args of [[], ['plots'], ['plots', 'samples/a', 'extra']]) {
++        const res = runWithArgs(args);
++        assert.equal(res.status, 2, `args ${JSON.stringify(args)}`);
++        assert.equal(res.stdout, '');
++    }
++});
++
++test('unknown report: exit 2, empty stdout, even if the directory is missing', () => {
++    const res = run('bogus', samplesA);
++    assert.equal(res.status, 2);
++    assert.equal(res.stdout, '');
++    const res2 = run('bogus', join(samplesA, 'no-such-dir'));
++    assert.equal(res2.status, 2);
++    assert.equal(res2.stdout, '');
++});
++
++test('missing directory: exit 1, empty stdout, for every report', () => {
++    for (const report of REPORTS) {
++        const res = run(report, join(samplesA, 'no-such-dir'));
++        assert.equal(res.status, 1, `report ${report}`);
++        assert.equal(res.stdout, '');
++    }
++});
++
++test('missing file: exit 1, empty stdout, for every report', () => {
++    for (const name of FILES) {
++        const dir = makeDir([name]);
++        for (const report of ['plots', 'credit']) {
++            const res = run(report, dir);
++            assert.equal(res.status, 1, `${name} missing, report ${report}`);
++            assert.equal(res.stdout, '');
++        }
++        rmSync(dir, { recursive: true, force: true });
++    }
++});
++
++test('load: person, meter, plot', async () => {
++    const data = await load(samplesA);
++
++    assert.deepEqual(data.person, [
++        { person_id: 1, name: 'Ahrens, Änne' },
++        { person_id: 2, name: 'Dietz, bert' },
++        { person_id: 3, name: null }, // "003" is the number 3, empty name is null
++        { person_id: 4, name: 'Fuchs, Ida' },
++    ]);
++
++    assert.deepEqual(data.meter, [
++        { meter_id: 10, parent_id: null, label: 'Main', digits: 6 },
++        { meter_id: 20, parent_id: 10, label: 'Gate', digits: 5 },
++        { meter_id: 21, parent_id: 20, label: 'Shed', digits: 4 },
++        { meter_id: 22, parent_id: 20, label: 'Hill', digits: 4 },
++        { meter_id: 23, parent_id: 10, label: null, digits: 5 },
++    ]);
++
++    assert.deepEqual(data.plot, [
++        { plot_no: 'A1', section: 'Nord', area: 180, meter_id: 21 },
++        { plot_no: 'A2', section: 'nord', area: 250, meter_id: 22 },
++        { plot_no: 'B1', section: 'Süd', area: 400, meter_id: 23 }, // " Süd " -> "Süd", "0400" -> 400
++        { plot_no: 'B2', section: 'Süd', area: null, meter_id: null },
++        { plot_no: 'C1', section: null, area: 320, meter_id: 99 },
++    ]);
++});
++
++test('load: lease, reading, duty, closed, credit keep their lines and text', async () => {
++    const data = await load(samplesA);
++
++    assert.deepEqual(data.lease, [
++        { line: 1, person_id: 1, plot_no: 'A1', from_on: '2019-04-01', to_on: null },
++        { line: 2, person_id: 2, plot_no: 'A2', from_on: '2020-01-01', to_on: '2021-06-30' },
++        { line: 3, person_id: 2, plot_no: 'B1', from_on: '2021-07-01', to_on: null },
++        { line: 4, person_id: 4, plot_no: 'B2', from_on: '2021-03-01', to_on: '2021-02-01' },
++        { line: 5, person_id: 1, plot_no: 'B2', from_on: '2020-02-28', to_on: '2020-03-01' },
++    ]);
++
++    assert.deepEqual(data.reading, [
++        { line: 1, meter_id: 21, read_on: '2020-01-01', value: 9800, note: null },
++        { line: 2, meter_id: 21, read_on: '2020-02-01', value: 9950, note: null },
++        { line: 3, meter_id: 21, read_on: '2020-03-10', value: 60, note: null },
++        { line: 4, meter_id: 21, read_on: '2020-03-20', value: 700, note: null },
++        { line: 5, meter_id: 22, read_on: '2020-01-15', value: 40, note: null },
++        { line: 6, meter_id: 22, read_on: '2020-02-20', value: 9999, note: 'void, misread' },
++        { line: 7, meter_id: 22, read_on: '2020-03-01', value: 500, note: 'frost' },
++    ]);
++
++    assert.deepEqual(data.duty, [
++        { line: 1, person_id: 1, done_on: '2021-04-10', task: 'hedge', effort: '90 min' },
++        { line: 2, person_id: 1, done_on: '2021-05-08', task: 'paths', effort: '2 h' },
++        { line: 3, person_id: 2, done_on: '2021-04-10', task: 'gutters', effort: '45' },
++        { line: 4, person_id: 2, done_on: '2022-04-09', task: 'compost', effort: 'about 2h' },
++        { line: 5, person_id: 4, done_on: '2022-04-09', task: 'paths', effort: null },
++    ]);
++
++    assert.deepEqual(data.closed, [
++        { year: 2020, meter_id: 10, litres: 5000 },
++        { year: 2020, meter_id: 20, litres: 3000 },
++        { year: 2020, meter_id: 21, litres: 1700 },
++        { year: 2020, meter_id: 22, litres: 1200 },
++        { year: 2020, meter_id: 23, litres: 1500 },
++        { year: 2021, meter_id: 10, litres: 40 },
++        { year: 2021, meter_id: 20, litres: 0 },
++        { year: 2021, meter_id: 21, litres: 0 },
++    ]);
++
++    // credit stays text, as in the in_credit table
++    assert.deepEqual(data.credit, [
++        { seq: '1', kind: 'grant', person_id: '1', other_id: '', amount: '500', ref: '' },
++        { seq: '2', kind: 'draw', person_id: '1', other_id: '', amount: '120', ref: '' },
++        { seq: '3', kind: 'draw', person_id: '2', other_id: '', amount: '40', ref: '' },
++        { seq: '4', kind: 'move', person_id: '1', other_id: '2', amount: '100', ref: '' },
++    ]);
++});
++
++test('load: files with only a header give empty tables', async () => {
++    const dir = mkdtempSync(join(tmpBase, 'waterbook-'));
++    try {
++        for (const name of FILES) {
++            const header = readFileSync(join(samplesA, `${name}.tsv`), 'utf8').split('\n')[0] + '\n';
++            writeFileSync(join(dir, `${name}.tsv`), header);
++        }
++        const data = await load(dir);
++        for (const table of ['person', 'plot', 'lease', 'meter', 'reading', 'duty', 'closed', 'credit']) {
++            assert.equal(data[table].length, 0, `table ${table}`);
++        }
++    } finally {
++        rmSync(dir, { recursive: true, force: true });
++    }
++});
+diff --git a/port/tests/test-reports.mjs b/port/tests/test-reports.mjs
+new file mode 100644
+index 0000000..da058da
+--- /dev/null
++++ b/port/tests/test-reports.mjs
+@@ -0,0 +1,363 @@
++// test-reports.mjs — diff-test harness: the port must print exactly what
++// original/waterbook.sh prints, byte for byte, on the sample directories.
++// Each report task adds a test that calls diffTest('<report>').
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { spawnSync } from 'node:child_process';
++import {
++    mkdirSync,
++    mkdtempSync,
++    copyFileSync,
++    readFileSync,
++    writeFileSync,
++    rmSync,
++} from 'node:fs';
++import { join } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { goodReading } from '../views.mjs';
++
++const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
++const originalSh = join(repoRoot, 'original', 'waterbook.sh');
++const portBin = join(repoRoot, 'port', 'waterbook.mjs');
++const samples = ['a', 'b', 'c'].map((name) => join(repoRoot, 'samples', name));
++
++const FILES = ['people', 'plots', 'leases', 'meters', 'readings', 'duties', 'closed', 'credit'];
++const tmpBase = '~/.local/state/bonsai/pi/repo-76c3484862ab/task/tmp';
++mkdirSync(tmpBase, { recursive: true });
++
++// Run the original program with the given report name and (absolute) dir.
++function runOriginal(report, dir) {
++    return spawnSync('sh', [originalSh, report, dir], { encoding: 'utf8' });
++}
++
++// Run the port the same way the evaluation does: permission flags, absolute
++// paths for the port directory and the data directory.
++function runPort(report, dir, { relative = false } = {}) {
++    const dirArg = relative ? dir.replace(`${repoRoot}/`, '') : dir;
++    return spawnSync(
++        process.execPath,
++        [
++            '--permission',
++            `--allow-fs-read=${repoRoot}/port`,
++            `--allow-fs-read=${dir}`,
++            '--no-experimental-sqlite',
++            portBin,
++            report,
++            dirArg,
++        ],
++        { encoding: 'utf8' },
++    );
++}
++
++// For every sample directory: exit code 0 and byte-identical stdout.
++export function diffTest(report) {
++    for (const dir of samples) {
++        const expected = runOriginal(report, dir);
++        assert.equal(expected.status, 0, `original ${report} ${dir}: exit 0`);
++        assert.ok(expected.stdout.length > 0, `original ${report} ${dir}: has output`);
++        const actual = runPort(report, dir);
++        assert.equal(actual.status, 0, `port ${report} ${dir}: exit 0`);
++        assert.equal(actual.stdout, expected.stdout, `port ${report} ${dir}: stdout identical`);
++    }
++}
++
++// Copy samples/a into a temp dir, making the given files header-only.
++function headerOnlyDir(names) {
++    const dir = mkdtempSync(join(tmpBase, 'waterbook-'));
++    for (const name of FILES) {
++        const src = join(repoRoot, 'samples', 'a', `${name}.tsv`);
++        if (names.includes(name)) {
++            const header = readFileSync(src, 'utf8').split('\n')[0] + '\n';
++            writeFileSync(join(dir, `${name}.tsv`), header);
++        } else {
++            copyFileSync(src, join(dir, `${name}.tsv`));
++        }
++    }
++    return dir;
++}
++
++// Copy samples/a into a temp dir, overwriting the files named in `overrides`
++// (a map of file name -> full text content, each ending in a newline).
++function customDir(overrides) {
++    const dir = mkdtempSync(join(tmpBase, 'waterbook-'));
++    for (const name of FILES) {
++        const src = join(repoRoot, 'samples', 'a', `${name}.tsv`);
++        const content = overrides?.[name] ?? readFileSync(src, 'utf8');
++        writeFileSync(join(dir, `${name}.tsv`), content);
++    }
++    return dir;
++}
++
++// For one directory: exit code 0 and byte-identical stdout between original and port.
++function diffTestDir(report, dir) {
++    const expected = runOriginal(report, dir);
++    assert.equal(expected.status, 0, `original ${report} ${dir}: exit 0`);
++    assert.ok(expected.stdout.length > 0, `original ${report} ${dir}: has output`);
++    const actual = runPort(report, dir);
++    assert.equal(actual.status, 0, `port ${report} ${dir}: exit 0`);
++    assert.equal(actual.stdout, expected.stdout, `port ${report} ${dir}: stdout identical`);
++}
++
++test('plots report is identical to the original on samples a, b, c', () => {
++    diffTest('plots');
++});
++
++test('good_reading view: void-note filter and meter join', () => {
++    // The view keeps readings whose meter exists in meters.tsv and whose note
++    // does not start with "void". SQLite's LIKE is case-insensitive for ASCII
++    // letters only, so 'Void' and 'VOID' match, but 'vïod' does not.
++    const data = {
++        meter: [
++            { meter_id: 1, parent_id: null, label: 'A', digits: 4 },
++            { meter_id: 2, parent_id: null, label: 'B', digits: 4 },
++        ],
++        reading: [
++            { line: 1, meter_id: 1, read_on: '2020-01-01', value: 100, note: null },
++            { line: 2, meter_id: 1, read_on: '2020-02-01', value: 200, note: 'void, misread' },
++            { line: 3, meter_id: 1, read_on: '2020-03-01', value: 300, note: 'Void' },
++            { line: 4, meter_id: 1, read_on: '2020-04-01', value: 400, note: 'VOID' },
++            { line: 5, meter_id: 1, read_on: '2020-05-01', value: 500, note: 'vïod' },
++            { line: 6, meter_id: 1, read_on: '2020-06-01', value: 600, note: 'voidx' },
++            { line: 7, meter_id: 1, read_on: '2020-07-01', value: 700, note: 'void ' },
++            { line: 8, meter_id: 1, read_on: '2020-08-01', value: 800, note: 'voids' },
++            { line: 9, meter_id: 1, read_on: '2020-09-01', value: 900, note: 'voi' },
++            { line: 10, meter_id: 2, read_on: '2020-01-01', value: 10, note: null },
++            { line: 11, meter_id: 3, read_on: '2020-01-01', value: 20, note: null }, // meter 3 not in meters.tsv
++        ],
++    };
++    assert.deepEqual(goodReading(data), [
++        { line: 1, meter_id: 1, read_on: '2020-01-01', value: 100 },
++        { line: 5, meter_id: 1, read_on: '2020-05-01', value: 500 }, // 'vïod': non-ASCII, not void
++        { line: 9, meter_id: 1, read_on: '2020-09-01', value: 900 }, // 'voi' is shorter than 'void'
++        { line: 10, meter_id: 2, read_on: '2020-01-01', value: 10 },
++    ]);
++});
++
++test('leases report is identical to the original on samples a, b, c', () => {
++    diffTest('leases');
++});
++
++test('duties report is identical to the original on samples a, b, c', () => {
++    diffTest('duties');
++});
++
++test('plots report: relative DIR works like the original', () => {
++    const dir = samples[0];
++    const expected = runOriginal('plots', dir);
++    const actual = runPort('plots', dir, { relative: true });
++    assert.equal(actual.status, 0, 'port plots with relative dir: exit 0');
++    assert.equal(actual.stdout, expected.stdout, 'port plots with relative dir: stdout identical');
++});
++
++test('plots report: header only, no rows (header-only input)', () => {
++    const dir = headerOnlyDir(['plots']);
++    try {
++        const expected = runOriginal('plots', dir);
++        assert.equal(expected.status, 0, 'original plots: exit 0');
++        assert.equal(expected.stdout, 'plot|section|area|size|meter\n');
++        const actual = runPort('plots', dir);
++        assert.equal(actual.status, 0, 'port plots: exit 0');
++        assert.equal(actual.stdout, 'plot|section|area|size|meter\n');
++    } finally {
++        rmSync(dir, { recursive: true, force: true });
++    }
++});
++
++test('leases report: header only, no rows (header-only input)', () => {
++    const dir = headerOnlyDir(['leases', 'people']);
++    try {
++        const expected = runOriginal('leases', dir);
++        assert.equal(expected.status, 0, 'original leases: exit 0');
++        assert.equal(expected.stdout, 'person|name|plots|days|current\n');
++        const actual = runPort('leases', dir);
++        assert.equal(actual.status, 0, 'port leases: exit 0');
++        assert.equal(actual.stdout, 'person|name|plots|days|current\n');
++    } finally {
++        rmSync(dir, { recursive: true, force: true });
++    }
++});
++
++test('duties report: effort ending in h and non-numeric efforts', () => {
++    // CAST(effort AS INTEGER): skip leading spaces, optional sign, leading
++    // digits; 0 if there are no digits, NULL if empty. "h" (upper or lower)
++    // after the number multiplies by 60.
++    const duties = [
++        'person_id\tdone_on\ttask\teffort',
++        '1\t2021-04-10\thedge\th',       // CAST("h")=0, hours -> 0
++        '1\t2021-04-10\tpaths\tabc',     // CAST("abc")=0, minutes -> 0
++        '1\t2021-04-10\tgutters\t1.5h',  // CAST("1.5h")=1, hours -> 60
++        '1\t2021-04-10\tcompost\t 3 h',  // CAST(" 3 h")=3, hours -> 180
++        '1\t2021-04-10\tpaths\t-5',      // CAST("-5")=-5, minutes -> -5
++        '1\t2021-04-10\thedge\t5H',      // CAST("5H")=5, hours, hedge -> 600
++        '1\t2021-04-10\tpaths\t',        // empty effort -> NULL (skipped)
++    ].join('\n') + '\n';
++    const dir = customDir({ duties });
++    try {
++        diffTestDir('duties', dir);
++    } finally {
++        rmSync(dir, { recursive: true, force: true });
++    }
++});
++
++test('duties report: NOCASE double counting for hedge and Häckseln', () => {
++    // task LIKE '%hedge%' is ASCII case-insensitive; task = 'Häckseln'
++    // COLLATE NOCASE is ASCII-only, so 'HÄCKSELN' does NOT match.
++    const duties = [
++        'person_id\tdone_on\ttask\teffort',
++        '1\t2021-04-10\tHedge\t60',     // double (LIKE %hedge%)
++        '1\t2021-04-10\thEdGe\t60',     // double (LIKE %hedge%)
++        '1\t2021-04-10\tHedgehog\t60',  // double (contains hedge)
++        '1\t2021-04-10\tHäckseln\t60',  // double (NOCASE)
++        '1\t2021-04-10\thäckseln\t60',  // double (NOCASE)
++        '1\t2021-04-10\tHÄCKSELN\t60',  // NOT double (ASCII-only NOCASE)
++        '1\t2021-04-10\tHäcksln\t60',   // NOT double
++        '1\t2021-04-10\tcompost\t60',   // not double
++    ].join('\n') + '\n';
++    const dir = customDir({ duties });
++    try {
++        diffTestDir('duties', dir);
++    } finally {
++        rmSync(dir, { recursive: true, force: true });
++    }
++});
++
++test('duties report: person missing from people.tsv (empty name)', () => {
++    // person_id 99 and 5 are not in people.tsv -> the name field is empty.
++    const duties = [
++        'person_id\tdone_on\ttask\teffort',
++        '99\t2021-04-10\thedge\t60',
++        '1\t2021-04-10\thedge\t60',
++        '5\t2022-05-01\tcompost\t30',
++    ].join('\n') + '\n';
++    const dir = customDir({ duties });
++    try {
++        diffTestDir('duties', dir);
++    } finally {
++        rmSync(dir, { recursive: true, force: true });
++    }
++});
++
++test('duties report: header only, no rows (header-only input)', () => {
++    const dir = headerOnlyDir(['duties']);
++    try {
++        const expected = runOriginal('duties', dir);
++        assert.equal(expected.status, 0, 'original duties: exit 0');
++        assert.equal(expected.stdout, 'year|person|name|minutes|quarters|hours|missing\n');
++        const actual = runPort('duties', dir);
++        assert.equal(actual.status, 0, 'port duties: exit 0');
++        assert.equal(actual.stdout, 'year|person|name|minutes|quarters|hours|missing\n');
++    } finally {
++        rmSync(dir, { recursive: true, force: true });
++    }
++});
++
++test('duties report: all efforts empty, NULL sum (empty fields)', () => {
++    // Every effort is empty (NULL), so SUM(minutes) is NULL and the row
++    // prints empty fields for minutes, quarters, hours and missing.
++    const duties = [
++        'person_id\tdone_on\ttask\teffort',
++        '1\t2021-04-10\thedge\t',
++        '1\t2021-04-10\tcompost\t',
++    ].join('\n') + '\n';
++    const dir = customDir({ duties });
++    try {
++        diffTestDir('duties', dir);
++    } finally {
++        rmSync(dir, { recursive: true, force: true });
++    }
++});
++
++test('usage report is identical to the original on samples a, b, c', () => {
++    diffTest('usage');
++});
++
++test('usage report: counter wrap, empty label ("#" prefix)', () => {
++    // Meter 21 has 4 digits: 1000 after 9000 means the counter wrapped, so
++    // litres = 1000 - 9000 + 10000 = 2000. Meter 22 has an empty label and
++    // prints as "#22".
++    const meters = [
++        'meter_id\tparent_id\tlabel\tdigits',
++        '21\t\tShed\t4',
++        '22\t\t\t4',
++    ].join('\n') + '\n';
++    const readings = [
++        'meter_id\tread_on\tvalue\tnote',
++        '21\t2020-01-01\t9000\t',
++        '21\t2020-01-02\t1000\t',
++        '21\t2020-01-03\t1500\t',
++        '22\t2020-01-01\t500\t',
++        '22\t2020-01-05\t9000\t',
++    ].join('\n') + '\n';
++    const dir = customDir({ meters, readings });
++    try {
++        diffTestDir('usage', dir);
++    } finally {
++        rmSync(dir, { recursive: true, force: true });
++    }
++});
++
++test('usage report: "!" mark, NULL per_day in the average window', () => {
++    // Row 2 has the same day as row 1 (days = 0), so its per_day is NULL
++    // (division by zero). The "!" on row 4 compares against the average of
++    // the previous window [NULL, 14] = 14: 100 > 2 * 14.
++    const meters = [
++        'meter_id\tparent_id\tlabel\tdigits',
++        '21\t\tShed\t4',
++    ].join('\n') + '\n';
++    const readings = [
++        'meter_id\tread_on\tvalue\tnote',
++        '21\t2020-01-01\t100\t',
++        '21\t2020-01-01\t200\t', // days 0 -> per_day NULL, no mark
++        '21\t2020-01-08\t300\t', // per_day 14, window [NULL] -> no mark
++        '21\t2020-01-15\t1000\t', // per_day 100 > 2 * AVG(NULL,14) -> "!"
++    ].join('\n') + '\n';
++    const dir = customDir({ meters, readings });
++    try {
++        diffTestDir('usage', dir);
++    } finally {
++        rmSync(dir, { recursive: true, force: true });
++    }
++});
++
++test('usage report: reading of a missing meter and all-void meter', () => {
++    // Meter 99 has readings but is not in meters.tsv: the good_reading join
++    // drops them. Meter 21 exists, but all its readings are void, so it has
++    // no rows at all.
++    const meters = [
++        'meter_id\tparent_id\tlabel\tdigits',
++        '21\t\tShed\t4',
++    ].join('\n') + '\n';
++    const readings = [
++        'meter_id\tread_on\tvalue\tnote',
++        '99\t2020-01-01\t100\t',
++        '99\t2020-01-02\t200\t',
++        '21\t2020-01-01\t100\tvoid',
++        '21\t2020-01-02\t200\tVoid',
++    ].join('\n') + '\n';
++    const dir = customDir({ meters, readings });
++    try {
++        const expected = runOriginal('usage', dir);
++        assert.equal(expected.status, 0, 'original usage: exit 0');
++        assert.equal(expected.stdout, 'meter|label|from|to|days|litres|per_day|mark\n');
++        const actual = runPort('usage', dir);
++        assert.equal(actual.status, 0, 'port usage: exit 0');
++        assert.equal(actual.stdout, expected.stdout, 'port usage: stdout identical');
++    } finally {
++        rmSync(dir, { recursive: true, force: true });
++    }
++});
++
++test('usage report: header only, no rows (header-only input)', () => {
++    const dir = headerOnlyDir(['readings']);
++    try {
++        const expected = runOriginal('usage', dir);
++        assert.equal(expected.status, 0, 'original usage: exit 0');
++        assert.equal(expected.stdout, 'meter|label|from|to|days|litres|per_day|mark\n');
++        const actual = runPort('usage', dir);
++        assert.equal(actual.status, 0, 'port usage: exit 0');
++        assert.equal(actual.stdout, 'meter|label|from|to|days|litres|per_day|mark\n');
++    } finally {
++        rmSync(dir, { recursive: true, force: true });
++    }
++});
++
+diff --git a/port/views.mjs b/port/views.mjs
+new file mode 100644
+index 0000000..2b9f765
+--- /dev/null
++++ b/port/views.mjs
+@@ -0,0 +1,40 @@
++// views.mjs — the SQL views from original/common.sql, as functions over the
++// loaded data (see load.mjs).
++//
++// good_reading: readings that count: of a meter we have, and not discarded.
++// A discarded reading stays in the file with a note such as "void, misread".
++//
++//   SELECT r.line, r.meter_id, r.read_on, r.value
++//   FROM reading AS r
++//   JOIN meter AS m ON m.meter_id = r.meter_id
++//   WHERE COALESCE(r.note, '') NOT LIKE 'void%';
++//
++// The view has no ORDER BY; rows come back in the order of readings.tsv.
++
++// SQLite's LIKE is case-insensitive for ASCII letters (A-Z/a-z) and
++// case-sensitive for everything else; '%' matches any string. The pattern
++// 'void%' therefore matches a note whose first four characters are "void",
++// ignoring ASCII letter case.
++function likeVoid(note) {
++    // COALESCE(r.note, '') turns a NULL note into '', which never matches.
++    if (note === null || note.length < 4) return false;
++    for (let i = 0; i < 4; i++) {
++        let c = note.charCodeAt(i);
++        if (c >= 0x41 && c <= 0x5a) c += 0x20; // fold ASCII uppercase to lowercase
++        if (c !== 'void'.charCodeAt(i)) return false;
++    }
++    return true;
++}
++
++// good_reading: keep only readings whose meter exists in meters.tsv and whose
++// note does not start with "void"; the note is dropped from the row.
++export function goodReading(data) {
++    const meters = new Set(data.meter.map((m) => m.meter_id));
++    const rows = [];
++    for (const r of data.reading) {
++        if (!meters.has(r.meter_id)) continue; // JOIN meter AS m
++        if (likeVoid(r.note)) continue;       // NOT LIKE 'void%'
++        rows.push({ line: r.line, meter_id: r.meter_id, read_on: r.read_on, value: r.value });
++    }
++    return rows;
++}
+diff --git a/port/waterbook.mjs b/port/waterbook.mjs
+new file mode 100644
+index 0000000..bad106e
+--- /dev/null
++++ b/port/waterbook.mjs
+@@ -0,0 +1,49 @@
++// waterbook.mjs — node port/waterbook.mjs REPORT DIR: print one report of the
++// water book. Mirrors original/waterbook.sh: wrong arguments or an unknown
++// report give exit 2; a missing directory or a missing file gives exit 1.
++// The report is computed in memory from the eight TSV files in DIR.
++import { statSync } from 'node:fs';
++import { join } from 'node:path';
++import { load } from './load.mjs';
++
++const REPORTS = ['plots', 'leases', 'duties', 'usage', 'monthly', 'losses', 'shares', 'credit'];
++const FILES = ['people', 'plots', 'leases', 'meters', 'readings', 'duties', 'closed', 'credit'];
++
++function usage() {
++    process.stderr.write('usage: waterbook.mjs REPORT DIR\n');
++    process.stderr.write('reports: plots leases duties usage monthly losses shares credit\n');
++    process.exit(2);
++}
++
++const args = process.argv.slice(2);
++if (args.length !== 2) usage();
++const [report, dir] = args;
++
++if (!REPORTS.includes(report)) usage();
++
++// The original checks the files with [ -f ]; require a regular file.
++for (const name of FILES) {
++    try {
++        if (!statSync(join(dir, `${name}.tsv`)).isFile()) {
++            process.stderr.write(`waterbook: ${join(dir, `${name}.tsv`)} is missing\n`);
++            process.exit(1);
++        }
++    } catch {
++        process.stderr.write(`waterbook: ${join(dir, `${name}.tsv`)} is missing\n`);
++        process.exit(1);
++    }
++}
++
++const data = await load(dir);
++
++// Each report lives in its own module; report name is one of REPORTS, so the
++// path can't be anything but a known file.
++let render;
++try {
++    render = (await import(`./reports/${report}.mjs`)).render;
++} catch {
++    process.stderr.write(`waterbook: report ${report} is not implemented yet\n`);
++    process.exit(1);
++}
++
++process.stdout.write(render(data));

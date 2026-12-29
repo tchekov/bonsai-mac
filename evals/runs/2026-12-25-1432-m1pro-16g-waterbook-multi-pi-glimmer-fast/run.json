@@ -1,0 +1,234 @@
+{
+  "id": "2026-12-25-1432-m1pro-16g-waterbook-multi-pi-glimmer-fast",
+  "problem": "waterbook",
+  "mode": "multi",
+  "harness": "pi",
+  "model": "glimmer",
+  "model_name": "Muse Glimmer 1.5 30B",
+  "quant": "UD-IQ2_XXS",
+  "profile": "fast",
+  "local": true,
+  "context": 49152,
+  "kv": "f16",
+  "ubatch": 256,
+  "variant": "high",
+  "max_minutes": 960.0,
+  "repo": "source",
+  "commit": "ebbfff9",
+  "baseline": "ebbfff9c746f4c168aeb867a4231da32ff1492df",
+  "started": "2026-12-25T14:32:39",
+  "status": "complete",
+  "bonsai": "0.8.0",
+  "pi": "1.11.0",
+  "machine": "Apple M1 Pro · 16 GB",
+  "machine_tag": "m1pro-16g",
+  "macos": "26.7.3",
+  "llama_server": "13368 (7b923e60a)",
+  "weights": "glimmer",
+  "server_args": null,
+  "problems": "2.0",
+  "suite": "16g-jobs",
+  "suite_entry": "waterbook --mode multi -p fast --max-minutes 960",
+  "suite_run": "2026-12-25-1432-m1pro-16g-glimmer",
+  "finished": "2026-12-25T20:14:19",
+  "seconds": 20500,
+  "changed_files": [
+    "port/waterbook.mjs",
+    "tests/check.mjs",
+    "tests/edge.mjs"
+  ],
+  "metrics": {
+    "sessions": 13,
+    "failed_sessions": 0,
+    "seconds": 20483,
+    "tools": 172,
+    "tool_errors": 7,
+    "input_tokens": 215337,
+    "cache_read_tokens": 2280298,
+    "output_tokens": 105674,
+    "cost": 0,
+    "peak_context": 32855,
+    "compactions": 0,
+    "first_compaction": null,
+    "context_full": 0,
+    "startup_seconds": 1949,
+    "tasks_done": "13/13",
+    "avg_tok_per_s": 6.99,
+    "peak_wired_gb": 12.2,
+    "min_available_gb": 0.86,
+    "swap_growth_gb": 0,
+    "memory_pressure": "warn",
+    "peak_swap_gb": 0.16,
+    "peak_server_footprint_gb": 1.38,
+    "peak_power_w": 44.1,
+    "avg_power_w": 38.2,
+    "energy_wh": 216.563,
+    "steps": 145,
+    "budget_hits": 0,
+    "length_stops": 0,
+    "reasoning_share": 0.955,
+    "reasoning_chars": 211491,
+    "tool_seconds": 0,
+    "requests": 145,
+    "prefill_seconds": 3924,
+    "prefill_tokens": 215337,
+    "decode_seconds": 16456,
+    "decode_tokens": 105674,
+    "decode_by_context": [
+      [
+        0,
+        15944,
+        2430.1,
+        56
+      ],
+      [
+        16000,
+        56620,
+        8802.6,
+        56
+      ],
+      [
+        24000,
+        32705,
+        5159.2,
+        29
+      ],
+      [
+        32000,
+        405,
+        64.4,
+        4
+      ]
+    ]
+  },
+  "scored": {
+    "working": true
+  },
+  "checks": [
+    {
+      "name": "plots",
+      "passed": true,
+      "exit": 0,
+      "summary": "15 passed, 0 failed",
+      "seconds": 0.9,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/plots.txt",
+      "first": [
+        [
+          2880,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "leases",
+      "passed": true,
+      "exit": 0,
+      "summary": "9 passed, 0 failed",
+      "seconds": 0.6,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/leases.txt",
+      "first": [
+        [
+          3600,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "duties",
+      "passed": false,
+      "exit": 1,
+      "summary": "5 passed, 5 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/duties.txt"
+    },
+    {
+      "name": "usage",
+      "passed": true,
+      "exit": 0,
+      "summary": "11 passed, 0 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/usage.txt",
+      "first": [
+        [
+          5940,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "monthly",
+      "passed": true,
+      "exit": 0,
+      "summary": "11 passed, 0 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/monthly.txt",
+      "first": [
+        [
+          7200,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "losses",
+      "passed": true,
+      "exit": 0,
+      "summary": "11 passed, 0 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/losses.txt",
+      "first": [
+        [
+          8821,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "shares",
+      "passed": true,
+      "exit": 0,
+      "summary": "12 passed, 0 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/shares.txt",
+      "first": [
+        [
+          10081,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "credit",
+      "passed": true,
+      "exit": 0,
+      "summary": "12 passed, 0 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/credit.txt",
+      "first": [
+        [
+          12961,
+          1
+        ]
+      ]
+    }
+  ],
+  "outside_allowed": [],
+  "secret_findings": [],
+  "hidden_access": []
+}

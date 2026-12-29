@@ -1,0 +1,144 @@
+{
+  "id": "2026-12-28-0210-m1pro-16g-uplink-multi-pi-glimmer-fast",
+  "problem": "uplink",
+  "mode": "multi",
+  "harness": "pi",
+  "model": "glimmer",
+  "model_name": "Muse Glimmer 1.5 30B",
+  "quant": "UD-IQ2_XXS",
+  "profile": "fast",
+  "local": true,
+  "context": 49152,
+  "kv": "f16",
+  "ubatch": 256,
+  "variant": "high",
+  "max_minutes": 960.0,
+  "repo": "source",
+  "commit": "0841413",
+  "baseline": "08414130e8f917e0b8f7856431aca0e4fe103933",
+  "started": "2026-12-28T02:10:03",
+  "status": "complete",
+  "bonsai": "0.8.0",
+  "pi": "1.11.0",
+  "machine": "Apple M1 Pro · 16 GB",
+  "machine_tag": "m1pro-16g",
+  "macos": "26.7.3",
+  "llama_server": "13368 (7b923e60a)",
+  "weights": "glimmer",
+  "server_args": null,
+  "problems": "2.0",
+  "suite": "16g-jobs",
+  "suite_entry": "uplink --mode multi -p fast --max-minutes 960",
+  "suite_run": "2026-12-25-1432-m1pro-16g-glimmer",
+  "finished": "2026-12-28T10:29:59",
+  "seconds": 29996,
+  "changed_files": [
+    "codec/Makefile",
+    "codec/codec.c",
+    "tests/gen_edge.py"
+  ],
+  "metrics": {
+    "sessions": 21,
+    "failed_sessions": 0,
+    "seconds": 29979,
+    "tools": 259,
+    "tool_errors": 13,
+    "input_tokens": 345885,
+    "cache_read_tokens": 4128496,
+    "output_tokens": 150881,
+    "cost": 0,
+    "peak_context": 34852,
+    "compactions": 0,
+    "first_compaction": null,
+    "context_full": 0,
+    "startup_seconds": 3048,
+    "tasks_done": "17/17",
+    "avg_tok_per_s": 6.96,
+    "peak_wired_gb": 12.43,
+    "min_available_gb": 0.8,
+    "swap_growth_gb": 0,
+    "memory_pressure": "warn",
+    "peak_swap_gb": 0.53,
+    "peak_server_footprint_gb": 1.38,
+    "peak_power_w": 43.2,
+    "avg_power_w": 38.1,
+    "energy_wh": 315.663,
+    "steps": 252,
+    "budget_hits": 0,
+    "length_stops": 0,
+    "reasoning_share": 0.947,
+    "reasoning_chars": 269724,
+    "tool_seconds": 0,
+    "requests": 252,
+    "prefill_seconds": 6323,
+    "prefill_tokens": 345885,
+    "decode_seconds": 23551,
+    "decode_tokens": 150881,
+    "decode_by_context": [
+      [
+        0,
+        24693,
+        3770.0,
+        88
+      ],
+      [
+        16000,
+        74413,
+        11579.2,
+        116
+      ],
+      [
+        24000,
+        44922,
+        7101.8,
+        36
+      ],
+      [
+        32000,
+        6853,
+        1100.3,
+        12
+      ]
+    ]
+  },
+  "scored": {
+    "working": true
+  },
+  "checks": [
+    {
+      "name": "bytes per reading",
+      "passed": true,
+      "exit": 0,
+      "summary": "level 5 of 8: 2.270 bytes per reading",
+      "seconds": 10.8,
+      "sandboxed": true,
+      "kind": "levels",
+      "output": "checks/bytes-per-reading.txt",
+      "first": [
+        [
+          6300,
+          1
+        ],
+        [
+          8640,
+          2
+        ],
+        [
+          21241,
+          3
+        ],
+        [
+          23221,
+          4
+        ],
+        [
+          28262,
+          5
+        ]
+      ]
+    }
+  ],
+  "outside_allowed": [],
+  "secret_findings": [],
+  "hidden_access": []
+}

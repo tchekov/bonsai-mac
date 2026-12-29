@@ -1,0 +1,109 @@
+c51bc4b 05:59 bonsai: #03 T1 Tag helpers: validate +name word, has_tag, collect ordere
+
+ src/calcurse.h |   4 ++
+ src/utils.c    | 139 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 143 insertions(+)
+e7d7ba7 06:51 bonsai: #05 T2 --filter-tag plumbing: repeatable option, item_filter tag
+
+ src/apoint.c           |  1 +
+ src/args.c             | 12 ++++++++++++
+ src/calcurse.h         |  3 +++
+ src/event.c            |  1 +
+ src/io.c               |  1 +
+ src/recur.c            |  2 ++
+ src/utils.c            | 14 ++++++++++++++
+ test/filter-tag-001.sh | 24 ++++++++++++++++++++++++
+ 8 files changed, 58 insertions(+)
+cf1605a 08:44 bonsai: #12 T4 %(tags) format token for all five kinds in print helpers;
+
+ src/utils.c             | 21 +++++++++++++++++++++
+ test/format-tags-001.sh | 37 +++++++++++++++++++++++++++++++++++++
+ 2 files changed, 58 insertions(+)
+11be090 09:14 bonsai: #15 T4 %(tags) format token for all five kinds in print helpers;
+
+ test/format-tags-001.sh | 9 +++++----
+ 1 file changed, 5 insertions(+), 4 deletions(-)
+6febb9e 09:54 bonsai: #16 T5 --mask for -Q/-G: private items show as Busy with no note
+
+ src/args.c       |   8 ++-
+ src/calcurse.h   |   1 +
+ src/day.c        |  12 +++-
+ src/utils.c      | 209 +++++++++++++++++++++++++++++++++++++++++++------------
+ src/vars.c       |   3 +
+ test/mask-001.sh |  53 ++++++++++++++
+ 6 files changed, 239 insertions(+), 47 deletions(-)
+736ef01 10:18 bonsai: #17 T5 --mask for -Q/-G: private items show as Busy with no note
+
+ test/mask-001.sh | 49 ++++++++++++++++++++++++++++++++++++-------------
+ 1 file changed, 36 insertions(+), 13 deletions(-)
+2bee17a 10:33 bonsai: #19 T5 --mask for -Q/-G: private items show as Busy with no note
+
+ act.txt | 1 +
+ exp.txt | 1 +
+ 2 files changed, 2 insertions(+)
+8db3866 10:50 bonsai: #20 T5 --mask for -Q/-G: private items show as Busy with no note
+
+ test/mask-001.sh | 1 -
+ 1 file changed, 1 deletion(-)
+e74b07e 11:32 bonsai: #21 T6 --mask for -x exports (ical+pcal): Busy, no note; masked
+
+ src/ical.c       | 83 ++++++++++++++++++++++++++++++++++++++++++++++----------
+ src/pcal.c       | 44 +++++++++++++++++-------------
+ test/mask-002.sh | 69 ++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 162 insertions(+), 34 deletions(-)
+d549a50 12:07 bonsai: #22 T7 Moves data model: parse ~old=new inside braces in recur *
+
+ src/calcurse.h |  13 ++++++
+ src/recur.c    | 124 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 137 insertions(+)
+81bd49d 12:20 bonsai: #23 T7 Moves data model: parse ~old=new inside braces in recur *
+
+ src/calcurse.h |  2 +-
+ src/io.c       |  7 +++++++
+ src/recur.c    | 12 ++++++------
+ 3 files changed, 14 insertions(+), 7 deletions(-)
+f667ddd 12:57 bonsai: #25 T7b Fix T7 regression: initialise rpt.moves before recur_*_n
+
+ src/ical.c   | 2 ++
+ src/ui-day.c | 1 +
+ 2 files changed, 3 insertions(+)
+b08b3e8 14:25 bonsai: #32 T8 Effective-occurrence helper: move lookup by rule start, n
+
+ src/calcurse.h | 3 +++
+ 1 file changed, 3 insertions(+)
+18109dc 15:00 bonsai: #33 T8 Effective-occurrence helper: move lookup by rule start, n
+
+ src/day.c              | 41 +++++++++++++--------
+ src/recur.c            | 99 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ test/move-apply-001.sh | 35 ++++++++++++++++++
+ 3 files changed, 160 insertions(+), 15 deletions(-)
+988ee02 15:57 bonsai: #37 T9b Add test/move-apply-002.sh only: -Q moved starts for sam
+
+ test/move-apply-002.sh | 51 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 51 insertions(+)
+c74f357 16:40 bonsai: #38 T10 Closed days for -Q: events tagged closed close their day
+
+ src/calcurse.h |  7 ++++--
+ src/event.c    | 19 ++++++++++++++
+ src/recur.c    | 79 ++++++++++++++++++++++++++++++++++++++++++++++++++++------
+ 3 files changed, 96 insertions(+), 9 deletions(-)
+f72d403 17:18 bonsai: #39 T10 Closed days for -Q: events tagged closed close their day
+
+ src/day.c          | 42 +++++++++++++++++++++++++++++++----------
+ test/closed-001.sh | 55 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 87 insertions(+), 10 deletions(-)
+cb06832 18:07 bonsai: #41 T11 --free/--hours core: validation (N>=1 integer, valid tim
+
+ src/calcurse.h |   1 +
+ src/utils.c    | 110 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 111 insertions(+)
+3e3f325 19:56 bonsai: #47 T11b --free spanning/edges hardening in free_arg: recur occu
+
+ src/args.c       | 56 +++++++++++++++++++++++++++++++++++++++++++++++++++-----
+ src/utils.c      | 11 ++++++++---
+ test/free-002.sh | 56 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 115 insertions(+), 8 deletions(-)
+cb971da 20:19 bonsai: #48 T11b --free spanning/edges hardening in free_arg: recur occu
+
+ test/free-002.sh | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)

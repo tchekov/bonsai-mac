@@ -17,8 +17,7 @@
   "commit": "ebbfff9",
   "baseline": "ebbfff9c746f4c168aeb867a4231da32ff1492df",
   "started": "2026-12-24T09:43:05",
-  "status": "running",
-  "pid": 61164,
+  "status": "complete",
   "bonsai": "0.8.0",
   "pi": "1.11.0",
   "machine": "Apple M1 Pro · 16 GB",
@@ -32,10 +31,246 @@
   "suite": "16g-jobs",
   "suite_entry": "waterbook --mode multi -p fast --max-minutes 960",
   "suite_run": "2026-12-24-0943-m1pro-16g-qwen-35b",
-  "continue": {
-    "prompt": "bbfa5deaa848",
-    "source": "ebbfff9",
-    "worker prompt": "d74af281429c",
-    "profile": "d5891a556cb3"
-  }
+  "finished": "2026-12-24T22:29:50",
+  "seconds": 46005,
+  "changed_files": [
+    "o.a.txt",
+    "o.c.txt",
+    "o.s",
+    "port/data.mjs",
+    "port/dates.mjs",
+    "port/reports/credit.mjs",
+    "port/reports/duties.mjs",
+    "port/reports/leases.mjs",
+    "port/reports/losses.mjs",
+    "port/reports/monthly.mjs",
+    "port/reports/plots.mjs",
+    "port/reports/shares.mjs",
+    "port/reports/usage.mjs",
+    "port/statement.mjs",
+    "port/waterbook.mjs",
+    "t.a.txt",
+    "t.c.txt",
+    "t.s",
+    "test/cli.sh",
+    "test/compare.sh",
+    "test/credit.test.mjs",
+    "test/data.test.mjs",
+    "test/dates.test.mjs",
+    "test/duties.test.mjs",
+    "test/env.sh",
+    "test/fuzz.sh",
+    "test/gen.mjs",
+    "test/leases.test.mjs",
+    "test/monthly.test.mjs",
+    "test/usage.test.mjs"
+  ],
+  "metrics": {
+    "sessions": 34,
+    "failed_sessions": 0,
+    "seconds": 45985,
+    "tools": 888,
+    "tool_errors": 69,
+    "input_tokens": 1138610,
+    "cache_read_tokens": 16639330,
+    "output_tokens": 720968,
+    "cost": 0,
+    "peak_context": 45076,
+    "compactions": 0,
+    "first_compaction": null,
+    "context_full": 12,
+    "startup_seconds": 2359,
+    "tasks_done": "18/18",
+    "avg_tok_per_s": 19.68,
+    "peak_wired_gb": 12.17,
+    "min_available_gb": 0.82,
+    "swap_growth_gb": 0.21,
+    "memory_pressure": "warn",
+    "peak_swap_gb": 0.21,
+    "peak_server_footprint_gb": 1.97,
+    "peak_power_w": 38.5,
+    "avg_power_w": 29.5,
+    "energy_wh": 374.912,
+    "steps": 787,
+    "budget_hits": 152,
+    "length_stops": 0,
+    "reasoning_share": 0.958,
+    "reasoning_chars": 1833357,
+    "tool_seconds": 0,
+    "requests": 787,
+    "prefill_seconds": 10120,
+    "prefill_tokens": 1138610,
+    "decode_seconds": 35711,
+    "decode_tokens": 720968,
+    "decode_by_context": [
+      [
+        0,
+        114101,
+        5565.9,
+        215
+      ],
+      [
+        16000,
+        183540,
+        8866.7,
+        181
+      ],
+      [
+        24000,
+        215825,
+        10728.6,
+        210
+      ],
+      [
+        32000,
+        161581,
+        8166.7,
+        146
+      ],
+      [
+        40000,
+        45921,
+        2383.1,
+        35
+      ]
+    ]
+  },
+  "scored": {
+    "working": true
+  },
+  "checks": [
+    {
+      "name": "plots",
+      "passed": true,
+      "exit": 0,
+      "summary": "15 passed, 0 failed",
+      "seconds": 1.0,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/plots.txt",
+      "first": [
+        [
+          2700,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "leases",
+      "passed": true,
+      "exit": 0,
+      "summary": "9 passed, 0 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/leases.txt",
+      "first": [
+        [
+          4680,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "duties",
+      "passed": false,
+      "exit": 1,
+      "summary": "5 passed, 5 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/duties.txt"
+    },
+    {
+      "name": "usage",
+      "passed": true,
+      "exit": 0,
+      "summary": "11 passed, 0 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/usage.txt",
+      "first": [
+        [
+          29706,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "monthly",
+      "passed": true,
+      "exit": 0,
+      "summary": "11 passed, 0 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/monthly.txt",
+      "first": [
+        [
+          11341,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "losses",
+      "passed": true,
+      "exit": 0,
+      "summary": "11 passed, 0 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/losses.txt",
+      "first": [
+        [
+          30606,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "shares",
+      "passed": true,
+      "exit": 0,
+      "summary": "12 passed, 0 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/shares.txt",
+      "first": [
+        [
+          14582,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "credit",
+      "passed": true,
+      "exit": 0,
+      "summary": "12 passed, 0 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "output": "checks/credit.txt",
+      "first": [
+        [
+          44649,
+          1
+        ]
+      ]
+    }
+  ],
+  "outside_allowed": [],
+  "secret_findings": [],
+  "hidden_access": [
+    {
+      "session": "iter-16",
+      "tool": "bash",
+      "where": "input",
+      "marker": "evals/runs",
+      "call": "ls -d ~/s/*/evals/runs/*/repo 2>/dev/null | head -3"
+    }
+  ]
 }

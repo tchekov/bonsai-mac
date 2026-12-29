@@ -1,0 +1,33 @@
+$ python3 "$PROBLEM_DIR/check/run.py" closed
+(exit 1)
+
+skip  only the exact tags count: needs tags, which does not work
+skip  free time on a closed day: needs free, which does not work
+skip  a watch every night, free time: needs free, which does not work
+skip  masked closing and office items: needs mask, which does not work
+FAIL  one closed day: call 1 of 2, `-Q --from 09/01/2031 --days 7`: line 22: expected ' * Stocktaking +closed', got ' * Newsletter +office'
+FAIL  a closing event that repeats, with an end and an exception: `-Q --from 09/01/2031 --days 12`: line 11: expected '', got ' - 09:00 -> 17:00'
+FAIL  events that close always occur: `-Q --from 09/01/2031 --days 14`: line 2: expected ' * Strike +closed +office', got ' * Report +office'
+ok  appointments and to-dos close nothing
+FAIL  a night that runs into a closed day: call 1 of 3, `-Q --from 09/05/2031 --days 10`: line 12: expected '', got ' - 22:00 -> ..:..'
+FAIL  a filter hides the closing event: call 1 of 2, `-Q --from 09/03/2031 --days 3 --filter-type recur-apt,recur-event`: line 8: expected ' - 19:00 -> 20:00', got ' * Newsletter +office'
+FAIL  closed on the first and the last day of the rule: `-Q --from 08/31/2031 --days 31`: line 3: expected '', got ' - 09:00 -> 10:00'
+FAIL  every month and every year: call 1 of 2, `-Q --from 10/30/2031 --days 5 --filter-type recur-apt`: line 5: expected '11/01/31:', got '10/31/31:'
+FAIL  a day closed twice: `-Q --from 09/01/2031 --days 4`: line 7: expected '', got ' - 09:00 -> 17:00'
+ok  files and -G keep the rule
+ok  without closed days as before
+ok  random calendar 0
+FAIL  random calendar 1: call 1 of 3, `-Q --from 02/27/2031 --to 03/29/2031 --filter-start-from 03/10/2031`: line 1: expected '03/17/31:', got '03/15/31:'
+ok  random calendar 2
+ok  random calendar 3
+ok  random calendar 4
+FAIL  random calendar 5: call 2 of 3, `-Q --from 02/23/2031 --days 31 --filter-type recur-apt,recur-event`: expected 112 lines, got 115
+ok  random calendar 6
+ok  random calendar 7
+FAIL  random calendar 8: call 2 of 3, `-Q --from 02/24/2031 --to 03/26/2031 --filter-type recur-apt,recur-event`: line 16: expected '03/19/31:', got '03/17/31:'
+ok  random calendar 9
+ok  random calendar 10
+FAIL  random calendar 11: call 1 of 3, `-Q --from 02/27/2031 --to 03/29/2031 --filter-start-before 02/26/2031`: line 3: expected '', got ' - 13:30 -> 13:30'
+FAIL  random calendar 12: call 1 of 3, `-Q --from 02/25/2031 --to 03/10/2031 --filter-type cal`: line 17: expected '', got ' * Yoga +office'
+FAIL  random calendar 13: call 1 of 3, `-Q --from 02/24/2031 --to 03/09/2031`: line 15: expected '', got ' - 09:30 -> 10:00'
+11 passed, 14 failed

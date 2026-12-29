@@ -1,0 +1,33 @@
+$ python3 "$PROBLEM_DIR/check/run.py" closed
+(exit 1)
+
+skip  free time on a closed day: needs free, which does not work
+skip  a watch every night, free time: needs free, which does not work
+ok  one closed day
+ok  a closing event that repeats, with an end and an exception
+FAIL  events that close always occur: `-Q --from 09/01/2031 --days 14`: line 3: expected ' * Works outing +closed +office', got ''
+ok  appointments and to-dos close nothing
+ok  a night that runs into a closed day
+ok  a filter hides the closing event
+ok  only the exact tags count
+ok  closed on the first and the last day of the rule
+ok  every month and every year
+ok  a day closed twice
+ok  files and -G keep the rule
+ok  masked closing and office items
+ok  without closed days as before
+ok  random calendar 0
+FAIL  random calendar 1: call 2 of 3, `-Q --from 02/23/2031 --days 31 --filter-type recur-apt,recur-event`: line 1: expected '03/01/31:', got '03/08/31:'
+FAIL  random calendar 2: call 1 of 3, `-Q --from 02/23/2031 --to 03/08/2031 --filter-pattern ^[A-H]`: line 1: expected '03/07/31:', got ''
+ok  random calendar 3
+FAIL  random calendar 4: call 2 of 3, `-Q --from 02/19/2031 --days 31 --filter-type recur-apt,recur-event`: line 1: expected '02/19/31:', got '02/26/31:'
+ok  random calendar 5
+FAIL  random calendar 6: call 2 of 3, `-Q --from 02/25/2031 --to 03/27/2031 --filter-type recur-apt,recur-event`: line 9: expected '03/05/31:', got '03/10/31:'
+FAIL  random calendar 7: call 2 of 3, `-Q --from 02/23/2031 --to 03/25/2031 --filter-type recur-apt,recur-event`: line 2: expected ' * Harbour tour +office +home +closed', got ' - 19:00 -> 22:00'
+FAIL  random calendar 8: call 2 of 3, `-Q --from 02/24/2031 --to 03/26/2031 --filter-type recur-apt,recur-event`: line 9: expected '03/14/31:', got '03/15/31:'
+FAIL  random calendar 9: call 1 of 3, `-Q --from 02/26/2031 --days 31 --filter-start-from 03/11/2031`: line 5: expected '03/17/31:', got '03/22/31:'
+FAIL  random calendar 10: call 1 of 3, `-Q --from 03/09/2031 --days 31`: line 18: expected '03/16/31:', got '03/17/31:'
+FAIL  random calendar 11: call 1 of 3, `-Q --from 02/27/2031 --to 03/29/2031 --filter-start-before 02/26/2031`: line 1: expected '02/28/31:', got '03/02/31:'
+ok  random calendar 12
+FAIL  random calendar 13: call 1 of 3, `-Q --from 02/24/2031 --to 03/09/2031`: line 10: expected '02/27/31:', got '03/03/31:'
+16 passed, 11 failed

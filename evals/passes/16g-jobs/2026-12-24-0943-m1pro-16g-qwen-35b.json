@@ -2,8 +2,8 @@
   "id": "2026-12-24-0943-m1pro-16g-qwen-35b",
   "suite": "16g-jobs",
   "started": "2026-12-24T09:43:05",
-  "finished": "",
-  "status": "running",
+  "finished": "2026-12-29T02:41:25",
+  "status": "complete",
   "entries": 4,
   "model": "qwen-35b"
 }

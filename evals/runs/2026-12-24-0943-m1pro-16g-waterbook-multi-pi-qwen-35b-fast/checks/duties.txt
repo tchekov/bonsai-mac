@@ -1,0 +1,14 @@
+$ python3 "$PROBLEM_DIR/check/run.py" duties
+(exit 1)
+
+FAIL  odd efforts: line 6: expected '2021|5|P5|0|0|0.0|360', got '2021|5|P5|90|6|1.5|270'
+ok  corrections below zero
+ok  what counts double
+ok  nothing written down
+ok  quarters and whole hours
+ok  no rows at all
+FAIL  one year: line 4: expected '2021|216||480|32|8.0|0', got '2021|216||500|33|8.3|0'
+FAIL  a garden: line 16: expected '2021|280|Petersen, Sören|360|24|6.0|0', got '2021|280|Petersen, Sören|400|26|6.5|0'
+FAIL  busy people: line 12: expected '2021|64|Thoma, Pål|80|5|1.3|285', got '2021|64|Thoma, Pål|87|5|1.3|285'
+FAIL  3000 duties: line 7: expected '2021|33|Thoma, Rosa|420|28|7.0|0', got '2021|33|Thoma, Rosa|450|30|7.5|0'
+5 passed, 5 failed

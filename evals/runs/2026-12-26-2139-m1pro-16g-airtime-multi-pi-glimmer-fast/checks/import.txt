@@ -1,0 +1,40 @@
+$ python3 "$PROBLEM_DIR/check/run.py" import
+(exit 0)
+
+ok  shows, days and ranges: the numbers saved
+ok  shows, days and ranges: the shows
+ok  shows, days and ranges: the slots
+ok  spaces, comments and no line feed at the end: the numbers saved
+ok  spaces, comments and no line feed at the end: the shows
+ok  spaces, comments and no line feed at the end: the slots
+ok  the last slash: the numbers saved
+ok  the last slash: the shows
+ok  the last slash: the slots
+ok  ranges around the week's end: the numbers saved
+ok  ranges around the week's end: the shows
+ok  ranges around the week's end: the slots
+ok  several periods: the numbers saved
+ok  several periods: the shows
+ok  several periods: the slots
+ok  up to 12 hours, past midnight: the numbers saved
+ok  up to 12 hours, past midnight: the shows
+ok  up to 12 hours, past midnight: the slots
+ok  into a plan: the same show twice counts once
+ok  into a plan: shows are replaced, others stay
+ok  into a plan: slots are replaced, others stay
+ok  into a plan: a replaced slot gets the defaults back
+ok  bad lines: unknown forms
+ok  bad lines: comments and empty lines are counted
+ok  bad lines: no from line above
+ok  bad lines: a bad from line leaves the last good one
+ok  bad lines: a bad from line and none before it
+ok  bad lines: until before from
+ok  bad lines: an unknown show, also one that comes later
+ok  bad lines: bad shows and what needs them
+ok  bad lines: bad days
+ok  bad lines: bad times
+ok  bad lines: bad rhythms
+ok  bad lines: one bad line at the very end
+ok  bad lines: no show was saved or changed
+ok  bad lines: no slot was saved
+36 passed, 0 failed

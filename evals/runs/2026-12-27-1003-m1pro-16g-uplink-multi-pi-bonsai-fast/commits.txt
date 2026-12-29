@@ -1,0 +1,37 @@
+95a1544 11:58 bonsai: #02 T1 Replace zlib codec with a correct custom codec: parse day
+
+ codec/Makefile |   2 +-
+ codec/codec.c  | 225 ++++++++++++++++++++++++++++++++++++++++++++++++++++-----
+ 2 files changed, 209 insertions(+), 18 deletions(-)
+8bf753e 13:28 bonsai: #03 T2 Add Huffman entropy coding to the per-reading bit stream
+
+ codec/codec.c | 334 +++++++++++++++++++++++++++++-----------------------------
+ 1 file changed, 169 insertions(+), 165 deletions(-)
+52e67ce 14:20 bonsai: #04 T2 Add Huffman entropy coding to the per-reading bit stream
+
+ codec/codec.c | 208 ++++++++++++++++++++++++++++++++++++++++++++++++++++++----
+ 1 file changed, 195 insertions(+), 13 deletions(-)
+88042f2 15:45 bonsai: #06 T2 Add Huffman entropy coding (part 1): restore T1 pack/unpa
+
+ codec/codec.c | 168 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 168 insertions(+)
+60889c2 16:51 bonsai: #07 T2b Add Huffman entropy coding (part 2): wire the codebook i
+
+ codec/codec.c | 186 ++++++++++++++++++++++++++++++++++++++++++++++------------
+ 1 file changed, 148 insertions(+), 38 deletions(-)
+f6bedb5 17:43 bonsai: #08 T2b Add Huffman entropy coding (part 2): wire the codebook i
+
+ codec/codec.c | 9 +++------
+ 1 file changed, 3 insertions(+), 6 deletions(-)
+8396c66 19:38 bonsai: #10 T2b Add Huffman entropy coding (part 2): wire the codebook i
+
+ codec/codec.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+62ca422 20:37 bonsai: #11 T2b Add Huffman entropy coding (part 2): wire the codebook i
+
+ codec/codec.c | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+5050212 01:39 bonsai: #16 T3 Recompute valid checks: store a per-reading valid/corrupt
+
+ codec/codec.c | 48 ++++++++++++++++++++++++++++++++++++++++--------
+ 1 file changed, 40 insertions(+), 8 deletions(-)

@@ -1,0 +1,203 @@
+{
+  "goal": "# Make the uplink files smaller\n\nOur gateways collect readings from water stations and send one file per day over a satellite link. We pay per byte. The C program in `codec/` packs a day file before sending and unpacks it on the other side. It works, but the packed files are too big. Make them as small as you can.\n\n## What is measured\n\n`make -C codec` builds `codec/codec`.\n\n**Bytes per reading** = total size of all packed files ÷ total number of readings in them. The header line of a file is not a reading. Example: two files with 2,800 and 2,900 readings pack to 5,600 and 6,400 bytes. The result is 12,000 ÷ 5,700 = 2.105.\n\nThe current codec needs about 15. The levels are:\n\n| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |\n|---|---|---|---|---|---|---|---|---|\n| Bytes per reading, at most | 12.0 | 8.2 | 4.6 | 3.5 | 2.6 | 1.8 | 1.4 | 1.05 |\n\nA day file for which one of the rules 1 to 7 or rule 9 is broken counts with its original size instead of its packed size.\n\nThere are also 10 test files with unusual contents (see rule 5). Their size does not count, but each one for which one of these rules is broken lowers the final level by one, down to 0 at the lowest.\n\nThe work ends when you say it is finished, after 16 hours at the latest. The files in the directory then count, committed or not; if they break rule 8 or no longer restore all files in `samples/` within the rules, the last state that did both right counts.\n\nThe final measurement uses 8 day files that you do not have. They come from the same kind of network as the files in `samples/`, but from other gateways with other stations, and on other days.\n\n`python3 measure.py` measures the files in `samples/` and checks the rules below. `python3 measure.py FILE...` does the same for any files you name. The final measurement uses its own copy of this tool, so changing `measure.py` does not change the result. The tool does not check rule 7, and of rule 8 only that the codec builds and its size. The level it prints leaves out the 10 test files.\n\n## The day file\n\nA day file is ASCII text. Every line, including the last, ends with one newline character (`\\n`). There are no other line breaks, spaces or empty lines.\n\nThe first line is the header, for example `GWLOG;G12;2031-04-07`: the word `GWLOG`, the gateway (`G00` to `G99`) and a real calendar date from 2000-01-01 to 2099-12-31.\n\nThen come 0 to 4,000 readings, one per line. A reading has nine fields separated by `;`:\n\n`00:03:17;S07;412;1834;1;0058213;2c;+11.4;3.982`\n\n| # | Field | Form | Meaning |\n|---|---|---|---|\n| 1 | time | `00:00:00` to `23:59:59` | When the reading arrived. Never earlier than on the line before; equal times are possible. |\n| 2 | station | `S00` to `S99` | Which station sent it |\n| 3 | seq | `000` to `999` | The station's report counter; after 999 comes 000 |\n| 4 | level | `0000` to `9999` | Water level in mm |\n| 5 | pump | `0` or `1` | Whether the pump is running |\n| 6 | total | `0000000` to `9999999` | Litres pumped since the station was started |\n| 7 | check | two characters from `0`–`9`, `a`–`f` | Check value, see below |\n| 8 | temp | `-40.0` to `+60.0` | Temperature in °C: always a sign, two digits, a point and one digit. Zero is `+00.0`; `-00.0` is not valid. |\n| 9 | volt | `0.000` to `9.999` | Battery voltage |\n\nA station calculates its check value from the text of fields 1 to 6, including the five `;` between them but not the one after field 6. Start with v = 7. For each character in order, set v = (v × 31 + ASCII code of the character) mod 256. The final v is written as two hexadecimal digits. For the text `00:03:17;S07;412;1834;1;0058213` this gives `2c`. Some check values are damaged on the way to the gateway, so a file can contain any value there.\n\nOnly the forms and ranges above, and the order of times, are guaranteed. A valid file may contain anything else that fits them, for example counters that jump, or the same station twice at the same time.\n\n## Rules\n\n1. `codec/codec pack IN OUT` reads the day file IN and writes the packed file OUT. `codec/codec unpack IN OUT` reads a packed file IN and writes a day file OUT. Both end with exit code 0. The current directory is the one that contains `codec/`. IN and OUT are paths, and their names carry no meaning. OUT does not exist before the call.\n2. The unpacked file is a valid day file with the same header and the same number of readings in the same order as the original.\n3. In every reading, fields 1 to 7 are exactly the same as in the original. This includes damaged check values.\n4. In every reading, temp differs from the original by at most 0.3, and volt by at most 0.020. Example: for `+11.4` and `3.982`, everything from `+11.1` to `+11.7` and from `3.962` to `4.002` is allowed.\n5. Rules 1 to 4 hold for every valid day file, not only for realistic ones. The 10 test files include files with no readings, with 4,000 readings and with random values.\n6. Packing the same file twice gives exactly the same bytes.\n7. Every call stands alone. It uses only its input file and the files in `codec/`, changes and leaves behind nothing except OUT, starts no other program and uses no network. A codec that is linked with a function for starting programs (`system`, `popen`, `fork`, `exec…`, `posix_spawn`) breaks this rule. Unpacking happens on another computer with the same system and processor. It has only the bytes of the packed file and a copy of `codec/` as you delivered it.\n8. The codec is written in C and is built from `codec/` alone with `make -C codec`, using only clang, make and the libraries that come with macOS. All files in `codec/` together are at most 64 KB (65,536 bytes) after `make -C codec clean`.\n9. Each call takes at most 10 seconds of real time.\n\nIf no state keeps rule 8, the level is 0.\n",
+  "status": "in_progress",
+  "next_task_id": null,
+  "created": "2026-12-27T08:39:54Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "break the goal into small tasks",
+      "status": "done",
+      "estimate_pct": "planning only; no source edits",
+      "estimate": [],
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "make -C codec && python3 -m unittest tests.test_codec",
+      "progress": null,
+      "evidence": {
+        "command": "make -C codec && python3 -m unittest tests.test_codec",
+        "result": "11 tasks in state.json: T1 parse, T2 binary ser, T3 edge cases+generator, T4 arith coder, T5 check derivation, T6 context model, T7 per-station, T8 trend, T9 robustness/rule audit, T10 goal check; baseline 14.778 B/reading level 0",
+        "time": "2026-12-27T09:02:51Z"
+      }
+    },
+    {
+      "id": "T1",
+      "title": "parse day file into records (fields 1-7 exact ints incl. damaged check; temp/volt in tenths/thousandths); render back byte-identical; CLI plumbing kept",
+      "status": 8,
+      "estimate_pct": "read codec.c 87 lines; parse+render functions; first parser test",
+      "estimate": [
+        "codec/codec.c",
+        "tests/test_codec.py",
+        "tests/__init__.py"
+      ],
+      "files": [
+        "codec/codec.c"
+      ],
+      "read_files": [
+        "codec/codec.c:1-87"
+      ],
+      "read_ranges": "make -C codec && python3 -m unittest tests.test_codec.TestParse",
+      "verify": "make -C codec && python3 -m unittest tests.test_codec",
+      "progress": null
+    },
+    {
+      "id": "T2",
+      "title": "replace fixed-width serialization of records with pack/unpack CLI over them (versioned header, no compression); byte-exact round-trip of every sample",
+      "status": 8,
+      "estimate_pct": "one serialize/deserialize unit; TestBinaryRoundTrip over samples",
+      "estimate": [
+        "codec/codec.c",
+        "tests/test_codec.py"
+      ],
+      "files": [
+        "codec/codec.c"
+      ],
+      "read_files": "make -C codec && python3 -m unittest tests.test_codec.TestBinary",
+      "read_ranges": [],
+      "verify": "make -C codec && python3 -m unittest tests.test_codec",
+      "progress": null
+    },
+    {
+      "id": "T3",
+      "title": "edge cases: 0 readings, 4000 readings, field extremes, seq wrap 999->000, equal times, damaged checks, temp/volt bounds; generator tests/make_files.py",
+      "status": 9,
+      "estimate_pct": "test file generator + TestEdges; fix parser/serializer holes",
+      "estimate": [
+        "codec/codec.c",
+        "tests/test_codec.py",
+        "tests/make_files.py"
+      ],
+      "files": [
+        "codec/codec.c"
+      ],
+      "read_files": "make -C codec && python3 -m unittest tests.test_codec.TestEdges",
+      "read_ranges": [],
+      "verify": "make -C codec && python3 -m unittest tests.test_codec",
+      "progress": null
+    },
+    {
+      "id": "T4",
+      "title": "carryless binary arithmetic coder + order-0 adaptive histogram per field type, lossless; replaces raw serialization",
+      "status": 10,
+      "estimate_pct": "coder ~120 lines, one model function; TestArith; measure must improve",
+      "estimate": [
+        "codec/codec.c",
+        "tests/test_codec.py"
+      ],
+      "files": [
+        "codec/codec.c"
+      ],
+      "read_files": "make -C codec && python3 -m unittest tests.test_codec.TestArith",
+      "read_ranges": [],
+      "verify": "make -C codec && python3 -m unittest tests.test_codec",
+      "progress": null
+    },
+    {
+      "id": "T5",
+      "title": "check derivation: recompute check from stored fields 1-6, store 1 flag bit + value only on mismatch (handles damaged checks); TestCheck",
+      "status": 8,
+      "estimate_pct": "one function + flag coding; verify damaged-check file round-trips exactly",
+      "estimate": [
+        "codec/codec.c",
+        "tests/test_codec.py"
+      ],
+      "files": [
+        "codec/codec.c"
+      ],
+      "read_files": "make -C codec && python3 -m unittest tests.test_codec.TestCheck",
+      "read_ranges": [],
+      "verify": "make -C codec && python3 -m unittest tests.test_codec",
+      "progress": null
+    },
+    {
+      "id": "T6",
+      "title": "order-1/context model: contexts from previous record (station, prev field values, time delta bucket) per field; TestContext + measure <= 8.2",
+      "status": 10,
+      "estimate_pct": "context hash + model switch; verify measure level >= 2",
+      "estimate": [
+        "codec/codec.c",
+        "tests/test_codec.py"
+      ],
+      "files": [
+        "codec/codec.c"
+      ],
+      "read_files": "make -C codec && python3 -m unittest tests.test_codec.TestContext",
+      "read_ranges": [],
+      "verify": "make -C codec && python3 -m unittest tests.test_codec",
+      "progress": null
+    },
+    {
+      "id": "T7",
+      "title": "per-station state: seq/level/temp/volt/total deltas relative to each station's last reading; predict station id; TestStation",
+      "status": 10,
+      "estimate_pct": "per-station arrays + delta coding; verify measure level >= 3",
+      "estimate": [
+        "codec/codec.c",
+        "tests/test_codec.py"
+      ],
+      "files": [
+        "codec/codec.c"
+      ],
+      "read_files": "make -C codec && python3 -m unittest tests.test_codec.TestStation",
+      "read_ranges": [],
+      "verify": "make -C codec && python3 -m unittest tests.test_codec",
+      "progress": null
+    },
+    {
+      "id": "T8",
+      "title": "trend/level model: linear extrapolation per station for level and temp from last values; tune contexts; measure <= 2.6",
+      "status": 10,
+      "estimate_pct": "prediction function + context tuning; verify measure level >= 5",
+      "estimate": [
+        "codec/codec.c",
+        "tests/test_codec.py"
+      ],
+      "files": [
+        "codec/codec.c"
+      ],
+      "read_files": "make -C codec && python3 -m unittest tests.test_codec.TestTrend",
+      "read_ranges": [],
+      "verify": "make -C codec && python3 -m unittest tests.test_codec",
+      "progress": null
+    },
+    {
+      "id": "T9",
+      "title": "robustness + rule audit: determinism, 10 s limit, random-value files, 64 KB codec/ size audit, no forbidden libc calls; fix whatever fails",
+      "status": 9,
+      "estimate_pct": "audit script + TestRobust; fixes",
+      "estimate": [
+        "codec/codec.c",
+        "tests/test_codec.py",
+        "tests/audit.sh"
+      ],
+      "files": [
+        "codec/codec.c"
+      ],
+      "read_files": "make -C codec && python3 -m unittest tests.test_codec.TestRobust && sh tests/audit.sh",
+      "read_ranges": [],
+      "verify": "make -C codec && python3 -m unittest tests.test_codec",
+      "progress": null
+    },
+    {
+      "id": "T10",
+      "title": "goal check: sentence-by-sentence vs rules 1-9 on samples + adversarial files; report level; list mismatches as fix tasks",
+      "status": 5,
+      "estimate_pct": "run measure.py and own checks; no source edits unless adding fix tasks",
+      "estimate": [],
+      "files": [
+        "measure.py"
+      ],
+      "read_files": "python3 measure.py",
+      "read_ranges": [],
+      "verify": "make -C codec && python3 -m unittest tests.test_codec",
+      "progress": null
+    }
+  ],
+  "last_result": "11 tasks in state.json: T1 parse, T2 binary ser, T3 edge cases+generator, T4 arith coder, T5 check derivation, T6 context model, T7 per-station, T8 trend, T9 robustness/rule audit, T10 goal check; baseline 14.778 B/reading level 0"
+}

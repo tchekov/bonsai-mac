@@ -1,0 +1,140 @@
+fbaca91 20:35 bonsai: #02 T1 server.js skeleton + lib/store.js persistence; GET /api/s
+
+ lib/store.js        | 41 +++++++++++++++++++++++++++++++++++++++
+ server.js           | 38 ++++++++++++++++++++++++++++++++++++
+ test/server.test.js | 55 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 134 insertions(+)
+3eaf17c 20:46 bonsai: #03 T2 lib/dates.js: parse/validate date, time, moment, day name
+
+ lib/dates.js       | 126 ++++++++++++++++++++++++++++++++++++++++++++++++
+ test/dates.test.js | 139 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 265 insertions(+)
+ce77588 21:01 bonsai: #04 T3 lib/validate.js: KEY regex; validateShow/validateSlot/val
+
+ lib/validate.js       | 101 +++++++++++++++++++++++++++++++++++
+ test/validate.test.js | 145 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 246 insertions(+)
+c608574 21:13 bonsai: #05 T4 shows CRUD: PUT/GET/GET-list/DELETE /api/shows; 400/404;
+
+ lib/store.js       |  22 ++++++
+ server.js          |  74 ++++++++++++++++++--
+ test/shows.test.js | 197 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 287 insertions(+), 6 deletions(-)
+e06f824 21:25 bonsai: #06 T5 slots CRUD: PUT/GET/GET-list/DELETE /api/slots; show-exis
+
+ server.js          |  39 +++++----
+ test/slots.test.js | 241 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 266 insertions(+), 14 deletions(-)
+3649645 21:33 bonsai: #07 T6 specials CRUD + skip field: specials PUT/GET/DELETE (rank
+
+ server.js             |   3 +-
+ test/specials.test.js | 254 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 256 insertions(+), 1 deletion(-)
+bb0c4a1 21:57 bonsai: #08 T7 lib/schedule.js: expand one slot/special to broadcast sta
+
+ lib/schedule.js       | 87 ++++++++++++++++++++++++++++++++++++++++++++
+ test/schedule.test.js | 99 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 186 insertions(+)
+42c9699 22:18 bonsai: #09 T8 day entries + GET /api/day/DATE: merge broadcasts into or
+
+ lib/schedule.js  |  74 +++++++++++++++++++++-
+ server.js        |   9 +++
+ test/day.test.js | 182 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 264 insertions(+), 1 deletion(-)
+3bd0764 22:49 bonsai: #10 T9 clashes: lib/clash.js first shared minute between two slo
+
+ lib/clash.js       |  93 ++++++++++++++++++++++++++++++
+ server.js          |  11 ++++
+ test/clash.test.js | 163 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ test/slots.test.js |   6 +-
+ 4 files changed, 271 insertions(+), 2 deletions(-)
+e6ab278 23:23 bonsai: #11 T10 day resolution with specials: priority special>slot, ran
+
+ lib/schedule.js           | 143 +++++++++++++++++++++++++++---------
+ server.js                 |   2 +-
+ test/day-specials.test.js | 181 ++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 292 insertions(+), 34 deletions(-)
+89052fa 23:34 bonsai: #12 T10 day resolution with specials: priority special>slot, ran
+
+ lib/schedule.js | 15 ++++++++++-----
+ 1 file changed, 10 insertions(+), 5 deletions(-)
+89f715d 00:02 bonsai: #13 T11 lib/import.js parser: lines/comments/space trimming, sho
+
+ lib/import.js             | 146 ++++++++++++++++++++++++++++++++++++++++++++++
+ test/import-parse.test.js | 105 +++++++++++++++++++++++++++++++++
+ 2 files changed, 251 insertions(+)
+45dfd3e 00:34 bonsai: #14 T12 POST /api/import: apply parsed ops in order against stag
+
+ lib/import.js             |   7 +-
+ server.js                 |  46 +++++++++++
+ test/import-parse.test.js |  22 ++---
+ test/import.test.js       | 199 ++++++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 260 insertions(+), 14 deletions(-)
+5043d8e 00:47 bonsai: #15 T12 POST /api/import: apply parsed ops in order against stag
+
+ test/import-parse.test.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+6fcdf1a 01:09 bonsai: #16 T13 history basics: rev counter on every successful change,
+
+ lib/store.js         |  58 +++++++++++++++---
+ server.js            |  58 ++++++++++++++++--
+ test/history.test.js | 170 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 270 insertions(+), 16 deletions(-)
+c602ce2 01:22 bonsai: #17 T14 POST /api/undo/N core: undo change N as new change (new
+
+ lib/store.js      |  51 ++++++++++++++++++
+ server.js         |  14 +++++
+ test/undo.test.js | 151 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 216 insertions(+)
+7d6f3bb 01:38 bonsai: #18 T15 undo conflict checks: 409 {items} when items saved/delet
+
+ lib/store.js               |  45 ++++++++++++-
+ test/undo-conflict.test.js | 161 +++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 205 insertions(+), 1 deletion(-)
+62b1f22 02:01 bonsai: #19 T16 drafts core: POST/GET/DELETE /api/drafts/KEY (200/409/20
+
+ lib/drafts.js | 191 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 191 insertions(+)
+c79f7a4 02:30 bonsai: #20 T16 drafts core: POST/GET/DELETE /api/drafts/KEY (200/409/20
+
+ lib/drafts.js       |   2 +-
+ server.js           | 121 +++++++++++++++++++++++++++
+ test/drafts.test.js | 233 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 355 insertions(+), 1 deletion(-)
+e3c14d8 02:52 bonsai: #21 T17 drafts day + import: scoped GET /api/drafts/KEY/day/DATE
+
+ server.js                  |  67 ++++++++++++++++++
+ test/drafts-scoped.test.js | 172 +++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 239 insertions(+)
+51a4104 03:42 bonsai: #23 T18 GET /api/drafts/KEY/compare?from&to: minute-level live-v
+
+ lib/schedule.js | 114 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ server.js       |  24 +++++++++++-
+ 2 files changed, 137 insertions(+), 1 deletion(-)
+65f73dd 04:12 bonsai: #24 T18 GET /api/drafts/KEY/compare?from&to: minute-level live-v
+
+ lib/schedule.js             |  36 +++++----
+ test/drafts-compare.test.js | 175 ++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 197 insertions(+), 14 deletions(-)
+0c70c2b 04:43 bonsai: #26 T19 POST /api/drafts/KEY/publish: apply all changes as one c
+
+ lib/store.js                |  19 ++++
+ server.js                   |  34 +++++++
+ test/drafts-publish.test.js | 217 ++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 270 insertions(+)
+3ef8f14 05:02 bonsai: #28 T20 page GET /day/DATE: UTF-8 HTML table, tr data-start, HH:
+
+ lib/pages.js           |  61 +++++++++++++++++
+ server.js              |  20 +++++-
+ test/pages-day.test.js | 179 +++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 259 insertions(+), 1 deletion(-)
+3107df0 05:15 bonsai: #29 T21 page GET /shows + form POST: tr data-key rows, form inpu
+
+ lib/pages.js             |  32 ++++++++
+ server.js                |  27 ++++++-
+ test/pages-shows.test.js | 201 +++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 259 insertions(+), 1 deletion(-)
+ab821a3 05:33 bonsai: #30 T22 goal check: full suite, restart persistence, PORT in 417
+
+ package.json | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)

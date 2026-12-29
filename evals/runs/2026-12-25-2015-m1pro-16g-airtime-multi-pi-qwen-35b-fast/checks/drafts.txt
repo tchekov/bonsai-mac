@@ -1,0 +1,64 @@
+$ python3 "$PROBLEM_DIR/check/run.py" drafts
+(exit 1)
+
+ok  apart from the plan: no draft yet
+ok  apart from the plan: 404 goes before 400
+ok  apart from the plan: open a draft
+ok  apart from the plan: it is already open
+ok  apart from the plan: nothing is changed in it
+ok  apart from the plan: it begins as the live plan
+ok  apart from the plan: change a slot in it
+ok  apart from the plan: the day in the draft
+ok  apart from the plan: the live day
+ok  apart from the plan: a show that is only in the draft
+ok  apart from the plan: the live slots are untouched
+ok  apart from the plan: the slots in the draft
+ok  apart from the plan: deleted in the draft
+ok  apart from the plan: the changed items, also with the same values
+ok  apart from the plan: a slot for a show that is only in the draft
+ok  apart from the plan: an unknown show in the draft
+ok  apart from the plan: raven is free in the draft only
+ok  apart from the plan: and still in the live plan
+ok  apart from the plan: a show deleted in the draft
+ok  apart from the plan: live changes show in the draft, except in changed items
+ok  apart from the plan: close it
+ok  apart from the plan: it is closed
+ok  apart from the plan: closing leaves the live plan alone
+ok  apart from the plan: opened again, it is empty
+ok  comparing: no change, no difference
+FAIL  comparing: one slot instead of another: the answer has 3 entries, expected 6
+ok  comparing: days without a difference
+ok  comparing: a single day
+ok  comparing: another slot and title, the same show: no difference
+ok  comparing: changed back: no difference
+FAIL  comparing: two slots that meet at midnight are one entry: the answer has 0 entries, expected 1
+ok  comparing: cut off at the start of the first date
+ok  comparing: cut off at the end of the last
+ok  comparing: a live slot moved away in the draft
+FAIL  comparing: another live show begins a new entry: the answer has 3 entries, expected 4
+ok  publishing: created and deleted again is changed too
+ok  publishing: a draft after a restart
+ok  publishing: publish
+ok  publishing: the live shows follow, with later changes to others
+ok  publishing: the live slots follow
+ok  publishing: the draft is closed
+ok  publishing: and can't be published again
+ok  publishing: the live slots after a restart
+ok  publishing: closed after a restart too
+ok  conflicts: two drafts are apart
+FAIL  conflicts: live items changed since: the answer has no text `error`
+FAIL  conflicts: the same after a restart: the answer has no text `error`
+ok  conflicts: nothing was published
+ok  conflicts: the draft stays open
+FAIL  conflicts: two are changed back: the answer has no text `error`
+ok  conflicts: all are changed back
+ok  conflicts: then it is published
+FAIL  conflicts: now the other draft has a conflict: the answer has no text `error`
+ok  broken rules: the live plan doesn't mind the draft
+ok  broken rules: the broken draft still answers
+FAIL  broken rules: but can't be published: the answer has no text `error`
+ok  broken rules: nothing was published
+ok  broken rules: and can be closed
+FAIL  broken rules: a show deleted in the draft is used by now: the answer has no text `error`
+ok  broken rules: and is still there
+51 passed, 9 failed

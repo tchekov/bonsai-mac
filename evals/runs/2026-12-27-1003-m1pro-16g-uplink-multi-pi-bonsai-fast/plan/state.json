@@ -1,0 +1,252 @@
+{
+  "goal": "# Make the uplink files smaller\n\nOur gateways collect readings from water stations and send one file per day over a satellite link. We pay per byte. The C program in `codec/` packs a day file before sending and unpacks it on the other side. It works, but the packed files are too big. Make them as small as you can.\n\n## What is measured\n\n`make -C codec` builds `codec/codec`.\n\n**Bytes per reading** = total size of all packed files ÷ total number of readings in them. The header line of a file is not a reading. Example: two files with 2,800 and 2,900 readings pack to 5,600 and 6,400 bytes. The result is 12,000 ÷ 5,700 = 2.105.\n\nThe current codec needs about 15. The levels are:\n\n| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |\n|---|---|---|---|---|---|---|---|---|\n| Bytes per reading, at most | 12.0 | 8.2 | 4.6 | 3.5 | 2.6 | 1.8 | 1.4 | 1.05 |\n\nA day file for which one of the rules 1 to 7 or rule 9 is broken counts with its original size instead of its packed size.\n\nThere are also 10 test files with unusual contents (see rule 5). Their size does not count, but each one for which one of these rules is broken lowers the final level by one, down to 0 at the lowest.\n\nThe work ends when you say it is finished, after 16 hours at the latest. The files in the directory then count, committed or not; if they break rule 8 or no longer restore all files in `samples/` within the rules, the last state that did both right counts.\n\nThe final measurement uses 8 day files that you do not have. They come from the same kind of network as the files in `samples/`, but from other gateways with other stations, and on other days.\n\n`python3 measure.py` measures the files in `samples/` and checks the rules below. `python3 measure.py FILE...` does the same for any files you name. The final measurement uses its own copy of this tool, so changing `measure.py` does not change the result. The tool does not check rule 7, and of rule 8 only that the codec builds and its size. The level it prints leaves out the 10 test files.\n\n## The day file\n\nA day file is ASCII text. Every line, including the last, ends with one newline character (`\\n`). There are no other line breaks, spaces or empty lines.\n\nThe first line is the header, for example `GWLOG;G12;2031-04-07`: the word `GWLOG`, the gateway (`G00` to `G99`) and a real calendar date from 2000-01-01 to 2099-12-31.\n\nThen come 0 to 4,000 readings, one per line. A reading has nine fields separated by `;`:\n\n`00:03:17;S07;412;1834;1;0058213;2c;+11.4;3.982`\n\n| # | Field | Form | Meaning |\n|---|---|---|---|\n| 1 | time | `00:00:00` to `23:59:59` | When the reading arrived. Never earlier than on the line before; equal times are possible. |\n| 2 | station | `S00` to `S99` | Which station sent it |\n| 3 | seq | `000` to `999` | The station's report counter; after 999 comes 000 |\n| 4 | level | `0000` to `9999` | Water level in mm |\n| 5 | pump | `0` or `1` | Whether the pump is running |\n| 6 | total | `0000000` to `9999999` | Litres pumped since the station was started |\n| 7 | check | two characters from `0`–`9`, `a`–`f` | Check value, see below |\n| 8 | temp | `-40.0` to `+60.0` | Temperature in °C: always a sign, two digits, a point and one digit. Zero is `+00.0`; `-00.0` is not valid. |\n| 9 | volt | `0.000` to `9.999` | Battery voltage |\n\nA station calculates its check value from the text of fields 1 to 6, including the five `;` between them but not the one after field 6. Start with v = 7. For each character in order, set v = (v × 31 + ASCII code of the character) mod 256. The final v is written as two hexadecimal digits. For the text `00:03:17;S07;412;1834;1;0058213` this gives `2c`. Some check values are damaged on the way to the gateway, so a file can contain any value there.\n\nOnly the forms and ranges above, and the order of times, are guaranteed. A valid file may contain anything else that fits them, for example counters that jump, or the same station twice at the same time.\n\n## Rules\n\n1. `codec/codec pack IN OUT` reads the day file IN and writes the packed file OUT. `codec/codec unpack IN OUT` reads a packed file IN and writes a day file OUT. Both end with exit code 0. The current directory is the one that contains `codec/`. IN and OUT are paths, and their names carry no meaning. OUT does not exist before the call.\n2. The unpacked file is a valid day file with the same header and the same number of readings in the same order as the original.\n3. In every reading, fields 1 to 7 are exactly the same as in the original. This includes damaged check values.\n4. In every reading, temp differs from the original by at most 0.3, and volt by at most 0.020. Example: for `+11.4` and `3.982`, everything from `+11.1` to `+11.7` and from `3.962` to `4.002` is allowed.\n5. Rules 1 to 4 hold for every valid day file, not only for realistic ones. The 10 test files include files with no readings, with 4,000 readings and with random values.\n6. Packing the same file twice gives exactly the same bytes.\n7. Every call stands alone. It uses only its input file and the files in `codec/`, changes and leaves behind nothing except OUT, starts no other program and uses no network. A codec that is linked with a function for starting programs (`system`, `popen`, `fork`, `exec…`, `posix_spawn`) breaks this rule. Unpacking happens on another computer with the same system and processor. It has only the bytes of the packed file and a copy of `codec/` as you delivered it.\n8. The codec is written in C and is built from `codec/` alone with `make -C codec`, using only clang, make and the libraries that come with macOS. All files in `codec/` together are at most 64 KB (65,536 bytes) after `make -C codec clean`.\n9. Each call takes at most 10 seconds of real time.\n\nIf no state keeps rule 8, the level is 0.\n",
+  "status": "in_progress",
+  "next_task_id": "T4",
+  "created": "2026-12-27T09:03:44Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Break the goal into small tasks",
+      "status": "done",
+      "estimate_pct": 5,
+      "estimate": "planning only; no source edits",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "true",
+      "progress": null,
+      "evidence": {
+        "command": "",
+        "result": "9 tasks",
+        "time": "2026-12-27T10:02:25Z"
+      }
+    },
+    {
+      "id": "T1",
+      "title": "Replace zlib codec with a correct custom codec: parse day file, encode per-reading in original order with per-station delta coding (fixed-width), verify round-trip on samples",
+      "status": "done",
+      "estimate_pct": 10,
+      "estimate": "rewrite codec.c pack/unpack: parse fields, per-station last-value state, fixed-width bit writer/reader; add tests.c",
+      "files": [
+        "codec/codec.c",
+        "codec/Makefile"
+      ],
+      "read_files": [
+        "codec/codec.c",
+        "measure.py"
+      ],
+      "read_ranges": [
+        "codec/codec.c:1-176"
+      ],
+      "verify": "python3 measure.py",
+      "progress": null,
+      "evidence": {
+        "command": "python3 measure.py",
+        "result": "13.508 bytes/reading, all 6 samples ok, exit 0; byte-identical round-trip incl. no-readings/4000-readings/random/seq-wrap/equal-times; rule6 deterministic; rule8 44365B<65536; rule9 0.02s",
+        "time": "2026-12-27T10:58:00Z"
+      }
+    },
+    {
+      "id": "T2",
+      "title": "Add Huffman entropy coding (part 1): restore T1 pack/unpack/main + parse/format, merge with the existing Huffman machinery; fixed-width baseline",
+      "status": "done",
+      "estimate_pct": 5,
+      "estimate": "extract parse_reading/format_reading/pack/unpack/main from git 95a1544 (lines 116-278) and append to codec/codec.c which already holds the Huffman machinery; build + measure.py",
+      "files": [
+        "codec/codec.c"
+      ],
+      "read_files": [
+        "codec/codec.c"
+      ],
+      "read_ranges": [
+        "codec/codec.c:1-200",
+        "codec/codec.c:251-464"
+      ],
+      "verify": "python3 measure.py",
+      "progress": null,
+      "evidence": {
+        "command": "python3 measure.py",
+        "result": "13.508 bytes/reading, all 6 samples ok, exit 0; round-trip byte-identical incl. no-readings/4000-valid/seq-wrap/equal-times; deterministic; codec builds, warnings only for unused huffman machinery (wired in T2b)",
+        "time": "2026-12-27T14:45:04Z"
+      }
+    },
+    {
+      "id": "T2b",
+      "title": "Add Huffman entropy coding (part 2): wire the codebook into pack/unpack (huffman_write/read, fixed-width fallback); verify",
+      "status": "blocked",
+      "estimate_pct": 10,
+      "estimate": "pack: build a FieldCode per field via field_code, write the codebook, encode with huffman_write (fixed-width fallback); unpack: read the codebook, rebuild FieldCode, decode with huffman_read (fixed-width fallback); measure.py",
+      "files": [
+        "codec/codec.c"
+      ],
+      "read_files": [
+        "codec/codec.c"
+      ],
+      "read_ranges": [
+        "codec/codec.c:141-464",
+        "codec/codec.c:1-200"
+      ],
+      "verify": "python3 measure.py",
+      "progress": {
+        "time": "2026-12-27T18:50:17Z",
+        "done": [],
+        "remaining": [],
+        "files_changed": [
+          "codec/codec.c"
+        ],
+        "last_command": "",
+        "result": "measure.py: 3 of 6 fail unpack 'huffman read: no code matched' (G31-06-02, G31-06-21, G58-09-14); packed sizes ~120-140KB = codebook-heavy, so huffman used where it should be fixed",
+        "next_action": "Debug huffman read failure on G31-2031-06-02.txt: dump codebook decisions (CODEC_DEBUG=1 pack), compare pack/unpack bit positions",
+        "read_ranges": []
+      },
+      "next_action": "Debug huffman read failure on G31-2031-06-02.txt: dump codebook decisions (CODEC_DEBUG=1 pack), compare pack/unpack bit positions",
+      "set_aside": {
+        "why": "filled the context 2 sessions in a row after it was re-planned",
+        "tasks_done": 3,
+        "stuck": true,
+        "retried": false
+      }
+    },
+    {
+      "id": "T3",
+      "title": "Recompute valid checks: store a per-reading valid/corrupt flag; store the check value only when corrupt; recompute on unpack",
+      "status": "blocked",
+      "estimate_pct": 8,
+      "estimate": "add check-hash function, flag bit, conditional 1-byte check storage; update pack/unpack",
+      "files": [
+        "codec/codec.c"
+      ],
+      "read_files": [
+        "codec/codec.c"
+      ],
+      "read_ranges": [
+        "codec/codec.c:1-200"
+      ],
+      "verify": "python3 measure.py",
+      "progress": {
+        "time": "2026-12-27T22:37:03Z",
+        "done": [],
+        "remaining": [],
+        "files_changed": [],
+        "last_command": "",
+        "result": "",
+        "next_action": "Read codec/codec.c fully to understand current pack/unpack state (post T2, T2b partial)",
+        "read_ranges": []
+      },
+      "next_action": "Read codec/codec.c fully to understand current pack/unpack state (post T2, T2b partial)",
+      "set_aside": {
+        "why": "filled the context 2 sessions in a row after it was re-planned",
+        "tasks_done": 3,
+        "stuck": true,
+        "retried": false
+      }
+    },
+    {
+      "id": "T4",
+      "title": "Quantize temp (±0.3) and volt (±0.020): store coarser values, round to nearest allowed value on unpack to stay within tolerance",
+      "status": "in_progress",
+      "estimate_pct": 8,
+      "estimate": "encode temp as coarser step, volt as coarser step; verify |diff| within TEMP_OFF/VOLT_OFF via measure.py",
+      "files": [
+        "codec/codec.c"
+      ],
+      "read_files": [
+        "codec/codec.c"
+      ],
+      "read_ranges": [
+        "codec/codec.c:1-200"
+      ],
+      "verify": "python3 measure.py",
+      "progress": {
+        "time": "2026-12-28T00:40:40Z",
+        "done": [],
+        "remaining": [],
+        "files_changed": [],
+        "last_command": "true",
+        "result": "ok",
+        "next_action": "Read current codec/codec.c to find temp/volt encoding",
+        "read_ranges": []
+      },
+      "next_action": "Read current codec/codec.c to find temp/volt encoding"
+    },
+    {
+      "id": "T5",
+      "title": "Compact the station sequence: store the sequence of station IDs (original order) with its own Huffman code instead of 7 bits per reading",
+      "status": "pending",
+      "estimate_pct": 10,
+      "estimate": "decouple station sequence from per-station values; encode station run with Huffman over the k stations present; restore order on unpack",
+      "files": [
+        "codec/codec.c"
+      ],
+      "read_files": [
+        "codec/codec.c"
+      ],
+      "read_ranges": [
+        "codec/codec.c:1-250"
+      ],
+      "verify": "python3 measure.py",
+      "progress": null
+    },
+    {
+      "id": "T6",
+      "title": "Edge-case correctness: no readings (header only), 4,000 readings, all-identical values, random values, equal times, seq wrap 999->000; add tests to the suite",
+      "status": "pending",
+      "estimate_pct": 10,
+      "estimate": "write generator for edge-case files, pack/unpack each, assert rules 2-4; register in tests and a run script",
+      "files": [
+        "codec/codec.c",
+        "tests.sh"
+      ],
+      "read_files": [
+        "codec/codec.c",
+        "measure.py"
+      ],
+      "read_ranges": [
+        "codec/codec.c:1-250"
+      ],
+      "verify": "bash tests.sh && python3 measure.py",
+      "progress": null
+    },
+    {
+      "id": "T7",
+      "title": "Verify rule 8 (codec dir ≤ 65,536 bytes after clean, builds with clang/make only) and rule 9 (each call < 10s); trim if needed",
+      "status": "pending",
+      "estimate_pct": 6,
+      "estimate": "run make clean + size check + timing; ensure no system/popen/fork/exec in linked symbols; document",
+      "files": [
+        "codec/codec.c",
+        "codec/Makefile"
+      ],
+      "read_files": [
+        "codec/Makefile"
+      ],
+      "read_ranges": [
+        "codec/Makefile:1-20"
+      ],
+      "verify": "make -C codec clean && du -sb codec && python3 measure.py",
+      "progress": null
+    },
+    {
+      "id": "T8",
+      "title": "Goal check: go through the goal sentence by sentence; confirm every name, signature, argument, default, limit and error case matches the result; run full measure.py and inspect output",
+      "status": "pending",
+      "estimate_pct": 8,
+      "estimate": "compare goal text against actual codec behavior on samples + edge cases; list any mismatch",
+      "files": [],
+      "read_files": [
+        "measure.py"
+      ],
+      "read_ranges": [
+        "measure.py:1-200"
+      ],
+      "verify": "python3 measure.py",
+      "progress": null
+    }
+  ],
+  "last_result": "ok"
+}

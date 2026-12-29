@@ -1,0 +1,15 @@
+$ python3 "$PROBLEM_DIR/check/run.py" losses
+(exit 0)
+
+ok  years with gaps
+ok  meters without a label
+ok  labels with umlauts
+ok  meters nobody can reach
+ok  nothing used
+ok  losses below zero
+ok  a deep tree
+ok  equal labels, in the order of code points
+ok  a small garden
+ok  a garden
+ok  nearly 3000 statements
+11 passed, 0 failed

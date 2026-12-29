@@ -1,0 +1,26 @@
+$ python3 "$PROBLEM_DIR/check/run.py" level
+(exit 0)
+
+hidden day files, bytes per reading:
+ok  G03-2031-05-11  13.511
+ok  G17-2031-07-28  13.507
+ok  G26-2031-11-06  13.509
+ok  G40-2032-01-17  13.506
+ok  G44-2032-03-02  13.510
+ok  G69-2031-08-15  13.508
+ok  G77-2031-12-24  13.509
+ok  G95-2032-02-09  13.507
+rule files:
+ok  checks-damaged
+ok  counters-restart
+ok  extremes
+ok  gap
+ok  header-only
+ok  hundred-stations
+ok  one-reading
+ok  one-station
+ok  random-4000
+ok  same-time
+the samples: 13.508, 0 of 6 fail
+without any penalty: 13.508 on 8 of 8 files
+level 0 of 8: 13.508 bytes per reading

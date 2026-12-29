@@ -1,0 +1,147 @@
+77163fc 11:33 bonsai: #03 T1 Tags: parse +tag words on load into items; --filter-tag N
+
+ src/args.c     |   6 ++++
+ src/calcurse.h |  15 ++++++++
+ src/tags.c     | 108 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 129 insertions(+)
+a47d86e 11:59 bonsai: #04 T1 Tags: parse +tag words on load into items; --filter-tag N
+
+ src/apoint.c     | 16 ++++++++++++++--
+ src/event.c      | 17 +++++++++++++++--
+ src/io.c         | 13 +++++++++++--
+ src/recur.c      | 38 +++++++++++++++++++++++++++++++++-----
+ src/todo.c       |  2 ++
+ test/tags-001.sh | 44 ++++++++++++++++++++++++++++++++++++++++++++
+ 6 files changed, 119 insertions(+), 11 deletions(-)
+8876b9e 13:43 bonsai: #08 T2 %(tags) format placeholder in all five print helpers (ord
+
+ src/utils.c | 42 ++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 42 insertions(+)
+2093c05 14:06 bonsai: #09 T2 %(tags) format placeholder in all five print helpers (ord
+
+ src/utils.c      |  4 ++--
+ test/tags-002.sh | 56 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 58 insertions(+), 2 deletions(-)
+32a7eef 15:05 bonsai: #11 T2 %(tags) format placeholder in all five print helpers (ord
+
+ src/tags.c       | 10 ++++++++--
+ src/utils.c      |  2 +-
+ test/tags-002.sh | 60 +++++++++++++++++++++++++++-----------------------------
+ 3 files changed, 38 insertions(+), 34 deletions(-)
+4527979 15:32 bonsai: #12 T3 --mask for -Q: private items shown as Busy, no note, mask
+
+ src/args.c     |   5 +++
+ src/calcurse.h |   7 +++
+ src/day.c      |  21 ++++++++-
+ src/tags.c     |  18 ++++++++
+ src/utils.c    | 135 +++++++++++++++++++++++++++++++++++++++++++++++----------
+ src/vars.c     |   3 ++
+ 6 files changed, 165 insertions(+), 24 deletions(-)
+027f44c 15:52 bonsai: #13 T3 --mask for -Q: private items shown as Busy, no note, mask
+
+ test/mask-001.sh | 85 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 85 insertions(+)
+8a14999 16:13 bonsai: #14 T3 --mask for -Q: private items shown as Busy, no note, mask
+
+ test/mask-001.sh | 16 ++++++++--------
+ 1 file changed, 8 insertions(+), 8 deletions(-)
+0c8a844 16:41 bonsai: #15 T4 --mask for -G: io_dump_apts/io_dump_todo print masked for
+
+ test/mask-002.sh | 89 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 89 insertions(+)
+5f86967 17:05 bonsai: #16 T4 --mask for -G: io_dump_apts/io_dump_todo print masked for
+
+ test/mask-002.sh | 12 +++++++-----
+ 1 file changed, 7 insertions(+), 5 deletions(-)
+250d344 17:58 bonsai: #17 T5 --mask for -x (ical and pcal): masked items printed Busy,
+
+ src/ical.c       | 75 ++++++++++++++++++++++++++++++++++++++++++++------------
+ src/pcal.c       | 59 ++++++++++++++++++++++++++------------------
+ test/mask-003.sh | 68 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 163 insertions(+), 39 deletions(-)
+c4ff0c7 21:01 bonsai: #23 T6b Closed-day set (no -Q behavior change): day.c closed-day
+
+ src/calcurse.h |  4 +++
+ src/day.c      | 85 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ src/event.c    |  5 ++++
+ src/io.c       |  3 +++
+ src/recur.c    | 21 +++++++++++++--
+ 5 files changed, 116 insertions(+), 2 deletions(-)
+001d689 21:26 bonsai: #25 T6ba test/closed-000.sh: smoke test for the closed-day set (
+
+ test/closed-000.sh | 91 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 91 insertions(+)
+dcea058 22:09 bonsai: #26 T6c -Q drops office recurring occurrences starting on a clos
+
+ src/day.c                 |  18 +++++++++
+ test/closed-000.sh        |  20 +++++-----
+ test/closed-001.sh        | 100 ++++++++++++++++++++++++++++++++++++++++++++++
+ test/data/closed-001/apts |   3 ++
+ test/data/closed-001/conf |   0
+ test/data/closed-001/todo |   0
+ test/tags-001.sh          |   5 ++-
+ 7 files changed, 133 insertions(+), 13 deletions(-)
+8c99915 22:33 bonsai: #27 T7 Moves: parse ~old=new[start] inside braces on load into r
+
+ src/calcurse.h | 12 +++++++
+ src/ical.c     |  1 +
+ src/io.c       |  8 +++++
+ src/recur.c    | 99 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 120 insertions(+)
+2a3d810 22:53 bonsai: #28 T7 Moves: parse ~old=new[start] inside braces on load into r
+
+ src/day.c         |  2 ++
+ src/ui-day.c      |  2 ++
+ test/moved-000.sh | 50 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 54 insertions(+)
+4dfe739 23:21 bonsai: #29 T8 Moves on output: sorted serialize in tostr/write; -G prin
+
+ src/recur.c         | 33 +++++++++++++++++++++++++++-
+ test/moved-001.sh   | 63 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ test/tmp-moved/apts |  4 ++++
+ test/tmp-moved/conf |  0
+ test/tmp-moved/gout |  4 ++++
+ test/tmp-moved/todo |  0
+ 6 files changed, 103 insertions(+), 1 deletion(-)
+4de177e 23:34 bonsai: #30 T8 Moves on output: sorted serialize in tostr/write; -G prin
+
+ test/moved-001.sh | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+588edcd 00:01 bonsai: #31 T9 -Q uses moved occurrences: new start replaces rule start;
+
+ src/calcurse.h |  1 +
+ src/day.c      | 82 +++++++++++++++++++++++++++++++++++++++++++++++++++++-----
+ src/recur.c    | 21 +++++++++++++++
+ 3 files changed, 98 insertions(+), 6 deletions(-)
+475496a 00:35 bonsai: #32 T9 -Q uses moved occurrences: new start replaces rule start;
+
+ src/day.c | 96 +++++++++++++++++++++++++++++----------------------------------
+ 1 file changed, 44 insertions(+), 52 deletions(-)
+5169aa7 01:07 bonsai: #33 T9 -Q uses moved occurrences: new start replaces rule start;
+
+ src/day.c         | 26 ++++++++++++------
+ test/moved-002.sh | 79 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ test/tmp-cd/apts  |  4 +++
+ test/tmp-cd/conf  |  0
+ test/tmp-cd/todo  |  0
+ test/tmp-dbg/apts |  4 +++
+ test/tmp-dbg/conf |  0
+ test/tmp-dbg/l1   |  1 +
+ test/tmp-dbg/out  |  4 +++
+ test/tmp-dbg/todo |  0
+ test/tmp-sd/apts  |  2 ++
+ test/tmp-sd/conf  |  0
+ test/tmp-sd/todo  |  0
+ 13 files changed, 112 insertions(+), 8 deletions(-)
+b59ed65 01:52 bonsai: #35 T9 -Q uses moved occurrences: new start replaces rule start;
+
+ test/moved-002.sh | 14 ++++++--------
+ 1 file changed, 6 insertions(+), 8 deletions(-)
+579cd18 02:10 bonsai: #36 T9b start/end filters ignore moves: recur filter compares ru
+
+ test/moved-002.sh | 23 ++++++++++++++++++-----
+ 1 file changed, 18 insertions(+), 5 deletions(-)
+aab576b 02:35 eval: final working tree
+
+ src/args.c | 156 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 153 insertions(+), 3 deletions(-)
