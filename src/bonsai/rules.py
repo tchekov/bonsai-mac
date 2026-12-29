@@ -166,6 +166,12 @@ class MemoryGuard:
                       if self.resume else "")
 
 
+# Bonsai often writes state.json anew, with the goal in it (52 of 131 recorded plans). With the longest
+# goal that took more than a step may write: both tries were lost, and so was the plan (calendar-rules
+# 2026-12-29-0241).
+PLAN_IN_PARTS = ("Leave the goal in state.json as it is and add a few tasks per call: a very long call is cut off "
+                 "and lost.")
+
 NUDGE_SHARE = 0.8   # of a session's context limit: past it, the agent is told to wrap up (ContextNudge)
 
 
@@ -219,7 +225,8 @@ class ContextNudge:
         head = (f"{events.RUNNER_NOTE} Your context holds {ui.tokens(total)} tokens; this session ends at "
                 f"about {ui.tokens(self.limit)}. ")
         if tid == "T0":
-            return head + "As soon as possible, write the tasks to state.json and mark T0 done."
+            return head + ("As soon as possible, write the tasks to state.json and mark T0 done. "
+                           + PLAN_IN_PARTS)
         verify = str(task.raw.get("verify") or "").strip()
         check = f"`{verify}`" if verify else "its verify command"
         return (head + f"If {tid} is finished and {check} passes, mark it done; otherwise record the exact "
@@ -294,8 +301,8 @@ class Progress:
             self.full = (tid, self.full[1] + 1 if self.full[0] == tid else 1) if full and unfinished else ("", 0)
             if unfinished and not memory:
                 stuck = self._unfinished(tid)
-            if unfinished and (full or memory or hung):
-                self.resume = (tid, "context" if full else "memory" if memory else "tool", hung)
+            if unfinished and (full or memory or hung or tid == "T0"):
+                self.resume = (tid, "context" if full else "memory" if memory else "tool" if hung else "plan", hung)
         if not memory:          # else the server is stopped, and there is no progress to judge
             self.unchanged = 0 if r.get("changed", True) else self.unchanged + 1
             if self.unchanged >= UNCHANGED_IN_A_ROW:

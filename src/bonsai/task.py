@@ -68,7 +68,8 @@ def session_message(task: Task, resumed: str = "", hung: str = "", limit: float 
     early, "context" (ContextGuard), "memory" (MemoryGuard) or "tool"
     (a tool call ran past session.tool_limit: `hung` names it, `limit` is the limit in seconds);
     "interrupted": an eval run that goes on after an interruption; "aside": its second try
-    (Plan.retry). The loop adds the brief (brief.py)."""
+    (Plan.retry); "plan": T0 again, whose session ended without a reason of its own. The loop
+    adds the brief (brief.py)."""
     if task.id == "T0":
         return ("Continue the plan in .bonsai/. This session's task: T0 — break the goal into small "
                 "tasks, each one function, one test group or one fix, with its own verify command, "
@@ -76,7 +77,7 @@ def session_message(task: Task, resumed: str = "", hung: str = "", limit: float 
                 "source files. Write the tasks to state.json, whose goal is the one below, mark T0 done "
                 "with `bonsai checkpoint --task T0 --status done`, then stop."
                 + (" An earlier session on T0 ended before it was done: keep the tasks it wrote and add "
-                   "what is missing." if resumed else ""))
+                   "what is missing, before you read much code. " + rules.PLAN_IN_PARTS if resumed else ""))
     return (f"Continue the plan in .bonsai/. This session's task: {task.id} — {task.title}. "
             f"What you need from the plan files is below. Do only {task.id}. Checkpoint with "
             "`bonsai checkpoint` as you go; mark it done only after its verify command passes, then stop."

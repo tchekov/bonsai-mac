@@ -68,6 +68,16 @@ class PlanTests(IsolatedTest):
         self.assertEqual(fixed["status"], "in_progress")
         self.assertEqual(self.plan.load()["next_task_id"], "T1")
 
+    def test_a_status_bonsai_does_not_know_means_pending(self):
+        self.plan.create("g")
+        d = self.plan.load()
+        d["tasks"] += [{"id": "T1", "title": "a", "status": 8}, {"id": "T2", "title": "b", "status": ["x"]}]
+        self.plan.state_path.write_text(json.dumps(d))
+        self.assertIn("starts T1", self.plan.checkpoint(task_id="T0", status="done"))
+        state = self.plan.normalize()
+        self.assertEqual((state["next_task_id"], state["status"]), ("T1", "in_progress"))
+        self.assertEqual([t.status for t in Plan.tasks(state)], ["done", "pending", "pending"])
+
     def test_overall_status(self):
         state = add_tasks(self.plan, ("T1", "done"))
         self.assertEqual(Plan.overall_status(state), "done")

@@ -365,10 +365,14 @@ class Plan:
         for raw in state.get("tasks") or []:
             if not isinstance(raw, dict):
                 continue
+            status = raw.get("status")
             out.append(Task(
                 id=_printable(raw.get("id", "?")).strip() or "?",
                 title=" ".join(_printable(raw.get("title") or "").split()),
-                status=str(raw.get("status") or "pending"),
+                # Anything else is a task nobody has started. A script of the agent once wrote each
+                # task's estimate there (uplink 2026-12-27-0939, "status": 8): no task was pending,
+                # and the run ended after its plan.
+                status=status if status in STATUSES else "pending",
                 raw=raw,
             ))
         return out

@@ -46,6 +46,8 @@ PI_PROMPT_TOKENS = 4_000
 # Room a Pi step needs after the reasoning budget: the answer or tool call. The largest
 # step of the harness-16g Pi runs (output plus the tool result after it) added 6.5K.
 PI_ANSWER_RESERVE = 2048
+# Pi asks for no more tokens than the window has left, less this (CONTEXT_SAFETY_TOKENS in pi-ai).
+PI_WINDOW_MARGIN = 4096
 SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 # What git reads from ~/.config/git (and nothing else there: `credentials` holds tokens)
 GIT_SETTINGS = ("config", "ignore", "attributes")
@@ -250,6 +252,12 @@ def ensure_pi_config(project: Path, settings: cfg.Settings, target, worker_promp
     provider, model_id = target.model_ref.split("/", 1)
     model = {"id": model_id, "name": model_id, "reasoning": True,
              "contextWindow": window.context, "maxTokens": window.output}
+    if target.profile is not None and not compact:
+        # bonsai ends these sessions itself and leaves room for one more step (context_limit). Pi's
+        # margin took that room: in the first 16g-jobs round, 9 of 276 sessions lost their last edit
+        # or command, cut off at 45K of 48K. The margin is for services that count tokens in another
+        # way; here the server stops at the real window.
+        model["contextWindow"] += PI_WINDOW_MARGIN
     if target.profile is not None:
         base = f"{settings.base_url}/v1"
         p = target.profile
@@ -657,6 +665,7 @@ class PiAdapter:
         reason = msg.get("stopReason")
         if reason != "error":
             out.append({"type": "step_finish", "timestamp": ts, "part": {
+                "reason": str(reason or ""),        # "length": cut off at the output limit
                 "tokens": {"total": total, "input": input_tokens, "output": output_tokens,
                            "cache": {"read": int(usage.get("cacheRead") or 0),
                                      "write": int(usage.get("cacheWrite") or 0)}},

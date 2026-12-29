@@ -1,0 +1,22 @@
+# Do the large jobs that stopped before three tasks were finished get further with
+# the fixes of 29 December? In the first round of 16g-jobs, two of twelve runs ended
+# during or right after planning, and a third finished only two tasks after its plan.
+# At most 48 hours, the most useful first. The runs of the first round stay as they are.
+#
+# Start or continue:  bonsai eval run 16g-jobs-second-try -y
+# Progress:           bonsai eval list 16g-jobs-second-try
+#
+# Reboot first and keep other apps closed, as for 16g-jobs. Stop anytime with Ctrl-C:
+# the same command goes on with the job it was in.
+
+# 1. Ended after 23 minutes: the plan was good, but bonsai couldn't read the status of
+#    its tasks. Hours are a guess: 5 to 16
+uplink -m qwen-35b -p fast --max-minutes 960
+
+# 2. Ended after 1.9 hours without a plan: writing it was cut off twice. Probably the full
+#    16 hours, as with Bonsai's other three jobs
+calendar-rules -m bonsai -p fast --max-minutes 960
+
+# 3. Used its 16 hours and stayed at level 0. Four of 17 sessions lost their last edits, but
+#    most of the time went into Bonsai's own mistakes. Probably 16 hours again
+uplink -m bonsai -p fast --max-minutes 960

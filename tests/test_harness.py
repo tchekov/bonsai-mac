@@ -432,6 +432,17 @@ class PiSecurityTests(IsolatedTest):
             self.assertIn(f"`{harness.tmp_dir(self.project, kind)}`", text)
             self.assertNotIn("bonsai-task", text)
 
+    def test_pi_leaves_the_last_step_its_room(self):
+        def window(**kw):
+            agent = harness.ensure_pi_config(self.project, self.settings, self.target, **kw)
+            return json.loads((agent / "models.json").read_text())["providers"]["bonsai"]["models"][0]["contextWindow"]
+
+        context = self.target.window.context
+        self.assertEqual(window(), context)                     # Pi compacts by it
+        # what Pi lets a step write that starts just before the limit: its thinking and an answer
+        room = window(compact=False) - harness.PI_WINDOW_MARGIN - harness.context_limit(self.target.window)
+        self.assertGreaterEqual(room, self.target.window.reasoning_budget + harness.PI_ANSWER_RESERVE)
+
     def test_a_linked_models_json_is_not_written_through(self):
         agent = harness.ensure_pi_config(self.project, self.settings, self.target)
         target = self.home / "elsewhere.json"

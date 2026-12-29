@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **`bonsai task` ended after planning.** The agent had written numbers where each task's status belongs, so no
+  task counted as open. An unknown status now means that the task is still to do.
+- **Edits lost at the end of a session.** Pi kept 4K tokens of the context free, on top of what bonsai keeps free
+  for the last step, so a long edit there was cut off. bonsai now tells Pi about its own reserve.
+- **Plans lost to one long call.** An agent that runs out of context while planning is told to write a few tasks at a
+  time. One that starts to plan again is told so at the start.
+- **Eval reports count steps that the output limit cut off.** They always said 0 for sessions with Pi.
+
 ## 0.8.0 (2026-12-23)
 
 bonsai works on larger jobs, talks to cloud models, and runs on one agent instead of two. Some names

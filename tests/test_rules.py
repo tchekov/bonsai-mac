@@ -70,6 +70,8 @@ class ProgressTests(unittest.TestCase):
                                (("T1", "memory", ""), rec("T1", memory_full=True, ended_early="memory")),
                                (("T1", "tool", "bash `x`"), rec("T1", **hung)),
                                (("T1", "interrupted", ""), rec("T1", **CUT)),
+                               (("T0", "plan", ""), rec("T0")),
+                               (("", "", ""), rec("T1")),
                                (("", "", ""), rec("T1", "done", **FULL)),
                                (("", "", ""), rec("T1", replan=True, **FULL))):
             with self.subTest(resume):
@@ -147,8 +149,9 @@ class GuardTests(IsolatedTest):
         self.assertEqual(done.note, "")
         fresh = Plan(self.tmp / "fresh")
         fresh.create("g")
-        self.assertIn("write the tasks to state.json and mark T0 done",
-                      ContextNudge(40000, fresh, "T0")(finish(35000)))
+        note = ContextNudge(40000, fresh, "T0")(finish(35000))
+        self.assertIn("write the tasks to state.json and mark T0 done", note)
+        self.assertIn("a few tasks per call", note)
         self.assertEqual(ContextNudge(0, p, "T1")(finish(10 ** 6)), "")   # window unknown
 
     def test_memory_guard_needs_strikes_in_a_row(self):

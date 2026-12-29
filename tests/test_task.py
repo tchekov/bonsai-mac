@@ -427,7 +427,7 @@ class TaskLoopTests(IsolatedTest):
         run = self.runs()[0]
         self.assertEqual(run[run.index("--model") + 1], "bonsai/bonsai-fast36")
         models = json.loads((harness.agent_dir(self.project) / "models.json").read_text())
-        self.assertIn(36864, [m["contextWindow"] for m in models["providers"]["bonsai"]["models"]])
+        self.assertIn(36864 + harness.PI_WINDOW_MARGIN, [m["contextWindow"] for m in models["providers"]["bonsai"]["models"]])
 
     def test_local_model_id_maps_back_to_its_profile(self):
         self.script(step("bonsai checkpoint --task T0 --status done"))
