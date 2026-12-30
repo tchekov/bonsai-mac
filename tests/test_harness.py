@@ -13,6 +13,7 @@ from unittest import mock
 
 from helpers import IsolatedTest
 
+from bonsai import config as cfg
 from bonsai import events, harness, preflight, session
 from bonsai.models import make_profile
 
@@ -81,6 +82,35 @@ class PiPathsTests(unittest.TestCase):
         self.assertNotIn(git / "credentials", paths)
         self.assertIn(git / "config", paths)
         self.assertIn(git / "ignore", paths)
+
+
+@unittest.skipUnless((harness.node_version() or (0,)) >= harness.PI_MIN_NODE, "needs Pi's Node")
+class PiOutputTests(unittest.TestCase):
+    """data/pi-output.js. With Pi itself: test_real_pi.py."""
+
+    def shown(self, *outputs: bytes) -> list:
+        script = ("const { withoutBinary } = await import(process.argv[1]);"
+                  "const texts = JSON.parse(await new Response(process.stdin).text());"
+                  "console.log(JSON.stringify(texts.map(withoutBinary)));")
+        res = subprocess.run(["node", "--input-type=module", "-e", script, cfg.package_data("pi-output.js").as_uri()],
+                             input=json.dumps([o.decode("utf-8", "replace") for o in outputs]),
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        return json.loads(res.stdout)
+
+    def test_binary_data_becomes_one_line_and_text_stays(self):
+        program = b"\x7fELF\x02\x01" + b"\0" * 900 + b"\nusage: x\n" + b"\xcf\xfa\xed\xfe\0\0" * 60
+        alone, between, wide = self.shown(program, b"ok 1\n" + program + b"\n---\nok 2", "Straße\n".encode("utf-16") * 60)
+        note = r"\[not shown: 1,2\d\d characters of binary data, such as a compiled program, an image or text in UTF-16\]"
+        self.assertRegex(alone, f"^{note}$")
+        self.assertRegex(between, f"^ok 1\n{note}\n---\nok 2$")
+        self.assertIn("[not shown: ", wide)
+
+    def test_readable_output_is_left_alone(self):
+        self.assertEqual(self.shown(
+            b"", b"plain\n" * 9000, "Müller;Größe;Öl;5,00\n".encode("latin-1") * 900, "日本語 ✓\n".encode() * 900,
+            b"\x1b[32mok\x1b[0m\r\n" * 900, b"a\0b\0c\n", b"\0" * 99,         # few, as `find -print0` or a small test prints
+            b"\0" * 60 + b"\n" + b"a line of text\n" * 900 + b"\0" * 60), [None] * 8)      # mostly text in between
 
 
 class PiAdapterTests(IsolatedTest):

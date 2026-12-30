@@ -111,12 +111,15 @@ class RealPiTests(IsolatedTest):
         secret, planted = self.home / "secret.txt", self.home / "planted.txt"
         secret.write_text("only yours\n")
         (self.tmp / "add_task.py").write_text(ADD_TASK)
+        program = self.tmp / "program"
+        program.write_bytes(bytes(range(256)) * 36)
         (self.served / "replies.json").write_text(json.dumps({
             "T0": [["bash", {"command": f'"{sys.executable}" "{self.tmp / "add_task.py"}"'}],
                    ["bash", {"command": "bonsai checkpoint --task T0 --status done --result 'one task'"}]],
             "T1": [["bash", {"command": f'cat "{secret}" > read.txt; echo x > "{planted}"; '
                                         f"curl -s -m 5 http://127.0.0.1:{neighbour.server_address[1]}/ > port.txt; "
                                         "echo tried"}],
+                   ["bash", {"command": f'echo before; cat "{program}"; echo; echo after'}],
                    ["write", {"path": "hello.txt", "content": "hello\n"}],
                    ["bash", {"command": "git add hello.txt && git commit -q -m 'Say hello' && echo saved"}],
                    ["bash", {"command": "bonsai checkpoint --task T1 --status done --command "
@@ -131,7 +134,7 @@ class RealPiTests(IsolatedTest):
         self.assertIn("plan complete", run.stdout)
         records = [json.loads(line) for line in (self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()]
         self.assertEqual([(r["task"], r["task_status"], r["tools"], r["tool_errors"]) for r in records],
-                         [("T0", "done", 2, 0), ("T1", "done", 4, 0)], said)
+                         [("T0", "done", 2, 0), ("T1", "done", 5, 0)], said)
         self.assertEqual((self.project / "hello.txt").read_text(), "hello\n")
         commits = subprocess.run(["git", "-C", str(self.project), "log", "--format=%s"], capture_output=True, text=True).stdout
         self.assertIn("Say hello\n", commits)                       # the agent's
@@ -142,7 +145,9 @@ class RealPiTests(IsolatedTest):
 
         requests = [json.loads(line) for line in (self.served / "requests.jsonl").read_text().splitlines()]
         self.assertEqual([r["path"] for r in requests if not r["allowed"]], [])      # bonsai and Pi send the key
-        self.assertEqual(sum(1 for r in requests if (r["body"] or {}).get("stream")), 3 + 5)
+        self.assertEqual(sum(1 for r in requests if (r["body"] or {}).get("stream")), 3 + 6)
+        seen = json.dumps(requests[-1]["body"], ensure_ascii=False)
+        self.assertRegex(seen, r"before\\n\[not shown: [\d,]+ characters of binary data[^\]]*\]\\nafter")
 
 
 if __name__ == "__main__":

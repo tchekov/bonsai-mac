@@ -12,6 +12,7 @@ import io
 import json
 import os
 import queue
+import re
 import signal
 import subprocess
 import threading
@@ -43,14 +44,18 @@ def tool_limit(settings: Settings | None = None) -> float:
     return float(max(0, settings.tool_minutes if settings else 10) * 60)
 
 
-def running_text(part: dict) -> str:
-    """'bash `sqlite3 velo.db < …`' for a running tool call (a tool_start part), one line."""
+_CD = re.compile(r"""\s*cd\s+("/[^"]*"|'/[^']*'|/\S*)\s*(&&|;|\n)\s*""")
+
+
+def running_text(part: dict, limit: int = 80) -> str:
+    """'bash `sqlite3 velo.db < …`' for a tool call (its tool_start or tool_use part), one line.
+    Without the `cd <full path> &&` that many commands start with: it can be longer than `limit`."""
     tool = part.get("tool") or "?"
     inp = (part.get("state") or {}).get("input") or {}
     if inp.get("command"):
-        return f"{tool} `{ui.shorten(ui.safe(str(inp['command'])), 80)}`"
+        return f"{tool} `{ui.shorten(ui.safe(_CD.sub('', str(inp['command']), count=1)), limit)}`"
     detail = ui.strip_ansi(events.tool_summary(part)[0])
-    return f"{tool} {ui.shorten(detail, 80)}".strip()
+    return f"{tool} {ui.shorten(detail, limit)}".strip()
 
 
 def status_interval(settings: Settings | None = None) -> float:

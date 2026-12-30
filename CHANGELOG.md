@@ -67,6 +67,9 @@
   for the last step, so a long edit there was cut off. bonsai now tells Pi about its own reserve.
 - **Plans lost to one long call.** An agent that runs out of context while planning is told to write a few tasks at a
   time. One that starts to plan again is told so at the start.
+- **A printed program filled the agent's context.** Agents took a compiled program for a script and printed it, which
+  ended 25 of 276 sessions in the first round on the 2.0 problems. The agent now sees one line instead, such as "not shown:
+  36,000 characters of binary data". If one long output fills a session all the same, the next session is told which.
 - **Eval reports count steps that the output limit cut off.** They always said 0 for sessions with Pi.
 - **`bonsai status` shows single eval sessions and benchmarks.** While one was running, it could say "paused" and
   "go on with it: `bonsai task`", because it only looked for task loops and then showed an unfinished plan in the

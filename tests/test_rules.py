@@ -69,6 +69,7 @@ class ProgressTests(unittest.TestCase):
         for resume, record in ((("T1", "context", ""), rec("T1", **FULL)),
                                (("T1", "memory", ""), rec("T1", memory_full=True, ended_early="memory")),
                                (("T1", "tool", "bash `x`"), rec("T1", **hung)),
+                               (("T1", "context", "read `x`"), rec("T1", filled_by="read `x`", **FULL)),
                                (("T1", "interrupted", ""), rec("T1", **CUT)),
                                (("T0", "plan", ""), rec("T0")),
                                (("", "", ""), rec("T1")),
@@ -123,6 +124,22 @@ class GuardTests(IsolatedTest):
         self.assertIn("the context is full", refused({"type": "error", "error": {"data": {"message":
                       "400 the request exceeds the available context size, try increasing it"}}}))
         self.assertTrue(refused.fired)
+        self.assertIsNone(refused.filled_by)
+
+    def test_context_guard_names_the_output_that_filled_the_context(self):
+        finish = lambda total: {"type": "step_finish", "part": {"tokens": {"total": total}}}
+        read = lambda path, size: {"type": "tool_use", "part": {"tool": "read", "state": {
+            "input": {"filePath": path}, "output": "x" * size}}}
+        refused = {"type": "error", "error": {"data": {"message": "the request exceeds the available context size"}}}
+        for named, events_ in (
+                ("b", [finish(9000), read("a", 100), read("b", 30000), read("c", 200), refused]),
+                ("b", [finish(9000), read("b", 30000), finish(44000)]),         # it still fitted, but only just
+                (None, [read("b", 30000), finish(20000), read("a", 100), finish(44000)]),     # long ago
+                (None, [finish(38000), read("a", 12000), finish(44000)])):      # a normal read, late in the session
+            with self.subTest(named=named, n=len(events_)):
+                guard = ContextGuard(43000)
+                self.assertEqual([bool(guard(e)) for e in events_], [False] * (len(events_) - 1) + [True])
+                self.assertEqual(guard.filled_by and guard.filled_by[0]["state"]["input"]["filePath"], named)
 
     def test_context_nudge_once_past_its_share_with_the_verify_command(self):
         p = Plan(self.tmp / "proj")

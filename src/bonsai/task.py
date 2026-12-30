@@ -59,10 +59,18 @@ class TaskOptions:
 RESUME_NOTE = {
     "context": "filled its context and was ended",
     "memory": "was ended because the Mac ran out of memory",
-    "tool": "was ended because a command ran {limit} without finishing: {hung}",
+    "tool": "was ended because a command ran {limit} without finishing: {call}",
     "interrupted": "was cut off when the run was interrupted",
     "aside": "got stuck, so the task was set aside while other tasks were finished. This is its second "
              "and last try",
+}
+
+# What else the next session needs to know about that, a re-plan session too.
+RESUME_ADVICE = {
+    "context": "One output filled much of its context: {call}. Don't print all of that again; read only the part you "
+               "need.",
+    "tool": "That command probably never ends (an endless loop, or one waiting for input): find out why before you "
+            "run it again, and give a command that could hang a timeout.",
 }
 
 # In the first session after `bonsai task --resume N`, and only if switch_plan found changes. One narrow
@@ -73,10 +81,22 @@ CODE_CHANGED = ("The code may have changed since this plan was last worked on: b
 MEMORY_PAUSE_SECS = 60     # the model server stays stopped this long before the next session
 
 
-def session_message(task: Task, resumed: str = "", hung: str = "", limit: float = 0) -> str:
+def _ended(resumed: str, call: str, limit: float) -> str:
+    return RESUME_NOTE.get(resumed, RESUME_NOTE["context"]).format(call=call, limit=ui.duration(limit))
+
+
+def _advice(resumed: str, call: str) -> str:
+    """RESUME_ADVICE, after a space. "" if there is none, as for a context that no single output filled."""
+    if resumed not in RESUME_ADVICE or resumed == "context" and not call:
+        return ""
+    return " " + RESUME_ADVICE[resumed].format(call=call)
+
+
+def session_message(task: Task, resumed: str = "", call: str = "", limit: float = 0) -> str:
     """The prompt of a session. `resumed`: why the last session on this task was ended
-    early, "context" (ContextGuard), "memory" (MemoryGuard) or "tool"
-    (a tool call ran past session.tool_limit: `hung` names it, `limit` is the limit in seconds);
+    early, "context" (ContextGuard; `call` names a very long output that filled it), "memory"
+    (MemoryGuard) or "tool" (a tool call ran past session.tool_limit: `call` names it, `limit` is the
+    limit in seconds);
     "interrupted": an eval run that goes on after an interruption; "aside": its second try
     (Plan.retry); "plan": T0 again, whose session ended without a reason of its own. The loop
     adds the brief (brief.py)."""
@@ -87,25 +107,25 @@ def session_message(task: Task, resumed: str = "", hung: str = "", limit: float 
                 "source files. Write the tasks to state.json, whose goal is the one below, mark T0 done "
                 "with `bonsai checkpoint --task T0 --status done`, then stop."
                 + (" An earlier session on T0 ended before it was done: keep the tasks it wrote and add "
-                   "what is missing, before you read much code. " + rules.PLAN_IN_PARTS if resumed else ""))
+                   "what is missing, before you read much code. " + rules.PLAN_IN_PARTS
+                   + (_advice(resumed, call) if resumed == "context" else "") if resumed else ""))
     return (f"Continue the plan in .bonsai/. This session's task: {task.id} — {task.title}. "
             f"What you need from the plan files is below. Do only {task.id}. Checkpoint with "
             "`bonsai checkpoint` as you go; mark it done only after its verify command passes, then stop."
-            + (f" The previous session on {task.id} "
-               + RESUME_NOTE.get(resumed, RESUME_NOTE['context']).format(hung=hung, limit=ui.duration(limit))
+            + (f" The previous session on {task.id} {_ended(resumed, call, limit)}"
                + ". Its file edits are kept: continue from the newest checkpoint, look at the current code "
                "with grep and small reads (or `git diff`), checkpoint after every step"
-               + (", and split the task if it still does not fit." if resumed == "context" else
-                  ". That command probably never ends (an endless loop, or one waiting for input): find "
-                  "out why before you run it again, and give a command that could hang a timeout."
-                  if resumed == "tool" else ".")
+               + (", and split the task if it still does not fit." if resumed == "context" else ".")
+               + _advice(resumed, call)
                if resumed else ""))
 
 
-def replan_message(task: Task, why: str) -> str:
-    """The prompt of a re-plan session (rules.Progress says when, and `why`). In the December runs
-    a task that filled its context twice had always passed its verify command or found a bug, so
-    this session decides which: done, or split, with nothing else to do.
+def replan_message(task: Task, why: str, ended: str = "") -> str:
+    """The prompt of a re-plan session (rules.Progress says when, and `why`; `ended`: what ended the
+    last session, if there is some advice about it).
+
+    In the December runs a task that filled its context twice had always passed its verify command or
+    found a bug, so this session decides which: done, or split, with nothing else to do.
 
     Known limitation: Bonsai 2.5 keeps checking instead. Of 2 re-plan sessions, one marked its
     task done after 50 minutes of checks, the other debugged until its context was full and
@@ -124,7 +144,8 @@ def replan_message(task: Task, why: str) -> str:
             f"`bonsai checkpoint --task {tid} --status done`. If it fails, split {tid}: keep {tid} for the "
             f"part that is nearly finished, with a checkpoint whose --next names the exact next step, and "
             f"add the rest as {tid}b, {tid}c … right after it, each with its own verify command, in an order "
-            f"where each part's verify can pass without the parts after it ({tid} runs first). Then stop.")
+            f"where each part's verify can pass without the parts after it ({tid} runs first). Then stop."
+            + (f" The previous session on {tid} {ended}" if ended else ""))
 
 
 def _memory_pause(settings: Settings, pauses: int) -> None:
@@ -625,13 +646,24 @@ def _next(opts: TaskOptions, plan: Plan, progress: Progress, started: float,
 
 def _message(task: Task, progress: Progress, settings: Settings) -> str:
     """What the session is asked to do, without the brief."""
+    limit = session.tool_limit(settings)
+    tid, resumed, call = progress.resume
+    if tid != task.id:
+        resumed = call = ""
     due, why = progress.replan
     if due == task.id:
         ui.info(f"{task.id} {why}: this session only re-plans it (done if its check passes, else split)")
-        return replan_message(task, why)
-    tid, why, hung = progress.resume
-    return session_message(task, resumed=why if tid == task.id else "", hung=hung,
-                           limit=session.tool_limit(settings))
+        advice = _advice(resumed, call)
+        return replan_message(task, why, _ended(resumed, call, limit) + "." + advice if advice else "")
+    return session_message(task, resumed=resumed, call=call, limit=limit)
+
+
+def _long_output(full: rules.ContextGuard) -> str:
+    """'bash `cat …` (36,000 characters)' for the call that filled the context, or ""."""
+    if not full.filled_by:
+        return ""
+    part, size = full.filled_by
+    return f"{session.running_text(part, 200)} ({size:,} characters)"
 
 
 def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, target: preflight.Target,
@@ -723,7 +755,8 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             "seconds": round(result.seconds, 1), "rc": result.rc, "failed": result.failed,
             "interrupted": result.interrupted, "ended_early": result.ended_early, "timed_out": result.timed_out,
             "context_full": full.fired, "memory_full": bool(memory and memory.fired),
-            "hung_tool": result.hung_tool, "changed": plan.fingerprint() != before,
+            "hung_tool": result.hung_tool, "filled_by": _long_output(full),
+            "changed": plan.fingerprint() != before,
             "replan": replanning, "retry": task.retried, "nudged": bool(nudge.note),
             "task_status": status, "plan_status": state.get("status"),
             "next": following.id if following else None, **result.stats.as_dict(),

@@ -30,7 +30,9 @@ mini-swe-agent is tiny but has no interface for <code>bonsai code</code>.</p>
     anything. If the folder were in the project, a repository could bring one along, or a session could leave one for the
     next. A Pi that you use yourself has its own folder and isn't touched.</li>
   <li><strong>Everything optional is off</strong> in tasks: extensions, MCP servers, skills, templates and the project's own
-    instruction files. They cost tokens, and they are ways in.</li>
+    instruction files. They cost tokens, and they are ways in. The one exception is a small extension of bonsai's own,
+    <code>data/pi-output.js</code>. It replaces binary data in a tool's output with one line, because printing a small
+    program can fill the whole context.</li>
   <li><strong>The whole process runs in a sandbox</strong> ([[harness.sandbox_for]]), because Pi has none. The
     <a href="security.html">security model</a> says what it allows.</li>
 </ul>

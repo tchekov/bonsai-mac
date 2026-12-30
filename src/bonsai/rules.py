@@ -5,7 +5,7 @@ reading. What ends it, and what the loop (task._loop) then does:
 
   the agent stops by itself                 goes on with the plan's next task, or this one again
   the task is done, the agent goes on       the next task                             OneTaskGuard
-  the context is nearly full                resumes the task                          ContextGuard
+  the context is nearly full                resumes, and names a very long output     ContextGuard
   the Mac is about to run out of memory     pauses the model server, resumes          MemoryGuard
   one tool call ran past the limit          resumes, and names the call               session.tool_limit
   the run's time limit                      the run stops                             --max-minutes
@@ -111,14 +111,36 @@ class ContextGuard:
     session ends while there is room for one more step (Harness.context_limit), and the
     next session resumes the task from its newest checkpoint. A compaction that happens
     anyway or a request the server refuses as too long ends the session too.
+
+    `filled_by` names the tool call whose output took the last of the room, for the next session,
+    which otherwise makes the same call: 29 of 142 full sessions ended on one output of 20K characters
+    or more, up to five in a row on the same file. The next smaller one had 12K.
     """
 
     def __init__(self, limit: int = 0, resume: bool = True):
         self.limit = limit      # tokens; 0: only compactions and refused requests end the session
         self.resume = resume    # a task session (the next one resumes), not a single session
         self.fired = False
+        self.filled_by: tuple[dict, int] | None = None      # the call (its tool_use part) and its characters
+        self._largest: tuple[dict, int] = ({}, 0)           # among the calls since the last step
 
     def __call__(self, ev: dict) -> str:
+        reason = self._reason(ev)
+        if reason:
+            self.fired = True
+            if self.limit and self._largest[1] / 3 >= self.limit * LONG_OUTPUT:     # a token is about 3 characters
+                self.filled_by = self._largest
+            return reason + ("; the next session resumes from the checkpoint" if self.resume else "")
+        if ev.get("type") == "step_finish":
+            self._largest = ({}, 0)
+        elif ev.get("type") == "tool_use":
+            part = ev.get("part") or {}
+            size = len(str((part.get("state") or {}).get("output") or ""))
+            if size > self._largest[1]:
+                self._largest = (part, size)
+        return ""
+
+    def _reason(self, ev: dict) -> str:
         reason = ""
         if ev.get("type") == "step_finish" and self.limit:
             total = int(((ev.get("part") or {}).get("tokens") or {}).get("total") or 0)
@@ -128,10 +150,7 @@ class ContextGuard:
             reason = "the harness compacted the context"
         elif ev.get("type") == "error" and harness.is_overflow(events.error_message(ev)):
             reason = "the context is full (the model server refused the next request)"
-        if reason:
-            self.fired = True
-            return reason + ("; the next session resumes from the checkpoint" if self.resume else "")
-        return ""
+        return reason
 
 
 class MemoryGuard:
@@ -172,6 +191,7 @@ class MemoryGuard:
 PLAN_IN_PARTS = ("Leave the goal in state.json as it is and add a few tasks per call: a very long call is cut off "
                  "and lost.")
 
+LONG_OUTPUT = 0.1   # of a session's context limit: a tool output this long can be what filled it (ContextGuard)
 NUDGE_SHARE = 0.8   # of a session's context limit: past it, the agent is told to wrap up (ContextNudge)
 
 
@@ -262,7 +282,7 @@ class Progress:
     full: tuple = ("", 0)       # the task that filled its context, and how often in a row
     replan: tuple = ("", "")    # the task whose next session re-plans it, and why
     resume: tuple = ("", "", "")    # the task whose session was ended early, why (task.RESUME_NOTE),
-                                    # and the call that hung
+                                    # and the call that hung or filled the context
 
     def retry(self, tid: str) -> None:
         """A second try has two sessions, without another re-plan."""
@@ -302,7 +322,8 @@ class Progress:
             if unfinished and not memory:
                 stuck = self._unfinished(tid)
             if unfinished and (full or memory or hung or tid == "T0"):
-                self.resume = (tid, "context" if full else "memory" if memory else "tool" if hung else "plan", hung)
+                self.resume = (tid, "context" if full else "memory" if memory else "tool" if hung else "plan",
+                               str(r.get("filled_by") or "") if full else hung)
         if not memory:          # else the server is stopped, and there is no progress to judge
             self.unchanged = 0 if r.get("changed", True) else self.unchanged + 1
             if self.unchanged >= UNCHANGED_IN_A_ROW:

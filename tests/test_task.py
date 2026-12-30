@@ -285,6 +285,19 @@ class TaskLoopTests(IsolatedTest):
         recs = self.records()
         self.assertEqual([r["memory_full"] for r in recs], [False, True, False])
 
+    def test_the_next_session_is_told_which_output_filled_the_last_one(self):
+        read = {"total": 9000, "command": f"cd {self.project} && cat big.csv", "result": "x,y\n" * 8000}
+        full = [step(f"bonsai checkpoint --task T1 --next 'try {i}'", turns=[read, *FULL]) for i in range(2)]
+        self.script(step("add T1", "bonsai checkpoint --task T0 --status done"), *full,
+                    step("bonsai checkpoint --task T1 --next 'try 3'"), step("bonsai checkpoint --task T1 --status done"))
+        rc, out = self.run_task("Build it")
+        self.assertEqual(rc, 0, out)
+        again, replan, fresh = self.prompts()[2:]
+        big = "One output filled much of its context: bash `cat big.csv` (32,000 characters). Don't print all of that"
+        self.assertIn(big, again)
+        self.assertIn("The previous session on T1 filled its context and was ended. " + big, replan)
+        self.assertNotIn("The previous session", fresh)
+
     def test_task_that_never_fits_is_replanned_then_stops_the_run(self):
         self.script(step("add T1", "bonsai checkpoint --task T0 --status done"),
                     *[step(f"bonsai checkpoint --task T1 --next 'try {i}'", turns=FULL) for i in range(7)])

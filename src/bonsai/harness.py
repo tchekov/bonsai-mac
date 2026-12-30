@@ -5,8 +5,8 @@ events in the shape PiAdapter gives them. Runs record the harness's name: up to 
 ran on Kilo.
 
 Pi sessions are deliberately lean: one model, a small tool set, no MCP
-servers, extensions, skills, prompt templates or project context files, and an
-agent directory outside the project that bonsai rebuilds before every start.
+servers, skills, prompt templates, project context files or extensions but bonsai's own
+(data/pi-output.js), and an agent directory outside the project that bonsai rebuilds before every start.
 Pi talks to one localhost port, the model server's or a cloud model's gateway
 (cloud.py), and the sandbox opens no other.
 """
@@ -461,6 +461,7 @@ def _session(project: Path, settings: cfg.Settings, target, sid: str, title: str
              unsafe: bool, local_ports: tuple[int, ...], **config) -> Launch:
     args = ["--mode", "rpc", "--no-approve", "--no-extensions", "--no-mcp", "--no-skills",
             "--no-prompt-templates", "--no-context-files", "--tools", PI_TOOLS,
+            "--extension", str(cfg.package_data("pi-output.js")),       # still loaded with --no-extensions
             "--session-id", sid, "--name", title[:100]]
     launch = _launch(project, settings, target, "task", args, variant, unsafe, local_ports, **config)
     launch.prompt, launch.session_id = prompt, sid
