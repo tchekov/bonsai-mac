@@ -21,7 +21,7 @@
 | sessions | 1; 0/1 tasks done |
 | time | 4 min writing, 2 min reading prompts, 0 min running tools |
 | start-up | 56s per session until the first answer |
-| speed | 10.8 tokens/s while writing |
+| speed | not known; without 6 min in which the Mac was swapping |
 | tokens | 2.6K written, 8.1K read and 26.9K from the cache |
 | context | at most 10.7K of 48K; full in 0 sessions |
 | thinking | 97% of the text outside tool calls; the reasoning budget cut off 1 of 5 steps, the output limit 0 |

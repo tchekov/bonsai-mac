@@ -42,9 +42,11 @@ One bar per session, oldest first. Each line has its own scale.
 | --- | --- | ---: | ---: | ---: |
 | time | `▄▃▄▄▅▅▄▅▄▅▅▅▄▄▅▄█▆█▅▄▃▅▃▂▇▄▄▅▃▅▆▅▅▃▃▄` | 7m51s | 25m56s | 53m02s |
 | peak ctx | `▆▆▇███▅███▇██▅█▅▇▅█▆▅▅█▅▁▆█▅█▄█▅██▃▅▇` | 19.7K | 38.9K | 44.9K |
-| speed | `█████▇██▇███▇█▇▇▂▁▂▂▆█▇▇▇▄█████▇▇▇▇█▇` | 8.2 t/s | 19.0 t/s | 21.4 t/s |
+| speed | `█▇▅▆▆▅▅▇▅█▆▆▅▆▄▆····▄▇▂▅▃▁▆▆▆▇▆▅▄▄▄▆▅` | 19.0 t/s | 20.4 t/s | 21.4 t/s |
 | wired | `▁▂▁▁▂▁▁▁▁▁▁▁▁▁▁▄▇█▆▆▅▂▁▂▂▆▃▂▂▁▂▂▂▂▁▁▁` | 11.5 GB | 11.7 GB | 12.8 GB |
 | swap | `▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▂█▃▃▃▁▁▁▁▁▆▁▁▁▁▁▁▁▁▁▁▁` | +0.0 GB | +0.3 GB | +4.2 GB |
+
+The speeds leave out the time in which the Mac was swapping because other programs needed memory, and steps in which it slept. A session without a speed had no other time.
 
 | # | started | task | result | time | tools | peak ctx | t/s | wired | swap |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -63,17 +65,17 @@ One bar per session, oldest first. Each line has its own scale.
 | 13 | Mon 15:32 | T3 | context full | 20m07s | 19 | 43.1K  87% | 20.2 | 11.6 GB |  |
 | 14 | Mon 15:52 | T3 | done | 20m27s | 27 | 35.2K  71% | 20.8 | 11.5 GB |  |
 | 15 | Mon 16:13 | T4 | context full | 28m01s | 54 (3✗) | 44.7K  90% | 20.0 | 11.6 GB |  |
-| 16 | Mon 16:41 | T4 | done | 24m31s | 29 (1✗) | 35.2K  71% | 19.5 | 12.1 GB | +0.8 |
-| 17 | Mon 17:05 | T5 | done | 53m02s | 52 (3✗) | 41.5K  84% | 10.2 | 12.5 GB | +4.2 |
-| 18 | Mon 17:58 | T6 | continues | 37m34s | 24 (1✗) | 34.9K  71% | 8.2 | 12.8 GB | +1.3 |
-| 19 | Mon 18:36 | T6 | context full | 51m13s | 42 (1✗) | 43.8K  89% | 9.7 | 12.5 GB | +1.2 |
-| 20 | Mon 19:27 | T6 | context full | 31m32s | 24 | 38.6K  78% | 9.6 | 12.4 GB | +1.2 |
-| 21 | Mon 19:58 | T6 | done | 21m41s | 20 | 32.9K  66% | 17.7 | 12.3 GB | +0.2 |
+| 16 | Mon 16:41 | T4 | done | 24m31s | 29 (1✗) | 35.2K  71% | 20.7 | 12.1 GB | +0.8 |
+| 17 | Mon 17:05 | T5 | done | 53m02s | 52 (3✗) | 41.5K  84% |  | 12.5 GB | +4.2 |
+| 18 | Mon 17:58 | T6 | continues | 37m34s | 24 (1✗) | 34.9K  71% |  | 12.8 GB | +1.3 |
+| 19 | Mon 18:36 | T6 | context full | 51m13s | 42 (1✗) | 43.8K  89% |  | 12.5 GB | +1.2 |
+| 20 | Mon 19:27 | T6 | context full | 31m32s | 24 | 38.6K  78% |  | 12.4 GB | +1.2 |
+| 21 | Mon 19:58 | T6 | done | 21m41s | 20 | 32.9K  66% | 20.0 | 12.3 GB | +0.2 |
 | 22 | Mon 20:20 | T6b | context full | 13m31s | 24 | 33.7K  68% | 20.9 | 11.7 GB |  |
 | 23 | Mon 20:34 | T6b | context full | 27m35s | 44 | 44.6K  90% | 19.2 | 11.6 GB |  |
 | 24 | Mon 21:01 | T6b | done | 17m03s | 20 (1✗) | 34.1K  69% | 20.4 | 11.6 GB |  |
 | 25 | Mon 21:18 | T6ba | done | 7m51s | 15 (2✗) | 19.7K  40% | 19.8 | 11.6 GB |  |
-| 26 | Mon 21:26 | T6c | done | 43m10s | 46 | 38.0K  77% | 14.2 | 12.4 GB | +3.1 |
+| 26 | Mon 21:26 | T6c | done | 43m10s | 46 | 38.0K  77% | 19.0 | 12.4 GB | +3.1 |
 | 27 | Mon 22:09 | T7 | context full | 23m41s | 39 | 44.2K  89% | 20.7 | 11.9 GB |  |
 | 28 | Mon 22:33 | T7 | done | 20m11s | 36 (1✗) | 34.8K  70% | 20.8 | 11.6 GB |  |
 | 29 | Mon 22:53 | T8 | context full | 27m25s | 56 (5✗) | 43.7K  88% | 20.6 | 11.6 GB |  |
@@ -93,7 +95,7 @@ One bar per session, oldest first. Each line has its own scale.
 | sessions | 37; 13/23 tasks done |
 | time | 10.6 h writing, 5.0 h reading prompts, 0 min running tools |
 | start-up | 1m28s per session until the first answer |
-| speed | 18.3 tokens/s while writing; by context: 17.7 at 0–16K, 18.8 at 16–24K, 19.1 at 24–32K, 17.3 at 32–40K, 18.4 at 40–48K |
+| speed | 20.8 tokens/s while writing; by context: 21.2 at 0–16K, 21.1 at 16–24K, 21.1 at 24–32K, 20.3 at 32–40K, 20.3 at 40–48K; without 3.7 h in which the Mac was swapping, which cost about 1.8 h |
 | tokens | 700.2K written, 1.9M read and 30.2M from the cache |
 | context | at most 44.9K of 48K; full in 19 sessions |
 | thinking | 96% of the text outside tool calls; the reasoning budget cut off 51 of 1219 steps, the output limit 0 |

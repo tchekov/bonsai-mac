@@ -22,7 +22,7 @@
 | sessions | 1; 0/1 tasks done |
 | time | 0 min writing, 1 min reading prompts |
 | start-up | 1m18s per session until the first answer |
-| speed | 8.6 tokens/s while writing |
+| speed | 8.3 tokens/s while writing |
 | tokens | 120 written, 4.0K read |
 | context | at most 4.1K of 96K; full in 0 sessions |
 | tool calls | 3, 0 failed |

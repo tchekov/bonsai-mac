@@ -2,7 +2,7 @@
 
 <!-- bonsai writes this page after every run, from every run.json and benchmark file: don't edit it. -->
 
-31 runs and 7 benchmarks on 1 machine, 2026-12-23 to 2026-12-30. What a run is and how to make one: [evals/README.md](../README.md). What the passes through a suite found: `../passes/<suite>/<pass>/analysis.md`.
+31 runs and 12 benchmarks on 1 machine, 2026-12-23 to 2026-12-30. What a run is and how to make one: [evals/README.md](../README.md). What the passes through a suite found: `../passes/<suite>/<pass>/analysis.md`.
 
 Older results, on earlier versions of the problems: [runs/legacy/README.md](legacy/README.md).
 
@@ -14,7 +14,7 @@ One run is one sample: identical runs have differed by two hours.
 
 ### Apple M1 Pro · 16 GB (`m1pro-16g`)
 
-31 runs, 7 benchmarks · macOS 26.7.3 · bonsai 0.7.1, 0.8.0, 0.9.0.
+31 runs, 12 benchmarks · macOS 26.7.3 · bonsai 0.7.1, 0.8.0, 0.9.0.
 
 | problem | how | scored by | bonsai PTQ1_0 | qwen-35b UD-IQ2_XXS | glimmer UD-IQ2_XXS |
 | --- | --- | --- | --- | --- | --- |
@@ -40,8 +40,11 @@ The benchmarks: tokens per second while writing (median), by the length of the p
 | bonsai PTQ1_0 · lite | 48K | q4_0 | 1 | 13.0 | 7.0 | 55 | 8.1 |
 | glimmer UD-IQ2_XXS · fast | 48K | f16 | 1 | 6.7 | 6.3 | 59 | 12.1 |
 | glimmer UD-IQ2_XXS · lite | 48K | q4_0 | 1 | 6.5 | 5.8 | 58 | 11.5 |
-| qwen-35b UD-IQ2_XXS · fast | 48K | f16 | 2 | 19.2 | 17.9 | 162 | 11.8 |
+| qwen-35b UD-IQ2_XXS · cpu0 | 48K | q4_0 | 1 | 28.6 | 27.3 | 266 | 12.7 |
+| qwen-35b UD-IQ2_XXS · cpu4 | 48K | q4_0 | 1 | 26.5 | 25.6 | 223 | 12.0 |
+| qwen-35b UD-IQ2_XXS · fast | 48K | f16 | 4 | 19.1 | 16.8 | 119 | 11.8 |
 | qwen-35b UD-IQ2_XXS · lite | 48K | f16 | 1 | 12.5 | 16.2 | 189 | 10.2 |
+| qwen-35b UD-IQ2_XXS · ub2048 | 48K | f16 | 1 | 17.3 | 16.2 | 163 | 12.0 |
 
 ## All runs
 
@@ -50,11 +53,11 @@ Newest first; each links to its report.
 | run | problem | how | model | suite | score | ended | time | sessions | tokens/s | wired GB |
 | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
 | [2026-12-30-1425](2026-12-30-1425-m1pro-16g-sightings-single-pi-qwen-35b-fast/report.md) | sightings | single · fast · no compaction · problems v2.1 | qwen-35b UD-IQ2_XXS | 16g-small | – | interrupted | 1 min | 1 | – | 11.5 |
-| [2026-12-30-1350](2026-12-30-1350-m1pro-16g-waterbook-multi-pi-qwen-35b-fast/report.md) | waterbook | multi · fast · problems v2.1 | qwen-35b UD-IQ2_XXS | 16g-small | 0/8 milestones, 0% | finished | 14 min | 1 | 16.8 | 11.9 |
+| [2026-12-30-1350](2026-12-30-1350-m1pro-16g-waterbook-multi-pi-qwen-35b-fast/report.md) | waterbook | multi · fast · problems v2.1 | qwen-35b UD-IQ2_XXS | 16g-small | 0/8 milestones, 0% | finished | 14 min | 1 | 17.3 | 11.9 |
 | [2026-12-30-0004](2026-12-30-0004-m1pro-16g-uplink-multi-pi-qwen-35b-fast/report.md) | uplink | multi · fast · problems v2.0 | qwen-35b UD-IQ2_XXS | 16g-jobs-second-try | – | interrupted | 9.1 h | 21 | 19.8 | 12.0 |
 | [2026-12-29-0438](2026-12-29-0438-m1pro-16g-calendar-rules-multi-pi-glimmer-fast/report.md) | calendar-rules | multi · fast · problems v2.0 | glimmer UD-IQ2_XXS | 16g-jobs | 3/8 milestones | time limit | 16.0 h | 49 | 6.8 | 12.4 |
 | [2026-12-29-0241](2026-12-29-0241-m1pro-16g-calendar-rules-multi-pi-bonsai-fast/report.md) | calendar-rules | multi · fast · problems v2.0 | bonsai PTQ1_0 | 16g-jobs | 0/8 milestones | stopped | 1.9 h | 3 | 11.7 | 10.6 |
-| [2026-12-28-1035](2026-12-28-1035-m1pro-16g-calendar-rules-multi-pi-qwen-35b-fast/report.md) | calendar-rules | multi · fast · problems v2.0 | qwen-35b UD-IQ2_XXS | 16g-jobs | 2/8 milestones | time limit | 16.0 h | 37 | 19.0 | 12.8 |
+| [2026-12-28-1035](2026-12-28-1035-m1pro-16g-calendar-rules-multi-pi-qwen-35b-fast/report.md) | calendar-rules | multi · fast · problems v2.0 | qwen-35b UD-IQ2_XXS | 16g-jobs | 2/8 milestones | time limit | 16.0 h | 37 | 20.4 | 12.8 |
 | [2026-12-28-0210](2026-12-28-0210-m1pro-16g-uplink-multi-pi-glimmer-fast/report.md) | uplink | multi · fast · problems v2.0 | glimmer UD-IQ2_XXS | 16g-jobs | 5/8 levels | finished | 8.3 h | 21 | 7.0 | 12.4 |
 | [2026-12-27-1003](2026-12-27-1003-m1pro-16g-uplink-multi-pi-bonsai-fast/report.md) | uplink | multi · fast · problems v2.0 | bonsai PTQ1_0 | 16g-jobs | 0/8 levels | time limit | 16.0 h | 17 | 11.7 | 10.9 |
 | [2026-12-27-0939](2026-12-27-0939-m1pro-16g-uplink-multi-pi-qwen-35b-fast/report.md) | uplink | multi · fast · problems v2.0 | qwen-35b UD-IQ2_XXS | 16g-jobs | 0/8 levels | failed | 23 min | 1 | 19.4 | 11.4 |

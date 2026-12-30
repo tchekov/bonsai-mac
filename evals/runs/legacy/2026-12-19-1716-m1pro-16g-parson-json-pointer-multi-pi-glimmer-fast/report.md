@@ -22,8 +22,8 @@ One bar per session, oldest first. Each line has its own scale.
 |  | over the run | min | avg | max |
 | --- | --- | ---: | ---: | ---: |
 | time | `█▇▁` | 9s | 11m25s | 19m01s |
-| peak ctx | `█▁▁` | 20.1K | 21.4K | 22.7K |
-| speed | `▁█▁` | 6.6 t/s | 6.8 t/s | 7.0 t/s |
+| peak ctx | `█▁·` | 20.1K | 21.4K | 22.7K |
+| speed | `▁█·` | 6.6 t/s | 6.8 t/s | 7.0 t/s |
 | wired | `▁█▁` | 12.4 GB | 12.4 GB | 12.4 GB |
 
 | # | started | task | result | time | tools | peak ctx | t/s | wired |

@@ -15,7 +15,7 @@
 | sessions | 1 |
 | time | 0 min writing, 1 min reading prompts, 0 min running tools |
 | start-up | 50s per session until the first answer |
-| speed | 14.4 tokens/s while writing |
+| speed | 14.6 tokens/s while writing |
 | tokens | 130 written, 2.6K read and 5.2K from the cache |
 | context | at most 2.8K of 48K |
 | thinking | 44% of the text outside tool calls; the reasoning budget cut off 0 of 3 steps, the output limit 0 |

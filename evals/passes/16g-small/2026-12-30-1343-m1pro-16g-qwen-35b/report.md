@@ -18,15 +18,19 @@
 
 | # | problem | writing | reading prompts | tokens/s | tokens written | full contexts | cut off by the budget | wired GB, median | wired GB, peak | available GB, least |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2 | waterbook | 31 min | 4 min | 5.4 | 9.9K | 0 | 4 of 10 | 11.6 | 11.6 | 0.9 |
+| 2 | waterbook | 10 min | 4 min | 18.1 | 9.9K | 0 | 4 of 10 | 11.6 | 11.6 | 0.9 |
 
 *Writing*, *reading prompts* and *tokens/s* are the model server's own times. *Full contexts*: sessions that ended because the context was nearly full. *Cut off by the budget*: steps whose reasoning was stopped by the reasoning budget.
+
+The speeds leave out what says nothing about the model:
+
+- line 2, waterbook: a step in which the Mac slept for 20 min
 
 Tokens per second by context:
 
 | # | problem | 16–24K | 24–32K |
 | --- | --- | ---: | ---: |
-| 2 | waterbook | 4.1 | 19.0 |
+| 2 | waterbook | 17.8 | 19.0 |
 
 ## Benchmarks
 

@@ -24,9 +24,13 @@
 | 1 | waterbook | 9.9 h | 2.8 h | 20.2 | 721.0K | 12 | 152 of 787 | 11.4 | 12.1 | 0.9 |
 | 2 | airtime | 6.4 h | 2.7 h | 19.9 | 457.2K | 5 | 72 of 568 | 11.4 | 11.6 | 1.0 |
 | 3 | uplink | 16 min | 7 min | 19.8 | 19.4K | 0 | 4 of 17 | 11.4 | 11.4 | 1.1 |
-| 4 | calendar-rules | 10.6 h | 5.0 h | 18.3 | 700.2K | 19 | 51 of 1219 | 11.5 | 12.6 | 0.6 |
+| 4 | calendar-rules | 10.6 h | 5.0 h | 20.8 | 700.2K | 19 | 51 of 1219 | 11.5 | 12.6 | 0.6 |
 
 *Writing*, *reading prompts* and *tokens/s* are the model server's own times. *Full contexts*: sessions that ended because the context was nearly full. *Cut off by the budget*: steps whose reasoning was stopped by the reasoning budget.
+
+The speeds leave out what says nothing about the model:
+
+- line 4, calendar-rules: 3.7 h in which the Mac was swapping, which cost about 1.8 h
 
 Tokens per second by context:
 
@@ -35,4 +39,4 @@ Tokens per second by context:
 | 1 | waterbook | 20.5 | 20.7 | 20.1 | 19.8 | 19.3 |
 | 2 | airtime | 20.4 | 20.3 | 19.6 | 19.7 | 19.7 |
 | 3 | uplink |  | 20.8 | 19.5 | 18.8 |  |
-| 4 | calendar-rules | 17.7 | 18.8 | 19.1 | 17.3 | 18.4 |
+| 4 | calendar-rules | 21.2 | 21.1 | 21.1 | 20.3 | 20.3 |

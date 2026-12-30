@@ -32,9 +32,9 @@ The percentage in the result weighs every milestone the same, and leaves out tes
 | what | numbers |
 | --- | --- |
 | sessions | 1; 1/1 tasks done |
-| time | 31 min writing, 4 min reading prompts, 0 min running tools |
+| time | 10 min writing, 4 min reading prompts, 0 min running tools |
 | start-up | 1m22s per session until the first answer |
-| speed | 5.4 tokens/s while writing; by context: 4.1 at 16–24K, 19.0 at 24–32K |
+| speed | 18.1 tokens/s while writing; by context: 17.8 at 16–24K, 19.0 at 24–32K; without a step in which the Mac slept for 20 min |
 | tokens | 9.9K written, 19.3K read and 139.9K from the cache |
 | context | at most 27.0K of 48K; full in 0 sessions |
 | thinking | 98% of the text outside tool calls; the reasoning budget cut off 4 of 10 steps, the output limit 0 |

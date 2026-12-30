@@ -174,7 +174,7 @@ Newest first; each links to its report.
 | [2026-12-19-2211](2026-12-19-2211-m1pro-16g-parson-json-pointer-multi-pi-glimmer-fast/report.md) | parson-json-pointer | multi · fast | glimmer UD-IQ2_XXS | 16g-glimmer | 44/44 tests | finished | 1.6 h | 6 | 6.9 | 13.8 |
 | [2026-12-19-1716](2026-12-19-1716-m1pro-16g-parson-json-pointer-multi-pi-glimmer-fast/report.md) | parson-json-pointer | multi · fast | glimmer UD-IQ2_XXS |  | – | interrupted | 34 min | 3 | 6.8 | 12.4 |
 | [2026-12-19-1634](2026-12-19-1634-m1pro-16g-sales-report-multi-pi-bonsai-fast/report.md) | sales-report | multi · fast | bonsai PTQ1_0 | 16g-repeats | – | interrupted | 0 min | – | – | – |
-| [2026-12-19-1516](2026-12-19-1516-m1pro-16g-sqlite-reports-multi-pi-qwen-35b-fast/report.md) | sqlite-reports | multi · fast | qwen-35b UD-IQ2_XXS | 16g-repeats | 32/32 tests | finished | 1.3 h | 16 | 18.4 | 12.5 |
+| [2026-12-19-1516](2026-12-19-1516-m1pro-16g-sqlite-reports-multi-pi-qwen-35b-fast/report.md) | sqlite-reports | multi · fast | qwen-35b UD-IQ2_XXS | 16g-repeats | 32/32 tests | finished | 1.3 h | 16 | 18.3 | 12.5 |
 | [2026-12-19-1244](2026-12-19-1244-m1pro-16g-parson-json-patch-multi-pi-qwen-35b-fast/report.md) | parson-json-patch | multi · fast | qwen-35b UD-IQ2_XXS | 16g-repeats | 123/124 tests | finished | 2.5 h | 9 | 18.1 | 12.2 |
 | [2026-12-19-1100](2026-12-19-1100-m1pro-16g-orderdesk-refactor-multi-pi-qwen-35b-fast/report.md) | orderdesk-refactor | multi · fast | qwen-35b UD-IQ2_XXS | 16g-repeats | 71/71 tests | finished | 1.7 h | 15 | 18.5 | 12.3 |
 | [2026-12-19-0733](2026-12-19-0733-m1pro-16g-orderdesk-refactor-multi-pi-qwen-35b-fast/report.md) | orderdesk-refactor | multi · fast | qwen-35b UD-IQ2_XXS | 16g-hard | 53/71 tests | finished | 2.7 h | 18 | 16.9 | 12.3 |
@@ -189,8 +189,8 @@ Newest first; each links to its report.
 | [2026-12-17-2144](2026-12-17-2144-m1pro-16g-signup-a11y-multi-pi-qwen-35b-fast/report.md) | signup-a11y | multi · fast | qwen-35b UD-IQ2_XXS | 16g-variety | 35/35 tests | finished | 1.6 h | 12 | 17.4 | 12.5 |
 | [2026-12-17-2036](2026-12-17-2036-m1pro-16g-sqlite-reports-multi-pi-qwen-35b-fast/report.md) | sqlite-reports | multi · fast | qwen-35b UD-IQ2_XXS | 16g-variety | 32/32 tests | finished | 1.1 h | 15 | 16.8 | 12.6 |
 | [2026-12-17-1945](2026-12-17-1945-m1pro-16g-sqlite-reports-multi-pi-qwen-35b-fast/report.md) | sqlite-reports | multi · fast | qwen-35b UD-IQ2_XXS | 16g-variety | – | interrupted | 24 min | 4 | 18.2 | 12.3 |
-| [2026-12-17-1859](2026-12-17-1859-m1pro-16g-sqlite-reports-multi-pi-qwen-35b-fast/report.md) | sqlite-reports | multi · fast | qwen-35b UD-IQ2_XXS | 16g-variety | – | interrupted | 10 min | 1 | 12.4 | 12.8 |
-| [2026-12-17-1855](2026-12-17-1855-m1pro-16g-sqlite-reports-multi-pi-qwen-35b-fast/report.md) | sqlite-reports | multi · fast | qwen-35b UD-IQ2_XXS | 16g-variety | – | interrupted | 2 min | 1 | 14.2 | 12.2 |
+| [2026-12-17-1859](2026-12-17-1859-m1pro-16g-sqlite-reports-multi-pi-qwen-35b-fast/report.md) | sqlite-reports | multi · fast | qwen-35b UD-IQ2_XXS | 16g-variety | – | interrupted | 10 min | 1 | – | 12.8 |
+| [2026-12-17-1855](2026-12-17-1855-m1pro-16g-sqlite-reports-multi-pi-qwen-35b-fast/report.md) | sqlite-reports | multi · fast | qwen-35b UD-IQ2_XXS | 16g-variety | – | interrupted | 2 min | 1 | – | 12.2 |
 | [2026-12-17-1703](2026-12-17-1703-m1pro-16g-sqlite-reports-multi-pi-qwen-35b-fast/report.md) | sqlite-reports | multi · fast | qwen-35b UD-IQ2_XXS | 16g-variety | – | interrupted | 17 min | 4 | 16.4 | 12.4 |
 | [2026-12-17-1504](2026-12-17-1504-m1pro-16g-sales-report-multi-pi-bonsai-fast/report.md) | sales-report | multi · fast | bonsai PTQ1_0 | 16g-variety | 25/25 tests | finished | 2.0 h | 7 | 12.8 | 11.0 |
 | [2026-12-17-1238](2026-12-17-1238-m1pro-16g-semver-tests-multi-pi-bonsai-fast/report.md) | semver-tests | multi · fast | bonsai PTQ1_0 | 16g-variety | 47/50 tests | finished | 2.4 h | 10 | 13.0 | 11.7 |

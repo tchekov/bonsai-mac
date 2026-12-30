@@ -22,9 +22,11 @@ One bar per session, oldest first. Each line has its own scale.
 | --- | --- | ---: | ---: | ---: |
 | time | `█▃▄▅▇▅▄▃▄▅▅▅▄▅▅▇` | 2m42s | 4m51s | 8m34s |
 | peak ctx | `▄▁▁▃▅▃▃▁▂▇▅▅▄▅▄█` | 11.6K | 16.2K | 22.8K |
-| speed | `▅▁▂▆▆▇▆▅▆▅▆▇█▄▁▃` | 15.3 t/s | 18.4 t/s | 20.8 t/s |
+| speed | `▆▃▄▇▆▇▇▆▆▆▇▇█▅▁·` | 12.9 t/s | 18.3 t/s | 20.8 t/s |
 | wired | `▁▁▁▁▄▁▁▂▁▁▂▁▁▅█▇` | 11.8 GB | 11.9 GB | 12.5 GB |
 | swap | `▁▁▁▁▁▁▁▁▁▁▁▁▁▃█▁` | +0.0 GB | +0.1 GB | +1.0 GB |
+
+The speeds leave out the time in which the Mac was swapping because other programs needed memory, and steps in which it slept. A session without a speed had no other time.
 
 | # | started | task | result | time | tools | peak ctx | t/s | wired | swap |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -42,8 +44,8 @@ One bar per session, oldest first. Each line has its own scale.
 | 12 | 16:08 | T11 | done | 4m23s | 9 | 17.8K  36% | 19.7 | 11.8 GB |  |
 | 13 | 16:12 | T12 | done | 4m16s | 10 | 15.9K  32% | 20.8 | 11.8 GB |  |
 | 14 | 16:16 | T13 | done | 4m47s | 7 | 17.5K  35% | 17.9 | 12.2 GB | +0.2 |
-| 15 | 16:21 | T14 | done | 5m09s | 8 | 16.8K  34% | 15.3 | 12.5 GB | +1.0 |
-| 16 | 16:26 | T15 | done | 7m40s | 13 | 22.8K  46% | 16.8 | 12.4 GB |  |
+| 15 | 16:21 | T14 | done | 5m09s | 8 | 16.8K  34% | 12.9 | 12.5 GB | +1.0 |
+| 16 | 16:26 | T15 | done | 7m40s | 13 | 22.8K  46% |  | 12.4 GB |  |
 
 ## Numbers
 
@@ -52,7 +54,7 @@ One bar per session, oldest first. Each line has its own scale.
 | sessions | 16; 16/16 tasks done |
 | time | 37 min writing, 40 min reading prompts, 0 min running tools |
 | start-up | 45s per session until the first answer |
-| speed | 18.7 tokens/s while writing; by context: 18.9 at 0–16K, 18.1 at 16–24K |
+| speed | 19.0 tokens/s while writing; by context: 19.0 at 0–16K, 18.7 at 16–24K; without 12 min in which the Mac was swapping, which cost about 2 min |
 | tokens | 41.5K written, 217.2K read and 1.3M from the cache |
 | context | at most 22.8K of 48K; full in 0 sessions |
 | thinking | 82% of the text outside tool calls; the reasoning budget cut off 2 of 121 steps, the output limit 0 |
