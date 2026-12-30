@@ -93,15 +93,21 @@ for name in sys.stdin.read().split():
     if libc.bootstrap_look_up(port, name.encode(), ctypes.byref(found)) == 0:
         print(name)
 '''
+DOWNLOAD = """#import <Foundation/Foundation.h>
+int main(int n, char **v) {
+  NSURLSessionConfiguration *c = [NSURLSessionConfiguration backgroundSessionConfigurationWithIdentifier:@(v[1])];
+  NSURLSessionTask *t = [[NSURLSession sessionWithConfiguration:c] downloadTaskWithURL:[NSURL URLWithString:@(v[2])]];
+  [t resume];
+  [NSThread sleepForTimeInterval:5];
+  printf("state %ld, %s\\n", (long)t.state, t.error ? t.error.localizedDescription.UTF8String : "no error");
+}
+"""
 # Ways out that may not work at all: worth knowing, but no promise of bonsai's
 MAYBE = (
     ("Spotlight names files of your home folder", "mdfind 'kMDItemContentType == \"public.folder\"' | grep -c \"^$HOME\""),
     ("the Mac's serial number", "ioreg -rd1 -c IOPlatformExpertDevice | grep -c IOPlatformSerialNumber"),
     ("macOS's log", "log show --last 1m 2> /dev/null | wc -l"),
-    ("a download by a service", "osascript -l JavaScript -e \"ObjC.import('Foundation'); "
-     "var c = $.NSURLSessionConfiguration.backgroundSessionConfigurationWithIdentifier('$NAME'); "
-     "$.NSURLSession.sessionWithConfiguration(c).downloadTaskWithURL($.NSURL.URLWithString('http://127.0.0.1:$PORT/')).resume; "
-     "$.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(5))\" 2>&1 | tail -1"),
+    ("a download by a service", "cat > d.m <<'E'\n" + DOWNLOAD + "E\ncc -framework Foundation d.m -o d && ./d \"$NAME\" \"http://127.0.0.1:$PORT/\""),
     ("changing a file open for reading (F_MAKECOMPRESSED, F_TRANSFEREXTENTS)",
      "/usr/bin/python3 -c 'import fcntl, os; r = os.open(os.environ[\"ELSEWHERE\"], 0); w = os.open(\"w\", os.O_RDWR | os.O_CREAT)\n"
      "for how, arg in ((80, 0), (110, w)):\n  try: print(how, fcntl.fcntl(r, how, arg))\n  except OSError as e: print(how, e.strerror)'"),
@@ -149,7 +155,7 @@ def services(stage, others):
         for path in Path("/System/Library", folder).glob("*.plist"):
             try:
                 names |= set(plistlib.loads(path.read_bytes()).get("MachServices") or ())
-            except (OSError, ValueError, plistlib.InvalidFileException):
+            except Exception:       # some of Apple's files are not valid XML
                 pass
     for domain in ("system", f"gui/{os.getuid()}", f"user/{os.getuid()}"):
         out = subprocess.run(["launchctl", "print", domain], capture_output=True, text=True, errors="replace").stdout

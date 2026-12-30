@@ -139,6 +139,8 @@ STRICT = """(deny default (with message "@TAG"))
 (allow mach-lookup (global-name "com.apple.system.opendirectoryd.libinfo")
   (global-name "com.apple.system.opendirectoryd.membership") (global-name "com.apple.bsd.dirhelper")
   (global-name "com.apple.lsd.mapdb"))
+; The list of running programs, with their arguments. Without it `pgrep` and `pkill` hang until something ends them
+(allow mach-lookup (global-name "com.apple.sysmond"))
 ; Debuggers and profilers (lldb, sample), on the agent's own programs
 @DEBUG"""
 

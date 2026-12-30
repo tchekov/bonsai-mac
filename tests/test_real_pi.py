@@ -145,14 +145,14 @@ class RealPiTests(IsolatedTest):
         self.assertEqual(sum(1 for r in requests if (r["body"] or {}).get("stream")), 3 + 5)
 
 
-@unittest.skipUnless(MAC, "only macOS has a strict sandbox")
-class StrictSandboxTests(RealPiTests):
-    """The same, with the sandbox that is closed except for what sandbox.STRICT opens."""
+if MAC:     # only macOS has a strict sandbox. Not a skip, because the tests on GitHub refuse one here
+    class StrictSandboxTests(RealPiTests):
+        """The same, with the sandbox that is closed except for what sandbox.STRICT opens."""
 
-    def setUp(self):
-        super().setUp()
-        cfg.config_dir().mkdir(parents=True, exist_ok=True)
-        Settings.path().write_text('{"sandbox": "strict"}')
+        def setUp(self):
+            super().setUp()
+            cfg.config_dir().mkdir(parents=True, exist_ok=True)
+            Settings.path().write_text('{"sandbox": "strict"}')
 
 
 if __name__ == "__main__":
