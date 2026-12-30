@@ -9,6 +9,7 @@ from __future__ import annotations
 import shutil
 import tempfile
 from contextlib import closing
+from functools import partial
 from pathlib import Path
 
 from . import config as cfg
@@ -197,28 +198,43 @@ def _sandbox(settings: Settings) -> int:
         if not harness.check_sandbox(Path(folder), settings, quiet=True):
             return 1
     try:
-        wrong = sandboxcheck.quick()
+        wrong = sandboxcheck.quick(_make(settings))
     except (SandboxError, OSError) as exc:
         wrong = [str(exc)]
     for problem in wrong:
         ui.fail(problem)
     if not wrong:
         ui.ok("the agent's sandbox starts, and held in a quick test")
-    ui.hint(f"to try all {len(sandboxcheck.ATTACKS)} ways out, in one or two minutes: `bonsai doctor --sandbox`")
+    ui.hint(f"to try all {len(sandboxcheck.attacks_on(_strict(settings)))} ways out, in one or two minutes: `bonsai doctor --sandbox`")
     return int(bool(wrong))
 
 
 # --------------------------------------------------------------------------
 
+def _strict(settings: Settings) -> bool:
+    return settings.sandbox == "strict"
+
+
+def _make(settings: Settings):
+    """The sandbox your settings choose, for sandboxcheck."""
+    return partial(sandboxcheck.task_sandbox, strict=_strict(settings))
+
+
 def try_sandbox() -> int:
     """`bonsai doctor --sandbox`"""
+    try:
+        settings = Settings.load()
+    except cfg.ConfigError as exc:
+        ui.fail(str(exc))
+        return 1
     ui.title(f"bonsai doctor --sandbox  {ui.muted('one or two minutes, on made-up files')}")
-    ui.heading("Ways out")
+    ui.heading("Ways out" + (" of the strict sandbox" if _strict(settings) else ""))
     problems = done = 0
-    attacks, total = len(sandboxcheck.ATTACKS), len(sandboxcheck.ATTACKS) + len(sandboxcheck.NEEDED)
+    ways = sandboxcheck.attacks_on(_strict(settings))
+    attacks, total = len(ways), len(ways) + len(sandboxcheck.NEEDED)
     spinner = ui.Spinner("trying them").begin()
     try:
-        with closing(sandboxcheck.run()) as results:
+        with closing(sandboxcheck.run(_make(settings), ways)) as results:
             for result in results:
                 if done == attacks:
                     ui.heading("What an agent needs")

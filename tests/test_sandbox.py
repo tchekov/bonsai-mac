@@ -1,5 +1,6 @@
 """Real sandbox tests; skipped where no sandbox tool exists (macOS has sandbox-exec, Linux needs bwrap)."""
 import os
+import re
 import socket
 import subprocess
 import tempfile
@@ -10,8 +11,29 @@ from unittest import mock
 
 from helpers import IsolatedTest
 
-from bonsai import gitsafe
+from bonsai import gitsafe, sandbox
 from bonsai.sandbox import Sandbox, bwrap_args, check_env, seatbelt_profile
+
+
+def rules(profile):
+    """A Seatbelt profile as nested lists, one per rule, without its comments."""
+    token = re.compile(r'\s+|;[^\n]*|(#?"(?:\\.|[^"\\])*"|[()]|[^\s()";]+)')
+    stack, at = [[]], 0
+    while at < len(profile):
+        found = token.match(profile, at)
+        if not found:
+            raise ValueError(f"not a rule: {profile[at:at + 40]!r}")
+        at, word = found.end(), found[1]
+        if word == "(":
+            stack.append([])
+        elif word == ")":
+            done = stack.pop()
+            stack[-1].append(done)      # an IndexError here: one ")" too many
+        elif word:
+            stack[-1].append(word)
+    if len(stack) != 1:
+        raise ValueError("a parenthesis isn't closed")
+    return stack[0]
 
 
 class ProfileTests(unittest.TestCase):
@@ -50,6 +72,51 @@ class ProfileTests(unittest.TestCase):
                  '(deny file-write-unlink (literal "/w/repo") (literal "/w/repo/.git"))')
         for rule in rules:
             self.assertLess(prof.index("(allow file-write*"), prof.index(rule))      # later rules win
+
+    def both(self, **options):
+        """The rules of the normal and of the strict sandbox, with the same folders."""
+        folders = [Path("/w/re po"), Path("/s/pi")], [Path("/Users/me/.gitconfig")], Path("/Users/me")
+        with mock.patch.object(sandbox, "user_temp", return_value=[Path("/private/var/folders/a/b/T")]):
+            return [rules(seatbelt_profile(*folders, network=("localhost:1235",), protected=[Path("/w/re po/.git/config")],
+                                           local_ports=(4171,), strict=strict, **options)) for strict in (False, True)]
+
+    def test_strict_is_closed_first_and_ends_with_all_rules_of_the_normal_one(self):
+        """Later rules win, so nothing the normal sandbox closes can be open in the strict one."""
+        normal, strict = self.both()
+        self.assertEqual(normal[:2], [["version", "1"], ["allow", "default"]])
+        self.assertEqual(strict[:3], [["version", "1"], ["deny", "default", ["with", "message", '"bonsai-strict"']],
+                                      ["import", '"system.sb"']])
+        whole, own = ["subpath", '"/private/var/folders"'], ["subpath", '"/private/var/folders/a/b/T"']
+
+        def narrowed(rule):
+            return own if rule == whole else [narrowed(r) for r in rule] if isinstance(rule, list) else rule
+        self.assertEqual(strict[-len(normal) + 2:], [narrowed(rule) for rule in normal[2:]])
+
+    def test_strict_opens_no_folder_of_yours(self):
+        opened = [rule for rule in self.both()[1] if rule[0] == "allow"]
+        for rule in opened:
+            for place in rule:
+                if place[0] in ("subpath", "literal") and rule[1].startswith("file-read"):
+                    path = Path(place[1].strip('"'))
+                    self.assertNotIn(path, [Path("/Users"), Path("/Volumes"), Path("/private"), Path("/private/tmp"),
+                                            Path("/private/var"), Path("/private/var/folders"), Path("/Library")])
+        self.assertIn(["allow", "file-read-metadata"], opened)      # what is there, but not what is in it
+        for wide in (["allow", "mach-lookup"], ["allow", "file-read*"], ["allow", "default"], ["allow", "network*"]):
+            self.assertNotIn(wide, opened)
+
+    def test_strict_without_the_folders_of_your_account(self):
+        """On a system that doesn't name them, all of /private/var/folders, as in the normal sandbox."""
+        with mock.patch.object(sandbox.os, "confstr", side_effect=OSError):
+            self.assertEqual(sandbox.user_temp(), [])
+            prof = seatbelt_profile([Path("/w/repo")], [], Path("/Users/me"), strict=True)
+        self.assertIn('(subpath "/private/var/folders")', prof)
+        self.assertNotIn("@", prof)
+
+    def test_a_project_named_like_a_placeholder(self):
+        """The names in the rules are filled in at once, so a folder can't bring one along."""
+        prof = seatbelt_profile([Path("/w/@DEBUG@TAG")], [], Path("/Users/me"), strict=True)
+        self.assertIn('(subpath "/w/@DEBUG@TAG")', prof)
+        rules(prof)
 
     def test_refused_rules_are_one_problem_not_five(self):
         """The rest of the attempts would fail for the same reason."""
@@ -109,13 +176,18 @@ class CommandTests(IsolatedTest):
 
 
 class RealSandboxTests(IsolatedTest):
+    STRICT = False
+
     def setUp(self):
         super().setUp()
         self.repo = self.tmp / "repo"
         self.repo.mkdir()
-        self.sb = Sandbox(writable=[self.repo], tmp=Path(tempfile.mkdtemp(dir=self.tmp)))
+        self.sb = Sandbox(writable=[self.repo], tmp=Path(tempfile.mkdtemp(dir=self.tmp)),
+                          strict=self.STRICT)
         if not self.sb.kind:
             self.skipTest("no sandbox tool on this machine")
+        if self.STRICT and self.sb.kind != "seatbelt":
+            self.skipTest("only Seatbelt has a strict sandbox")
 
     def test_fence_holds(self):
         self.assertEqual(self.sb.verify(), [])
@@ -215,3 +287,8 @@ class RealSandboxTests(IsolatedTest):
             marker.unlink()
         rc, out = self.sb.run('echo ok > "$TMPDIR/t" && cat "$TMPDIR/t"', self.repo, 30)
         self.assertEqual((rc, out.strip()), (0, "ok"))
+
+
+class StrictSandboxTests(RealSandboxTests):
+    """The same, closed except for what sandbox.STRICT opens."""
+    STRICT = True

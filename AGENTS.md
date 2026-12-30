@@ -31,7 +31,8 @@ and publishes the docs once its Linux tests have passed. A branch named `try/…
 GitHub's Macs without touching main.
 
 After a change to src/bonsai/sandbox.py, also run `bonsai doctor --sandbox` on a Mac, from this
-checkout: it tries the ways out one by one (src/bonsai/sandboxcheck.py).
+checkout: it tries the ways out one by one (src/bonsai/sandboxcheck.py). After a change to its `STRICT` rules,
+run `python3 tools/compare_sandboxes.py` there too: it shows which tools stop working.
 
 The code runs on macOS with the Command Line Tools' Python 3.9 and the standard
 library only.

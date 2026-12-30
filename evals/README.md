@@ -49,6 +49,7 @@ change the run:
 | `-m qwen-35b` | another local model |
 | `-m qwen/qwen3.8-27b` | a cloud model; needs a key (`bonsai cloud --key`) and costs money |
 | `--max-minutes 240` | a time limit; without one, the problem's own, or 24 hours |
+| `--sandbox strict` | the [strict sandbox](https://tchekov.github.io/bonsai-mac/security.html#strict); without it always the normal one, whatever `config.json` says, so that results compare |
 
 Only one run at a time can use the local model. Runs on cloud models can go alongside.
 

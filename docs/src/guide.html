@@ -193,6 +193,14 @@ macOS sandbox and not on the model's good behaviour. Inside it, the agent</p>
 your home folder, on another disk for example, can still be read. For code you don't trust at all, use a
 <a href="security.html#isolation">separate macOS account</a>. The <a href="security.html">security model</a> explains
 how it works and what it doesn't cover.</p>
+<h3 id="strict">The strict sandbox</h3>
+<p>The normal sandbox allows everything that bonsai doesn't forbid, so a door that nobody thought of is open. The strict one
+is the other way round. To try it, add this line to <code>~/.config/bonsai/config.json</code>:</p>
+<pre><code>"sandbox": "strict"</code></pre>
+<p>It applies to <code>bonsai code</code> and <code>bonsai task</code>. The agent then can't read your other disks, the
+settings of your apps or what is in <code>/tmp</code>, and it reaches only a few services of macOS. The price is that some
+tools may stop working, because such a list is never complete. <code>xcodebuild</code> probably does. If a tool fails that
+works in your terminal, take the line out again.</p>
 <p><code>--unsafe-no-sandbox</code> turns the protection off. Use it only in a virtual machine or a throwaway account.</p>
 
 <h2 id="troubleshooting">When something goes wrong</h2>

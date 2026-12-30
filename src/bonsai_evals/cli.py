@@ -88,7 +88,8 @@ def _eval_check(a, root: Path, unsafe: bool) -> int:
 
 
 PROBLEM_OPTIONS = (("mode", "--mode"), ("profile", "-p"), ("model", "-m"), ("variant", "--effort"),
-                   ("max_minutes", "--max-minutes"), ("no_compact", "--no-compact"))
+                   ("max_minutes", "--max-minutes"), ("no_compact", "--no-compact"),
+                   ("sandbox", "--sandbox"))
 
 
 def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
@@ -113,6 +114,8 @@ def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
     if a.pass_ref and len(kinds) > 1:
         raise EvalError("--pass names one suite's pass: give that suite alone")
     model_flag = getattr(a, "local_model", "")
+    # Runs are compared with each other, so the setting for your own tasks doesn't count here
+    s.sandbox = a.sandbox or cfg.SANDBOXES[0]
     live = possible() and not (a.steps or a.verbose)
 
     def start(name: str, assume_yes: bool = True) -> int:
@@ -288,6 +291,9 @@ def add_commands(add) -> None:
     of_problem.add_argument("--no-compact", action="store_true", default=None,
                             help="with --mode single: end when the context is full, instead of summing it up and "
                                  "going on")
+    of_problem.add_argument("--sandbox", choices=cfg.SANDBOXES, default=None,
+                            help="the agent's sandbox (default: normal, whatever your config.json says, so that "
+                                 "runs stay comparable)")
     of_suite = e.add_argument_group("options for a suite")
     of_suite.add_argument("--new", action="store_true", help="start a new pass, even if the last one is unfinished")
     of_suite.add_argument("--pass", dest="pass_ref", metavar="PASS", help="go on with this pass (any unique part of its id)")

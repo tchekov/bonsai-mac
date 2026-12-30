@@ -136,6 +136,8 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
         info["price"] = asdict(target.cloud.price) if target.cloud.price else None
     if no_compact:
         info["no_compact"] = True
+    if settings.sandbox != cfg.SANDBOXES[0]:
+        info["sandbox"] = settings.sandbox
     if problems_version(root):
         info["problems"] = problems_version(root)
     info["checks_id"] = checks_fingerprint(root, problem)

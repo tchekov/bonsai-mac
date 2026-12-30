@@ -53,6 +53,9 @@ Add one example that matches and one that doesn't to <code>test_more_formats</co
     <code>bonsai doctor --sandbox</code> on a Mac. It tries each way out with and without the sandbox, and then a few
     things that an agent needs.</li>
 </ol>
+<p>The agent's <a href="security.html#strict">strict sandbox</a> has the same rules after its own, so it needs nothing extra.
+If a tool fails in it, <code>python3 tools/compare_sandboxes.py</code> on a Mac shows what macOS refused. It runs about 40 tools
+and the commands of recorded runs in both sandboxes. Open only what the tool needs, in [[sandbox.STRICT]].</p>
 
 <h2 id="model">Try a new model</h2>
 <ol class="steps">

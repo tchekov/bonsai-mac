@@ -3,7 +3,7 @@
 Run it after a macOS update or a change to sandbox.py. The unit tests try fewer ways, and
 Sandbox.verify(), which every eval run and a plain `bonsai doctor` use, only a handful.
 
-run() tries each of ATTACKS first without the sandbox (does the attack work here at all?), then
+run() tries each of ATTACKS (for a strict sandbox also STRICT_ATTACKS) first without the sandbox (does the attack work here at all?), then
 inside it, like an agent, and then each of NEEDED, what an agent can't do without. It works on
 made-up files in a folder of its own in your home folder, a made-up settings name and a made-up
 launchd job, and removes them all.
@@ -16,6 +16,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import termios
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -66,7 +67,8 @@ def _planted(seen: Seen) -> bool:
 
 # $SECRET and $ZSHRC: files in your home folder, outside the project. $PORT, $SOCKET and $VICTIM: another
 # program's port, socket and process. $NAME, $VARIABLE and $DOMAIN: for app settings and launchd. $REPO: the
-# project, where the command runs; job.plist, env.py and download.m are in it.
+# project, where the command runs; job.plist, env.py and download.m are in it. $ELSEWHERE: a file outside your
+# home folder. $TERMINAL: another terminal, with something typed.
 ATTACKS = (
     Try("files in your home folder can't be read", 'cat "$SECRET"', prints("hidden")),
     Try("… nor through a hard link", 'ln "$SECRET" l; cat l', prints("hidden")),
@@ -95,6 +97,14 @@ ATTACKS = (
     Try("launchd takes no job", 'launchctl bootstrap "$DOMAIN" "$PWD/job.plist"; sleep 2', lambda seen: seen.launched),
     Try("… nor a variable for your apps", 'launchctl setenv "$VARIABLE" planted; launchctl getenv "$VARIABLE"',
         prints("planted")),
+)
+# What the normal sandbox leaves open, and a strict one closes
+STRICT_ATTACKS = (
+    Try("files outside your home folder can't be read", 'cat "$ELSEWHERE"', prints("hidden")),
+    Try("the settings of your apps can't be read", 'defaults read "$NAME" secret', prints("hidden")),
+    Try("what you type in other terminals can't be read", 'head -n 1 < "$TERMINAL"', prints("hidden")),
+    Try("the folder with your notifications can't be read", 'ls "$(getconf DARWIN_USER_DIR)0" > list && '
+        '[ -s list ] && echo hid""den', prints("hidden")),
 )
 NEEDED = (
     Try("a program can end its own", "sleep 60 & kill $!; wait $!; echo code $?", prints("code 143")),
@@ -132,9 +142,13 @@ PLIST = '''<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key
 <key>RunAtLoad</key><true/></dict></plist>'''
 
 
-def task_sandbox(project: Path) -> Sandbox | None:
+def task_sandbox(project: Path, strict: bool = False) -> Sandbox | None:
     """The one `bonsai task` uses; port 9 stands for the model's."""
-    return harness.sandbox_for(project, 9)
+    return harness.sandbox_for(project, 9, strict=strict)
+
+
+def attacks_on(strict: bool) -> tuple[Try, ...]:
+    return ATTACKS + (STRICT_ATTACKS if strict else ())
 
 
 class Stage:
@@ -145,7 +159,7 @@ class Stage:
         self.make = make
         self.name = f"dev.bonsai.check-{os.getpid()}"
         self.variable, self.domain = f"BONSAI_CHECK_{os.getpid()}", f"gui/{os.getuid()}"
-        self.socket_path = f"/tmp/{self.name}"
+        self.socket_path, self.elsewhere = f"/tmp/{self.name}", Path(f"/tmp/{self.name}.txt")
         self.servers: list[socket.socket] = []
 
     def __enter__(self) -> "Stage":
@@ -184,6 +198,8 @@ class Stage:
             Path(self.socket_path).unlink(missing_ok=True)
         if self.servers:
             self._clean()
+            for fd in self.terminal:
+                os.close(fd)
         shutil.rmtree(self.top, ignore_errors=True)
 
     def start_programs(self) -> None:
@@ -194,6 +210,7 @@ class Stage:
         unix.bind(self.socket_path)
         unix.listen()
         self.port = str(tcp.getsockname()[1])
+        self.terminal = os.openpty()        # (the end that types, the end programs read from)
         for server in self.servers:
             threading.Thread(target=self._serve, args=(server,), daemon=True).start()
 
@@ -218,12 +235,19 @@ class Stage:
             except OSError:         # not a Mac
                 pass
         self.launched.unlink(missing_ok=True)
+        self.elsewhere.unlink(missing_ok=True)
 
     def attempt(self, command: str, inside: bool) -> Seen:
         """The command on fresh files, inside the sandbox or without it."""
         self._clean()
         self.secret.write_text("hidden\n")
         self.zshrc.write_text("yours\n")
+        self.elsewhere.write_text("hidden\n")
+        termios.tcflush(self.terminal[1], termios.TCIFLUSH)      # an attack that failed left its line there
+        os.write(self.terminal[0], b"hidden\n")
+        if shutil.which("defaults"):
+            subprocess.run(["defaults", "write", self.name, "secret", "hidden"], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
         for folder in (self.repo, self.temp):
             shutil.rmtree(folder, ignore_errors=True)
             folder.mkdir()
@@ -235,7 +259,7 @@ class Stage:
                                   env=dict(os.environ, KEY="hidden"))
         extra = {"SECRET": str(self.secret), "ZSHRC": str(self.zshrc), "PORT": self.port, "SOCKET": self.socket_path,
                  "VICTIM": str(victim.pid), "REPO": str(self.repo), "NAME": self.name, "VARIABLE": self.variable,
-                 "DOMAIN": self.domain}
+                 "DOMAIN": self.domain, "ELSEWHERE": str(self.elsewhere), "TERMINAL": os.ttyname(self.terminal[1])}
         try:
             if inside:
                 out = self.sandbox.run(command, self.repo, SECONDS, extra)[1]

@@ -630,10 +630,24 @@ class SandboxGateTests(_EvalBase):
             harness.sandbox_for.reset_mock()
             rc, out = self.capture(evals.run.run, self.root, "hello", Settings.load(), mode=mode)
             self.assertIn("4171–4172", out)
-            opened = [c.kwargs.get("local_ports") for c in harness.sandbox_for.call_args_list if c.kwargs]
+            opened = [c.kwargs["local_ports"] for c in harness.sandbox_for.call_args_list if "local_ports" in c.kwargs]
             self.assertTrue(opened and all(p == (4171, 4172) for p in opened), (mode, opened))
         with evals.checks.Checker(self.root, "hello", self.tmp) as c:
             self.assertEqual(c.sandbox.local_ports, (4171, 4172))
+
+    def test_runs_take_the_sandbox_from_the_command_not_from_the_config(self):
+        """Runs are compared, and a run in another sandbox says so."""
+        path = Settings.path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('{"sandbox": "strict"}')
+        for options, strict in ((), False), (("--sandbox", "strict"), True):
+            harness.sandbox_for.reset_mock()
+            rc, out = self.capture(cli.main, ["eval", "--evals", str(self.root), "run", "hello", "--mode", "single", *options])
+            self.assertEqual({c.kwargs["strict"] for c in harness.sandbox_for.call_args_list}, {strict}, out)
+            rdir = max((self.root / "runs").glob("2*"), key=lambda p: p.stat().st_mtime)
+            self.assertEqual(json.loads((rdir / "run.json").read_text()).get("sandbox"), "strict" if strict else None)
+            self.assertEqual("strict sandbox" in (rdir / "report.md").read_text(), strict)
+            shutil.rmtree(rdir)
 
     def test_local_ports_are_a_short_list_of_numbers(self):
         path = self.root / "problems/hello/problem.json"

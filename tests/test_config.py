@@ -71,6 +71,8 @@ class SettingsTests(ConfigTest):
                            ({"prot": 1}, "unknown setting `prot` (did you mean `port`?)"),
                            ({"port": "1235"}, "`port` must be a whole number"),
                            ({"port": 0}, "`port` can't be 0"),
+                           ({"sandbox": "strickt"}, "unknown sandbox `strickt` (did you mean `strict`?)"),
+                           ({"sandbox": True}, "`sandbox` must be text in quotes"),
                            ({"status_minutes": -1}, "`status_minutes` can't be -1"),
                            ({"llama_server": "/nowhere/llama-server"}, "`llama_server`: no program at /nowhere/llama-server"),
                            ({"cloud_models": {"x": 1}}, "`cloud_models` must be like"),

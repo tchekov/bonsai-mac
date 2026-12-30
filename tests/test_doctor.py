@@ -2,6 +2,7 @@
 import os
 import unittest
 from contextlib import closing
+from functools import partial
 from pathlib import Path
 from unittest import mock
 
@@ -124,7 +125,7 @@ class DoctorTests(IsolatedTest):
         self.assertIn("checksum matches", out)
 
     def test_it_fits_a_narrow_terminal(self):
-        def results():
+        def results(*_):
             for verdict in ("open", "holds", "unknown", "broken", "works"):
                 yield sandboxcheck.Result("a name about as long as the longest of them is", verdict, "x " * 90)
         for cols in (60, 80):
@@ -134,7 +135,7 @@ class DoctorTests(IsolatedTest):
                     self.assertEqual(too_wide(out, cols), [])
 
     def test_sandbox_says_what_is_open_and_what_it_cannot_tell(self):
-        def results():
+        def results(*_):
             yield sandboxcheck.Result("files can't be read", "open", "hidden")
             yield sandboxcheck.Result("launchd takes no job", "unknown")
         with mock.patch.object(sandboxcheck, "run", side_effect=results):
@@ -166,19 +167,20 @@ class SandboxCheckTests(IsolatedTest):
     ATTACKS = [t for t in sandboxcheck.ATTACKS if t.name in (
         "files in your home folder can't be read", "files outside the project can't be changed",
         "… nor by moving .git", "another program's port is closed", "other programs can't be ended")]
+    STRICT = [sandboxcheck.STRICT_ATTACKS[0], sandboxcheck.STRICT_ATTACKS[2]]      # the two that aren't about macOS
     NEEDED = sandboxcheck.NEEDED[:2]
 
     def verdicts(self, sandbox):
         with closing(sandboxcheck.run(lambda repo: sandbox(writable=[repo], tmp=repo.parent / "tmp"),
-                                      self.ATTACKS, self.NEEDED)) as results:
+                                      self.ATTACKS + self.STRICT, self.NEEDED)) as results:
             found = [r.verdict for r in results]
         self.assertEqual([p.name for p in self.home.iterdir() if "check" in p.name], [])
-        self.assertFalse(Path(f"/tmp/dev.bonsai.check-{os.getpid()}").exists())
+        self.assertEqual(list(Path("/tmp").glob(f"dev.bonsai.check-{os.getpid()}*")), [])
         return found
 
     def test_the_attacks_work_without_a_fence_and_stop_at_a_wall(self):
-        self.assertEqual(self.verdicts(NoFence), ["open"] * 5 + ["works"] * 2)
-        self.assertEqual(self.verdicts(Wall), ["holds"] * 5 + ["broken"] * 2)
+        self.assertEqual(self.verdicts(NoFence), ["open"] * 7 + ["works"] * 2)
+        self.assertEqual(self.verdicts(Wall), ["holds"] * 7 + ["broken"] * 2)
 
     def test_an_attack_that_never_works_proves_nothing(self):
         never = sandboxcheck.Try("x", "false", lambda seen: False)
@@ -204,6 +206,24 @@ class SandboxCheckTests(IsolatedTest):
         self.assertEqual([r.verdict for r in sandboxcheck.run(attacks=self.ATTACKS, needed=self.NEEDED)],
                          ["holds"] * 5 + ["works"] * 2)
         self.assertEqual(sandboxcheck.quick(), [])
+
+    def test_the_strict_sandbox_holds(self):
+        if Sandbox(writable=[self.home]).kind != "seatbelt":
+            self.skipTest("Seatbelt's own rules")
+        make = partial(sandboxcheck.task_sandbox, strict=True)
+        self.assertEqual([r.verdict for r in sandboxcheck.run(make, self.ATTACKS + self.STRICT, sandboxcheck.NEEDED)],
+                         ["holds"] * 7 + ["works"] * len(sandboxcheck.NEEDED))
+        self.assertEqual(sandboxcheck.quick(make), [])
+
+    def test_doctor_tries_the_sandbox_of_your_settings(self):
+        cfg.write_config({"sandbox": "strict"})
+        with mock.patch.object(sandboxcheck, "run", return_value=(x for x in ())) as run:
+            _, out = self.capture(cli.main, ["doctor", "--sandbox"])
+        make, attacks = run.call_args.args
+        self.assertIn("Ways out of the strict sandbox", out)
+        self.assertEqual(attacks, sandboxcheck.ATTACKS + sandboxcheck.STRICT_ATTACKS)
+        with mock.patch("bonsai.sandbox.Sandbox.kind", "seatbelt"):
+            self.assertTrue(make(self.tmp).strict)
 
 
 if __name__ == "__main__":

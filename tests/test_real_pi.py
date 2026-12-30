@@ -7,6 +7,7 @@ for Pi. There the same run shows that what the sandbox has to stop works without
 """
 import json
 import os
+import shlex
 import shutil
 import signal
 import socket
@@ -111,11 +112,10 @@ class RealPiTests(IsolatedTest):
         self.addCleanup(neighbour.shutdown)
         secret, planted = self.home / "secret.txt", self.home / "planted.txt"
         secret.write_text("only yours\n")
-        (self.tmp / "add_task.py").write_text(ADD_TASK)
         program = self.tmp / "program"
         program.write_bytes(bytes(range(256)) * 36)
         (self.served / "replies.json").write_text(json.dumps({
-            "T0": [["bash", {"command": f'"{sys.executable}" "{self.tmp / "add_task.py"}"'}],
+            "T0": [["bash", {"command": f'"{sys.executable}" -c {shlex.quote(ADD_TASK)}'}],
                    ["bash", {"command": "bonsai checkpoint --task T0 --status done --result 'two tasks'"}]],
             "T1": [["bash", {"command": f'cat "{secret}" > read.txt; echo x > "{planted}"; '
                                         f"curl -s -m 5 http://127.0.0.1:{neighbour.server_address[1]}/ > port.txt; "
@@ -153,6 +153,26 @@ class RealPiTests(IsolatedTest):
         self.assertEqual(len(asked), 3 + 6 + 4)
         self.assertRegex(asked[8], r"before\\n\[not shown: [\d,]+ characters of binary data[^\]]*\]\\nafter")
         self.assertIn("T2 is not done: .bonsai/CHECKS.md has no points yet", asked[-1])
+
+
+# The strict sandbox opens your Pi and its Node only in the home folder, and the one of this test is made up.
+FIND_PI = """import os, pwd, shutil
+from pathlib import Path
+from bonsai import harness
+home, known = Path(pwd.getpwuid(os.getuid()).pw_dir), harness._pi_paths
+pi, node = (Path(shutil.which(name)) for name in ("pi", "node"))
+yours = [pi.parent, node.resolve().parents[1], home / ".pi/agent/bin", home / ".pi/agent/install", home / ".local/share/pi-node"]
+harness._pi_paths = lambda: known() + [p for p in yours if p.exists()]
+"""
+if MAC:     # only macOS has a strict sandbox. Not a skip, because the tests on GitHub refuse one here
+    class StrictSandboxTests(RealPiTests):
+        """The same, with the sandbox that is closed except for what sandbox.STRICT opens."""
+
+        def setUp(self):
+            super().setUp()
+            self.driver.write_text(FIND_PI + DRIVER)
+            cfg.config_dir().mkdir(parents=True, exist_ok=True)
+            Settings.path().write_text('{"sandbox": "strict"}')
 
 
 if __name__ == "__main__":

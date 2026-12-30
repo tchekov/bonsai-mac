@@ -385,12 +385,13 @@ def _access(settings: cfg.Settings, target) -> tuple[int, str]:
 
 
 def sandbox_for(project: Path, port: int, kind: str = "task",
-                local_ports: tuple[int, ...] = ()) -> sandbox.Sandbox | None:
+                local_ports: tuple[int, ...] = (), strict: bool = False) -> sandbox.Sandbox | None:
     """Best-effort fence for the whole Pi process.
 
     Pi has no sandbox of its own. On macOS we wrap the process in Seatbelt with
     writes only inside the project and one localhost `port` open, the model's. An eval
     problem can name `local_ports` for a server the agent builds (problem.json).
+    `strict`: the "sandbox" setting, for one that is closed except for what sandbox.STRICT opens.
     Elsewhere there is no safe loopback-only fence, so callers must opt in with
     --unsafe-no-sandbox.
     """
@@ -398,14 +399,16 @@ def sandbox_for(project: Path, port: int, kind: str = "task",
                          tmp=tmp_dir(project, kind),
                          # Loopback only: "*:<port>" would be that port on every host.
                          network=(f"localhost:{port}",),
-                         protected=gitsafe.protected_paths(project), local_ports=local_ports)
+                         protected=gitsafe.protected_paths(project), local_ports=local_ports,
+                         strict=strict)
     return sb if sb.kind == "seatbelt" else None
 
 
 def check_sandbox(project: Path, settings: cfg.Settings, unsafe: bool = False,
                   quiet: bool = False, kind: str = "task") -> bool:
     """Does Pi's fence work here? Says so; False: don't start."""
-    sb = sandbox_for(project, settings.port, kind)
+    strict = settings.sandbox == "strict"
+    sb = sandbox_for(project, settings.port, kind, strict=strict)
     if sb is not None:
         try:
             probe = subprocess.run(sb.wrap(["/usr/bin/true"]), capture_output=True, text=True, timeout=15)
@@ -415,11 +418,15 @@ def check_sandbox(project: Path, settings: cfg.Settings, unsafe: bool = False,
             error, refused = str(exc), False
         if not error:
             if not quiet:
-                ui.ok("sandbox works: the agent writes only in the project and connects only to the model")
+                ui.ok(("strict " if strict else "") +
+                      "sandbox works: the agent writes only in the project and connects only to the model")
             return True
         if refused and not unsafe:
-            ui.fail(f"macOS {platform.mac_ver()[0]} doesn't accept bonsai's sandbox rules, so Pi can't start")
+            ui.fail(f"macOS {platform.mac_ver()[0]} doesn't accept bonsai's {'strict ' if strict else ''}sandbox rules, "
+                    "so Pi can't start")
             ui.hint(ui.shorten(error, 200))
+            if strict:
+                ui.hint(f'until that is fixed, take `"sandbox": "strict"` out of {ui.home_path(settings.path())}')
             ui.hint("this is a bug in bonsai, not in your setup. A newer version may have the fix: "
                     "`uv tool upgrade bonsai-mac`")
             ui.hint(f"if not, please report the two lines above: {cfg.REPO_URL}/issues")
@@ -493,7 +500,7 @@ def _launch(project: Path, settings: cfg.Settings, target, kind: str, args: list
            "XDG_CACHE_HOME": str(tmp / "cache"), "NODE_COMPILE_CACHE": str(tmp / "cache" / "node"),
            "PYTHONDONTWRITEBYTECODE": "1", "PI_OFFLINE": "1"}
     if not unsafe:
-        fence = sandbox_for(project, port, kind, local_ports=local_ports)
+        fence = sandbox_for(project, port, kind, local_ports=local_ports, strict=settings.sandbox == "strict")
         if fence is None:
             raise HarnessError("no Pi sandbox available; run with --unsafe-no-sandbox in a VM or throwaway account")
         argv = fence.wrap(argv)
