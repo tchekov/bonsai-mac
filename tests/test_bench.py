@@ -100,6 +100,10 @@ class ServerArgsTests(IsolatedTest):
         s.profiles[mine.model]["fast-flags"] = mine
         new = bench.with_flags(s, mine, "-ub 512")
         self.assertEqual((new.name, new.server_args), ("fast-flags-2", "LLAMA_ATTN_ROT_DISABLE=1 -ub 256 -ub 512"))
+        splash = models.make_profile("mine", {"file": "qwen-35b-splash", "kv": "int8", "server_args": "--max-memory 9G"})
+        self.assertEqual(bench.with_flags(s, splash, "--verify-rows 4").server_args, "--max-memory 9G --verify-rows 4")
+        with self.assertRaisesRegex(ValueError, "`-ub` isn't allowed"):
+            bench.with_flags(s, splash, "-ub 512")      # llama-server's
 
     def test_flags_that_are_not_allowed_or_not_known(self):
         for args, why in (("--host 0.0.0.0", "`--host` isn't allowed"), ("fast", "not with a flag"), (" ", "no flags given")):

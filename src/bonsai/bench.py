@@ -216,10 +216,10 @@ def bench_profile(settings: Settings, profile: Profile, sizes: list[int], max_to
 
 
 def with_flags(settings: Settings, profile: Profile, server_args: str) -> Profile:
-    """`profile` with more llama-server flags, under a name that is still free. Raises ValueError
+    """`profile` with more flags for its server, under a name that is still free. Raises ValueError
     for flags a profile may not have."""
-    env, flags = split_args(profile.server_args)
-    more_env, more = split_args(server_args)
+    env, flags = split_args(profile.server_args, profile.gguf.runtime)
+    more_env, more = split_args(server_args, profile.gguf.runtime)
     if not more_env + more:
         raise ValueError("server_args: no flags given")
     name, taken = f"{profile.name}-flags", settings.profiles_of(profile.model)

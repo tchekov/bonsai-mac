@@ -104,6 +104,14 @@ class DoctorTests(IsolatedTest):
             with mock.patch.object(server, "missing_files", return_value=["/gone/llama-server"]):
                 self.assertIn("`bonsai start --restart`", self.doctor()[1])
 
+    def test_a_loaded_splash_model_isnt_left_over(self):
+        cfg.write_config({"profiles": {"qwen-35b": {"mine": {"file": "qwen-35b-splash", "kv": "int8"}}}})
+        for running, problems in (("bonsai-qwen-35b-mine", 0), ("bonsai-qwen-35b-fast", 2)):
+            with mock.patch.object(server, "is_up", return_value=True), \
+                    mock.patch.object(server, "running_models", return_value=[{"model": running}]), \
+                    mock.patch.object(server, "model_processes", return_value=[(5, 0.3, "splash"), (6, 9.8, "splash")]):
+                self.assertEqual(self.doctor()[1].count("left over"), problems)
+
     def test_a_broken_config_is_a_finding_and_the_rest_is_still_checked(self):
         cfg.config_dir().mkdir(parents=True)
         (cfg.config_dir() / "config.json").write_text('{"prot": 1}')

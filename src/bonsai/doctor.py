@@ -181,6 +181,8 @@ def _server(settings: Settings) -> int:
 def _left_over(settings: Settings) -> int:
     """Model processes that no server knows any more, after a crash for example."""
     known = {r.get("model") for r in server.running_models(settings)}
+    if any(p.model_id in known and p.gguf.runtime == "splash" for p in settings.every_profile()):
+        known.add("splash")                 # its processes don't name the profile
     lost = [p for p in server.model_processes() if p[2] not in known]
     if not lost or runners.local_runs():    # a run may be loading its model just now
         return 0

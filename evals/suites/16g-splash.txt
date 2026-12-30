@@ -19,9 +19,9 @@ profile splash48-9g {"file": "qwen-35b-splash", "kv": "int8", "wired_gb": 10.8, 
 profile splash128 {"file": "qwen-35b-splash", "kv": "nvfp4", "wired_gb": 12.6, "context": 131072}
 
 # 1. The same prompts on both (0.3 h with Splash's slow first start, then 0.1 h).
-#    Look at decode at 46K, wired memory (a 16 GB Mac stalled at 13.8 GB) and swap.
-#    The benchmark's text repeats itself, which is easy to draft: only 4 and 5
-#    show the speed on code.
+#    Look at decode at 46K, wired memory (at most 13.8 GB for a profile) and swap.
+#    The text is bonsai's own code, so drafting has a fair test here. How fast it
+#    writes in real work, only 4 and 5 show.
 bench -p splash48 --sizes 4000,24000,46000
 bench -m qwen-35b -p fast --sizes 4000,24000,46000
 
