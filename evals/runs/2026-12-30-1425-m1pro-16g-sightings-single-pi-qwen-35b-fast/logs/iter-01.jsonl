@@ -1,0 +1,3 @@
+{"type": "session_meta", "timestamp": 1798637112813, "label": "single session", "context_limit": 49152}
+{"type": "session", "sessionID": "bonsai-20261230-142512-38653-01", "timestamp": 1798637113276}
+{"type": "session_end", "timestamp": 1798637148834, "failed": false, "outcome": "session ended  36s · 14:25–14:25", "line": "0 tool calls · 11.5 GB wired", "rows": [["work", "0 steps · 0 tool calls"], ["memory", "wired peak 11.5 GB · free ≥ 1.1 GB · model server 1.8 GB"], ["power", "peak 35 W · average 35 W · 0.29 Wh"]], "lines": [], "seconds": 36.0}

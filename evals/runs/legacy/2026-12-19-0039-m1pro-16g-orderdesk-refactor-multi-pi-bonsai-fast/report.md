@@ -48,7 +48,7 @@ One bar per session, oldest first. Each line has its own scale.
 | speed | 12.2 tokens/s while writing; by context: 13.2 at 0–16K, 12.4 at 16–24K, 11.7 at 24–32K, 10.9 at 32–40K |
 | tokens | 82.8K written, 151.3K read and 2.1M from the cache |
 | context | at most 37.4K of 48K; full in 0 sessions |
-| thinking | 93% of the text; the reasoning budget cut off 14 of 117 steps, the output limit 0 |
+| thinking | 93% of the text outside tool calls; the reasoning budget cut off 14 of 117 steps, the output limit 0 |
 | tool calls | 154, 1 failed |
 | memory | wired at most 10.8 GB, available at least 1.4 GB, swap +0.0 GB (at most 0.1 GB), model server 4.3 GB, worst pressure normal |
 | power, whole Mac | peak 45 W, average 41 W, 112 Wh |

@@ -15,7 +15,7 @@
 | 3 | uplink | multi | qwen-35b UD-IQ2_XXS · fast | 0/8 |  | 14.680 bytes per reading | 23 min | 1 | failed | [2026-12-27-0939](../../../runs/2026-12-27-0939-m1pro-16g-uplink-multi-pi-qwen-35b-fast/report.md) |
 | 4 | calendar-rules | multi | qwen-35b UD-IQ2_XXS · fast | 2/8 | 0 | free, closed, moves, conflicts, undo, ical | 16.0 h | 37 | time limit | [2026-12-28-1035](../../../runs/2026-12-28-1035-m1pro-16g-calendar-rules-multi-pi-qwen-35b-fast/report.md) |
 
-*Score*: milestones, levels or critical requirements reached, or hidden tests passed. *Missing*: for levels, what was measured. *After 3 h*: how far the run was by then. One run is one sample.
+*Score*: milestones, levels or requirements reached, or hidden tests passed. *Missing*: for levels, what was measured. *After 3 h*: how far the run was by then. One run is one sample.
 
 ## Speed and memory
 

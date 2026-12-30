@@ -15,7 +15,7 @@
 | 3 | parson-json-pointer | multi · effort low | bonsai Q2_0 · fast | 43/44 | 4.7 h | 9 | stopped | [2026-12-08-0504](../../../../runs/legacy/2026-12-08-0504-m1pro-16g-parson-json-pointer-multi-pi-fast/report.md) |
 | 4 | parson-json-pointer | multi | bonsai Q2_0 · fast64 | 40/44 | 2.9 h | 7 | finished | [2026-12-08-0950](../../../../runs/legacy/2026-12-08-0950-m1pro-16g-parson-json-pointer-multi-pi-fast64/report.md) |
 
-*Score*: milestones, levels or critical requirements reached, or hidden tests passed. One run is one sample.
+*Score*: milestones, levels or requirements reached, or hidden tests passed. One run is one sample.
 
 ## Speed and memory
 

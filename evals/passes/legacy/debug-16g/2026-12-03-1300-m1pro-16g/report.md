@@ -18,7 +18,7 @@
 | 12 | parson-json-pointer | multi · kilo | bonsai Q2_0 · lite | – | make test: make: *** [test] Abort trap: 6; hidden pointer tests: ~/s/bonsai/evals/problems/parson-json-pointer/check/run.sh:… | 6.3 h | 13 | failed | [2026-12-05-0021](../../../../runs/legacy/2026-12-05-0021-m1pro-16g-parson-json-pointer-multi-lite/report.md) |
 | 13 | parson-json-pointer | single · kilo | bonsai Q2_0 · max | 44/44 |  | 6.9 h | 1 | finished | [2026-12-05-0639](../../../../runs/legacy/2026-12-05-0639-m1pro-16g-parson-json-pointer-single-max/report.md) |
 
-*Score*: milestones, levels or critical requirements reached, or hidden tests passed. *Missing*: for levels, what was measured. One run is one sample.
+*Score*: milestones, levels or requirements reached, or hidden tests passed. *Missing*: for levels, what was measured. One run is one sample.
 
 ## Speed and memory
 

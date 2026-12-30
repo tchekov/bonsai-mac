@@ -25,7 +25,7 @@
 | speed | 7.9 tokens/s while writing |
 | tokens | 127 written, 4.0K read |
 | context | at most 4.1K of 96K; full in 0 sessions |
-| thinking | 100% of the text; the reasoning budget cut off 0 of 1 steps, the output limit 0 |
+| thinking | 100% of the text outside tool calls; the reasoning budget cut off 0 of 1 steps, the output limit 0 |
 | tool calls | 3, 0 failed |
 | memory | wired at most 11.6 GB, available at least 1.4 GB, swap +0.0 GB (at most 0.4 GB), model server 2.6 GB, worst pressure normal |
 

@@ -1,0 +1,2 @@
+{"event":"progress","task_id":"T0","status":"in_progress","time":"2026-12-30T13:17:23Z","next_action":"write tasks T1..T10 into state.json, then run the checkpoint to mark T0 done","done":[],"remaining":[],"files_changed":[],"last_command":"","result":"","read_ranges":[]}
+{"event":"task_done","task_id":"T0","status":"done","time":"2026-12-30T13:22:16Z","next_action":"","done":[],"remaining":[],"files_changed":[],"last_command":"","result":"planned 10 tasks T1..T10","read_ranges":[]}

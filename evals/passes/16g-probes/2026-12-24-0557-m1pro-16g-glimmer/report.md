@@ -16,7 +16,7 @@
 | 6 | ledger-import | single · no compaction | glimmer UD-IQ2_XXS · fast | 17/20 |  | 55 min | 1 | finished | [2026-12-24-0822](../../../runs/2026-12-24-0822-m1pro-16g-ledger-import-single-pi-glimmer-fast/report.md) |
 | 7 | sales-report | single · no compaction | glimmer UD-IQ2_XXS · fast | 14/25 |  | 26 min | 1 | finished | [2026-12-24-0917](../../../runs/2026-12-24-0917-m1pro-16g-sales-report-single-pi-glimmer-fast/report.md) |
 
-*Score*: milestones, levels or critical requirements reached, or hidden tests passed. *Missing*: for levels, what was measured. One run is one sample.
+*Score*: milestones, levels or requirements reached, or hidden tests passed. *Missing*: for levels, what was measured. One run is one sample.
 
 ## Speed and memory
 

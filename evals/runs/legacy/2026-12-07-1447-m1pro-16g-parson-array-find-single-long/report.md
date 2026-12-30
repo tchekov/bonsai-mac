@@ -25,7 +25,7 @@
 | speed | 4.6 tokens/s while writing; by context: 5.8 at 16–24K, 5.5 at 24–32K, 4.7 at 32–40K, 4.4 at 40–48K, 4.2 at 48–64K |
 | tokens | 9.2K written, 40.3K read and 721.6K from the cache |
 | context | at most 49.5K of 96K |
-| thinking | 90% of the text; the reasoning budget cut off 1 of 20 steps, the output limit 0 |
+| thinking | 90% of the text outside tool calls; the reasoning budget cut off 1 of 20 steps, the output limit 0 |
 | tool calls | 25, 0 failed |
 | memory | wired at most 12.3 GB, available at least 0.7 GB, swap +2.3 GB (at most 2.8 GB), model server 3.0 GB, worst pressure warn |
 

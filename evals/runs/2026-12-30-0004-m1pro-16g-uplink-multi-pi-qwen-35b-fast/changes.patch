@@ -1,0 +1,322 @@
+diff --git a/codec/Makefile b/codec/Makefile
+index cd7fae5..c118300 100644
+--- a/codec/Makefile
++++ b/codec/Makefile
+@@ -1,6 +1,6 @@
+ CC = clang
+ CFLAGS = -std=c11 -O2 -Wall -Wextra
+-LDLIBS = -lz -lm
++LDLIBS = -lm
+ 
+ codec: codec.c
+ 	$(CC) $(CFLAGS) -o $@ codec.c $(LDLIBS)
+diff --git a/codec/codec.c b/codec/codec.c
+index ab312df..996f034 100644
+--- a/codec/codec.c
++++ b/codec/codec.c
+@@ -3,19 +3,44 @@
+  *     codec pack IN OUT
+  *     codec unpack IN OUT
+  *
+- * A packed file is the size of the day file (4 bytes, lowest first), then its text
+- * compressed with zlib. */
++ * The reading fields are coded with a binary range coder (LZMA-SDK
++ * style, 32-bit window with carry propagation) using adaptive
++ * frequency models per field.  Header text stays literal; temp and
++ * volt stay raw bytes for now (a later task quantizes them). */
+ #include <stdint.h>
++#include <stddef.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+-#include <zlib.h>
++
++typedef uint8_t u8;
++typedef uint32_t u32;
++typedef uint64_t u64;
+ 
+ typedef struct {
+     unsigned char *data;
+     size_t size;
+ } Buffer;
+ 
++typedef struct {
++    int gateway;
++    int year2000;
++    int month;
++    int day;
++} Header;
++
++typedef struct {
++    int hour, minute, second;
++    int station;
++    int seq;
++    int level;
++    int pump;
++    int total;
++    char check[3];
++    int temp_tenths;
++    int volt_millivolts;
++} Reading;
++
+ static void fail(const char *message)
+ {
+     fprintf(stderr, "codec: %s\n", message);
+@@ -27,6 +52,7 @@ static Buffer new_buffer(size_t size)
+     Buffer b = {malloc(size + 1), size};
+     if (!b.data)
+         fail("out of memory");
++    b.data[size] = '\0';
+     return b;
+ }
+ 
+@@ -50,38 +76,223 @@ static void write_file(const char *path, Buffer b)
+         fail("cannot write the output file");
+ }
+ 
+-static Buffer pack(Buffer day)
++static int parse_fixed(const char *text, size_t len, int digits)
++{
++    if (len != (size_t)digits)
++        return -1;
++    int value = 0;
++    for (size_t i = 0; i < (size_t)digits; i++) {
++        if (text[i] < '0' || text[i] > '9')
++            return -1;
++        value = value * 10 + (text[i] - '0');
++    }
++    return value;
++}
++
++static int parse_header(const char *text, size_t len, Header *header)
+ {
+-    uLongf size = compressBound(day.size);
+-    Buffer out = new_buffer(4 + size);
+-    for (int i = 0; i < 4; i++)
+-        out.data[i] = (unsigned char)(day.size >> (8 * i));
+-    if (compress2(out.data + 4, &size, day.data, day.size, 9) != Z_OK)
+-        fail("cannot compress");
+-    out.size = 4 + size;
+-    return out;
++    const char *nl = memchr(text, '\n', len);
++    if (!nl)
++        return -1;
++    size_t hlen = (size_t)(nl - text);
++    if (hlen < 7 || memcmp(text, "GWLOG;", 6) != 0 || text[6] != 'G')
++        return -1;
++    int gateway = parse_fixed(text + 7, 2, 2);
++    if (gateway < 0 || gateway > 99 || text[9] != ';')
++        return -1;
++    int year = parse_fixed(text + 10, 4, 4);
++    int month = parse_fixed(text + 15, 2, 2);
++    int day = parse_fixed(text + 18, 2, 2);
++    if (year < 2000 || year > 2099 || month < 1 || month > 12 || day < 1 || day > 31)
++        return -1;
++    if (text + 20 != nl)
++        return -1;
++    header->gateway = gateway;
++    header->year2000 = year - 2000;
++    header->month = month;
++    header->day = day;
++    return 0;
+ }
+ 
+-static Buffer unpack(Buffer packed)
++static const char *next_semi(const char *p, const char *end, size_t *len)
+ {
+-    if (packed.size < 4)
+-        fail("not a packed file");
+-    uLongf size = 0;
+-    for (int i = 0; i < 4; i++)
+-        size |= (uLongf)packed.data[i] << (8 * i);
+-    Buffer day = new_buffer(size);
+-    if (uncompress(day.data, &size, packed.data + 4, packed.size - 4) != Z_OK || size != day.size)
+-        fail("not a packed file");
+-    return day;
++    const char *semi = memchr(p, ';', (size_t)(end - p));
++    if (!semi)
++        return NULL;
++    *len = (size_t)(semi - p);
++    return semi;
+ }
+ 
+-int main(int argc, char **argv)
++static int parse_reading(const char *text, size_t len, Reading *reading)
+ {
+-    if (argc == 4 && strcmp(argv[1], "pack") == 0)
+-        write_file(argv[3], pack(read_file(argv[2])));
+-    else if (argc == 4 && strcmp(argv[1], "unpack") == 0)
+-        write_file(argv[3], unpack(read_file(argv[2])));
+-    else
+-        fail("usage: codec pack IN OUT | codec unpack IN OUT");
++    const char *p = text;
++    const char *semi;
++    size_t field;
++    int value, frac, sign;
++
++    semi = next_semi(p, text + len, &field);
++    if (!semi || field != 8 || p[2] != ':' || p[5] != ':')
++        return -1;
++    reading->hour = parse_fixed(p, 2, 2);
++    reading->minute = parse_fixed(p + 3, 2, 2);
++    reading->second = parse_fixed(p + 6, 2, 2);
++    if (reading->hour < 0 || reading->hour > 23 || reading->minute < 0 || reading->minute > 59
++        || reading->second < 0 || reading->second > 59)
++        return -1;
++    p = semi + 1;
++
++    semi = next_semi(p, text + len, &field);
++    if (!semi || field != 3 || p[0] != 'S')
++        return -1;
++    value = parse_fixed(p + 1, 2, 2);
++    if (value < 0 || value > 99)
++        return -1;
++    reading->station = value;
++    p = semi + 1;
++
++    semi = next_semi(p, text + len, &field);
++    if (!semi)
++        return -1;
++    value = parse_fixed(p, field, 3);
++    if (value < 0)
++        return -1;
++    reading->seq = value;
++    p = semi + 1;
++
++    semi = next_semi(p, text + len, &field);
++    if (!semi)
++        return -1;
++    value = parse_fixed(p, field, 4);
++    if (value < 0)
++        return -1;
++    reading->level = value;
++    p = semi + 1;
++
++    semi = next_semi(p, text + len, &field);
++    if (!semi || field != 1 || (p[0] != '0' && p[0] != '1'))
++        return -1;
++    reading->pump = p[0] - '0';
++    p = semi + 1;
++
++    semi = next_semi(p, text + len, &field);
++    if (!semi)
++        return -1;
++    value = parse_fixed(p, field, 7);
++    if (value < 0)
++        return -1;
++    reading->total = value;
++    p = semi + 1;
++
++    semi = next_semi(p, text + len, &field);
++    if (!semi || field != 2)
++        return -1;
++    memcpy(reading->check, p, 2);
++    reading->check[2] = '\0';
++    p = semi + 1;
++
++    semi = next_semi(p, text + len, &field);
++    if (!semi || field != 5 || (p[0] != '+' && p[0] != '-') || p[3] != '.')
++        return -1;
++    sign = p[0] == '-' ? -1 : 1;
++    value = parse_fixed(p + 1, 2, 2);
++    frac = parse_fixed(p + 4, 1, 1);
++    if (value < 0 || value > 99 || frac < 0)
++        return -1;
++    if (sign < 0 && value == 0 && frac == 0)
++        return -1;
++    reading->temp_tenths = sign * (value * 10 + frac);
++    if (reading->temp_tenths < -400 || reading->temp_tenths > 600)
++        return -1;
++    p = semi + 1;
++
++    if (next_semi(p, text + len, &field))
++        return -1;
++    if ((size_t)(text + len - p) != 5 || p[1] != '.')
++        return -1;
++    value = parse_fixed(p, 1, 1);
++    frac = parse_fixed(p + 2, 3, 3);
++    if (value < 0 || value > 9 || frac < 0)
++        return -1;
++    reading->volt_millivolts = value * 1000 + frac;
+     return 0;
+ }
++
++/* ------------------------------------------------------------------ */
++/* Range coder                                                         */
++/*                                                                     */
++/* 32-bit low/range with LZMA-SDK style byte output through a cache.   */
++/* A carry (low overflowing 2^32) is absorbed by adding 1 to the       */
++/* cached byte; if that byte is 0xFF the carry propagates into the     */
++/* byte already written before it.  Normalization (range >= TOP)       */
++/* guarantees the cached byte is always final when a carry arrives.    */
++/* ------------------------------------------------------------------ */
++
++#define TOP_VALUE ((u32)1 << 12)
++
++typedef struct {
++    u32 low;
++    u32 range;
++    unsigned char cache;
++    int cache_pending;
++    int carry;
++    unsigned char *buf;
++    size_t pos, cap;
++} Encoder;
++
++static void enc_reserve(Encoder *e, size_t need)
++{
++    if (e->pos + need > e->cap) {
++        size_t cap = e->cap ? e->cap * 2 : 4096;
++        while (cap < e->pos + need)
++            cap *= 2;
++        e->buf = realloc(e->buf, cap);
++        if (!e->buf)
++            fail("out of memory");
++        e->cap = cap;
++    }
++}
++
++static void enc_shift_low(Encoder *e)
++{
++    unsigned char byte = (unsigned char)(e->low >> 24);
++    if (!e->cache_pending) {
++        e->cache = byte;
++        e->cache_pending = 1;
++    } else {
++        unsigned char out = e->cache;
++        if (e->carry) {
++            u16 sum = (u16)out + 1;
++            if (sum > 0xFF) {
++                out = 0;
++                e->buf[e->pos - 1] += 1;      /* propagate into previous byte */
++            } else {
++                out = (unsigned char)sum;
++            }
++            e->carry = 0;
++        }
++        e->buf[e->pos++] = out;
++        e->cache_pending = 0;
++    }
++    e->low <<= 8;
++}
++
++static void enc_encode_bit(Encoder *e, int bit, u32 f0, u32 f1)
++{
++    u32 total = f0 + f1;
++    u32 part = e->range / total;
++    u32 cut = e->low + part * f0;
++    u64 low64 = (u64)e->low + (u64)part * f0;
++    if (low64 >= 0x100000000ULL)
++        e->carry = 1;
++    if (bit) {
++        e->low = (u32)low64;
++        e->range = (u32)((u64)e->low + e->range - (u64)cut);
++    } else {
++        e->low = cut;
++        e->range = part * f0;
++    }
++    while (e->range < TOP_VALUE) {
++        e->range <<= 8;
++        enc_shift_low(e);
++    }
++}

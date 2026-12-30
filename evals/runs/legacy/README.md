@@ -18,33 +18,8 @@ Version 1.0 of the problems. One run is one sample: identical runs have differed
 
 | problem | how | scored by | bonsai PQ2_0 | bonsai PTQ1_0 | bonsai Q2_0 | qwen-35b UD-IQ2_XXS | glimmer UD-IQ2_XXS | aitherzeal | kilo/qwen/qwen3.8-27b |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| parson-array-find | multi · fast | tests |  | [15/15](2026-12-16-2126-m1pro-16g-parson-array-find-multi-pi-bonsai-fast/report.md) · 30 min | 15/15 · 39–52 min · 2 runs | [15/15](2026-12-16-2336-m1pro-16g-parson-array-find-multi-pi-qwen-35b-fast/report.md) · 17 min | [15/15](2026-12-21-2313-m1pro-16g-parson-array-find-multi-pi-glimmer-fast/report.md) · 57 min |  |  |
-| parson-array-find | multi · fast · kilo | tests |  |  | interrupted |  |  |  |  |
-| parson-array-find | multi · lite | tests |  |  | [15/15](2026-12-08-1513-m1pro-16g-parson-array-find-multi-pi-lite/report.md) · 46 min |  |  |  |  |
-| parson-array-find | multi · long | tests |  |  | [15/15](2026-12-07-1535-m1pro-16g-parson-array-find-multi-pi-long/report.md) · 1.6 h |  |  |  |  |
-| parson-array-find | multi · long · kilo | tests |  |  | 15/15 · 1.0–2.4 h · 3 runs |  |  |  |  |
-| parson-array-find | multi · mtp-qwen-35b | tests |  |  |  | [15/15](2026-12-16-1923-m1pro-16g-parson-array-find-multi-pi-mtp-qwen-35b/report.md) · 24 min |  |  |  |
-| parson-array-find | multi · qwen-35b | tests |  |  |  | [15/15](2026-12-14-2348-m1pro-16g-parson-array-find-multi-pi-qwen-35b/report.md) · 13 min |  |  |  |
-| parson-array-find | single · fast · no compaction | tests |  | [15/15](2026-12-17-0256-m1pro-16g-parson-array-find-single-pi-bonsai-fast/report.md) · 21 min |  | [15/15](2026-12-17-0526-m1pro-16g-parson-array-find-single-pi-qwen-35b-fast/report.md) · 7 min | [15/15](2026-12-22-0335-m1pro-16g-parson-array-find-single-pi-glimmer-fast/report.md) · 22 min |  |  |
-| parson-array-find | single · kilo | tests |  |  |  |  |  |  | [15/15](2026-12-20-1902-m1pro-16g-parson-array-find-single-kilo-qwen-qwen3.8-27b/report.md) · 3 min |
-| parson-array-find | single · lite | tests |  |  | [15/15](2026-12-08-1321-m1pro-16g-parson-array-find-single-pi-lite/report.md) · 60 min · time limit |  |  |  |  |
-| parson-array-find | single · lite · no compaction | tests |  | [15/15](2026-12-16-2110-m1pro-16g-parson-array-find-single-pi-bonsai-lite/report.md) · 16 min |  | 15/15 · 12–13 min · 2 runs | [15/15](2026-12-21-2257-m1pro-16g-parson-array-find-single-pi-glimmer-lite/report.md) · 15 min |  |  |
-| parson-array-find | single · long | tests |  |  | [15/15](2026-12-07-1711-m1pro-16g-parson-array-find-single-pi-long/report.md) · 49 min |  |  |  |  |
-| parson-array-find | single · long · kilo | tests |  |  | 15/15 · 29–48 min · 2 runs |  |  |  |  |
 | ledger-import | multi · fast | tests |  | 13–14/20 · 58 min–1.2 h · 2 runs | [13/20](2026-12-14-0529-m1pro-16g-ledger-import-multi-pi-fast/report.md) · 1.4 h | 15–17/20 · 34–55 min · 2 runs | [16/20](2026-12-22-0140-m1pro-16g-ledger-import-multi-pi-glimmer-fast/report.md) · 1.9 h |  |  |
 | ledger-import | single · long · no compaction | tests |  |  |  | [18/20](2026-12-21-0903-m1pro-16g-ledger-import-single-pi-qwen-35b-long/report.md) · 24 min |  |  |  |
-| sales-report | multi · fast | tests |  | 25/25 · 2.0–2.3 h · 2 runs | [25/25](2026-12-10-0646-m1pro-16g-sales-report-multi-pi-fast/report.md) · 1.7 h | [25/25](2026-12-18-0127-m1pro-16g-sales-report-multi-pi-qwen-35b-fast/report.md) · 1.1 h | [25/25](2026-12-23-0505-m1pro-16g-sales-report-multi-pi-glimmer-fast/report.md) · 2.6 h |  |  |
-| sales-report | single · fast · no compaction | tests |  | [25/25](2026-12-17-0500-m1pro-16g-sales-report-single-pi-bonsai-fast/report.md) · 26 min |  | 14–25/25 · 20–21 min · 2 runs | [14/25](2026-12-22-0609-m1pro-16g-sales-report-single-pi-glimmer-fast/report.md) · 34 min |  |  |
-| orderdesk-refactor | multi · fast | tests |  | [71/71](2026-12-19-0039-m1pro-16g-orderdesk-refactor-multi-pi-bonsai-fast/report.md) · 2.8 h | [69/71](2026-12-12-0230-m1pro-16g-orderdesk-refactor-multi-pi-fast/report.md) · 3.8 h | 53–71/71 · 1.7–2.7 h · 3 runs |  |  |  |
-| orderdesk-refactor | single · long · no compaction | tests |  |  |  | [71/71](2026-12-21-0505-m1pro-16g-orderdesk-refactor-single-pi-qwen-35b-long/report.md) · 43 min |  |  |  |
-| parson-json-patch | multi · fast | tests |  | [124/124](2026-12-18-1810-m1pro-16g-parson-json-patch-multi-pi-bonsai-fast/report.md) · 6.5 h | 123–124/124 · 5.4–7.2 h · 2 runs | 123–124/124 · 2.5–5.7 h · 3 runs | interrupted |  |  |
-| parson-json-patch | multi · fast-qwen-35b | tests |  |  |  | interrupted |  |  |  |
-| parson-json-patch | multi · fast64 | – |  |  | failed |  |  |  |  |
-| parson-json-patch | multi · fast64-ptq1 | tests |  | interrupted |  |  |  |  |  |
-| parson-json-patch | multi · long | tests |  |  | [123/124](2026-12-09-0247-m1pro-16g-parson-json-patch-multi-pi-long/report.md) · 11.2 h |  |  |  |  |
-| parson-json-patch | multi · qwen-35b | tests |  |  |  | [124/124](2026-12-15-0059-m1pro-16g-parson-json-patch-multi-pi-qwen-35b/report.md) · 1.8 h |  |  |  |
-| parson-json-patch | single · kilo | tests |  |  |  |  |  |  | [124/124](2026-12-20-1912-m1pro-16g-parson-json-patch-single-kilo-qwen-qwen3.8-27b/report.md) · 21 min |
-| parson-json-patch | single · long · no compaction | tests |  |  |  | [123/124](2026-12-21-0548-m1pro-16g-parson-json-patch-single-pi-qwen-35b-long/report.md) · 1.1 h · context full |  |  |  |
 | parson-json-pointer | multi · fast | tests |  | 43–44/44 · 1.4–1.6 h · 2 runs | 44/44 · 1.8–3.6 h · 3 runs | 43/44 · 44–53 min · 2 runs | 44/44 · 1.5–1.6 h · 2 runs | failed |  |
 | parson-json-pointer | multi · fast · effort low | tests |  |  | [43/44](2026-12-08-0504-m1pro-16g-parson-json-pointer-multi-pi-fast/report.md) · 4.7 h · stopped |  |  |  |  |
 | parson-json-pointer | multi · fast · kilo | tests |  |  | [42/44](2026-12-04-2006-m1pro-16g-parson-json-pointer-multi-fast/report.md) · 4.2 h |  |  |  |  |
@@ -65,6 +40,31 @@ Version 1.0 of the problems. One run is one sample: identical runs have differed
 | parson-json-pointer | single · kilo | tests |  |  |  |  |  |  | [44/44](2026-12-20-1905-m1pro-16g-parson-json-pointer-single-kilo-qwen-qwen3.8-27b/report.md) · 6 min |
 | parson-json-pointer | single · long · no compaction | tests |  |  |  | [44/44](2026-12-21-0410-m1pro-16g-parson-json-pointer-single-pi-qwen-35b-long/report.md) · 54 min |  |  |  |
 | parson-json-pointer | single · max · kilo | tests |  |  | 44/44 · 6.9 h · 2 runs |  |  |  |  |
+| parson-array-find | multi · fast | tests |  | [15/15](2026-12-16-2126-m1pro-16g-parson-array-find-multi-pi-bonsai-fast/report.md) · 30 min | 15/15 · 39–52 min · 2 runs | [15/15](2026-12-16-2336-m1pro-16g-parson-array-find-multi-pi-qwen-35b-fast/report.md) · 17 min | [15/15](2026-12-21-2313-m1pro-16g-parson-array-find-multi-pi-glimmer-fast/report.md) · 57 min |  |  |
+| parson-array-find | multi · fast · kilo | tests |  |  | interrupted |  |  |  |  |
+| parson-array-find | multi · lite | tests |  |  | [15/15](2026-12-08-1513-m1pro-16g-parson-array-find-multi-pi-lite/report.md) · 46 min |  |  |  |  |
+| parson-array-find | multi · long | tests |  |  | [15/15](2026-12-07-1535-m1pro-16g-parson-array-find-multi-pi-long/report.md) · 1.6 h |  |  |  |  |
+| parson-array-find | multi · long · kilo | tests |  |  | 15/15 · 1.0–2.4 h · 3 runs |  |  |  |  |
+| parson-array-find | multi · mtp-qwen-35b | tests |  |  |  | [15/15](2026-12-16-1923-m1pro-16g-parson-array-find-multi-pi-mtp-qwen-35b/report.md) · 24 min |  |  |  |
+| parson-array-find | multi · qwen-35b | tests |  |  |  | [15/15](2026-12-14-2348-m1pro-16g-parson-array-find-multi-pi-qwen-35b/report.md) · 13 min |  |  |  |
+| parson-array-find | single · fast · no compaction | tests |  | [15/15](2026-12-17-0256-m1pro-16g-parson-array-find-single-pi-bonsai-fast/report.md) · 21 min |  | [15/15](2026-12-17-0526-m1pro-16g-parson-array-find-single-pi-qwen-35b-fast/report.md) · 7 min | [15/15](2026-12-22-0335-m1pro-16g-parson-array-find-single-pi-glimmer-fast/report.md) · 22 min |  |  |
+| parson-array-find | single · kilo | tests |  |  |  |  |  |  | [15/15](2026-12-20-1902-m1pro-16g-parson-array-find-single-kilo-qwen-qwen3.8-27b/report.md) · 3 min |
+| parson-array-find | single · lite | tests |  |  | [15/15](2026-12-08-1321-m1pro-16g-parson-array-find-single-pi-lite/report.md) · 60 min · time limit |  |  |  |  |
+| parson-array-find | single · lite · no compaction | tests |  | [15/15](2026-12-16-2110-m1pro-16g-parson-array-find-single-pi-bonsai-lite/report.md) · 16 min |  | 15/15 · 12–13 min · 2 runs | [15/15](2026-12-21-2257-m1pro-16g-parson-array-find-single-pi-glimmer-lite/report.md) · 15 min |  |  |
+| parson-array-find | single · long | tests |  |  | [15/15](2026-12-07-1711-m1pro-16g-parson-array-find-single-pi-long/report.md) · 49 min |  |  |  |  |
+| parson-array-find | single · long · kilo | tests |  |  | 15/15 · 29–48 min · 2 runs |  |  |  |  |
+| orderdesk-refactor | multi · fast | tests |  | [71/71](2026-12-19-0039-m1pro-16g-orderdesk-refactor-multi-pi-bonsai-fast/report.md) · 2.8 h | [69/71](2026-12-12-0230-m1pro-16g-orderdesk-refactor-multi-pi-fast/report.md) · 3.8 h | 53–71/71 · 1.7–2.7 h · 3 runs |  |  |  |
+| orderdesk-refactor | single · long · no compaction | tests |  |  |  | [71/71](2026-12-21-0505-m1pro-16g-orderdesk-refactor-single-pi-qwen-35b-long/report.md) · 43 min |  |  |  |
+| parson-json-patch | multi · fast | tests |  | [124/124](2026-12-18-1810-m1pro-16g-parson-json-patch-multi-pi-bonsai-fast/report.md) · 6.5 h | 123–124/124 · 5.4–7.2 h · 2 runs | 123–124/124 · 2.5–5.7 h · 3 runs | interrupted |  |  |
+| parson-json-patch | multi · fast-qwen-35b | tests |  |  |  | interrupted |  |  |  |
+| parson-json-patch | multi · fast64 | – |  |  | failed |  |  |  |  |
+| parson-json-patch | multi · fast64-ptq1 | tests |  | interrupted |  |  |  |  |  |
+| parson-json-patch | multi · long | tests |  |  | [123/124](2026-12-09-0247-m1pro-16g-parson-json-patch-multi-pi-long/report.md) · 11.2 h |  |  |  |  |
+| parson-json-patch | multi · qwen-35b | tests |  |  |  | [124/124](2026-12-15-0059-m1pro-16g-parson-json-patch-multi-pi-qwen-35b/report.md) · 1.8 h |  |  |  |
+| parson-json-patch | single · kilo | tests |  |  |  |  |  |  | [124/124](2026-12-20-1912-m1pro-16g-parson-json-patch-single-kilo-qwen-qwen3.8-27b/report.md) · 21 min |
+| parson-json-patch | single · long · no compaction | tests |  |  |  | [123/124](2026-12-21-0548-m1pro-16g-parson-json-patch-single-pi-qwen-35b-long/report.md) · 1.1 h · context full |  |  |  |
+| sales-report | multi · fast | tests |  | 25/25 · 2.0–2.3 h · 2 runs | [25/25](2026-12-10-0646-m1pro-16g-sales-report-multi-pi-fast/report.md) · 1.7 h | [25/25](2026-12-18-0127-m1pro-16g-sales-report-multi-pi-qwen-35b-fast/report.md) · 1.1 h | [25/25](2026-12-23-0505-m1pro-16g-sales-report-multi-pi-glimmer-fast/report.md) · 2.6 h |  |  |
+| sales-report | single · fast · no compaction | tests |  | [25/25](2026-12-17-0500-m1pro-16g-sales-report-single-pi-bonsai-fast/report.md) · 26 min |  | 14–25/25 · 20–21 min · 2 runs | [14/25](2026-12-22-0609-m1pro-16g-sales-report-single-pi-glimmer-fast/report.md) · 34 min |  |  |
 | semver-tests | multi · fast | tests |  | [47/50](2026-12-17-1238-m1pro-16g-semver-tests-multi-pi-bonsai-fast/report.md) · 2.4 h | [48/50](2026-12-10-0341-m1pro-16g-semver-tests-multi-pi-fast/report.md) · 3.1 h | [48/50](2026-12-17-2319-m1pro-16g-semver-tests-multi-pi-qwen-35b-fast/report.md) · 2.1 h | [50/50](2026-12-22-2339-m1pro-16g-semver-tests-multi-pi-glimmer-fast/report.md) · 5.4 h |  |  |
 | semver-tests | single · fast · no compaction | tests |  | [24/50](2026-12-17-0407-m1pro-16g-semver-tests-single-pi-bonsai-fast/report.md) · 53 min · context full | interrupted | [50/50](2026-12-17-0606-m1pro-16g-semver-tests-single-pi-qwen-35b-fast/report.md) · 36 min · context full | [0/50](2026-12-22-0509-m1pro-16g-semver-tests-single-pi-glimmer-fast/report.md) · 60 min · context full |  |  |
 | signup-a11y | multi · fast | tests |  | [35/35](2026-12-17-0941-m1pro-16g-signup-a11y-multi-pi-bonsai-fast/report.md) · 2.6 h | 33–35/35 · 3.3–3.5 h · 3 runs | [35/35](2026-12-17-2144-m1pro-16g-signup-a11y-multi-pi-qwen-35b-fast/report.md) · 1.6 h | [35/35](2026-12-22-2107-m1pro-16g-signup-a11y-multi-pi-glimmer-fast/report.md) · 2.5 h |  |  |

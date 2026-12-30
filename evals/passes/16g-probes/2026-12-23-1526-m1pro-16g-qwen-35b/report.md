@@ -16,7 +16,7 @@
 | 6 | ledger-import | single · no compaction | qwen-35b UD-IQ2_XXS · fast | 15/20 |  | 30 min | 1 | context full | [2026-12-24-0130](../../../runs/2026-12-24-0130-m1pro-16g-ledger-import-single-pi-qwen-35b-fast/report.md) |
 | 7 | sales-report | single · no compaction | qwen-35b UD-IQ2_XXS · fast | 10/25 |  | 26 min | 1 | context full | [2026-12-24-0200](../../../runs/2026-12-24-0200-m1pro-16g-sales-report-single-pi-qwen-35b-fast/report.md) |
 
-*Score*: milestones, levels or critical requirements reached, or hidden tests passed. *Missing*: for levels, what was measured. One run is one sample.
+*Score*: milestones, levels or requirements reached, or hidden tests passed. *Missing*: for levels, what was measured. One run is one sample.
 
 ## Speed and memory
 

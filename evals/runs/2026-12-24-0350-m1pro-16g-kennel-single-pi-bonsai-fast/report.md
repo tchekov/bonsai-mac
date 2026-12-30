@@ -1,6 +1,6 @@
 # kennel · bonsai PTQ1_0 · fast
 
-**Not solved: 1 of 3 critical requirements met after 30 min.** It was stopped: the context is nearly full (43.6K).
+**1 of 3 requirements met in 30 min.** It was stopped: the context is nearly full (43.6K).
 
 - missing: every dog on the sheet (16 of 36 tests), runs taken and free (6 of 52 tests)
 
@@ -10,7 +10,7 @@
 - problem: `kennel` v2.0, from source @ `ee02edd`
 - versions: bonsai 0.8.0, pi 1.11.0, llama-server prismml 12368 (cefef7c9d), Apple M1 Pro · 16 GB, macOS 26.7.3
 
-## Critical requirements
+## Requirements
 
 | requirement | met | tests |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ They don't count towards the result.
 | speed | 10.8 tokens/s while writing; by context: 11.6 at 24–32K, 10.8 at 32–40K, 10.3 at 40–48K |
 | tokens | 11.7K written, 31.9K read and 466.4K from the cache |
 | context | at most 43.6K of 48K |
-| thinking | 97% of the text; the reasoning budget cut off 3 of 18 steps, the output limit 0 |
+| thinking | 97% of the text outside tool calls; the reasoning budget cut off 3 of 18 steps, the output limit 0 |
 | tool calls | 29, 0 failed |
 | memory | wired at most 10.5 GB, available at least 1.8 GB, swap +0.0 GB (at most 0.0 GB), model server 4.3 GB, worst pressure normal |
 | power, whole Mac | peak 44 W, average 39 W, 19 Wh |

@@ -20,7 +20,7 @@
 | 13 | parson-array-find | multi | bonsai Q2_0 · long | 15/15 | 1.6 h | 8 | finished | [2026-12-07-1535](../../../../runs/legacy/2026-12-07-1535-m1pro-16g-parson-array-find-multi-pi-long/report.md) |
 | 14 | parson-array-find | single | bonsai Q2_0 · long | 15/15 | 49 min | 1 | finished | [2026-12-07-1711](../../../../runs/legacy/2026-12-07-1711-m1pro-16g-parson-array-find-single-pi-long/report.md) |
 
-*Score*: milestones, levels or critical requirements reached, or hidden tests passed. One run is one sample.
+*Score*: milestones, levels or requirements reached, or hidden tests passed. One run is one sample.
 
 ## Speed and memory
 

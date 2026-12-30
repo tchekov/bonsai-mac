@@ -1,0 +1,5 @@
+$ python3 "$PROBLEM_DIR/check/run.py" leases
+(exit 1)
+
+there is no port/waterbook.mjs
+0 passed, 9 failed

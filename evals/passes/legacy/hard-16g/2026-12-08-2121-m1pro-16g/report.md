@@ -13,7 +13,7 @@
 | 1 | parson-json-patch | multi | bonsai Q2_0 · fast | 124/124 | 5.4 h | 9 | stopped | [2026-12-08-2122](../../../../runs/legacy/2026-12-08-2122-m1pro-16g-parson-json-patch-multi-pi-fast/report.md) |
 | 2 | parson-json-patch | multi | bonsai Q2_0 · long | 123/124 | 11.2 h | 9 | finished | [2026-12-09-0247](../../../../runs/legacy/2026-12-09-0247-m1pro-16g-parson-json-patch-multi-pi-long/report.md) |
 
-*Score*: milestones, levels or critical requirements reached, or hidden tests passed. One run is one sample.
+*Score*: milestones, levels or requirements reached, or hidden tests passed. One run is one sample.
 
 ## Speed and memory
 

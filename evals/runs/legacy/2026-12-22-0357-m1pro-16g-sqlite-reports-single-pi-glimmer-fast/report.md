@@ -24,7 +24,7 @@
 | speed | 6.2 tokens/s while writing; by context: 6.7 at 0–16K, 6.1 at 32–40K, 6.1 at 40–48K |
 | tokens | 7.2K written, 41.0K read and 284.8K from the cache |
 | context | at most 48.3K of 48K |
-| thinking | 98% of the text; the reasoning budget cut off 0 of 11 steps, the output limit 0 |
+| thinking | 98% of the text outside tool calls; the reasoning budget cut off 0 of 11 steps, the output limit 0 |
 | tool calls | 24, 0 failed |
 | memory | wired at most 12.5 GB, available at least 0.8 GB, swap +0.0 GB (at most 0.3 GB), model server 1.4 GB, worst pressure warn |
 | power, whole Mac | peak 42 W, average 38 W, 21 Wh |

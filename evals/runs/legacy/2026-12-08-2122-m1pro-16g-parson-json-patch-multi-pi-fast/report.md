@@ -51,7 +51,7 @@ One bar per session, oldest first. Each line has its own scale.
 | speed | 7.8 tokens/s while writing; by context: 8.5 at 0–16K, 8.1 at 16–24K, 7.8 at 24–32K, 7.4 at 32–40K, 7.2 at 40–48K |
 | tokens | 131.8K written, 140.6K read and 3.3M from the cache |
 | context | at most 44.5K of 48K; full in 4 sessions |
-| thinking | 94% of the text; the reasoning budget cut off 20 of 151 steps, the output limit 0 |
+| thinking | 94% of the text outside tool calls; the reasoning budget cut off 20 of 151 steps, the output limit 0 |
 | tool calls | 185, 15 failed |
 | memory | wired at most 15.1 GB, available at least 0.1 GB, swap +3.1 GB (at most 3.8 GB), model server 4.3 GB, worst pressure warn |
 

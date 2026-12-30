@@ -17,7 +17,7 @@
 | 6 | sqlite-reports | single · no compaction | bonsai Q2_0 · fast | 0/32 | 21 min | 1 | context full | [2026-12-10-0826](../../../../runs/legacy/2026-12-10-0826-m1pro-16g-sqlite-reports-single-pi-fast/report.md) |
 | 7 | signup-a11y | single · no compaction | bonsai Q2_0 · fast | 35/35 | 1.2 h | 1 | finished | [2026-12-10-0847](../../../../runs/legacy/2026-12-10-0847-m1pro-16g-signup-a11y-single-pi-fast/report.md) |
 
-*Score*: milestones, levels or critical requirements reached, or hidden tests passed. One run is one sample.
+*Score*: milestones, levels or requirements reached, or hidden tests passed. One run is one sample.
 
 ## Speed and memory
 

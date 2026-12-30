@@ -16,7 +16,7 @@
 | 6 | ledger-import | single · no compaction | bonsai PTQ1_0 · fast | 14/20 |  | 29 min | 1 | finished | [2026-12-24-0451](../../../runs/2026-12-24-0451-m1pro-16g-ledger-import-single-pi-bonsai-fast/report.md) |
 | 7 | sales-report | single · no compaction | bonsai PTQ1_0 · fast | 25/25 |  | 36 min | 1 | finished | [2026-12-24-0521](../../../runs/2026-12-24-0521-m1pro-16g-sales-report-single-pi-bonsai-fast/report.md) |
 
-*Score*: milestones, levels or critical requirements reached, or hidden tests passed. *Missing*: for levels, what was measured. One run is one sample.
+*Score*: milestones, levels or requirements reached, or hidden tests passed. *Missing*: for levels, what was measured. One run is one sample.
 
 ## Speed and memory
 

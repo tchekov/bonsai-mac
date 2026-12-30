@@ -15,7 +15,7 @@
 | 3 | uplink | multi | glimmer UD-IQ2_XXS · fast | 5/8 | 2 | 2.270 bytes per reading | 8.3 h | 21 | finished | [2026-12-28-0210](../../../runs/2026-12-28-0210-m1pro-16g-uplink-multi-pi-glimmer-fast/report.md) |
 | 4 | calendar-rules | multi | glimmer UD-IQ2_XXS · fast | 3/8 | 1 | closed, moves, conflicts, undo, ical | 16.0 h | 49 | time limit | [2026-12-29-0438](../../../runs/2026-12-29-0438-m1pro-16g-calendar-rules-multi-pi-glimmer-fast/report.md) |
 
-*Score*: milestones, levels or critical requirements reached, or hidden tests passed. *Missing*: for levels, what was measured. *After 3 h*: how far the run was by then. One run is one sample.
+*Score*: milestones, levels or requirements reached, or hidden tests passed. *Missing*: for levels, what was measured. *After 3 h*: how far the run was by then. One run is one sample.
 
 ## Speed and memory
 

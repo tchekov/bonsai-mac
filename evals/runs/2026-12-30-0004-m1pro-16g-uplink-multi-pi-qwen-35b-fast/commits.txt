@@ -1,0 +1,33 @@
+f60e02a 00:35 bonsai: #02 T1 container + CLI contract: replace zlib pack/unpack with 4
+
+ codec/Makefile |  2 +-
+ codec/codec.c  | 22 ++++++++++------------
+ 2 files changed, 11 insertions(+), 13 deletions(-)
+090e5d6 01:04 bonsai: #03 T2 binary range coder (adaptive frequency table, encode_bit/
+
+ codec/codec.c | 270 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 263 insertions(+), 7 deletions(-)
+298bf5e 01:28 bonsai: #04 T2 binary range coder (adaptive frequency table, encode_bit/
+
+ codec/codec.c | 53 +++++++++++++++++++++++++++++------------------------
+ 1 file changed, 29 insertions(+), 24 deletions(-)
+47edbfb 02:01 bonsai: #06 T3 parser: header -> numbers (gateway, year-2000, month, day
+
+ codec/codec.c | 311 +++++++++++++++++++++++++++++++++++++++++++++++++---------
+ 1 file changed, 264 insertions(+), 47 deletions(-)
+4cd099d 03:01 bonsai: #07 T3 parser: header -> numbers (gateway, year-2000, month, day
+
+ codec/codec.c | 91 ++++++++++++++++++++++++++++++++++-------------------------
+ 1 file changed, 52 insertions(+), 39 deletions(-)
+e5a0531 05:38 bonsai: #13 T3b wire the parser into pack: validate every reading line w
+
+ codec/codec.c | 471 +++++++++++++---------------------------------------------
+ 1 file changed, 106 insertions(+), 365 deletions(-)
+81d5e98 06:05 bonsai: #15 T3b wire the parser into pack: validate every reading line w
+
+ codec/codec.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+a652000 07:11 bonsai: #17 T4 code fields 1-7 losslessly: time delta, station, seq delt
+
+ codec/codec.c | 223 +++++++++++++++++++++++++++-------------------------------
+ 1 file changed, 102 insertions(+), 121 deletions(-)

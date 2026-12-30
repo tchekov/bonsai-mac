@@ -1,6 +1,6 @@
 # kennel · glimmer UD-IQ2_XXS · fast
 
-**Not solved: 1 of 3 critical requirements met after 35 min.** It was stopped: the context is nearly full (45.6K).
+**1 of 3 requirements met in 35 min.** It was stopped: the context is nearly full (45.6K).
 
 - missing: every dog on the sheet (16 of 36 tests), runs taken and free (6 of 52 tests)
 
@@ -10,7 +10,7 @@
 - problem: `kennel` v2.0, from source @ `ee02edd`
 - versions: bonsai 0.8.0, pi 1.11.0, llama-server 13368 (7b923e60a), Apple M1 Pro · 16 GB, macOS 26.7.3
 
-## Critical requirements
+## Requirements
 
 | requirement | met | tests |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ They don't count towards the result.
 | speed | 6.2 tokens/s while writing; by context: 6.7 at 0–16K, 6.4 at 16–24K, 6.3 at 24–32K, 6.2 at 32–40K, 6.0 at 40–48K |
 | tokens | 8.8K written, 36.9K read and 316.3K from the cache |
 | context | at most 45.6K of 48K |
-| thinking | 98% of the text; the reasoning budget cut off 0 of 16 steps, the output limit 0 |
+| thinking | 98% of the text outside tool calls; the reasoning budget cut off 0 of 16 steps, the output limit 0 |
 | tool calls | 36, 0 failed |
 | memory | wired at most 12.0 GB, available at least 0.9 GB, swap +0.0 GB (at most 0.0 GB), model server 1.4 GB, worst pressure warn |
 | power, whole Mac | peak 40 W, average 38 W, 23 Wh |

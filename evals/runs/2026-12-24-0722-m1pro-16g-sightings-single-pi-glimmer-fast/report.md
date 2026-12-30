@@ -1,6 +1,6 @@
 # sightings · glimmer UD-IQ2_XXS · fast
 
-**Solved after 60 min.** The agent said it was finished.
+**3 of 3 requirements met in 60 min.** The agent said it was finished.
 
 - run: `2026-12-24-0722-m1pro-16g-sightings-single-pi-glimmer-fast`, from suite `16g-probes`
 - model: Muse Glimmer 1.5 30B · UD-IQ2_XXS, profile `fast` (48K window, f16 KV cache, effort high)
@@ -8,7 +8,7 @@
 - problem: `sightings` v2.0, from source @ `60ea237`
 - versions: bonsai 0.8.0, pi 1.11.0, llama-server 13368 (7b923e60a), Apple M1 Pro · 16 GB, macOS 26.7.3
 
-## Critical requirements
+## Requirements
 
 | requirement | met | tests |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ They don't count towards the result.
 | speed | 6.4 tokens/s while writing; by context: 6.6 at 0–16K, 6.4 at 16–24K, 6.3 at 24–32K, 6.2 at 32–40K |
 | tokens | 21.4K written, 12.3K read and 624.3K from the cache |
 | context | at most 33.6K of 48K |
-| thinking | 96% of the text; the reasoning budget cut off 0 of 32 steps, the output limit 0 |
+| thinking | 96% of the text outside tool calls; the reasoning budget cut off 0 of 32 steps, the output limit 0 |
 | tool calls | 38, 1 failed |
 | memory | wired at most 12.0 GB, available at least 0.9 GB, swap +0.0 GB (at most 0.0 GB), model server 1.4 GB, worst pressure warn |
 | power, whole Mac | peak 39 W, average 38 W, 38 Wh |

@@ -15,7 +15,7 @@
 | 3 | uplink | multi | bonsai PTQ1_0 · fast | 0/8 |  | 13.508 bytes per reading | 16.0 h | 17 | time limit | [2026-12-27-1003](../../../runs/2026-12-27-1003-m1pro-16g-uplink-multi-pi-bonsai-fast/report.md) |
 | 4 | calendar-rules | multi | bonsai PTQ1_0 · fast | 0/8 |  | tags, mask, free, closed, moves, conflicts, undo, ical | 1.9 h | 3 | stopped | [2026-12-29-0241](../../../runs/2026-12-29-0241-m1pro-16g-calendar-rules-multi-pi-bonsai-fast/report.md) |
 
-*Score*: milestones, levels or critical requirements reached, or hidden tests passed. *Missing*: for levels, what was measured. *After 3 h*: how far the run was by then. One run is one sample.
+*Score*: milestones, levels or requirements reached, or hidden tests passed. *Missing*: for levels, what was measured. *After 3 h*: how far the run was by then. One run is one sample.
 
 ## Speed and memory
 
