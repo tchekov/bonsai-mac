@@ -117,6 +117,11 @@ when it is blocked, and the last check of a run goes through a list. The evals c
   `16g-nudge-reread` a message at 80% of the context that doesn't make the server read the session again.
 - **sales-report accepts two ways of counting** five order lines that stand in the data twice, written a little
   differently. One such decision cost 11 of 25 checks before.
+- **The speeds of eval runs leave out the time in which the Mac was swapping or slept.** If you use the Mac during a run
+  and other programs need the memory, Qwen 35B writes at about half its speed. That time still counts as time, but no
+  longer in a tokens-per-second number. The report says how long it was and about how much time it cost. Bonsai and
+  Glimmer aren't slower then, so nothing is left out for them. If the Mac slept while a model was writing, the sleep
+  counted as writing time, and no longer does. Older runs are counted again with the next run.
 
 ### What breaks
 

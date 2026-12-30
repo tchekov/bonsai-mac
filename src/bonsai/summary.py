@@ -290,8 +290,8 @@ def trend_rows(records: list[dict], columns: int | None = None) -> tuple[list[li
         seen = vals if zero_is_data else [v for v in vals if v]
         if not any(vals) or not seen:
             return None
-        if not zero_is_data and lo is None:
-            lo = min(seen)
+        if not zero_is_data:
+            vals, lo = [v or None for v in vals], min(seen) if lo is None else lo
         return vals, lo, [fmt(min(seen)), fmt(sum(seen) / len(seen)), fmt(max(seen))]
     measures = [("time", spark("seconds", ui.duration, lo=0)),
                 ("peak ctx", spark("peak_context", lambda v: ui.tokens(v), zero_is_data=False)),

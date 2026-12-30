@@ -51,7 +51,7 @@
     "context_full": 0,
     "startup_seconds": 82,
     "tasks_done": "1/1",
-    "avg_tok_per_s": 16.77,
+    "avg_tok_per_s": 17.3,
     "peak_wired_gb": 11.94,
     "min_available_gb": 0.83,
     "swap_growth_gb": 0.03,
@@ -70,7 +70,7 @@
     "requests": 10,
     "prefill_seconds": 234,
     "prefill_tokens": 19314,
-    "decode_seconds": 1839,
+    "decode_seconds": 612,
     "decode_tokens": 9928,
     "decode_by_context": [
       [
@@ -81,9 +81,9 @@
       ],
       [
         16000,
-        6889,
-        1675.8,
-        4
+        4643,
+        260.7,
+        3
       ],
       [
         24000,
@@ -91,7 +91,8 @@
         134.2,
         2
       ]
-    ]
+    ],
+    "slept_seconds": 1227
   },
   "scored": {
     "working": false

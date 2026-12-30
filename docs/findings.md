@@ -19,6 +19,14 @@ Bonsai and Glimmer don't show this. Only Qwen 35B keeps parts of the model in me
 likely cause; the logs don't record reads from the SSD. So compare Qwen settings within one night, with today's
 `fast` next to them.
 
+**When the Mac swaps, Qwen 35B writes at half its speed.** On 28 December, during calendar-rules, other programs
+needed memory from 17:04 to 20:08, from 21:27 to 21:54 and for a few minutes after 22:00, probably because the maintainer
+was using the Mac. macOS held 1 to 5.5 GB in swap, and Qwen wrote 9.8 tokens a second instead of 20.8. Within a minute
+after the memory was free again, it was back at its normal speed. That cost about 1.8 of the run's 16 hours. It happened in
+4 of 56 recorded Qwen runs, in the other three for 2 to 12 minutes each, and the table above stays the same without that
+time. Bonsai wrote at its normal speed for 15 hours with 1 GB or more in swap. So did Glimmer, in the few steps that can be
+compared. So the speeds of Qwen's runs leave out the time with 1 GB or more in swap (`src/bonsai_evals/swapping.py`).
+
 **It reads prompts more slowly than the benchmarks say:** 86 tok/s for requests of 2,000 tokens or more in sessions,
 against 230 to 260. In the holiday round's small jobs it was 90 to 120. The benchmarks' prompt repeated one sentence until
 bonsai 0.9, which may be the reason. Bonsai has no such gap (53 to 56 and about 55). Fewer experts on the CPU went with

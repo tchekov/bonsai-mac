@@ -19,7 +19,7 @@ from . import report as run_report
 from . import names, runpage, scoring, suites, summary
 from .collection import LEGACY_DIR, EvalError, read_runs, run_path, write_page
 from .suites import Entry, Suite
-from .timing import BANDS, band_label, hours
+from .timing import BANDS, band_label, disturbed_text, hours, write_speed
 
 
 def _memory(rdir: Path) -> dict:
@@ -82,6 +82,7 @@ def build(root: Path, suite: Suite) -> str:
         lines.append(f"- model: {models.MODELS[p.model].name} (`{p.model}`): the lines without -m ran on it")
     folder = suites.results_dir(root, "passes", suite.name) / p.id
     results, costs, speeds, notes, versions, machines = [], [], [], [], set(), set()
+    disturbed = []
     benches = []
     for i, e in enumerate(suite.entries, 1):
         if e.kind == "bench":
@@ -120,10 +121,12 @@ def build(root: Path, suite: Suite) -> str:
             dec, pre = m.get("decode_seconds") or 0, m.get("prefill_seconds") or 0
             steps = m.get("steps") or 0
             costs.append([i, e.problem, hours(dec) if dec else "–", hours(pre) if pre else "–",
-                          f"{m['decode_tokens'] / dec:.1f}" if dec else "–", ui.tokens(m.get("output_tokens")),
+                          f"{write_speed(m):.1f}" if write_speed(m) else "–", ui.tokens(m.get("output_tokens")),
                           m.get("context_full", 0), m.get("compactions") or "",
                           f"{m.get('budget_hits', 0)} of {steps}" if steps else "–",
                           _gb(mem["wired_p50"]), _gb(mem["wired_max"]), _gb(mem["avail_min"])])
+            if disturbed_text(m):
+                disturbed.append(f"line {i}, {e.problem}: {disturbed_text(m)}")
             by = {lo: (tok, s) for lo, tok, s, _ in m.get("decode_by_context") or []}
             speeds.append([i, e.problem] + [f"{by[lo][0] / by[lo][1]:.1f}" if lo in by and by[lo][1] >= 30 else ""
                                             for lo in BANDS])
@@ -147,6 +150,9 @@ def build(root: Path, suite: Suite) -> str:
                   "*Writing*, *reading prompts* and *tokens/s* are the model server's own times. *Full contexts*: sessions "
                   "that ended because the context was nearly full. *Cut off by the budget*: steps whose reasoning was "
                   "stopped by the reasoning budget.", ""]
+        if disturbed:
+            lines += ["The speeds leave out what says nothing about the model:", "",
+                      *(f"- {text}" for text in disturbed), ""]
         if any(any(r[2:]) for r in speeds):
             lines += ["Tokens per second by context:", "",
                       *_table(["#", "problem"] + [band_label(lo) for lo in BANDS], speeds, "ll" + "r" * len(BANDS)), ""]
@@ -179,6 +185,7 @@ def write_all(root: Path) -> None:
     measured, and a page that stays the same isn't touched."""
     for rdir, info in read_runs(root):
         if info.get("status") != "running" and (rdir / "report.md").exists():
+            _try(rdir.name, run_report.recount_disturbed, rdir, info)
             _try(rdir.name, run_report.write_page, rdir, info)
     for page in sorted([*(root / "passes").glob("*/*/report.md"), *(root / "passes" / LEGACY_DIR).glob("*/*/report.md")]):
         _try(f"{page.parents[1].name}, {page.parent.name}", write, root, page.parents[1].name, page.parent.name)

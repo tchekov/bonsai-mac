@@ -9,6 +9,12 @@ README.md says how to run evals, problems/README.md how to write a problem.
   `iterations.jsonl`), not from model-written `analysis.md` files.
 - Read ../docs/findings.md first: it has what earlier runs showed. After an analysis, correct it instead of only
   adding to it.
+- The maintainer sometimes uses the Mac during a round, and Qwen 35B then writes at half its speed. No speed may
+  include that time, unless it is about just that. The reports and figures leave it out, and steps in which the
+  Mac slept. If you compute a speed from the raw logs, do it too: `timing.measured(run folder)` in src/bonsai_evals/
+  marks the steps and requests (`disturbed`). llama-server's times in server.log include sleep, Pi's don't.
+  Scores aren't corrected: if a run with a time limit lost time to swapping, its report says about how much, so mention
+  it next to the score.
 - One run is one sample. Say so, and don't rank settings on it.
 - Don't explain the latest failure by itself. Look for the pattern in older runs and say how
   often it happened.

@@ -322,6 +322,8 @@ class SparklineTests(unittest.TestCase):
         self.assertEqual(ui.sparkline([2, 4], lo=0, hi=8), "▃▅")
         self.assertEqual(len(ui.sparkline(list(range(200)), width=50)), 50)
         self.assertEqual(ui.sparkline([]), "")
+        self.assertEqual(ui.sparkline([None, 1, 8, None]), "·▁█·")       # not measured
+        self.assertEqual(ui.sparkline([None, 2, None, None, 4, 4], width=3), "▁·█")
 
 
 class MemoryStatsTests(unittest.TestCase):

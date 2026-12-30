@@ -49,13 +49,16 @@
     "context_full": 0,
     "startup_seconds": 56,
     "tasks_done": "0/1",
-    "avg_tok_per_s": 12.43,
+    "avg_tok_per_s": null,
     "peak_wired_gb": 12.82,
     "min_available_gb": 0.55,
     "swap_growth_gb": 0.99,
     "memory_pressure": "warn",
     "peak_swap_gb": 2.32,
     "peak_server_footprint_gb": 1.85,
+    "peak_power_w": null,
+    "avg_power_w": null,
+    "energy_wh": null,
     "steps": 5,
     "budget_hits": 1,
     "length_stops": 0,
@@ -67,14 +70,9 @@
     "prefill_tokens": 8085,
     "decode_seconds": 245,
     "decode_tokens": 2641,
-    "decode_by_context": [
-      [
-        0,
-        2641,
-        244.6,
-        5
-      ]
-    ]
+    "decode_by_context": [],
+    "swapping_seconds": 352,
+    "swapping_lost_seconds": 0
   },
   "checks": [
     {

@@ -14,7 +14,7 @@ from . import collection, interrupted, runpage, scoring
 from .checks import hidden_access, score
 from .collection import (NOISE_PATHSPEC, _write_info, effective_info, git, is_allowed,
                          load_problem, require_clean_git, scrub, scrub_personal)
-from .timing import run_stats
+from .timing import disturbed_text, run_stats, undisturbed
 
 
 def session_records(rdir: Path) -> list[dict]:
@@ -48,7 +48,7 @@ def token_volume(rdir: Path) -> dict | None:
 
 
 def metrics(rdir: Path) -> dict:
-    recs = session_records(rdir)
+    recs = undisturbed(rdir, session_records(rdir))
     tasks_done = None
     try:
         state = json.loads((rdir / "plan" / "state.json").read_text())
@@ -106,7 +106,16 @@ def _peak(recs: list[dict], key: str) -> float | None:
 
 def write_page(rdir: Path, info: dict) -> None:
     """Write report.md from what the run saved (runpage.py)."""
-    collection.write_page(rdir / "report.md", runpage.render(info, session_records(rdir)))
+    collection.write_page(rdir / "report.md", runpage.render(info, undisturbed(rdir, session_records(rdir))))
+
+
+def recount_disturbed(rdir: Path, info: dict) -> None:
+    """Count an ended run's numbers again if the Mac was swapping or slept and they don't say so: runs
+    recorded before 30 December 2026 counted that in the speeds."""
+    said = disturbed_text(info.get("metrics") or {})
+    if not said and disturbed_text(run_stats(rdir)) and session_records(rdir):
+        info["metrics"] = metrics(rdir)
+        _write_info(rdir, {**collection.read_info(rdir), "metrics": info["metrics"]})
 
 
 def note_checks(root: Path, info: dict, before: list[dict] | None) -> None:

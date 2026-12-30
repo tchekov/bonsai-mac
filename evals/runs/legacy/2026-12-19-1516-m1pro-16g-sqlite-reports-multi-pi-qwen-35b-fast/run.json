@@ -63,7 +63,7 @@
     "context_full": 0,
     "startup_seconds": 724,
     "tasks_done": "16/16",
-    "avg_tok_per_s": 18.36,
+    "avg_tok_per_s": 18.3,
     "peak_wired_gb": 12.54,
     "min_available_gb": 0.63,
     "swap_growth_gb": 1.0,
@@ -87,17 +87,19 @@
     "decode_by_context": [
       [
         0,
-        30208,
-        1601.7,
-        91
+        28968,
+        1522.4,
+        84
       ],
       [
         16000,
-        11280,
-        622.7,
-        30
+        7107,
+        379.6,
+        20
       ]
-    ]
+    ],
+    "swapping_seconds": 708,
+    "swapping_lost_seconds": 93
   },
   "checks": [
     {

@@ -215,7 +215,7 @@ def fill_totals(rows: list[dict]) -> None:
 
 def session_rows(run_id: str, logs: Path, info: dict):
     """`at`: when the session began, in seconds the run had worked by then."""
-    for s in read_jsonl(logs / "iterations.jsonl"):
+    for s in timing.undisturbed(logs.parent, list(read_jsonl(logs / "iterations.jsonl"))):
         row = {k: s.get(k) for k in FIELDS["sessions"]}
         row.update(run=run_id, at=worked(s["started"], info) if s.get("started") else None)
         row["files_edited"] = len(s.get("files_edited") or [])

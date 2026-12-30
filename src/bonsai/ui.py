@@ -462,22 +462,23 @@ def ask(question: str, note: str = "") -> str:
 SPARKS = "▁▂▃▄▅▆▇█"
 
 
-def sparkline(values: Sequence[float], lo: float | None = None, hi: float | None = None, width: int = 60) -> str:
+def sparkline(values: Sequence[float | None], lo: float | None = None, hi: float | None = None, width: int = 60) -> str:
     """One bar per value, scaled between lo and hi (default: the values' own range).
-    More values than `width` are averaged into `width` bars."""
-    vals = [float(v or 0) for v in values]
-    if len(vals) > width:
-        step = len(vals) / width
-        vals = [sum(vals[int(i * step):max(int((i + 1) * step), int(i * step) + 1)])
-                / len(vals[int(i * step):max(int((i + 1) * step), int(i * step) + 1)]) for i in range(width)]
-    if not vals:
-        return ""
-    lo = min(vals) if lo is None else lo
-    hi = max(vals) if hi is None else hi
-    if hi - lo < 1e-9:
-        return SPARKS[3] * len(vals)
-    top = len(SPARKS) - 1
-    return "".join(SPARKS[max(0, min(top, round((v - lo) / (hi - lo) * top)))] for v in vals)
+    More values than `width` are averaged into `width` bars. None, a value that wasn't measured, is a dot."""
+    bars = [[v] for v in values]
+    if len(bars) > width:
+        step = len(bars) / width
+        bars = [list(values[int(i * step):max(int((i + 1) * step), int(i * step) + 1)]) for i in range(width)]
+    known = [[float(v) for v in bar if v is not None] for bar in bars]
+    vals = [sum(bar) / len(bar) if bar else None for bar in known]
+    seen = [v for v in vals if v is not None]
+    if not seen:
+        return DOT * len(vals)
+    lo = min(seen) if lo is None else lo
+    hi = max(seen) if hi is None else hi
+    top, flat = len(SPARKS) - 1, hi - lo < 1e-9
+    return "".join(DOT if v is None else SPARKS[3 if flat else max(0, min(top, round((v - lo) / (hi - lo) * top)))]
+                   for v in vals)
 
 
 def duration(seconds: float) -> str:

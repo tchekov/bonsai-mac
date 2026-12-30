@@ -13,7 +13,7 @@ from bonsai.cloud import OPENROUTER
 from bonsai.summary import TREND_HEAD, TREND_MAX_BARS, power_text, session_table, trend_rows
 from . import interrupted, names, scoring
 from .checks import progress_stretch
-from .timing import hours, time_rows
+from .timing import disturbed_text, hours, time_rows
 
 
 def cells(row: list) -> str:
@@ -192,6 +192,9 @@ def _sessions(info: dict, records: list[dict]) -> list[str]:
                   + ", oldest first. Each line has its own scale.", "",
                   *table(["", "over the run", *TREND_HEAD[2:]],
                          [[ui.strip_ansi(name), f"`{ui.strip_ansi(bar)}`", *nums] for name, bar, *nums in trends], "llrrr"), ""]
+    if disturbed_text(info.get("metrics") or {}):
+        lines += ["The speeds leave out the time in which the Mac was swapping because other programs needed memory, and "
+                  "steps in which it slept. A session without a speed had no other time.", ""]
     return lines + [*table([head[i] for i in keep], [[row[i] for i in keep] for row in rows]), ""]
 
 
