@@ -14,7 +14,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .models import (CATEGORIES, DEFAULT_MODEL, FILES, MODELS, PRISMML_RELEASE, PROFILES, RENAMED_MODELS, SAMPLING_KEYS,
+from .models import (CATEGORIES, DEFAULT_MODEL, FILES, MODELS, PRISMML_RELEASE, PROFILES, SAMPLING_KEYS,
                      SPLASH_RELEASE, Profile, make_profile, one_of, typed)
 
 APP = "bonsai"
@@ -110,24 +110,15 @@ def write_config(raw: dict) -> Path:
     return Settings.path()
 
 
-def unknown_model(model) -> str:
-    now = RENAMED_MODELS.get(model) if isinstance(model, str) else None
-    return f"model `{model}` is `{now}` since 0.8" if now else one_of("model", model, MODELS)
-
-
 def config_profiles(raw: dict) -> dict[str, dict[str, dict]]:
     """config.json's "profiles", each model's apart: {"qwen-35b": {"fast": {"context": 65536}}}.
-    Raises ConfigError for anything else; up to 0.7 they were one table, with Qwen4's fast as
-    "qwen4-fast"."""
+    Raises ConfigError for anything else."""
     where, tables = f"{Settings.path()}: profiles", raw.get("profiles", {})
     if not isinstance(tables, dict):
         raise ConfigError(f'{where}: must be a table of models: {{"{DEFAULT_MODEL}": {{"fast": {{"context": 65536}}}}}}')
     for key, table in tables.items():
-        if key in RENAMED_MODELS:
-            raise ConfigError(f"{where}: {unknown_model(key)}; rename it in that file")
         if key not in MODELS:
-            model, name = next(((new, key[len(old) + 1:]) for old, new in [*RENAMED_MODELS.items(), *zip(MODELS, MODELS)]
-                                if key.startswith(old + "-")), (DEFAULT_MODEL, key))
+            model, name = next(((m, key[len(m) + 1:]) for m in MODELS if key.startswith(m + "-")), (DEFAULT_MODEL, key))
             raise ConfigError(f"{where}: no model `{key}`; a profile goes under its model's name: "
                               f'{{"{model}": {{"{name}": {{…}}}}}}')
         if not isinstance(table, dict) or not all(isinstance(v, dict) for v in table.values()):
@@ -165,7 +156,7 @@ class Settings:
         doesn't know: a typo would otherwise run with the defaults."""
         s, raw = cls(), read_config()
         for key, value in raw.items():
-            if key not in ("profiles", "sampling", *DROPPED):
+            if key not in ("profiles", "sampling"):
                 s._take(key, value, str(cls.path()))
         s._take_profiles(raw)
         env = os.environ
@@ -188,7 +179,7 @@ class Settings:
             else:
                 typed(key, value, getattr(self, key))
             if key == "model" and value not in MODELS:
-                raise ValueError(f"{unknown_model(value)}; choose one with `bonsai model NAME`")
+                raise ValueError(f"{one_of('model', value, MODELS)}; choose one with `bonsai model NAME`")
             if key == "port" and not 0 < value < 65536 or isinstance(value, int) and value < 0:
                 raise ValueError(f"`{key}` can't be {value}")
             if key in ("llama_server", "llama_swap", "prismml_server") and value:
@@ -222,7 +213,7 @@ class Settings:
 
     def change(self, **values) -> Path:
         """Set these, and keep them in config.json; the rest of the file stays as it is."""
-        raw = {key: value for key, value in read_config().items() if key not in DROPPED}
+        raw = read_config()
         for key, value in values.items():
             setattr(self, key, value)
         return write_config({**raw, **values})
@@ -256,7 +247,7 @@ class Settings:
         model = model or self.model
         name = name or self.default_profile
         if model not in self.profiles:
-            raise ConfigError(unknown_model(model))
+            raise ConfigError(one_of('model', model, MODELS))
         table, who = self.profiles[model], MODELS[model].name
         if name in table:
             return table[name]
@@ -295,11 +286,6 @@ class Settings:
             if p.model_id == model_id:
                 return p
         return None
-
-
-# Settings of earlier versions, passed over: "harness" chose Pi or Kilo, "weights" another
-# packing for every profile. To be dropped in 0.9.
-DROPPED = ("harness", "weights")
 
 
 # --------------------------------------------------------------------------

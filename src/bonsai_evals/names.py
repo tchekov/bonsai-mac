@@ -1,8 +1,7 @@
 """How a run or benchmark is named in tables: its model, quantization and profile.
 
 A record says `"model": "qwen-35b", "model_name": "Qwen4 35B-A3B", "quant": "UD-IQ2_XXS",
-"profile": "fast"`; a cloud run has only its model's id. Records that older versions of bonsai
-wrote in other ways are brought into this form once, by tools/migrate_evals.py.
+"profile": "fast"`; a cloud run has only its model's id.
 """
 from __future__ import annotations
 

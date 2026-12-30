@@ -115,11 +115,6 @@ class MakeProfileTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "can't be a profile name"):
             make_profile("My_Profile", {})
 
-    def test_a_key_from_before_0_8_names_what_replaces_it(self):
-        for key, value in (("model", "bonsai-pq2"), ("spec", "draft-mtp"), ("spec_draft", 1), ("kv_v", "q4_0"),
-                           ("attn_rot", False), ("runtime", "prismml")):
-            self.refused(f"`{key}` is no longer a key of a profile; instead: {models.REPLACED[key]}", {key: value})
-
 
 class ServerArgsTests(unittest.TestCase):
     def test_flags_and_llama_cpps_switches(self):

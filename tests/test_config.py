@@ -77,7 +77,6 @@ class SettingsTests(ConfigTest):
                            ({"sampling": {"temp": "0.7"}}, "sampling: `temp` must be a number"),
                            ({"sampling": {"temprature": 1}}, "sampling: unknown key `temprature`"),
                            ({"profiles": {"bonsai": {"lite": {"contxt": 1}}}}, "profiles: bonsai: lite: unknown key `contxt`"),
-                           ({"profiles": {"bonsai": {"lite": {"spec": "x"}}}}, "`spec` is no longer", '"server_args"'),
                            ({"profiles": {"bonsai": {"context": 65536}}}, "`bonsai` must hold its profiles by name"),
                            ({"profiles": []}, "must be a table of models")):
             self.write(raw)
@@ -88,10 +87,7 @@ class SettingsTests(ConfigTest):
 
     def test_profiles_outside_a_models_table_or_under_an_old_id_say_where_they_go(self):
         for profiles, says in (({"lite": {}}, 'no model `lite`; a profile goes under its model\'s name: {"bonsai": {"lite": {…}}}'),
-                               ({"qwen4-fast": {}}, '{"qwen-35b": {"fast": {…}}}'),
-                               ({"qwen-35b-fast": {}}, '{"qwen-35b": {"fast": {…}}}'),
-                               ({"qwen4": {"fast": {}}}, "model `qwen4` is `qwen-35b` since 0.8; rename it in that file"),
-                               ({"muse": {"fast": {}}}, "model `muse` is `glimmer` since 0.8")):
+                               ({"qwen-35b-fast": {}}, '{"qwen-35b": {"fast": {…}}}')):
             self.write({"profiles": profiles})
             self.refused(str(cfg.Settings.path()), says)
 
@@ -105,8 +101,7 @@ class SettingsTests(ConfigTest):
 class ChangeTests(ConfigTest):
     def test_it_writes_only_what_was_chosen(self):
         """Not the defaults, and not what the environment says for this shell."""
-        self.write({"weights": "bonsai-pq2", "harness": "kilo", "model": "glimmer",     # the first two are of earlier versions
-                    "profiles": {"bonsai": {"lite": {"context": 65536}}}})
+        self.write({"model": "glimmer", "profiles": {"bonsai": {"lite": {"context": 65536}}}})
         os.environ["BONSAI_MODEL"], os.environ["BONSAI_PORT"] = "qwen-35b", "4000"
         s = cfg.Settings.load()
         self.assertEqual((s.model, s.port), ("qwen-35b", 4000))
@@ -132,19 +127,18 @@ class ChangeTests(ConfigTest):
 class BrokenConfigTests(ConfigTest):
     """Every command stops with the message, but for those that repair it or have to work anyway."""
 
-    def test_choosing_a_model_repairs_an_old_or_unknown_one(self):
-        for old in ("qwen4", "nonsense"):
-            self.write({"model": old, "port": 2000})
-            rc, out = self.capture(main, ["status"])
-            self.assertEqual(rc, 2, out)
-            self.assertIn("choose one with `bonsai model NAME`", " ".join(out.split()))
-            rc, out = self.capture(main, ["model", "qwen-35b"])
-            self.assertEqual(rc, 0, out)
-            self.assertEqual(self.saved(), {"model": "qwen-35b", "port": 2000})
+    def test_choosing_a_model_repairs_an_unknown_one(self):
+        self.write({"model": "nonsense", "port": 2000})
+        rc, out = self.capture(main, ["status"])
+        self.assertEqual(rc, 2, out)
+        self.assertIn("choose one with `bonsai model NAME`", " ".join(out.split()))
+        rc, out = self.capture(main, ["model", "qwen-35b"])
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.saved(), {"model": "qwen-35b", "port": 2000})
 
     def test_a_choice_says_that_the_environment_wins(self):
-        os.environ["BONSAI_MODEL"] = "qwen4"
-        self.refused("BONSAI_MODEL: model `qwen4` is `qwen-35b` since 0.8")
+        os.environ["BONSAI_MODEL"] = "nonsense"
+        self.refused("BONSAI_MODEL: unknown model `nonsense`")
         rc, out = self.capture(main, ["model", "glimmer"])
         self.assertEqual(rc, 0, out)
         self.assertIn("BONSAI_MODEL is set in this shell", out)

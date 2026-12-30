@@ -247,17 +247,6 @@ def split_args(text: str, runtime: str = "upstream") -> tuple[list[str], list[st
     return env, words
 
 
-# Keys of a profile before 0.8, and what to write now. To be dropped in 0.9.
-REPLACED = {
-    "model": 'name the file: "file": …',
-    "runtime": "the file decides which llama.cpp runs it",
-    "spec": '"server_args": "--spec-type …"',
-    "spec_draft": '"server_args": "--spec-type draft-mtp --spec-draft-n-max …"',
-    "kv_v": '"server_args": "-ctv …"',
-    "attn_rot": '"server_args": "LLAMA_ATTN_ROT_DISABLE=1"',
-}
-
-
 def make_profile(name: str, values, base: Profile | None = None, model: str = "", **defaults) -> Profile:
     """`base` changed by `values`, or a new profile: of the model whose file `values` names, else
     of `model`, else of Bonsai. Raises ValueError saying what doesn't fit."""
@@ -267,8 +256,6 @@ def make_profile(name: str, values, base: Profile | None = None, model: str = ""
         raise ValueError('needs its values in braces, like {"context": 65536}')
     known = [f.name for f in fields(Profile) if f.name not in ("name", "model")]
     for key in values:
-        if key in REPLACED:
-            raise ValueError(f"`{key}` is no longer a key of a profile; instead: {REPLACED[key]}")
         if key not in known:
             raise ValueError(one_of("key", key, known))
     if "file" in values and values["file"] not in FILES:
@@ -416,7 +403,3 @@ add(Model(
         "max": dict(context=196608, kv="q4_0", wired_gb=13.0, decode="not measured", ubatch=256,
                     experimental=True, use="192K on a q4_0 cache; 256K failed on 16 GB"),
     }))
-
-# Ids that named a model before 0.8, for the message that says what to write instead and for
-# tools/migrate_evals.py. To be dropped in 0.9.
-RENAMED_MODELS = {"qwen4": "qwen-35b", "muse": "glimmer"}

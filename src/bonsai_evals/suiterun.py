@@ -38,7 +38,6 @@ def run(root: Path, name: str, settings: Settings, assume_yes: bool = False, uns
     when it changes nothing. `lines`: stop once the pass's first so many lines are done, and start
     no pass after a complete one: a loop over models with a growing number compares them line by line.
     `live`: show the live view (suiteview.py); `place`: "1 of 2" in a queue, for its title."""
-    suites.require_migrated(root, name)
     follows = suites.parse(root, name, settings).follows_model
     if model_flag and not follows:
         ui.warn(f"-m {model_flag}: every line of {name} names its model, so it runs as written")
