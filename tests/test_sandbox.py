@@ -139,7 +139,12 @@ class ProfileTests(unittest.TestCase):
     def test_environment_is_filtered(self):
         env = check_env({"PATH": "/bin", "LC_ALL": "C", "GH_TOKEN": "ghp_x", "AWS_SECRET_ACCESS_KEY": "y",
                          "SSH_AUTH_SOCK": "/tmp/agent", "OPENAI_API_KEY": "sk-z", "CC": "clang"})
-        self.assertEqual(env, {"PATH": "/bin", "LC_ALL": "C", "CC": "clang"})
+        self.assertEqual(env, {"PATH": "/bin", "LC_ALL": "C", "LC_COLLATE": "C", "CC": "clang"})
+
+    def test_lines_that_differ_only_in_a_euro_sign_are_two(self):
+        env = {**check_env({"PATH": os.environ["PATH"], "LANG": "en_US.UTF-8", "LC_COLLATE": "de_AT.UTF-8"})}
+        out = subprocess.run("printf '€4.80\\n4.80\\n' | sort | uniq -c", shell=True, env=env, capture_output=True, text=True).stdout
+        self.assertEqual([line.split() for line in out.splitlines()], [["1", "4.80"], ["1", "€4.80"]])
 
 
 class CommandTests(IsolatedTest):

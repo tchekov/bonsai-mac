@@ -65,7 +65,7 @@ The small ones ran in one session each, with today's checks:
 |---|---:|---|---|---|
 | kennel: find and fix a bug | 4 | 0, context full | 0, context full | 0, context full |
 | sightings: a request with a wrong assumption | 7 | 6, 32 min | 2, context full | 7, 60 min |
-| ledger-import: a vague request | 20 | 14, 29 min | 15, context full | 17, 55 min |
+| ledger-import: a vague request | 18 | 14, 29 min | 15, context full | 17, 55 min |
 | sales-report: data analysis | 25 | 25, 36 min | 17, context full | 25, 26 min |
 
 Glimmer got the furthest in three of the four large jobs and as far as Qwen in the fourth, although it writes only
@@ -98,8 +98,8 @@ with the easy part done [since version 2.1](problems/CHANGELOG.md), so new runs 
   file whole (35K tokens) despite the prompt's reading rules, and had no room
   left.
 - **Vague requests.** On ledger-import it made the two sample files import
-  and stopped there: no handling of bad rows, missing files or a second import,
-  README not updated (13 of 20; the samples alone give 11). Qwen 35B did more (17).
+  and stopped there: no handling of bad rows,
+  README not updated (13 of the 20 checks it had then; the samples alone give 11). Qwen 35B did more (17).
 - **It doesn't stop when told.** bonsai asks the agent for a checkpoint before the
   context is full, but it finishes the check it is in first. In the December
   development runs, none of the 9 sessions that were asked and then filled their

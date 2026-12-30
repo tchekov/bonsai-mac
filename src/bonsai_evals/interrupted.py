@@ -29,7 +29,7 @@ from bonsai.harness import saved_session
 from bonsai.plan import Plan
 from bonsai.session import log_event
 from bonsai.task import record_iteration
-from .collection import _write_info, effective_info, read_info, run_path
+from .collection import _write_info, effective_info, read_info, release_to_git, run_path
 
 KEY = "continue"
 VERSIONS = ("bonsai", "pi", "llama_server", "macos")     # noted when they change in between
@@ -177,6 +177,7 @@ def give_up(rdir: Path) -> None:
     info = effective_info(rdir)
     info.pop(KEY, None)
     _write_info(rdir, info)
+    release_to_git(rdir)
 
 
 def report_lines(info: dict) -> list[str]:

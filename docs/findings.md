@@ -101,12 +101,17 @@ compiled program that looks like a script by its name. Since 0.9 the agent sees 
 fixed in 0.9.
 
 **macOS's `uniq` counts "€4.80" and "4.80" as the same line,** because it compares by the sorting rules of the language setting. 4
-of 8 finished sales-report runs counted duplicates that way and got 25 instead of 24, without a warning. `LC_ALL=C` in front
-of `uniq` gives the right count.
+of 8 finished sales-report runs counted duplicates that way and got 25 instead of 24, without a warning. Since 0.9 the agent's
+commands run with `LC_COLLATE=C`, which gives the right count.
 
 ## The problems themselves
 
-**Two checks in ledger-import tell models nothing:** a missing file, and importing the same file twice, failed in all 11 local runs.
+**Two checks in ledger-import told models nothing:** a missing file, and importing the same file twice, failed in all 11 local
+runs. The prompt asks for neither, and version 2.1 of the problems drops them.
+
+**In ledger-import, every finished loop run missed amounts with a euro sign,** 6 of 6, and all 4 single sessions read
+them. One loop run even dropped such rows without a word and said "imported 0 entries". The loop runs are from bonsai 0.6 and 0.7,
+before the check against the goal, so a run on today's version could differ.
 
 **48K is too small for kennel in one session.** All three models filled the window before they changed a file. All three had
 found the cause of the bug by then. The problem is retired.

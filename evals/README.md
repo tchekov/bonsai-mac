@@ -106,6 +106,8 @@ bonsai eval run 16g-small
 - **An interrupted run goes on where it stopped,** and the pause doesn't count as time. It starts
   over only if the prompt, the profile or bonsai's instructions changed in between. To end it early
   and score what is there, use `bonsai eval check <run>`.
+- **Git gets a run once it has ended.** Until then its log still holds your user name, so bonsai puts a
+  `.gitignore` into its folder. An interrupted run counts as not ended while its suite can continue it.
 - **Every model has its own passes.** Add `-m qwen-35b` for Qwen 35B's, also with `eval list`.
 - **A failed run isn't repeated in the same pass.** Two that fail within two minutes each stop the
   suite, because then something is wrong with the setup.

@@ -53,7 +53,11 @@ ENV_KEEP_PREFIXES = ("LC_",)
 
 def check_env(environ: dict | None = None) -> dict:
     environ = os.environ if environ is None else environ
-    return {k: v for k, v in environ.items() if k in ENV_KEEP or k.startswith(ENV_KEEP_PREFIXES)}
+    env = {k: v for k, v in environ.items() if k in ENV_KEEP or k.startswith(ENV_KEEP_PREFIXES)}
+    # macOS's `uniq` compares lines by the language's sorting rules, which can pass over a euro sign:
+    # "€4.80" and "4.80" were one line. An LC_ALL of your own still wins.
+    env["LC_COLLATE"] = "C"
+    return env
 
 
 class SandboxError(RuntimeError):

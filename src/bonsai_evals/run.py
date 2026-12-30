@@ -32,7 +32,7 @@ from bonsai.rules import ContextGuard, MemoryGuard
 from bonsai.task import TaskOptions, run_task
 from . import interrupted, names, suitereport
 from .collection import (BUILD_NOISE, BUILD_NOISE_FILES, EvalError, _write_info, git, load_problem,
-                         checks_fingerprint, problems_version)
+                         checks_fingerprint, keep_from_git, problems_version)
 from .report import finalize
 from .snapshots import Snapshots
 
@@ -103,6 +103,7 @@ def run(root: Path, problem: str, settings: Settings, mode: str = "multi", profi
 
     memory_notes(target.profile)
     rdir.mkdir(parents=True, exist_ok=bool(resume))
+    keep_from_git(rdir)
     try:
         baseline = "" if resume else clone_problem(spec, pdir, repo)
     except EvalError as exc:

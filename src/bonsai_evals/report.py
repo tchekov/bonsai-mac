@@ -13,7 +13,7 @@ from bonsai.summary import power_totals, session_result
 from . import collection, interrupted, runpage, scoring
 from .checks import hidden_access, score
 from .collection import (NOISE_PATHSPEC, _write_info, effective_info, git, is_allowed,
-                         load_problem, require_clean_git, scrub, scrub_personal)
+                         load_problem, release_to_git, require_clean_git, scrub, scrub_personal)
 from .timing import disturbed_text, run_stats, undisturbed
 
 
@@ -228,7 +228,10 @@ def finalize(rdir: Path, root: Path, unsafe: bool = False) -> None:
     report(rdir, root, unsafe)
     # Last, over every file the run wrote, whatever the harness or mode: `ls -l` output
     # in a log carries the user name, which no path replacement catches.
-    scrub_personal([rdir])
+    if waits:
+        scrub_personal([rdir])
+    else:
+        release_to_git(rdir)
 
 
 def _collect_plan(repo: Path, rdir: Path) -> None:

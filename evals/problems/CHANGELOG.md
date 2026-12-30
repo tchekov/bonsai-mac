@@ -30,8 +30,13 @@ little about it. v2.1 asks the same questions in 4, 8 or 16 hours.
   that may take longer than 3 hours, the report also has the result after 3 hours.
 - **Retired** to `legacy/`: kennel and sales-report. parson-array-find stays as a quick test of the setup.
 
-Runs of these four problems on v2.0 don't compare with v2.1. sightings and ledger-import haven't changed, so
-theirs do. No run was repeated.
+- **ledger-import has 18 checks instead of 20.** Importing the same file twice and the message for a missing file
+  are gone: the prompt asks for neither, and all 11 runs so far failed both. So those runs pass as many checks as
+  before, only out of 18: 14, 15 and 17 for Bonsai, Qwen 35B and Glimmer in one session. Their reports still
+  say 20. The prompt and the source are the same.
+
+Runs of the four large jobs on v2.0 don't compare with v2.1. Those of sightings do, because it hasn't changed, and those
+of ledger-import by the number of checks passed. No run was repeated.
 
 ## 2.0 (2026-12-23)
 

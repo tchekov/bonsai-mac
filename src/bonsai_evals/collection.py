@@ -328,11 +328,16 @@ def personal() -> list[tuple[str, re.Pattern, str]]:
                                          timeout=5).stdout.strip())
             except (OSError, subprocess.SubprocessError):
                 pass
+    # A network can give the Mac its name in another spelling, and a second "MBP-von-Anna" there becomes
+    # "MBP-von-Anna-2". So the name may have changed since a log was written.
+    hosts = {re.sub(r"-\d+$", "", h) for h in hosts}
     generic = {"localhost", "mac", "macbook", "admin", "user", "root", "runner", "staff"}
     words = [(getpass.getuser(), "user name", "<user>")] + [(h, "computer name", "<computer>") for h in sorted(hosts)]
     for word, kind, alias in sorted(words, key=lambda w: -len(w[0])):   # the longest first: "MBP-von-Anna" before "anna"
         if len(word) >= 4 and word.lower() not in generic:
             name = re.escape(word)
+            if kind == "computer name":
+                name = r"[\s_-]?".join(re.escape(part) for part in re.split(r"[\s_-]+", word) if part) + r"(?:-\d+)?"
             out.append((kind, re.compile(rf"(?<![\w-]){name}(?![\w-])|(?<=-home-){name}(?!\w)|(?<=-users-){name}(?!\w)",
                                          re.I), alias))
     return out
@@ -343,6 +348,18 @@ def run_files(rdir: Path) -> list[Path]:
     and links."""
     return sorted(p for p in rdir.rglob("*") if p.is_file() and not p.is_symlink()
                   and p.relative_to(rdir).parts[0] not in WORK_FOLDERS)
+
+
+def keep_from_git(rdir: Path) -> None:
+    """Until a run has ended, git ignores its folder: its log is written as it happens, with the user
+    name in it, so a `git add` during the run would publish that. After a crash it stays ignored."""
+    (rdir / ".gitignore").write_text("# This run hasn't ended: its files still name you. bonsai deletes this file at the end.\n*\n")
+
+
+def release_to_git(rdir: Path) -> None:
+    """The run has ended. Its files lose what names you, then git may have them."""
+    scrub_personal([rdir])
+    (rdir / ".gitignore").unlink(missing_ok=True)
 
 
 def scrub_personal(paths: list[Path], patterns: list | None = None) -> int:

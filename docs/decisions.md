@@ -39,6 +39,7 @@ The reason for each default (model, window, cache, limits) is in
 | a nudge that says "mark it done, later tasks test the rest" | nobody followed it, and in at least 4 sessions the check they went on with found a real bug |
 | Qwen 35B's loop on `long`, for speed | on the one day both ran, it wrote 19.2 tokens a second on `long` and 19.6 on `fast`, and in the loop it rarely fills its context |
 | saving time on start-up, waiting and checks | 0.1 to 0.5% of the time for Bonsai and Glimmer, 3.2% for Qwen 35B, most of it from hanging commands in two runs |
+| a spare copy of the plan, in case a session ends while the agent writes it | never seen in a real run, and planning again is affordable |
 | saving time on failed edits | at most 1% of the time |
 | models that are too big | Nemotron-Labs Cascade 3, Recursive Flint 1.1, North Mini Code and Mistral's 2026 models have no file that fits next to a 48K window; gpt-oss 20B leaves no room for a context |
 | OpenCode, Goose, Crush, Hermes Agent | no sign that they suit a small model in a 48K window better than Pi. Read about, not tried |

@@ -95,6 +95,13 @@ when it is blocked, and the last check of a run goes through a list. The evals c
 - **A printed program filled the agent's context.** Agents took a compiled program for a script and printed it, which
   ended 25 of 276 sessions in the first round on the 2.0 problems. The agent now sees one line instead, such as "not shown:
   36,000 characters of binary data". If one long output fills a session all the same, the next session is told which.
+- **Lines that differ only in a euro sign.** macOS's `uniq` counted "€4.80" and "4.80" as the same line, and 4 of 8
+  recorded data analyses got a wrong count from it. The agent's commands now compare byte by byte (`LC_COLLATE=C`), so `sort` and
+  `ls` put capitals before small letters. If you set `LC_ALL` yourself, that still wins.
+- **An eval run's log could reach git with your user name in it.** bonsai removes the name when a run ends, but the log of a
+  single session is in the run's folder from the start. Git now ignores that folder until the run has ended.
+- **Your Mac's name in recorded runs** is also replaced if it is spelled differently, such as `MacBook-Pro-von-Anna-2`
+  for "MacBook Pro von Anna". Networks can change it. No recorded run contains such a name.
 - **Eval reports count steps that the output limit cut off.** They always said 0 for sessions with Pi.
 - **`bonsai status` shows single eval sessions and benchmarks.** While one was running, it could say "paused" and
   "go on with it: `bonsai task`", because it only looked for task loops and then showed an unfinished plan in the
@@ -121,6 +128,8 @@ when it is blocked, and the last check of a run goes through a list. The evals c
   result is 0. The other checks count as well, so kennel has 4 points and sightings 7.
 - **Two suites for open questions:** `16g-qwen-prompts` tries to make Qwen 35B read prompts faster, and
   `16g-nudge-reread` a message at 80% of the context that doesn't make the server read the session again.
+- **ledger-import has 18 checks instead of 20.** Two that all 11 runs failed asked for things that the prompt doesn't
+  mention. The number of checks passed stays the same for every earlier run.
 - **sales-report accepts two ways of counting** five order lines that stand in the data twice, written a little
   differently. One such decision cost 11 of 25 checks before.
 - **The speeds of eval runs leave out the time in which the Mac was swapping or slept.** If you use the Mac during a run

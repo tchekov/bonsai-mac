@@ -469,6 +469,24 @@ class EvalTests(_EvalBase):
                                         "cc /private/var/folders/<tmp>/T/kilo/a.c and /var/folders/<tmp>/T\n"
                                         "/tmp/x/-home-<user>-code/a -Users-<user>/b anna-alice-code -home-alicea\n")
 
+    def test_the_macs_name_in_other_spellings(self):
+        f = self.tmp / "log.txt"
+        f.write_text("MacBook-Pro-von-Alice.local MacBook Pro von Alice, macbookprovonalice MacBook-Pro-von-Alice-3 "
+                     "MacBook Pro von Alicea MacBook Pro Mac-2\n")
+        for name in ("MacBook-Pro-von-Alice-2.local", "MacBook-Pro-von-Alice", "Mac-2"):
+            with mock.patch.object(evals.collection.getpass, "getuser", return_value="root"), \
+                    mock.patch.object(evals.collection.socket, "gethostname", return_value=name), \
+                    mock.patch.object(evals.collection.machine, "is_mac", return_value=False):
+                kinds = [k for k, _, _ in evals.collection.personal()]
+                if name == "Mac-2":
+                    self.assertNotIn("computer name", kinds)        # every Mac could be called that
+                else:
+                    text = f.read_text()
+                    for _, rx, alias in evals.collection.personal():
+                        text = rx.sub(alias, text)
+                    self.assertRegex(text, r"^<computer>(\.local)? <computer>, <computer> <computer> "
+                                           r"MacBook Pro von Alicea MacBook Pro Mac-2\n$")
+
     def test_integrity_markers(self):
         markers = evals.checks.integrity_markers(self.root, "hello")
         self.assertIn("problems/hello", markers)

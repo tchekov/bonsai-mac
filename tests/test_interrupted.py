@@ -229,6 +229,7 @@ class LoopTests(_Base):
         self.assertEqual(len(self.runs()), 2)
         self.assertEqual(self.info(first)["status"], "interrupted")
         self.assertFalse(interrupted.waiting(self.info(first)))         # nothing goes on with it any more
+        self.assertFalse((first / ".gitignore").exists())
 
     def test_checks_that_were_interrupted_run_at_the_next_start(self):
         self.script({"shell": ["echo hello > hello.txt"]})
@@ -284,6 +285,23 @@ class LoopTests(_Base):
 
 
 class SingleTests(_Base):
+    def test_git_ignores_a_run_until_it_has_ended(self):
+        def seen():
+            return subprocess.run(["git", "-C", str(self.root), "ls-files", "-o", "--exclude-standard", "runs/*/*"],
+                                  capture_output=True, text=True, check=True).stdout
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        during = self.tmp / "during"
+        look = (f"git -C {self.root} ls-files -o --exclude-standard 'runs/*/*' > {during}; "
+                f"ls {self.root}/runs/*/logs/iter-01.jsonl >> {during}")
+        self.script({"shell": [look], "cut": os.getpid()})
+        self.assertEqual(self.start("one")[0], 130)
+        self.assertRegex(during.read_text(), r"\A/\S+/iter-01.jsonl\n\Z")       # there is a log, and git doesn't see it
+        self.assertEqual(seen(), "")
+        self.script({"shell": ["echo hello > hello.txt"]})
+        self.assertEqual(self.start("one")[0], 0)
+        self.assertIn("/logs/iter-01.jsonl", seen())
+        self.assertFalse((self.runs()[0] / ".gitignore").exists())
+
     def test_pi_reopens_the_conversation(self):
         self.script({"shell": ["echo half > hello.txt"], "cut": os.getpid()})
         rc, out = self.start("one")
