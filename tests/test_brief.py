@@ -45,6 +45,20 @@ class BriefTests(IsolatedTest):
         self.assertNotIn("One task per session", text)       # the policy is in the worker prompt
         self.assertNotIn("x" * 150, text.split("## All tasks")[1])
 
+    def test_a_goal_check_that_goes_on_gets_its_open_points(self):
+        self.add(2)
+        state = self.plan.load()
+        state["tasks"][2]["title"] = "goal check: all of it"
+        self.plan.state_path.write_text(json.dumps(state))
+        self.assertNotIn("Open points", self.text("T2"))
+        self.plan.checks_path.write_text("- [x] a => `make`: ok\n- [ ] b fails with 409\n"
+                                         + ("- [ ] " + "y" * 990 + "\n") * 10)
+        text = self.text("T2")
+        self.assertIn("## Open points of the goal check\n\n11 of 12 in .bonsai/CHECKS.md:\n"
+                      "- [ ] b fails with 409\n", text)
+        self.assertIn("… and 7 more", text)
+        self.assertNotIn("Open points", self.text("T1"))
+
     def test_notes_are_kept_wherever_the_agent_wrote_them(self):
         text = self.plan.plan_path.read_text()
         text = text.replace("\nStatus:", "\nBuild parser.c first.\n\nStatus:", 1)

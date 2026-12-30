@@ -64,6 +64,13 @@ class ProgressTests(unittest.TestCase):
                 self.assertEqual(stuck, [""] * (len(records) - 1) + [why])
                 self.assertEqual((p.replan, p.resume), (("", ""), ("", "", "")))
 
+    def test_a_goal_check_may_take_many_sessions(self):
+        some, none = ({"goal_check": {"points": 40, "open": 20, "closed": n}} for n in (5, 0))
+        self.assertEqual(self.replan_due(*[rec("T9", **some, **FULL)] * 8), ("", ""))
+        self.assertEqual(self.replan_due(*[rec("T9", **none, **FULL)] * 2), ("", ""))       # nothing to split
+        _, stuck = after(rec("T9", **none), rec("T9", **some), *[rec("T9", **none, **FULL)] * 3)
+        self.assertEqual(stuck, ["", "", "", "", "is not done after 3 sessions"])
+
     def test_what_the_next_session_on_the_task_is_told(self):
         hung = {"hung_tool": "bash `x`", "ended_early": "ran 10m"}
         for resume, record in ((("T1", "context", ""), rec("T1", **FULL)),

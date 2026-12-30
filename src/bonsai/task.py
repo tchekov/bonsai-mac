@@ -27,7 +27,7 @@ from . import sandbox, server, session, steer, summary, taskview, ui
 from .brief import brief
 from .config import Settings
 from .models import Profile
-from .plan import MAX_PCT, Plan, PlanError, Task, ensure_dir, open_for_write, write_text_safe
+from .plan import MAX_PCT, Plan, PlanError, Points, Task, ensure_dir, open_for_write, write_text_safe
 from .rules import Progress
 
 
@@ -658,6 +658,13 @@ def _message(task: Task, progress: Progress, settings: Settings) -> str:
     return session_message(task, resumed=resumed, call=call, limit=limit)
 
 
+def _checked(before: Points, after: Points) -> dict:
+    """For the record: how far the goal check is. `closed`: what this session got done; writing the
+    list counts as one."""
+    closed = (after.total - len(after.open)) - (before.total - len(before.open))
+    return {"points": after.total, "open": len(after.open), "closed": max(closed, int(after.total > 0 == before.total))}
+
+
 def _long_output(full: rules.ContextGuard) -> str:
     """'bash `cat …` (36,000 characters)' for the call that filled the context, or ""."""
     if not full.filled_by:
@@ -716,7 +723,7 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             ui.fail(str(exc))
             exit_code, reason = 1, "Pi could not start"
             break
-        before = plan.fingerprint()
+        before, points = plan.fingerprint(), plan.points()
         log_path = plan.logs / f"iter-{n:02d}.jsonl"
         full = rules.ContextGuard(harness.context_limit(target.window))
         nudge = rules.ContextNudge(full.limit, plan, task.id)
@@ -757,6 +764,7 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             "context_full": full.fired, "memory_full": bool(memory and memory.fired),
             "hung_tool": result.hung_tool, "filled_by": _long_output(full),
             "changed": plan.fingerprint() != before,
+            "goal_check": _checked(points, plan.points()) if task.is_goal_check else None,
             "replan": replanning, "retry": task.retried, "nudged": bool(nudge.note),
             "task_status": status, "plan_status": state.get("status"),
             "next": following.id if following else None, **result.stats.as_dict(),

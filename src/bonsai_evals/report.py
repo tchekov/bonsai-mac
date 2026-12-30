@@ -227,7 +227,7 @@ def _collect_plan(repo: Path, rdir: Path) -> None:
     behind a link the agent planted (`.bonsai/logs -> ~/.ssh`) is left out, with a warning."""
     bon = repo / ".bonsai"
     for source, dest, names_ in ((bon / "logs", rdir / "logs", None),
-                                 (bon, rdir / "plan", ("state.json", "PLAN.md", "JOURNAL.jsonl"))):
+                                 (bon, rdir / "plan", ("state.json", "PLAN.md", "JOURNAL.jsonl", "CHECKS.md"))):
         for p in sorted(source.glob("*")):
             if not p.is_file() or (names_ and p.name not in names_):
                 continue

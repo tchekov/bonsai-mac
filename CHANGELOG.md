@@ -58,6 +58,11 @@
   The rule that ends a session at 15 GB is unchanged, and records still keep macOS's level.
 - The README, the docs and `bonsai profile edit` no longer say that a 16 GB Mac stalls from 13.8 GB wired. A
   session at 14.35 GB ran at normal speed. 13.8 GB stays the most that a profile should wire.
+- **The check against your goal works through a list.** The last task of a plan first writes down everything the goal
+  asks for, in `.bonsai/CHECKS.md`, then tries each point and ticks it with the command it ran. It isn't done while a
+  point is open, and further sessions go on with the rest if one isn't enough. Before, three of five such checks in the
+  first round on the 2.0 problems found nothing, and all three jobs failed hidden checks. Whether the list finds more
+  hasn't been measured yet.
 
 ### Fixed
 

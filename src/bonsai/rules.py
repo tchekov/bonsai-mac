@@ -15,7 +15,8 @@ Progress then counts the session:
 
   no request succeeded                      again; twice in a row stops the run
   the task isn't done after 3 sessions, or  a re-plan session, which only splits the task
-    2 in a row filled their context
+    2 in a row filled their context         (T0 and a goal check: set aside after 3)
+  a goal check got some points done         doesn't count against it
   ... nor 2 sessions after that             the task is set aside
   2 sessions in a row changed nothing       the task is set aside
   out of memory                             doesn't count against the task; the 4th stops the run
@@ -313,14 +314,17 @@ class Progress:
         self.memory_pauses += memory
         self.resume = ("", "", "")
         stuck = ""
+        check = r.get("goal_check") or {}
+        if check.get("closed"):         # a long goal takes many sessions, and each gets some points done
+            self.tries[tid] = 0
         if r.get("replan"):     # its own context doesn't count; what it left starts afresh
             self.replan, self.full = ("", ""), ("", 0)
             self.replanned.add(tid)
             self.tries[tid] = 0
         else:
             self.full = (tid, self.full[1] + 1 if self.full[0] == tid else 1) if full and unfinished else ("", 0)
-            if unfinished and not memory:
-                stuck = self._unfinished(tid)
+            if unfinished and not memory and not check.get("closed"):
+                stuck = self._unfinished(tid, can_replan=tid != "T0" and not check)
             if unfinished and (full or memory or hung or tid == "T0"):
                 self.resume = (tid, "context" if full else "memory" if memory else "tool" if hung else "plan",
                                str(r.get("filled_by") or "") if full else hung)
@@ -332,8 +336,9 @@ class Progress:
             self.unchanged, self.replan, self.resume = 0, ("", ""), ("", "", "")
         return stuck
 
-    def _unfinished(self, tid: str) -> str:
-        """One more session that didn't finish its task: is a re-plan due, or is it stuck?"""
+    def _unfinished(self, tid: str, can_replan: bool) -> str:
+        """One more session that didn't finish its task: is a re-plan due, or is it stuck? There is
+        nothing to split in the plan itself, or in a goal check, whose list says what is left."""
         n = self.tries[tid] = self.tries.get(tid, 0) + 1
         full = self.full[1]
         if tid in self.replanned:
@@ -342,7 +347,7 @@ class Progress:
             if n >= TASK_SESSIONS_AFTER_REPLAN:
                 return (f"is still not done after {n} more sessions" if tid in self.retried
                         else f"is still not done {n} sessions after it was re-planned")
-        elif tid == "T0":       # a plan can't be re-planned
+        elif not can_replan:
             if n >= TASK_SESSIONS_REPLAN:
                 return f"is not done after {n} sessions"
         elif full >= CONTEXT_FULL_REPLAN:

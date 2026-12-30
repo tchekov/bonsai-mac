@@ -245,6 +245,19 @@ def _texts(value) -> list[str]:
     return [x for x in value if isinstance(x, str)] if isinstance(value, list) else []
 
 
+# The goal check's list, CHECKS.md: "- [ ] <point>", ticked "- [x] <point> => `<command>`: <what came out>"
+# or "- [x] <point> => wrong: <fix task>". A tick that says neither is still open.
+_POINT = re.compile(r"(?m)^\s*[-*+]\s+\[([ xX])\]\s+(\S.*)$")
+_TRIED = re.compile(r"=>(.*`[^`]+`|\s*wrong\b)", re.I)
+
+
+@dataclass(frozen=True)
+class Points:
+    """What the goal check has to try (Plan.points)."""
+    total: int
+    open: tuple[str, ...]
+
+
 @dataclass
 class Task:
     """A task in state.json. The agent writes that file, so only `raw` is as it stands there."""
@@ -278,6 +291,11 @@ class Task:
         return noted if isinstance(noted, dict) else {}
 
     @property
+    def is_goal_check(self) -> bool:
+        """By its title, as the worker prompt asks for it. All 11 longer plans of the first 16g-jobs round had one."""
+        return bool(re.match(r"\W*goal[ -]?check\b", self.title, re.I))
+
+    @property
     def waits_for_answer(self) -> bool:
         """The agent marked it blocked, not the runner (see Plan.set_aside)."""
         return self.status == "blocked" and not self.aside.get("stuck")
@@ -307,6 +325,7 @@ class Plan:
         self.state_path = self.dir / "state.json"
         self.plan_path = self.dir / "PLAN.md"
         self.journal_path = self.dir / "JOURNAL.jsonl"
+        self.checks_path = self.dir / "CHECKS.md"
         self.logs = self.dir / "logs"
         self.lock_path = self.dir / "lock"
 
@@ -399,7 +418,7 @@ class Plan:
         try:
             dest_fd = open_dir(self.project, dest, create=True)
             try:
-                for p in (self.state_path, self.plan_path, self.journal_path, self.logs):
+                for p in (self.state_path, self.plan_path, self.journal_path, self.checks_path, self.logs):
                     try:
                         os.rename(p.name, p.name, src_dir_fd=src_fd, dst_dir_fd=dest_fd)
                     except FileNotFoundError:
@@ -483,8 +502,15 @@ class Plan:
         return sum(t.status == "done" for t in tasks), len(tasks)
 
     def normalize(self) -> dict:
-        """Fix `status` and `next_task_id` from the task list. Returns the state."""
+        """Fix `status` and `next_task_id` from the task list. Returns the state.
+
+        A goal check that was marked done in state.json itself, past the rule in `checkpoint`, is
+        opened again if its list has open points. Without a list it stays done, as in plans
+        from before this rule."""
         state = self.load()
+        checks = [t for t in self.tasks(state) if t.is_goal_check]
+        if checks and all(t.status == "done" for t in checks) and self.points().open:
+            checks[-1].raw["status"], state["status"] = "in_progress", ""       # "": written below
         nxt = self.next_task(state)
         want_status = self.overall_status(state)
         want_next = nxt.id if nxt else None
@@ -495,14 +521,14 @@ class Plan:
         return state
 
     def fingerprint(self) -> str:
-        """Changes whenever the plan, journal, working tree or commit changes (stall detection).
+        """Changes whenever the plan files, working tree or commit change (stall detection).
 
         The commit counts because `bonsai task --commit` commits each session's work before
         the stall check, which leaves `git status` clean: without HEAD, two sessions that
         only changed code looked like no progress (json-patch, 2026-12-13-2327). Without --commit,
         a file changed once stays " M" however often it changes again, hence size and time."""
         h = hashlib.sha256()
-        for p in (self.state_path, self.plan_path, self.journal_path):
+        for p in (self.state_path, self.plan_path, self.journal_path, self.checks_path):
             try:
                 h.update(p.read_bytes())
             except OSError:
@@ -521,6 +547,32 @@ class Plan:
                     pass
         return h.hexdigest()
 
+    # ------------------------------------------------------------ the goal check
+    def points(self) -> Points:
+        """The goal check's list, which the agent writes and ticks."""
+        try:
+            found = _POINT.findall(read_text_safe(self.checks_path, self.project))
+        except (OSError, PlanError):        # none yet, or a link
+            found = []
+        return Points(len(found), tuple(_printable(text).strip() for box, text in found
+                                        if box == " " or not _TRIED.search(text)))
+
+    def _refuse_open_points(self, task_id: str) -> None:
+        """PlanError if the goal check can't be done yet. In the first 16g-jobs round, 3 of 5 found nothing with
+        18K to 35K of 43K tokens used, and hidden checks failed in all three jobs: one had never tried
+        undo and publish, which the goal describes. So bonsai counts what is left, and doesn't ask the agent."""
+        points = self.points()
+        how = ("Try each one and tick it with the command and what came out: "
+               "- [x] <point> => `<command>`: <output>, or => wrong: <fix task>.")
+        if not points.total:
+            raise PlanError(f"{task_id} is not done: .bonsai/CHECKS.md has no points yet. Write a line for everything "
+                            f"the goal asks for: - [ ] <point>. {how}")
+        if points.open:
+            first = points.open[0] if len(points.open[0]) <= 200 else points.open[0][:199] + "…"
+            raise PlanError(f"{task_id} is not done: {len(points.open)} of {points.total} points in .bonsai/CHECKS.md "
+                            f"are open, the first is: {first}. {how} If there is no room left, checkpoint with "
+                            "--next and stop: the next session goes on with the open points.")
+
     # ------------------------------------------------------------ checkpoint
     def checkpoint(self, task_id: str = "", next_action: str = "", done: str = "", remaining: str = "",
                    files: str = "", command: str = "", result: str = "", read_ranges: str = "",
@@ -538,6 +590,8 @@ class Plan:
             raise PlanError(f"task {task_id or '?'} not found in {self.state_path}")
         if status == "in_progress" and not (next_action or task.get("next_action")):
             raise PlanError("--next is required while a task is in progress")
+        if status == "done" and next(t for t in self.tasks(state) if t.raw is task).is_goal_check:
+            self._refuse_open_points(task_id)
 
         event = {
             "event": {"done": "task_done", "blocked": "task_blocked"}.get(status, "progress"),

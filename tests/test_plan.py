@@ -222,10 +222,51 @@ class PlanTests(IsolatedTest):
             sleeper.kill()
             sleeper.wait()
 
+    def goal_check(self, checks=None, title="Goal check: every name", status="in_progress"):
+        state = add_tasks(self.plan, ("T1", status))
+        state["tasks"][1:] = [{**state["tasks"][-1], "title": title}]
+        self.plan.state_path.write_text(json.dumps(state))
+        if checks is not None:
+            self.plan.checks_path.write_text(checks)
+
+    def test_a_goal_check_is_done_once_no_point_is_open(self):
+        for checks, why in ((None, "has no points yet"), ("# Points\n", "has no points yet"),
+                            ("- [x] a => `make`: ok\n- [ ] set `b`, \"c\"\n", "1 of 2 points.*the first is: set `b`"),
+                            ("- [x] a\n", "1 of 1 points"), ("- [x] a => looks fine\n", "1 of 1 points")):
+            with self.subTest(checks):
+                self.goal_check(checks)
+                with self.assertRaisesRegex(PlanError, why):
+                    self.plan.checkpoint("T1", status="done", result="ok")
+                self.assertEqual(self.plan.load()["tasks"][1]["status"], "in_progress")
+        self.goal_check("# Points\n* [x] a => `make`: ok\n  - [X] b => wrong: T1b\n")
+        self.assertIn("T1 is done", self.plan.checkpoint("T1", status="done"))
+        self.goal_check("- [ ] a\n", title="fix what the goal check found")      # doesn't wait for the list
+        self.assertIn("T1 is done", self.plan.checkpoint("T1", status="done"))
+
+    def test_a_goal_check_marked_done_by_hand_goes_on(self):
+        self.goal_check("- [x] a => `make`: ok\n- [ ] b\n", status="done")
+        state = self.plan.normalize()
+        self.assertEqual((state["status"], state["next_task_id"]), ("in_progress", "T1"))
+        self.assertEqual(self.plan.load(), state)
+        self.plan.checks_path.unlink()          # an older plan, finished without a list
+        self.goal_check(status="done")
+        self.assertEqual(self.plan.normalize()["status"], "done")
+
+    def test_a_second_goal_check_with_open_points_doesnt_reopen_the_first(self):
+        self.goal_check("- [ ] a\n", status="done")
+        state = self.plan.load()
+        state["tasks"].append({**state["tasks"][1], "id": "T2", "status": "in_progress"})
+        self.plan.state_path.write_text(json.dumps(state))
+        self.assertEqual(self.plan.normalize()["next_task_id"], "T2")
+        self.assertEqual(self.plan.load()["tasks"][1]["status"], "done")
+
     def test_archive_moves_plan_aside(self):
+        self.plan.checks_path.write_text("- [ ] a\n")
         dest = self.plan.archive()
         self.assertFalse(self.plan.exists())
         self.assertTrue((dest / "state.json").exists())
+        self.assertTrue((dest / "CHECKS.md").exists())
+        self.assertFalse(self.plan.checks_path.exists())
         self.plan.create("another")                 # in the same second, too
         self.assertNotEqual(self.plan.archive(), dest)
 

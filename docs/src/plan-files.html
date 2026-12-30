@@ -7,12 +7,13 @@ goes through its files and says who writes what.</p>
   state.json          the goal and the list of tasks; this file counts
   PLAN.md             the same for people, plus notes that every session gets
   JOURNAL.jsonl       every checkpoint, newest last
+  CHECKS.md           what the goal asks for, ticked off by the last task
   logs/
     iter-01.jsonl     everything session 1 did
     iterations.jsonl  one line of numbers per session
   lock                the process working here now
   archive/            older plans; bonsai task --resume lists them</code></pre>
-<p>Commit the first three with your code if you want to keep how a change came about. bonsai puts the others into a
+<p>Commit the first four with your code if you want to keep how a change came about. bonsai puts the others into a
 <code>.gitignore</code>.</p>
 
 <h2 id="who">Who writes what</h2>
@@ -21,7 +22,7 @@ mistakes when it does the bookkeeping.</p>
 <table><thead><tr><th></th><th>the agent</th><th>bonsai</th></tr></thead><tbody>
 <tr><td>the tasks</td><td>writes them in T0, and splits one that turns out too big</td><td>only marks a stuck one as
   blocked</td></tr>
-<tr><td>progress</td><td>reports it with <code>bonsai checkpoint</code></td><td>writes it into the three files</td></tr>
+<tr><td>progress</td><td>reports it with <code>bonsai checkpoint</code></td><td>writes it into the first three files</td></tr>
 <tr><td>the plan's status and the next task</td><td>doesn't have to care</td><td>works them out before every session
   ([[plan.Plan.normalize]])</td></tr>
 <tr><td>notes in <code>PLAN.md</code></td><td>writes what later tasks need to know</td><td>puts them into every session's
@@ -71,6 +72,18 @@ blocked</code> the agent says that it can't go on and why, in <code>--result</co
 who blocked it. Tasks that bonsai set aside because they got stuck start afresh with the next <code>bonsai task</code>. A
 task that the agent blocked usually needs an answer from you. The next <code>bonsai task</code> asks for it before it loads
 the model, and every later session on that task is told what you said ([[plan.Plan.answer]]).</p>
+
+<h2 id="checks">CHECKS.md</h2>
+<p>The last task of a plan, the goal check, compares the result with your goal. It first writes down everything the goal asks
+for, then tries each point and ticks it with the command it ran:</p>
+<pre><code>- [x] get returns NULL for a missing key => `./try '{"a":1}' /b`: NULL
+- [x] "~1" in a key means "/" => wrong: T6b
+- [ ] set creates no missing parents</code></pre>
+<p>bonsai doesn't accept the task as done while a point is open. If they don't all fit in one session, the next one goes on
+with the open ones. So a small goal still takes one session, and a long one as many as it needs. Before, the agent decided by
+itself when it had checked enough, and it stopped early. ([[plan.Plan.points]])</p>
+<p>bonsai sees that a command is given, but not whether it proves the point. And the agent can forget a point when it
+writes the list.</p>
 
 <h2 id="logs">The logs</h2>
 <p><code>iter-NN.jsonl</code> has everything that happened in a session, one JSON object per line. <code>bonsai watch -v</code>

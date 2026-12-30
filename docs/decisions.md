@@ -21,11 +21,16 @@ The reason for each default (model, window, cache, limits) is in
   runs: a page per eval round, and the write-up. Old looks are only in git. The rules are in
   [tools/figures/README.md](../tools/figures/README.md#versions-copies-and-replacements).
 - **A task that the agent blocks itself** doesn't count towards the three failed tasks in a row that end a run.
+- **The check against the goal has a list, and bonsai counts what is open.** The agent isn't asked if it needs another
+  session: in the first round on the 2.0 problems it stopped with room left and missed parts of the goal. Not evaluated
+  yet.
 
 ## Tried or looked at, and dropped
 
 | idea | why not |
 |---|---|
+| a goal check for each heading of the goal | it fits goals written like the eval prompts, and many goals have no headings |
+| a session that only plans the goal checks | a whole extra session, also for small jobs |
 | no message at 80% of the context (the "nudge") | before it existed, 10 of 11 Bonsai sessions that got that far with work left filled their window; since then 22 of 40 finished on the same two problems. Other parts of the prompt changed too, so this is a hint and no proof |
 | a nudge that says "mark it done, later tasks test the rest" | nobody followed it, and in at least 4 sessions the check they went on with found a real bug |
 | Qwen 35B's loop on `long`, for speed | on the one day both ran, it wrote 19.2 tokens a second on `long` and 19.6 on `fast`, and in the loop it rarely fills its context |

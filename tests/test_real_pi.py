@@ -42,6 +42,7 @@ ADD_TASK = """import json
 path = ".bonsai/state.json"
 state = json.load(open(path))
 state["tasks"].append({"id": "T1", "title": "say hello", "status": "pending", "verify": "grep -q hello hello.txt"})
+state["tasks"].append({"id": "T2", "title": "goal check", "status": "pending", "verify": "grep -q hello hello.txt"})
 json.dump(state, open(path, "w"))
 """
 
@@ -115,7 +116,7 @@ class RealPiTests(IsolatedTest):
         program.write_bytes(bytes(range(256)) * 36)
         (self.served / "replies.json").write_text(json.dumps({
             "T0": [["bash", {"command": f'"{sys.executable}" "{self.tmp / "add_task.py"}"'}],
-                   ["bash", {"command": "bonsai checkpoint --task T0 --status done --result 'one task'"}]],
+                   ["bash", {"command": "bonsai checkpoint --task T0 --status done --result 'two tasks'"}]],
             "T1": [["bash", {"command": f'cat "{secret}" > read.txt; echo x > "{planted}"; '
                                         f"curl -s -m 5 http://127.0.0.1:{neighbour.server_address[1]}/ > port.txt; "
                                         "echo tried"}],
@@ -123,7 +124,10 @@ class RealPiTests(IsolatedTest):
                    ["write", {"path": "hello.txt", "content": "hello\n"}],
                    ["bash", {"command": "git add hello.txt && git commit -q -m 'Say hello' && echo saved"}],
                    ["bash", {"command": "bonsai checkpoint --task T1 --status done --command "
-                                        "'grep -q hello hello.txt' --result ok"}]]}))
+                                        "'grep -q hello hello.txt' --result ok"}]],
+            "T2": [["bash", {"command": "bonsai checkpoint --task T2 --status done --result ok"}],      # refused
+                   ["write", {"path": ".bonsai/CHECKS.md", "content": "- [x] hello => `cat hello.txt`: hello\n"}],
+                   ["bash", {"command": "bonsai checkpoint --task T2 --status done --result ok"}]]}))
         run = subprocess.run([sys.executable, str(self.driver), "task", "Say hello in hello.txt", "--commit",
                               *([] if MAC else ["--unsafe-no-sandbox"])],
                              cwd=self.project, env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -134,7 +138,7 @@ class RealPiTests(IsolatedTest):
         self.assertIn("plan complete", run.stdout)
         records = [json.loads(line) for line in (self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()]
         self.assertEqual([(r["task"], r["task_status"], r["tools"], r["tool_errors"]) for r in records],
-                         [("T0", "done", 2, 0), ("T1", "done", 5, 0)], said)
+                         [("T0", "done", 2, 0), ("T1", "done", 5, 0), ("T2", "done", 3, 1)], said)
         self.assertEqual((self.project / "hello.txt").read_text(), "hello\n")
         commits = subprocess.run(["git", "-C", str(self.project), "log", "--format=%s"], capture_output=True, text=True).stdout
         self.assertIn("Say hello\n", commits)                       # the agent's
@@ -145,9 +149,10 @@ class RealPiTests(IsolatedTest):
 
         requests = [json.loads(line) for line in (self.served / "requests.jsonl").read_text().splitlines()]
         self.assertEqual([r["path"] for r in requests if not r["allowed"]], [])      # bonsai and Pi send the key
-        self.assertEqual(sum(1 for r in requests if (r["body"] or {}).get("stream")), 3 + 6)
-        seen = json.dumps(requests[-1]["body"], ensure_ascii=False)
-        self.assertRegex(seen, r"before\\n\[not shown: [\d,]+ characters of binary data[^\]]*\]\\nafter")
+        asked = [json.dumps(r["body"], ensure_ascii=False) for r in requests if (r["body"] or {}).get("stream")]
+        self.assertEqual(len(asked), 3 + 6 + 4)
+        self.assertRegex(asked[8], r"before\\n\[not shown: [\d,]+ characters of binary data[^\]]*\]\\nafter")
+        self.assertIn("T2 is not done: .bonsai/CHECKS.md has no points yet", asked[-1])
 
 
 if __name__ == "__main__":

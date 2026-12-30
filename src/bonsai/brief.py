@@ -16,6 +16,7 @@ NOTES_CHARS = 4000      # PLAN.md's notes; the largest in 67 plans had 3.6K
 RESULT_CHARS = 400      # of one checkpoint's result
 TITLE_CHARS = 140       # of another task's title
 CHECKPOINTS = 5         # the newest ones in the journal
+POINTS_CHARS = 4000     # of the goal check's open points
 
 _SECTION = re.compile(r"(?ms)^## ([^\n]*)\n(.*?)(?=^## |\Z)")
 _KNOWN = re.compile(r"(tasks|policy|goal)\s*([(:].*)?$", re.I)     # but not "Goal check"
@@ -81,6 +82,22 @@ def _checkpoints(journal: str) -> str:
     return "\n".join(rows)
 
 
+def _open_points(plan: Plan, task: Task) -> str:
+    """What a goal check that goes on still has to try."""
+    points = plan.points() if task.is_goal_check else None
+    if not points or not points.open:
+        return ""
+    rows, room = [], POINTS_CHARS
+    for text in points.open:
+        room -= len(text) + 7
+        if room < 0:
+            break
+        rows.append(f"- [ ] {text}")
+    if len(rows) < len(points.open):
+        rows.append(f"… and {len(points.open) - len(rows)} more")
+    return f"{len(points.open)} of {points.total} in .bonsai/CHECKS.md:\n" + "\n".join(rows)
+
+
 def _read(path, project) -> str:
     try:
         return read_text_safe(path, project)
@@ -94,7 +111,8 @@ def brief(plan: Plan, state: dict, task: Task) -> str:
     tasks = "\n".join(f"- {t.id} {t.status}: {_cut(t.title, TITLE_CHARS)}" + (" (this task)" if t.id == task.id else "")
                       for t in Plan.tasks(state))
     goal = str(state.get("goal") or "").strip()      # word for word; tagged, as it can have headings too
-    parts = [("Goal", f"<goal>\n{goal}\n</goal>" if goal else ""), ("This task", _task(task)), ("All tasks", tasks),
+    parts = [("Goal", f"<goal>\n{goal}\n</goal>" if goal else ""), ("This task", _task(task)),
+             ("Open points of the goal check", _open_points(plan, task)), ("All tasks", tasks),
              ("Notes in PLAN.md", notes(_read(plan.plan_path, plan.project))),
              ("Newest checkpoints", _checkpoints(_read(plan.journal_path, plan.project)))]
     return "\n\n".join(f"## {title}\n\n{body}" for title, body in parts if body)

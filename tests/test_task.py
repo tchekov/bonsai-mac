@@ -298,6 +298,22 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("The previous session on T1 filled its context and was ended. " + big, replan)
         self.assertNotIn("The previous session", fresh)
 
+    def test_a_goal_check_goes_on_until_no_point_is_open(self):
+        """More sessions than any other task gets, because each one gets a point done."""
+        def write(ticked):
+            lines = [f"'- [x] point {i} => `make`: ok'" if i < ticked else f"'- [ ] point {i}'" for i in range(5)]
+            return f"printf '%s\\n' {' '.join(lines)} > .bonsai/CHECKS.md"
+        rename = "sed -i.bak 's/task T1/goal check: all of it/' .bonsai/state.json"
+        done = "bonsai checkpoint --task T1 --status done"
+        self.script(step("add T1", rename, "bonsai checkpoint --task T0 --status done"),
+                    *[step(write(n), done + " || true", cli=True) for n in range(6)])
+        rc, out = self.run_task("Build it")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([r["goal_check"] for r in self.records()], [None] + [
+            {"points": 5, "open": 5 - n, "closed": 1} for n in range(6)])
+        self.assertIn("5 of 5 in .bonsai/CHECKS.md: - [ ] point 0", self.prompts()[2])
+        self.assertIn("1 of 5 in .bonsai/CHECKS.md: - [ ] point 4", self.prompts()[6])
+
     def test_task_that_never_fits_is_replanned_then_stops_the_run(self):
         self.script(step("add T1", "bonsai checkpoint --task T0 --status done"),
                     *[step(f"bonsai checkpoint --task T1 --next 'try {i}'", turns=FULL) for i in range(7)])
