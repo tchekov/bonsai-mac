@@ -36,6 +36,8 @@ when it is blocked, and the last check of a run goes through a list. The evals c
   side by side.
 - **`bonsai bench` reads real text,** bonsai's own source code, instead of one sentence that repeats. Eval suites
   measure with it too. Don't compare decode speeds with older results if flags for drafting were on, or for Qwen 35B.
+- **A docs page on [what went wrong](https://tchekov.github.io/bonsai-mac/what-went-wrong.html):** three runs that failed,
+  and the rule that came out of each.
 - `bonsai setup` names the macOS version next to the chip.
 - **`bonsai watch` shows the live view of `bonsai task`,** from any terminal: the tasks, how full the context is and
   the last steps. When its run ends, it still goes on with the next one of an eval suite, now also after a benchmark.

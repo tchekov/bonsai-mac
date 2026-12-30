@@ -67,7 +67,7 @@ took 13 minutes. The model looked through the library and wrote five tasks into 
 </tbody></table>
 <p>Every task has a <code>verify</code> command that decides whether it is done, here <code>make test</code>. The rules
 for cutting tasks are in the worker prompt, <code>src/bonsai/data/worker.md</code>, and each comes from runs that went
-wrong. A task that writes code also has to test it, for example, because Bonsai otherwise filled its context with
+wrong (<a href="what-went-wrong.html">three of those runs</a>). A task that writes code also has to test it, for example, because Bonsai otherwise filled its context with
 throwaway programs to try the code. A task should be worth a session of 10 to 40 minutes, because every session has to
 read the code again first. An earlier rule asked for "8 to 20 tasks", and a job of one function was then cut into
 eight to ten.</p>

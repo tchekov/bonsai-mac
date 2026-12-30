@@ -1,0 +1,92 @@
+<!-- title: What went wrong | nav: Learn | order: 35 -->
+<h1>What went wrong</h1>
+<p class="lede">Many of bonsai's rules look odd until you see the run that caused them. Here are three real runs that
+failed, one while planning, one between two tasks and one inside a session, and what bonsai does differently since.</p>
+<p>If you don't know yet how a run works, read <a href="tour-task.html">One task run, step by step</a> first. The runs
+were <a href="evals.html">evaluations</a>: jobs with hidden tests that the agent never sees.</p>
+
+<h2 id="empty-plan">1. The plan that was only a thought</h2>
+<p>Qwen 35B had to rewrite eight reports from SQL to JavaScript (<a
+href="https://github.com/tchekov/bonsai-mac/tree/main/evals/runs/2026-12-30-1350-m1pro-16g-waterbook-multi-pi-qwen-35b-fast">2026-12-30-1350</a>).
+The first session only plans. It read the program and worked out ten tasks, but all of that was in its thinking, which
+bonsai limits to 2,048 tokens per step. The limit came in the middle of the tenth task. The agent's next command said that
+the plan was ready, although it had written none of it into the plan file:</p>
+<pre><code>$ bonsai checkpoint --task T0 --status done --result "planned 10 tasks T1..T10"
+T0 is done. The plan is complete. STOP NOW: do not start another task; …</code></pre>
+<p>bonsai saw a plan with one task, the planning itself, and that one was done. The agent noticed the mistake right away:
+"The checkpoint ran before I wrote the tasks". But a session whose task is done only gets two more steps, for a summary.
+It used them to think and to look at the data again. The run ended after 14 minutes with nothing done.</p>
+<div class="note"><p><strong>The rule:</strong> planning isn't done while the plan has no other task. <code>bonsai
+checkpoint</code> refuses, and says what is missing ([[plan.Plan.only_t0]]).</p></div>
+<p>Of 134 recorded plans, this is the only one that ended like this. The thinking limit probably caused it, but one
+run can't prove that. The rule is new in 0.9, and no recorded run has needed it yet.</p>
+
+<h2 id="deadlock">2. The task that waited for itself</h2>
+<p>Bonsai was adding JSON Patch to a C library (<a
+href="https://github.com/tchekov/bonsai-mac/tree/main/evals/runs/legacy/2026-12-18-0234-m1pro-16g-parson-json-patch-multi-pi-bonsai-fast">2026-12-18-0234</a>).
+Task T4 was one of the operations, and it counted as done when <code>make test</code> passed. Two sessions filled their
+context without getting there, so a third one split the task. It had found that the code was right and that 21 checks in
+the agent's own tests were wrong. So T4 kept the code, and a new task after it, T4b, got the tests.</p>
+<p>Now T4 couldn't pass <code>make test</code> before T4b was done, and T4b didn't start before T4 was done. The next two
+sessions got T4. Each worked for 41 minutes, found the wrong lines and didn't touch them, because an agent is told to do its
+own task and nothing else. Both left a note like this one:</p>
+<pre><code>$ bonsai checkpoint --task T4 --status in_progress \
+    --next "T4b: fix the 21 broken test_suite_14 add-op assertions in tests.c …"</code></pre>
+<p>Then bonsai gave up on T4, and in those days that ended the run: 6.2 hours, 4 of 12 tasks done.</p>
+<div class="note"><p><strong>The rule:</strong> if a task's next step begins with the name of another open task, that one
+goes first ([[plan.Plan.next_task]]). The session that splits a task is also asked for an order in which each part can
+pass its own check.</p></div>
+<p>It has helped since. In a run eight days later, Bonsai's T5 handed over to T5b in the same way, and both got done. A stuck
+task no longer ends the run either: bonsai <a href="tour-task.html#escalation">sets it aside</a> and goes on with the
+others.</p>
+
+<h2 id="binary">3. The program that looked like a script</h2>
+<p>Glimmer was adding features to a calendar program (<a
+href="https://github.com/tchekov/bonsai-mac/tree/main/evals/runs/2026-12-29-0438-m1pro-16g-calendar-rules-multi-pi-glimmer-fast">2026-12-29-0438</a>).
+Before it wrote a test, it wanted to know how the tests are run, and looked at the first 40 lines of a file called
+<code>run-test</code>:</p>
+<pre><code>$ cat test/run-test 2&gt;/dev/null | head -40; …</code></pre>
+<p>The file was a compiled program. It has hardly any line breaks, so <code>head -40</code> let about 36,000 characters
+through. Nearly all of them were unreadable, and the model needs about one token for each. Before the command, the context
+held 16,000 tokens. The next request had 51,000, and the window ends at 49,000.</p>
+<p>The next session didn't know what had filled the context. It wanted to know how the tests are run.</p>
+<div class="scroll"><svg class="diagram" viewBox="0 0 900 250" role="img" aria-label="Context use of four sessions in 30 minutes: each grows slowly from 9K to about 15K tokens, then one command takes it past the end of the 48K window">
+<path class="grid" d="M52 216.0H886"/><text x="44" y="220.0" text-anchor="end" class="small">0K</text>
+<path class="grid" d="M52 182.0H886"/><text x="44" y="186.0" text-anchor="end" class="small">10K</text>
+<path class="grid" d="M52 148.0H886"/><text x="44" y="152.0" text-anchor="end" class="small">20K</text>
+<path class="grid" d="M52 114.0H886"/><text x="44" y="118.0" text-anchor="end" class="small">30K</text>
+<path class="grid" d="M52 80.0H886"/><text x="44" y="84.0" text-anchor="end" class="small">40K</text>
+<path class="limit" d="M52 48.9H886"/><text x="58" y="43.9" class="small">the window ends here</text>
+<text x="52.0" y="238" text-anchor="start" class="small">0 min</text>
+<text x="329.1" y="238" text-anchor="middle" class="small">10 min</text>
+<text x="606.2" y="238" text-anchor="middle" class="small">20 min</text>
+<text x="883.2" y="238" text-anchor="end" class="small">30 min</text>
+<g><title>session 26: 8 min, 15.4K tokens, then a request of 50.9K</title><path class="area full" d="M52.0 183.4L145.7 176.8L175.0 172.2L241.2 169.0L261.5 163.7H275.9L282.5 42.8V216H52.0Z"/><path class="line full" d="M52.0 183.4L145.7 176.8L175.0 172.2L241.2 169.0L261.5 163.7H275.9L282.5 42.8"/>
+<circle class="dot" cx="282.5" cy="42.8" r="4"/><text x="168.1" y="18" text-anchor="middle">session 26</text></g>
+<g><title>session 27: 7 min, 14.2K tokens, then a request of 50.4K</title><path class="area full" d="M284.2 183.4L373.1 176.5L401.4 173.0L422.2 172.1L436.6 167.6H466.2L472.9 44.7V216H284.2Z"/><path class="line full" d="M284.2 183.4L373.1 176.5L401.4 173.0L422.2 172.1L436.6 167.6H466.2L472.9 44.7"/>
+<circle class="dot" cx="472.9" cy="44.7" r="4"/><text x="379.4" y="18" text-anchor="middle">session 27</text></g>
+<g><title>session 28: 8 min, 14.3K tokens, then a request of 50.5K</title><path class="area full" d="M474.5 183.0L566.3 181.9L579.6 175.4L606.4 173.1L637.7 172.4L646.3 167.3H675.1L681.8 44.5V216H474.5Z"/><path class="line full" d="M474.5 183.0L566.3 181.9L579.6 175.4L606.4 173.1L637.7 172.4L646.3 167.3H675.1L681.8 44.5"/>
+<circle class="dot" cx="681.8" cy="44.5" r="4"/><text x="579.0" y="18" text-anchor="middle">session 28</text></g>
+<g><title>session 29: 7 min, 13.7K tokens, then a request of 49.7K</title><path class="area full" d="M683.5 184.2L767.1 183.0L778.5 177.3L801.2 176.5L815.1 173.2L855.0 171.5L870.5 169.3H875.5L882.1 47.2V216H683.5Z"/><path class="line full" d="M683.5 184.2L767.1 183.0L778.5 177.3L801.2 176.5L815.1 173.2L855.0 171.5L870.5 169.3H875.5L882.1 47.2"/>
+<circle class="dot" cx="882.1" cy="47.2" r="4"/><text x="783.6" y="18" text-anchor="middle">session 29</text></g>
+</svg></div>
+<p class="caption">Four sessions in a row on the same task. Each works its way to about 15,000 tokens and then prints the
+file. Hover over one for its numbers.</p>
+<p>22 of the run's 49 sessions ended like this. Together they took 4.1 of its 16 hours, and the run reached 3 of 8
+milestones.</p>
+<div class="note"><p><strong>The rule:</strong> the agent sees one line instead of binary data, such as "not shown: 36,000
+characters of binary data". If another long output fills a session, the next one is told which it was
+([[rules.ContextGuard]]).</p></div>
+<p>The older logs showed where to draw the line. In 21,669 recorded outputs, the 25 with binary data were more than 90%
+unreadable there, and the others at most 10%. bonsai hides what is more than a third unreadable. That works in a test with
+the real Pi, but no model has run into it yet.</p>
+
+<h2 id="common">What the three have in common</h2>
+<p>None of these agents was far off. The first saw its own mistake, the second followed both of its rules, and the third
+asked a sensible question. What was missing was on bonsai's side, so that is where the fixes are. Only the second one
+also changed a prompt, by a few words.</p>
+<p>A rule has to make sense for any project, not only for the job that failed. So before something changes, the older runs
+are searched for the same pattern, and how often it happened is written down. The first rule comes from a single run,
+because a plan without tasks is wrong in every project. All rules about stopping are listed at the top of [[rules.py]], and
+<a href="https://github.com/tchekov/bonsai-mac/blob/main/docs/decisions.md">decisions.md</a> has the ideas that were
+dropped, and why.</p>
