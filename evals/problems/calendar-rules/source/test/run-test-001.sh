@@ -5,5 +5,5 @@
 if [ "$1" = 'actual' -o "$1" = 'expected' ]; then
   echo 42
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

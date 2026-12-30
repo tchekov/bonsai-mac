@@ -11,7 +11,7 @@ from pathlib import Path
 
 from helpers import only_if_changed
 
-CHECK = Path(__file__).resolve().parents[1] / "evals" / "problems" / "kennel" / "check"
+CHECK = Path(__file__).resolve().parents[1] / "evals" / "problems" / "legacy" / "kennel" / "check"
 
 
 def load() -> list:
@@ -41,7 +41,7 @@ def node_22() -> bool:
     return int(version.strip().lstrip("v").split(".")[0]) >= 22
 
 
-load_tests = only_if_changed("kennel")
+load_tests = only_if_changed("legacy/kennel")
 
 
 class KennelTests(unittest.TestCase):

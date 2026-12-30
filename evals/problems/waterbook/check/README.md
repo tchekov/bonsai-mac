@@ -43,8 +43,8 @@ The reference passes all eight reports on the same three versions.
 On Linux: the reference, the 57 mistakes, two check runs with identical output, and
 one capable cloud agent that saw only the prompt and `source/`. It passed all eight
 reports after 10 minutes and found no wrong statement in the prompt; what it had to
-ask is now in the prompt. That says the task can be solved as described, not how
-hard it is for a local model: none has run it.
+ask is now in the prompt. With 16 hours, three local
+models got 7, 7 and 3 reports.
 
 ## Where SQL and JavaScript differ
 

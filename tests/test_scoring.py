@@ -78,6 +78,29 @@ class ScoringTests(unittest.TestCase):
         size = [check("size", kind="levels", summary="level 8 of 8"), check("safe", False, "guard")]
         self.assertEqual((scoring.text(size), scoring.full(size)), ("level 0/8", False))
 
+    def test_the_share_next_to_milestones(self):
+        """Every milestone weighs the same, and tests that passed before any work are left out."""
+        parts = [dict(check("a", kind="milestone", summary="4 passed, 0 failed"), free=0),
+                 dict(check("b", False, "milestone", "25 passed, 15 failed"), free=20),
+                 dict(check("c", False, "milestone", "3 passed, 2 failed"), free=3),
+                 dict(check("d", False, "milestone", "timed out after 120s"), free=3)]
+        self.assertEqual((scoring.share(parts), scoring.text(parts)), (31, "1/4 milestones, 31%"))      # 100, 25, 0 and 0
+        self.assertEqual(scoring.words(parts), "1 of 4 milestones and 31% of the hidden tests")
+        parts[2]["summary"] = "1 passed, 4 failed"          # fewer than before: not less than nothing
+        self.assertEqual(scoring.share(parts), 31)
+        self.assertEqual(scoring.share([*parts, check("old", False, "guard")]), 0)
+        self.assertEqual(scoring.share([dict(p, passed=True) for p in parts]), 100)
+        near = [dict(check("a", False, "milestone", "999 passed, 1 failed"), free=0)]
+        self.assertEqual(scoring.share(near), 99)           # 100% only when it is all there
+        del parts[0]["free"]                                # a result from before v2.1 of the problems
+        self.assertEqual((scoring.share(parts), scoring.text(parts)), (None, "1/4 milestones"))
+        self.assertIsNone(scoring.share([check("a", kind="requirement")]))
+
+    def test_the_share_next_to_a_level(self):
+        size = [check("size", kind="levels", summary="level 2 of 5: 2.270 bytes per reading, 48% of the way, 1 rule file failed")]
+        self.assertEqual((scoring.text(size), scoring.words(size)), ("level 2/5, 48%", "Level 2 of 5, 48% of the way"))
+        self.assertEqual(scoring.measured(size[0]), "2.270 bytes per reading, 1 rule file failed")
+
     def test_mistakes_in_problem_json(self):
         self.assertEqual(scoring.problems_with([{"name": "a"}, {"name": "b", "kind": "requirement"}, {"kind": "guard"}]), "")
         self.assertIn("guards alone", scoring.problems_with([{"kind": "guard"}, {"name": "a"}]))
@@ -175,10 +198,10 @@ class ScoredRunTests(_EvalBase):
     def problem(self, **changes):
         path = self.root / "problems" / "hello" / "problem.json"
         spec = json.loads(path.read_text())
-        spec.pop("allowed_files")
+        spec.pop("allowed_files", None)
         spec.update({"working": "test -f app", "checks": [
             {"name": "one", "kind": "milestone", "run": "grep -q one app && echo '3 passed, 0 failed'"},
-            {"name": "two", "kind": "milestone", "run": "grep -q two app || { echo '1 passed, 2 failed'; exit 1; }"},
+            {"name": "two", "kind": "milestone", "free": 1, "run": "grep -q two app || { echo '1 passed, 2 failed'; exit 1; }"},
             {"name": "lint", "run": "true"}]}, **changes)
         path.write_text(json.dumps(spec))
 
@@ -209,7 +232,7 @@ class ScoredRunTests(_EvalBase):
         one, two = info["checks"][0]["first"][0], info["checks"][1]["first"][0]
         self.assertLess(one[0], two[0])                 # when each was first there
         report = (rdir / "report.md").read_text()
-        self.assertIn("**2 of 2 milestones in ", report)
+        self.assertIn("**2 of 2 milestones and 100% of the hidden tests in ", report)
         self.assertIn("The final state doesn't work. Scored instead", report)
         self.assertIn("| one | yes | 3/3 |", report)
         self.assertIn("| lint | pass |", report)
@@ -230,12 +253,12 @@ class ScoredRunTests(_EvalBase):
         self.assertEqual(info["scored"], {"working": True})
         self.assertEqual([c["passed"] for c in info["checks"]], [True, False, True])
         report = (rdir / "report.md").read_text()
-        self.assertIn("**1 of 2 milestones in ", report)
+        self.assertIn("**1 of 2 milestones and 50% of the hidden tests in ", report)
         self.assertIn("- missing: two (lost later, 1 of 3 tests)", report)
         self.assertRegex(report, r"\| two \| no \| 1/3 \| .*, lost later \|")
         _, out = self.capture(evals.listing.list_runs, self.root, Settings.load())
-        self.assertIn("1/2 milestones", out)
-        self.assertIn("| 1/2 milestones |", summary.render(self.root))
+        self.assertIn("1/2 milestones, 50%", out)
+        self.assertIn("| 1/2 milestones, 50% |", summary.render(self.root))
 
     def test_nothing_ever_worked(self):
         self.problem()
@@ -267,6 +290,22 @@ class ScoredRunTests(_EvalBase):
         self.assertNotIn("after the first", evals.runpage.render({**info, "seconds": 9000}, []))
         self.assertIn("- after the first 3 hours: level 4\n", evals.runpage.render({**info, "seconds": 30000, "checks": size}, []))
 
+    def test_the_result_after_three_hours_is_measured(self):
+        """Not only which milestones were there by then, but the share too, as if the run had ended."""
+        self.problem()
+        rdir, info, _ = self.run_it(["echo one > app", "sleep 0.5", "echo two >> app", "sleep 0.5"])
+        self.assertNotIn("early", info)
+        copies = snapshots.taken(rdir)
+        with mock.patch.object(scoring, "EARLY_SECS", info["checks"][1]["first"][0][0] - 1), \
+                evals.checks.Checker(self.root, "hello", rdir / "repo") as final:
+            evals.checks.early(self.root, info, copies, self.tmp / "state", final)
+        self.assertEqual(scoring.text(info["early"]["checks"]), "1/2 milestones, 50%")
+        parts = [dict(check("a", kind="milestone"), free=0, first=[[600, 1]])]
+        info = {"id": "r", "problem": "hello", "repo": "source", "commit": "c", "status": "complete", "seconds": 30000,
+                "checks": parts, "early": {"copy": 10700, "checks": [dict(parts[0], passed=False, summary="3 passed, 1 failed")]}}
+        self.assertIn("- after the first 3 hours: 0/1 milestones, 75%\n", evals.runpage.render(info, []))
+        self.assertNotIn("after the first", evals.runpage.render({**info, "max_minutes": 180}, []))
+
     def test_a_long_run_is_not_looked_at_more_often(self):
         self.assertEqual(evals.checks.progress_stretch(3 * 3600), 600)
         self.assertEqual(evals.checks.progress_stretch(16 * 3600), 1200)
@@ -292,7 +331,13 @@ class ScoredRunTests(_EvalBase):
         rc, out = self.capture(evals.authoring.check_problem, self.root, "hello")
         self.assertEqual(rc, 0, out)
         self.assertIn("working: no", out)
-        self.assertIn("2/2 milestones", out)
+        self.assertIn("2/2 milestones, 100%", out)
+        path = self.root / "problems" / "hello" / "problem.json"
+        path.write_text(path.read_text().replace('"free": 1', '"free": 2'))
+        rc, out = self.capture(evals.authoring.check_problem, self.root, "hello")
+        self.assertEqual(rc, 1)
+        self.assertIn('two: tests passed before any work: 1, but problem.json says "free": 2', flat(out))
+        self.problem()
         reference.write_text(diff.replace("b/app", "b/apple").replace("a/app ", "a/apple "))
         rc, out = self.capture(evals.authoring.check_problem, self.root, "hello")
         self.assertEqual(rc, 1)

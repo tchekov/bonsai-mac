@@ -4,7 +4,7 @@
   "commit": "ebbfff9",
   "prompt": "PROMPT.md",
   "max_iter": 200,
-  "max_minutes": 960,
+  "max_minutes": 135,
   "working": "python3 \"$PROBLEM_DIR/check/run.py\" working",
   "checks": [
     {"name": "plots", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" plots", "timeout": 120},

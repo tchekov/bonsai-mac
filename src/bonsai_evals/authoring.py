@@ -162,6 +162,12 @@ def check_problem(root: Path, name: str, against: str = "", unsafe: bool = False
     if early:
         ui.fail(f"milestones reached before any work: {', '.join(early)}")
         return 1
+    wrong = [r for r in base_results if r.get("kind") == "milestone" and r["free"] != (scoring.cases(r) or (0,))[0]]
+    if wrong:
+        for r in wrong:
+            ui.fail(f"{r['name']}: tests passed before any work: {(scoring.cases(r) or (0,))[0]}, "
+                    f"but problem.json says \"free\": {r['free']}")
+        return 1
     if ref_results is None:
         ui.hint("with a solution in check/reference.patch, this also shows that the checks can pass")
         return 0

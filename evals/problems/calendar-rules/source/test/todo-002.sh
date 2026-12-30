@@ -8,5 +8,5 @@ elif [ "$1" = 'expected' ]; then
   echo 'to do:'
   sed -n 's/^\[3\] \(.*\)/3. \1/p' "$DATA_DIR"/todo | sort
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

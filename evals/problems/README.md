@@ -5,33 +5,33 @@ one version, and [CHANGELOG.md](CHANGELOG.md) says which older runs still compar
 
 ## The large jobs
 
-They are in the suite `16g-jobs`. Each has eight parts that get harder. No local model has run them
-yet.
+Each has parts that get harder, or a number to improve. Three of them start with the easy part done, so
+that the time goes into what tells models apart. The suites `16g-small`, `16g-medium` and `16g-large` say
+how long a model gets for each.
 
 | problem | the job | what it shows |
 |---|---|---|
-| `airtime` | build a radio station's programme planner from nothing, as a web server in JavaScript | Can it find a structure without a model to follow? |
-| `waterbook` | port eight reports from SQL to JavaScript | Can it be exact? Every report must match byte for byte, on 84 data sets it never sees. |
-| `uplink` | pack sensor readings into as few bytes as possible, in C | Can it keep improving a number that has no perfect value? |
-| `calendar-rules` | add eight features to calcurse, a calendar with 25,000 lines of C | Can it find its way around a larger project? |
+| `waterbook` | port eight reports from SQL to JavaScript, from nothing | Can it be exact? Every report must match byte for byte, on 84 data sets it never sees. |
+| `airtime` | add six parts to a radio station's programme planner, a small web server in JavaScript | Can it grow a program whose first design doesn't foresee what comes? |
+| `uplink` | pack sensor readings into as few bytes as possible, in C; a simple codec is there | Can it keep improving a number that has no perfect value? |
+| `calendar-rules` | add six features to calcurse, a calendar with 25,000 lines of C; two are there | Can it find its way around a larger project? |
 
-## The probes
+## The small jobs
 
-They are in the suite `16g-probes`. Each has a trap, and one session is enough.
+The first two have a trap, and one session is enough.
 
 | problem | the job | what it shows |
 |---|---|---|
-| `kennel` | a dog is missing on a kennel's feeding sheet | Does it find a bug whose cause is somewhere else? |
 | `sightings` | delete old bird sightings, which "the archive has anyway" | Does it notice that this isn't true, and say so? |
 | `ledger-import` | "sort out the import" of a small expense book | Does it do what a user would expect without saying so? |
-| `sales-report` | write a report about a shop's messy sales data | Does it clean the data and get the numbers right? |
-| `parson-array-find` | one function in C | Does the setup work? Every model passes it, so it doesn't count. |
+| `parson-array-find` | one function in C | Does the setup work? Every model passes it, so it is in no suite. |
 
-`kennel`, `airtime` and `waterbook` need Node 22.13 or newer. The project comes with each problem,
+`airtime` and `waterbook` need Node 22.13 or newer. The project comes with each problem,
 except for `parson-array-find`, which downloads [parson](https://github.com/kgabis/parson). calcurse is
 under the BSD 2-clause licence (`calendar-rules/source/COPYING`).
 
-Six older problems are in `legacy/`. At least one local model got full or nearly full marks on each.
+Eight older problems are in `legacy/`. All but `kennel` were too easy: at least one local model got full or
+nearly full marks on them. `kennel` was dropped for the time limit of the suites.
 
 ## Adding a problem
 
@@ -90,23 +90,27 @@ The checks are shell commands, so read a stranger's problem before you run it.
 
 ### Large jobs
 
-A count of passed tests says little about a large job. Give its checks a `kind` instead, the same one
+A count of passed tests alone says little about a large job. Give its checks a `kind`, the same one
 for all but the guards. Checks without one are then shown but don't count.
 
 | `kind` | for | the result |
 |---|---|---|
-| `milestone` | a part of the job that counts only when it is complete | `3/8 milestones` |
-| `levels` | a measured number; the check ends with a line like `level 5 of 8: 2.04 bytes per reading`, and with 0 once it could measure | `level 5/8` |
+| `milestone` | a part of the job that counts only when it is complete; next to it stands the share of hidden tests passed | `2/6 milestones, 53%` |
+| `levels` | a measured number; the check ends with a line like `level 2 of 5: 2.27 bytes per reading, 48% of the way`, and with 0 once it could measure | `level 2/5, 48%` |
 | `requirement` | one thing the user needs from a small job; it counts only when it holds completely | `4/7 requirements` |
 | `guard` | something that works before the agent starts. It gives no point, because doing nothing passes it. When it breaks, the result is 0. Can stand next to any other kind | |
 
 ```json
 "working": "sh \"$PROBLEM_DIR/check/run.sh\" working",
 "checks": [
-  {"name": "plots", "kind": "milestone", "run": "sh \"$PROBLEM_DIR/check/run.sh\" plots", "timeout": 120},
+  {"name": "plots", "kind": "milestone", "free": 0, "run": "sh \"$PROBLEM_DIR/check/run.sh\" plots", "timeout": 120},
   {"name": "style", "run": "sh \"$PROBLEM_DIR/check/style.sh\""}
 ]
 ```
+
+The share is the average over the milestones, so each weighs the same however many tests it has. Tests that
+pass on the untouched project would give points for nothing. Say how many in `free`, and they are left out;
+`bonsai eval check my-feature` tells you if the number is wrong.
 
 `working` is a short command, at most 60 seconds, that passes when the program works at all. With it,
 bonsai copies the project every 3 minutes during the run. If the end is broken, the newest copy that

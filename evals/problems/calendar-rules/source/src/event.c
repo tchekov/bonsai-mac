@@ -87,7 +87,7 @@ static int event_cmp(struct event *a, struct event *b)
 	if (a->day > b->day)
 		return 1;
 
-	return strcmp(a->mesg, b->mesg);
+	return mesg_cmp(a->mesg, b->mesg);
 }
 
 /* Create a new event */
@@ -124,9 +124,9 @@ char *event_tostr(struct event *o)
 	localtime_r(&t, &lt);
 	string_catf(&s, "%02u/%02u/%04u [%d] ", lt.tm_mon + 1, lt.tm_mday,
 		1900 + lt.tm_year, o->id);
-	if (o->note != NULL)
+	if (shown_note(o->mesg, o->note))
 		string_catf(&s, ">%s ", o->note);
-	string_catf(&s, "%s", o->mesg);
+	string_catf(&s, "%s", shown_mesg(o->mesg));
 
 	return string_buf(&s);
 }
@@ -189,7 +189,8 @@ char *event_scan(FILE * f, struct tm start, int id, char *note,
 		    (filter->start_from != -1 && tstart < filter->start_from) ||
 		    (filter->start_to != -1 && tstart > filter->start_to) ||
 		    (filter->end_from != -1 && tend < filter->end_from) ||
-		    (filter->end_to != -1 && tend > filter->end_to)
+		    (filter->end_to != -1 && tend > filter->end_to) ||
+		    !filter_tags_match(filter, buf)
 		);
 		if (filter->hash) {
 			ev = event_new(buf, note, tstart, id);

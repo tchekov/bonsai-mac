@@ -15,5 +15,5 @@ next appointment:
    [13:37] Impersonating integer broils blame
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

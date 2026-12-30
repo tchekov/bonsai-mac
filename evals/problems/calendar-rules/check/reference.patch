@@ -1,63 +1,21 @@
-diff --git a/src/apoint.c b/src/apoint.c
-index b481e53..2617cda 100644
---- a/src/apoint.c
-+++ b/src/apoint.c
-@@ -97,7 +97,7 @@ static int apoint_cmp(struct apoint *a, struct apoint *b)
- 	if (!(a->state & APOINT_NOTIFY) && (b->state & APOINT_NOTIFY))
- 		return 1;
- 
--	return strcmp(a->mesg, b->mesg);
-+	return mesg_cmp(a->mesg, b->mesg);
- }
- 
- struct apoint *apoint_new(char *mesg, char *note, time_t start, long dur,
-@@ -165,7 +165,7 @@ char *apoint_tostr(struct apoint *o)
- 	string_catf(&s, " -> %02u/%02u/%04u @ %02u:%02u", lt.tm_mon + 1,
- 		lt.tm_mday, 1900 + lt.tm_year, lt.tm_hour, lt.tm_min);
- 
--	if (o->note)
-+	if (shown_note(o->mesg, o->note))
- 		string_catf(&s, ">%s ", o->note);
- 
- 	if (o->state & APOINT_NOTIFY)
-@@ -173,7 +173,7 @@ char *apoint_tostr(struct apoint *o)
- 	else
- 		string_catf(&s, "%c", '|');
- 
--	string_catf(&s, "%s", o->mesg);
-+	string_catf(&s, "%s", shown_mesg(o->mesg));
- 
- 	return string_buf(&s);
- }
-@@ -237,7 +237,8 @@ char *apoint_scan(FILE * f, struct tm start, struct tm end,
- 		    (filter->start_from != -1 && tstart < filter->start_from) ||
- 		    (filter->start_to != -1 && tstart > filter->start_to) ||
- 		    (filter->end_from != -1 && tend < filter->end_from) ||
--		    (filter->end_to != -1 && tend > filter->end_to)
-+		    (filter->end_to != -1 && tend > filter->end_to) ||
-+		    !filter_tags_match(filter, buf)
- 		);
- 		if (filter->hash) {
- 			apt = apoint_new(
 diff --git a/src/args.c b/src/args.c
-index 8b4176f..09d0ef3 100644
+index a1ef01c..09d0ef3 100644
 --- a/src/args.c
 +++ b/src/args.c
-@@ -71,6 +71,13 @@ enum {
- 	OPT_FILTER_PRIORITY,
+@@ -72,7 +72,12 @@ enum {
  	OPT_FILTER_COMPLETED,
  	OPT_FILTER_UNCOMPLETED,
-+	OPT_FILTER_TAG,
+ 	OPT_FILTER_TAG,
 +	OPT_FREE,
 +	OPT_HOURS,
 +	OPT_CONFLICTS,
-+	OPT_MASK,
+ 	OPT_MASK,
 +	OPT_MOVE,
 +	OPT_UNDO,
  	OPT_FROM,
  	OPT_TO,
  	OPT_DAYS,
-@@ -405,6 +412,11 @@ int parse_args(int argc, char **argv)
+@@ -407,6 +412,11 @@ int parse_args(int argc, char **argv)
  	/* Command-line flags - NOTE that read_only is global */
  	int grep = 0, grep_filter = 0, purge = 0, query = 0, next = 0;
  	int status = 0, gc = 0, import = 0, export = 0, daemon = 0;
@@ -69,28 +27,23 @@ index 8b4176f..09d0ef3 100644
  	/* Command line invocation */
  	int filter_opt = 0, format_opt = 0, query_range = 0, cmd_line = 0;
  	int start_from = 0, start_to = 0, end_from = 0, end_to = 0;
-@@ -482,6 +494,13 @@ int parse_args(int argc, char **argv)
- 		{"filter-priority", required_argument, NULL, OPT_FILTER_PRIORITY},
+@@ -485,7 +495,12 @@ int parse_args(int argc, char **argv)
  		{"filter-completed", no_argument, NULL, OPT_FILTER_COMPLETED},
  		{"filter-uncompleted", no_argument, NULL, OPT_FILTER_UNCOMPLETED},
-+		{"filter-tag", required_argument, NULL, OPT_FILTER_TAG},
+ 		{"filter-tag", required_argument, NULL, OPT_FILTER_TAG},
 +		{"free", required_argument, NULL, OPT_FREE},
 +		{"hours", required_argument, NULL, OPT_HOURS},
 +		{"conflicts", no_argument, NULL, OPT_CONFLICTS},
-+		{"mask", no_argument, NULL, OPT_MASK},
+ 		{"mask", no_argument, NULL, OPT_MASK},
 +		{"move", required_argument, NULL, OPT_MOVE},
 +		{"undo", no_argument, NULL, OPT_UNDO},
  		{"from", required_argument, NULL, OPT_FROM},
  		{"to", required_argument, NULL, OPT_TO},
  		{"days", required_argument, NULL, OPT_DAYS},
-@@ -792,6 +811,35 @@ int parse_args(int argc, char **argv)
- 			filter.uncompleted = 1;
+@@ -800,9 +815,31 @@ int parse_args(int argc, char **argv)
+ 			LLIST_ADD(&filter.tags, mem_strdup(optarg));
  			filter_opt = 1;
  			break;
-+		case OPT_FILTER_TAG:
-+			LLIST_ADD(&filter.tags, mem_strdup(optarg));
-+			filter_opt = 1;
-+			break;
 +		case OPT_FREE:
 +			min_len = is_all_digit(optarg) && strlen(optarg) < 10 ?
 +				  atol(optarg) : 0;
@@ -105,9 +58,9 @@ index 8b4176f..09d0ef3 100644
 +		case OPT_CONFLICTS:
 +			conflicts = 1;
 +			break;
-+		case OPT_MASK:
-+			mask_opt = 1;
-+			break;
+ 		case OPT_MASK:
+ 			mask_opt = 1;
+ 			break;
 +		case OPT_MOVE:
 +			EXIT_IF(move, _("only one move at a time"));
 +			move_spec = optarg;
@@ -119,11 +72,12 @@ index 8b4176f..09d0ef3 100644
  		case OPT_FROM:
  			from = parse_datetimearg(optarg, &type);
  			EXIT_IF(from == -1 || type != ARG_DATE,
-@@ -870,11 +918,15 @@ int parse_args(int argc, char **argv)
+@@ -881,12 +918,15 @@ int parse_args(int argc, char **argv)
  	if (filter.type_mask == 0)
  		filter.type_mask = TYPE_MASK_ALL;
  
 -	if (status + grep + query + next + gc + import + export + daemon > 1 ||
+-	    (mask_opt && (!(grep + query + export) || purge || grep_filter)) ||
 +	if (status + grep + query + next + gc + import + export + daemon +
 +	    free_time + conflicts + move + undo > 1 ||
 +	    (hours && !free_time) ||
@@ -138,16 +92,16 @@ index 8b4176f..09d0ef3 100644
  	    (purge && !filter.invert)
  	   )
  		EXIT(_("invalid argument combination"));
-@@ -901,12 +953,16 @@ int parse_args(int argc, char **argv)
+@@ -913,6 +953,8 @@ int parse_args(int argc, char **argv)
  		io_check_file(path_apts);
  		io_check_file(path_todo);
  		io_check_file(path_conf);
 +		if (purge || grep_filter)
 +			undo_begin();
  		io_load_data(&filter, FORCE);
-+		mask = mask_opt;
+ 		mask = mask_opt;
  		if (purge || grep_filter) {
- 			EXIT_IF(!io_save_todo(path_todo),
+@@ -920,6 +962,7 @@ int parse_args(int argc, char **argv)
  				_("Could not save %s."), path_todo);
  			EXIT_IF(!io_save_apts(path_apts),
  				_("Could not save %s."), path_apts);
@@ -155,15 +109,7 @@ index 8b4176f..09d0ef3 100644
  		} else {
  			/*
  			 * Use default values for non-specified format strings.
-@@ -925,6 +981,7 @@ int parse_args(int argc, char **argv)
- 		io_check_file(path_todo);
- 		io_check_file(path_conf);
- 		io_load_data(&filter, FORCE);
-+		mask = mask_opt;
- 
- 		/* Use default values for non-specified format strings. */
- 		fmt_apt = fmt_apt ? fmt_apt : " - %S -> %E\n\t%m\n";
-@@ -936,6 +993,28 @@ int parse_args(int argc, char **argv)
+@@ -950,6 +993,28 @@ int parse_args(int argc, char **argv)
  		int add_line = todo_arg(fmt_todo, &limit, &filter);
  		date_arg_from_to(from, to, add_line, fmt_apt, fmt_rapt, fmt_ev,
  				 fmt_rev, &limit);
@@ -192,7 +138,7 @@ index 8b4176f..09d0ef3 100644
  	} else if (next) {
  		io_check_file(path_apts);
  		io_load_app(&filter);
-@@ -948,6 +1027,7 @@ int parse_args(int argc, char **argv)
+@@ -962,6 +1027,7 @@ int parse_args(int argc, char **argv)
  	} else if (import) {
  		io_check_file(path_apts);
  		io_check_file(path_todo);
@@ -200,7 +146,7 @@ index 8b4176f..09d0ef3 100644
  		io_load_data(NULL, FORCE);
  		if (dump_imported) {
  			/*
-@@ -971,12 +1051,14 @@ int parse_args(int argc, char **argv)
+@@ -985,6 +1051,7 @@ int parse_args(int argc, char **argv)
  			_("Could not save %s."), path_apts);
  		EXIT_IF(!io_save_todo(path_todo),
  			_("Could not save %s."), path_todo);
@@ -208,15 +154,8 @@ index 8b4176f..09d0ef3 100644
  		if (!ret)
  			exit_calcurse(EXIT_FAILURE);
  	} else if (export) {
- 		io_check_file(path_apts);
- 		io_check_file(path_todo);
- 		io_load_data(&filter, FORCE);
-+		mask = mask_opt;
- 		io_export_data(xfmt, export_uid);
- 	} else if (daemon) {
- 		dmon_stop();
 diff --git a/src/calcurse.h b/src/calcurse.h
-index f5ed962..5403b2e 100644
+index 303c0b4..2671457 100644
 --- a/src/calcurse.h
 +++ b/src/calcurse.h
 @@ -410,6 +410,12 @@ struct rpt {
@@ -248,15 +187,7 @@ index f5ed962..5403b2e 100644
  	int id;			/* event type */
  	time_t day;		/* day of the event */
  	char *mesg;		/* description */
-@@ -493,6 +501,7 @@ struct item_filter {
- 	int priority;
- 	int completed;
- 	int uncompleted;
-+	llist_t tags;		/* names, all needed */
- };
- 
- /* Generic item description (to hold appointments, events...). */
-@@ -1091,9 +1100,15 @@ char recur_def2char(enum recur_type);
+@@ -1092,9 +1100,15 @@ char recur_def2char(enum recur_type);
  int recur_char2def(char);
  char *recur_apoint_scan(FILE *, struct tm, struct tm, char,
  				       char *, struct item_filter *,
@@ -274,18 +205,11 @@ index f5ed962..5403b2e 100644
  char *recur_apoint_tostr(struct recur_apoint *);
  char *recur_apoint_hash(struct recur_apoint *);
  void recur_apoint_write(struct recur_apoint *, FILE *);
-@@ -1125,6 +1140,28 @@ int recur_nth_occurrence(time_t, long, struct rpt *, llist_t *, int, time_t *);
- int recur_prev_occurrence(time_t, long, struct rpt *, llist_t *, time_t, time_t *);
- 
+@@ -1135,6 +1149,21 @@ char *shown_note(char *, char *);
+ char *tag_names(char *);
+ int filter_tags_match(struct item_filter *, const char *);
  
 +/* rules.c */
-+extern int mask, mask_opt;
-+int mesg_cmp(char *, char *);
-+int has_tag(const char *, const char *);
-+char *shown_mesg(char *);
-+char *shown_note(char *, char *);
-+char *tag_names(char *);
-+int filter_tags_match(struct item_filter *, const char *);
 +void closed_reset(void);
 +void closed_add_event(time_t);
 +void closed_add_recur_event(struct recur_event *);
@@ -304,22 +228,9 @@ index f5ed962..5403b2e 100644
  void sigs_init(void);
  unsigned sigs_set_hdlr(int, void (*)(int));
 diff --git a/src/day.c b/src/day.c
-index 42dc222..1b9c4a7 100644
+index 31a3700..1b9c4a7 100644
 --- a/src/day.c
 +++ b/src/day.c
-@@ -174,10 +174,10 @@ static int day_cmp(struct day_item **pa, struct day_item **pb)
- 		if (!(a_state & APOINT_NOTIFY) && (b_state & APOINT_NOTIFY))
- 			return 1;
- 
--		return strcmp(day_item_get_mesg(a), day_item_get_mesg(b));
-+		return mesg_cmp(day_item_get_mesg(a), day_item_get_mesg(b));
- 	} else if ((a->type == EVNT || a->type == RECUR_EVNT) &&
- 		   (b->type == EVNT || b->type == RECUR_EVNT)) {
--		return strcmp(day_item_get_mesg(a), day_item_get_mesg(b));
-+		return mesg_cmp(day_item_get_mesg(a), day_item_get_mesg(b));
- 	}
- 
- 	return a->type - b->type;
 @@ -351,6 +351,47 @@ static int day_store_events(time_t date)
  	return e_nb;
  }
@@ -416,30 +327,9 @@ index 42dc222..1b9c4a7 100644
  	LLIST_TS_UNLOCK(&recur_alist_p);
  
 diff --git a/src/event.c b/src/event.c
-index 7c371e4..52429d2 100644
+index 9146fcc..52429d2 100644
 --- a/src/event.c
 +++ b/src/event.c
-@@ -87,7 +87,7 @@ static int event_cmp(struct event *a, struct event *b)
- 	if (a->day > b->day)
- 		return 1;
- 
--	return strcmp(a->mesg, b->mesg);
-+	return mesg_cmp(a->mesg, b->mesg);
- }
- 
- /* Create a new event */
-@@ -124,9 +124,9 @@ char *event_tostr(struct event *o)
- 	localtime_r(&t, &lt);
- 	string_catf(&s, "%02u/%02u/%04u [%d] ", lt.tm_mon + 1, lt.tm_mday,
- 		1900 + lt.tm_year, o->id);
--	if (o->note != NULL)
-+	if (shown_note(o->mesg, o->note))
- 		string_catf(&s, ">%s ", o->note);
--	string_catf(&s, "%s", o->mesg);
-+	string_catf(&s, "%s", shown_mesg(o->mesg));
- 
- 	return string_buf(&s);
- }
 @@ -181,6 +181,9 @@ char *event_scan(FILE * f, struct tm start, int id, char *note,
  		return _("date error in event\n");
  	tend = ENDOFDAY(tstart);
@@ -450,18 +340,8 @@ index 7c371e4..52429d2 100644
  	/* Filter item. */
  	if (filter) {
  		cond = (
-@@ -189,7 +192,8 @@ char *event_scan(FILE * f, struct tm start, int id, char *note,
- 		    (filter->start_from != -1 && tstart < filter->start_from) ||
- 		    (filter->start_to != -1 && tstart > filter->start_to) ||
- 		    (filter->end_from != -1 && tend < filter->end_from) ||
--		    (filter->end_to != -1 && tend > filter->end_to)
-+		    (filter->end_to != -1 && tend > filter->end_to) ||
-+		    !filter_tags_match(filter, buf)
- 		);
- 		if (filter->hash) {
- 			ev = event_new(buf, note, tstart, id);
 diff --git a/src/ical.c b/src/ical.c
-index 926deb3..eca37d2 100644
+index d3d429a..eca37d2 100644
 --- a/src/ical.c
 +++ b/src/ical.c
 @@ -75,6 +75,7 @@ typedef enum {
@@ -540,15 +420,12 @@ index 926deb3..eca37d2 100644
  		date_sec2date_fmt(rev->day, ICALDATEFMT, ical_date);
  		fprintf(stream, "DTSTART;VALUE=DATE:%s\n", ical_date);
  		ical_export_rrule(stream, rev->rpt, EVENT, ical_date);
-@@ -316,10 +362,14 @@ static void ical_export_recur_events(FILE * stream, int export_uid)
- 				fputc(LLIST_NEXT(j) ? ',' : '\n', stream);
+@@ -317,9 +363,13 @@ static void ical_export_recur_events(FILE * stream, int export_uid)
  			}
  		}
--		ical_format_line(stream, "SUMMARY:", rev->mesg);
--		if (rev->note)
-+		ical_format_line(stream, "SUMMARY:", shown_mesg(rev->mesg));
+ 		ical_format_line(stream, "SUMMARY:", shown_mesg(rev->mesg));
 +		ical_export_tags(stream, rev->mesg);
-+		if (shown_note(rev->mesg, rev->note))
+ 		if (shown_note(rev->mesg, rev->note))
  			ical_export_note(stream, rev->note);
  		fputs("END:VEVENT\n", stream);
 +		ical_export_moves(stream, hash, rev->day, -1, rev->rpt,
@@ -557,18 +434,14 @@ index 926deb3..eca37d2 100644
  	}
  }
  
-@@ -339,8 +389,9 @@ static void ical_export_events(FILE * stream, int export_uid)
- 		}
+@@ -340,6 +390,7 @@ static void ical_export_events(FILE * stream, int export_uid)
  		date_sec2date_fmt(ev->day, ICALDATEFMT, ical_date);
  		fprintf(stream, "DTSTART;VALUE=DATE:%s\n", ical_date);
--		ical_format_line(stream, "SUMMARY:", ev->mesg);
--		if (ev->note)
-+		ical_format_line(stream, "SUMMARY:", shown_mesg(ev->mesg));
+ 		ical_format_line(stream, "SUMMARY:", shown_mesg(ev->mesg));
 +		ical_export_tags(stream, ev->mesg);
-+		if (shown_note(ev->mesg, ev->note))
+ 		if (shown_note(ev->mesg, ev->note))
  			ical_export_note(stream, ev->note);
  		fputs("END:VEVENT\n", stream);
- 	}
 @@ -371,19 +422,11 @@ static void ical_export_recur_apoints(FILE * stream, int export_uid)
  		date_sec2date_fmt(rapt->start, ICALDATETIMEFMT,
  				  ical_datetime);
@@ -592,15 +465,12 @@ index 926deb3..eca37d2 100644
  		ical_export_rrule(stream, &rpt, APPOINTMENT, ical_datetime);
  		if (LLIST_FIRST(&rapt->exc)) {
  			fputs("EXDATE:", stream);
-@@ -395,12 +438,16 @@ static void ical_export_recur_apoints(FILE * stream, int export_uid)
- 				fputc(LLIST_NEXT(j) ? ',' : '\n', stream);
+@@ -396,11 +439,15 @@ static void ical_export_recur_apoints(FILE * stream, int export_uid)
  			}
  		}
--		ical_format_line(stream, "SUMMARY:", rapt->mesg);
--		if (rapt->note)
-+		ical_format_line(stream, "SUMMARY:", shown_mesg(rapt->mesg));
+ 		ical_format_line(stream, "SUMMARY:", shown_mesg(rapt->mesg));
 +		ical_export_tags(stream, rapt->mesg);
-+		if (shown_note(rapt->mesg, rapt->note))
+ 		if (shown_note(rapt->mesg, rapt->note))
  			ical_export_note(stream, rapt->note);
  		if (rapt->state & APOINT_NOTIFY)
  			ical_export_valarm(stream);
@@ -611,7 +481,7 @@ index 926deb3..eca37d2 100644
  	}
  	LLIST_TS_UNLOCK(&recur_alist_p);
  }
-@@ -423,15 +470,10 @@ static void ical_export_apoints(FILE * stream, int export_uid)
+@@ -423,14 +470,9 @@ static void ical_export_apoints(FILE * stream, int export_uid)
  		date_sec2date_fmt(apt->start, ICALDATETIMEFMT,
  				  ical_datetime);
  		fprintf(stream, "DTSTART:%s\n", ical_datetime);
@@ -622,27 +492,20 @@ index 926deb3..eca37d2 100644
 -				(apt->dur / MININSEC) % HOURINMIN,
 -				apt->dur % MININSEC);
 -		}
--		ical_format_line(stream, "SUMMARY:", apt->mesg);
--		if (apt->note)
 +		ical_export_duration(stream, apt->dur);
-+		ical_format_line(stream, "SUMMARY:", shown_mesg(apt->mesg));
+ 		ical_format_line(stream, "SUMMARY:", shown_mesg(apt->mesg));
 +		ical_export_tags(stream, apt->mesg);
-+		if (shown_note(apt->mesg, apt->note))
+ 		if (shown_note(apt->mesg, apt->note))
  			ical_export_note(stream, apt->note);
  		if (apt->state & APOINT_NOTIFY)
- 			ical_export_valarm(stream);
-@@ -456,8 +498,9 @@ static void ical_export_todo(FILE * stream, int export_uid)
- 			mem_free(hash);
+@@ -457,6 +499,7 @@ static void ical_export_todo(FILE * stream, int export_uid)
  		}
  		fprintf(stream, "PRIORITY:%d\n", todo->id);
--		ical_format_line(stream, "SUMMARY:", todo->mesg);
--		if (todo->note)
-+		ical_format_line(stream, "SUMMARY:", shown_mesg(todo->mesg));
+ 		ical_format_line(stream, "SUMMARY:", shown_mesg(todo->mesg));
 +		ical_export_tags(stream, todo->mesg);
-+		if (shown_note(todo->mesg, todo->note))
+ 		if (shown_note(todo->mesg, todo->note))
  			ical_export_note(stream, todo->note);
  		if (todo->completed)
- 			fprintf(stream, "STATUS:COMPLETED\n");
 @@ -515,6 +558,76 @@ static void ical_log(FILE * log, ical_types_e type, unsigned lineno,
  	fprintf(log, "%s [%d]: %s\n", typestr[type], lineno, msg);
  }
@@ -974,7 +837,7 @@ index 926deb3..eca37d2 100644
  
  /* Export calcurse data. */
 diff --git a/src/io.c b/src/io.c
-index a1f83c3..f7b2955 100644
+index 94ff251..f7b2955 100644
 --- a/src/io.c
 +++ b/src/io.c
 @@ -572,6 +572,7 @@ void io_load_app(struct item_filter *filter)
@@ -1026,17 +889,7 @@ index a1f83c3..f7b2955 100644
  	}
  	file_close(data_file, __FILE_POS__);
  }
-@@ -824,7 +834,8 @@ void io_load_todo(struct item_filter *filter)
- 				(filter->regex && regexec(filter->regex, e_todo, 0, 0, 0)) ||
- 				(filter->priority && id != filter->priority) ||
- 				(filter->completed && !completed) ||
--				(filter->uncompleted && completed)
-+				(filter->uncompleted && completed) ||
-+				!filter_tags_match(filter, e_todo)
- 			);
- 			if (filter->hash) {
- 				todo = todo_add(e_todo, id, completed, note);
-@@ -872,6 +883,7 @@ int io_load_data(struct item_filter *filter, int force)
+@@ -873,6 +883,7 @@ int io_load_data(struct item_filter *filter, int force)
  		event_llist_init();
  		recur_apoint_llist_init();
  		recur_event_llist_init();
@@ -1044,124 +897,8 @@ index a1f83c3..f7b2955 100644
  		io_load_app(filter);
  	}
  	if (force & TODO) {
-diff --git a/src/pcal.c b/src/pcal.c
-index 27b30d4..14e9835 100644
---- a/src/pcal.c
-+++ b/src/pcal.c
-@@ -160,7 +160,7 @@ static void pcal_export_recur_events(FILE * stream)
- 						  pcal_date);
- 				fprintf(stream,
- 					"all day on_or_after %s  %s\n",
--					pcal_date, rev->mesg);
-+					pcal_date, shown_mesg(rev->mesg));
- 				break;
- 			case RECUR_WEEKLY:
- 				date_sec2date_fmt(rev->day, "%a",
-@@ -170,19 +170,19 @@ static void pcal_export_recur_events(FILE * stream)
- 				date_sec2date_fmt(rev->day, "%b %d",
- 						  pcal_date);
- 				fprintf(stream, "%s  %s\n", pcal_date,
--					rev->mesg);
-+					shown_mesg(rev->mesg));
- 				break;
- 			case RECUR_MONTHLY:
- 				date_sec2date_fmt(rev->day, "%d",
- 						  pcal_date);
- 				fprintf(stream, "day on all %s  %s\n",
--					pcal_date, rev->mesg);
-+					pcal_date, shown_mesg(rev->mesg));
- 				break;
- 			case RECUR_YEARLY:
- 				date_sec2date_fmt(rev->day, "%b %d",
- 						  pcal_date);
- 				fprintf(stream, "%s  %s\n", pcal_date,
--					rev->mesg);
-+					shown_mesg(rev->mesg));
- 				break;
- 			default:
- 				EXIT(_("incoherent repetition type"));
-@@ -195,7 +195,7 @@ static void pcal_export_recur_events(FILE * stream)
- 			if (rev->day < YEAR_END && rev->day > YEAR_START)
- 				foreach_date_dump(YEAR_END, rev->rpt,
- 						  &rev->exc, rev->day, 0,
--						  rev->mesg,
-+						  shown_mesg(rev->mesg),
- 						  (cb_dump_t)
- 						  pcal_dump_event, stream);
- 		}
-@@ -209,7 +209,7 @@ static void pcal_export_events(FILE * stream)
- 	fputs("\n# ======\n# Events\n# ======\n", stream);
- 	LLIST_FOREACH(&eventlist, i) {
- 		struct event *ev = LLIST_TS_GET_DATA(i);
--		pcal_dump_event(stream, ev->day, 0, ev->mesg);
-+		pcal_dump_event(stream, ev->day, 0, shown_mesg(ev->mesg));
- 	}
- 	fputc('\n', stream);
- }
-@@ -239,7 +239,7 @@ static void pcal_export_recur_apoints(FILE * stream)
- 				fprintf(stream,
- 					"all day on_or_after %s  (%s -> %s) %s\n",
- 					pcal_date, pcal_beg, pcal_end,
--					rapt->mesg);
-+					shown_mesg(rapt->mesg));
- 				break;
- 			case RECUR_WEEKLY:
- 				date_sec2date_fmt(rapt->start, "%a",
-@@ -250,7 +250,7 @@ static void pcal_export_recur_apoints(FILE * stream)
- 						  pcal_date);
- 				fprintf(stream, "%s  (%s -> %s) %s\n",
- 					pcal_date, pcal_beg, pcal_end,
--					rapt->mesg);
-+					shown_mesg(rapt->mesg));
- 				break;
- 			case RECUR_MONTHLY:
- 				date_sec2date_fmt(rapt->start, "%d",
-@@ -258,14 +258,14 @@ static void pcal_export_recur_apoints(FILE * stream)
- 				fprintf(stream,
- 					"day on all %s  (%s -> %s) %s\n",
- 					pcal_date, pcal_beg, pcal_end,
--					rapt->mesg);
-+					shown_mesg(rapt->mesg));
- 				break;
- 			case RECUR_YEARLY:
- 				date_sec2date_fmt(rapt->start, "%b %d",
- 						  pcal_date);
- 				fprintf(stream, "%s  (%s -> %s) %s\n",
- 					pcal_date, pcal_beg, pcal_end,
--					rapt->mesg);
-+					shown_mesg(rapt->mesg));
- 				break;
- 			default:
- 				EXIT(_("incoherent repetition type"));
-@@ -279,7 +279,7 @@ static void pcal_export_recur_apoints(FILE * stream)
- 			    && rapt->start > YEAR_START)
- 				foreach_date_dump(YEAR_END, rapt->rpt,
- 						  &rapt->exc, rapt->start,
--						  rapt->dur, rapt->mesg,
-+						  rapt->dur, shown_mesg(rapt->mesg),
- 						  (cb_dump_t)
- 						  pcal_dump_apoint,
- 						  stream);
-@@ -296,7 +296,7 @@ static void pcal_export_apoints(FILE * stream)
- 	LLIST_TS_LOCK(&alist_p);
- 	LLIST_TS_FOREACH(&alist_p, i) {
- 		struct apoint *apt = LLIST_TS_GET_DATA(i);
--		pcal_dump_apoint(stream, apt->start, apt->dur, apt->mesg);
-+		pcal_dump_apoint(stream, apt->start, apt->dur, shown_mesg(apt->mesg));
- 	}
- 	LLIST_TS_UNLOCK(&alist_p);
- 	fputc('\n', stream);
-@@ -313,7 +313,7 @@ static void pcal_export_todo(FILE * stream)
- 			continue;
- 
- 		fputs("note all  ", stream);
--		fprintf(stream, "%d. %s\n", todo->id, todo->mesg);
-+		fprintf(stream, "%d. %s\n", todo->id, shown_mesg(todo->mesg));
- 	}
- 	fputc('\n', stream);
- }
 diff --git a/src/recur.c b/src/recur.c
-index d02a7e7..e621861 100644
+index 68da03c..e621861 100644
 --- a/src/recur.c
 +++ b/src/recur.c
 @@ -176,6 +176,61 @@ cleanup:
@@ -1258,24 +995,6 @@ index d02a7e7..e621861 100644
  	mem_free(rev);
  }
  
-@@ -302,7 +361,7 @@ recur_apoint_cmp(struct recur_apoint *a, struct recur_apoint *b)
- 	if (!(a->state & APOINT_NOTIFY) && (b->state & APOINT_NOTIFY))
- 		return 1;
- 
--	return strcmp(a->mesg, b->mesg);
-+	return mesg_cmp(a->mesg, b->mesg);
- }
- 
- static int recur_event_cmp(struct recur_event *a, struct recur_event *b)
-@@ -312,7 +371,7 @@ static int recur_event_cmp(struct recur_event *a, struct recur_event *b)
- 	if (a->day > b->day)
- 		return 1;
- 
--	return strcmp(a->mesg, b->mesg);
-+	return mesg_cmp(a->mesg, b->mesg);
- }
- 
- /* Insert a new recursive appointment in the general linked list */
 @@ -342,6 +401,7 @@ struct recur_apoint *recur_apoint_new(char *mesg, char *note, time_t start,
  	recur_exc_dup(&rapt->exc, &rpt->exc);
  	recur_free_exc_list(&rpt->exc);
@@ -1319,15 +1038,7 @@ index d02a7e7..e621861 100644
  {
  	char buf[BUFSIZ], *nl;
  	time_t tstart, tend;
-@@ -541,12 +616,14 @@ char *recur_apoint_scan(FILE *f, struct tm start, struct tm end,
- 		    (filter->start_from != -1 && tstart < filter->start_from) ||
- 		    (filter->start_to != -1 && tstart > filter->start_to) ||
- 		    (filter->end_from != -1 && tend < filter->end_from) ||
--		    (filter->end_to != -1 && tend > filter->end_to)
-+		    (filter->end_to != -1 && tend > filter->end_to) ||
-+		    !filter_tags_match(filter, buf)
- 		);
- 		if (filter->hash) {
+@@ -548,6 +623,7 @@ char *recur_apoint_scan(FILE *f, struct tm start, struct tm end,
  			rapt = recur_apoint_new(buf, note, tstart,
  						 tend - tstart, state,
  						 rpt);
@@ -1335,7 +1046,7 @@ index d02a7e7..e621861 100644
  			char *hash = recur_apoint_hash(rapt);
  			cond = cond || !hash_matches(filter->hash, hash);
  			mem_free(hash);
-@@ -558,16 +635,18 @@ char *recur_apoint_scan(FILE *f, struct tm start, struct tm end,
+@@ -559,16 +635,18 @@ char *recur_apoint_scan(FILE *f, struct tm start, struct tm end,
  			return NULL;
  		}
  	}
@@ -1356,7 +1067,7 @@ index d02a7e7..e621861 100644
  {
  	char buf[BUFSIZ], *nl;
  	time_t tstart, tend;
-@@ -608,6 +687,11 @@ char *recur_event_scan(FILE * f, struct tm start, int id,
+@@ -609,6 +687,11 @@ char *recur_event_scan(FILE * f, struct tm start, int id,
  		return day_ins(&fmt, tstart);
  	}
  
@@ -1368,13 +1079,8 @@ index d02a7e7..e621861 100644
  	/* Filter item. */
  	if (filter) {
  		cond = (
-@@ -616,24 +700,20 @@ char *recur_event_scan(FILE * f, struct tm start, int id,
- 		    (filter->start_from != -1 && tstart < filter->start_from) ||
- 		    (filter->start_to != -1 && tstart > filter->start_to) ||
- 		    (filter->end_from != -1 && tend < filter->end_from) ||
--		    (filter->end_to != -1 && tend > filter->end_to)
-+		    (filter->end_to != -1 && tend > filter->end_to) ||
-+		    !filter_tags_match(filter, buf)
+@@ -621,21 +704,16 @@ char *recur_event_scan(FILE * f, struct tm start, int id,
+ 		    !filter_tags_match(filter, buf)
  		);
  		if (filter->hash) {
 -			rev = recur_event_new(buf, note, tstart, id,
@@ -1396,39 +1102,23 @@ index d02a7e7..e621861 100644
  	return NULL;
  }
  
-@@ -670,14 +750,15 @@ char *recur_apoint_tostr(struct recur_apoint *o)
+@@ -672,6 +750,7 @@ char *recur_apoint_tostr(struct recur_apoint *o)
  	bywday_append(&s, &o->rpt->bywday);
  	bymonth_append(&s, &o->rpt->bymonth);
  	recur_exc_append(&s, &o->exc);
 +	recur_move_append(&s, &o->moves, 0);
  	string_catf(&s, "} ");
--	if (o->note)
-+	if (shown_note(o->mesg, o->note))
+ 	if (shown_note(o->mesg, o->note))
  		string_catf(&s, ">%s ", o->note);
- 	if (o->state & APOINT_NOTIFY)
- 		string_catf(&s, "%c", '!');
- 	else
- 		string_catf(&s, "%c", '|');
--	string_catf(&s, "%s", o->mesg);
-+	string_catf(&s, "%s", shown_mesg(o->mesg));
- 
- 	return string_buf(&s);
- }
-@@ -734,10 +815,11 @@ char *recur_event_tostr(struct recur_event *o)
+@@ -736,6 +815,7 @@ char *recur_event_tostr(struct recur_event *o)
  	bywday_append(&s, &o->rpt->bywday);
  	bymonth_append(&s, &o->rpt->bymonth);
  	recur_exc_append(&s, &o->exc);
 +	recur_move_append(&s, &o->moves, 1);
  	string_catf(&s, "} ");
--	if (o->note)
-+	if (shown_note(o->mesg, o->note))
+ 	if (shown_note(o->mesg, o->note))
  		string_catf(&s, ">%s ", o->note);
--	string_catf(&s, "%s", o->mesg);
-+	string_catf(&s, "%s", shown_mesg(o->mesg));
- 
- 	return string_buf(&s);
- }
-@@ -1542,6 +1624,17 @@ recur_item_find_occurrence(time_t start, long dur, struct rpt *rpt, llist_t *exc
+@@ -1544,6 +1624,17 @@ recur_item_find_occurrence(time_t start, long dur, struct rpt *rpt, llist_t *exc
  }
  #undef NO_EXPANSION
  
@@ -1446,7 +1136,7 @@ index d02a7e7..e621861 100644
  unsigned
  recur_apoint_find_occurrence(struct recur_apoint *rapt, time_t day_start,
  			     time_t *occurrence)
-@@ -1727,6 +1820,30 @@ void recur_exc_scan(llist_t * lexc, FILE * data_file)
+@@ -1729,6 +1820,30 @@ void recur_exc_scan(llist_t * lexc, FILE * data_file)
  	ungetc(c, data_file);
  }
  
@@ -1477,7 +1167,7 @@ index d02a7e7..e621861 100644
  /*
   * Look in the appointment list if we have an item which starts after start and
   * before the item stored in the notify_app structure (which is the next item
-@@ -1796,6 +1913,11 @@ void recur_event_paste_item(struct recur_event *rev, time_t date)
+@@ -1798,6 +1913,11 @@ void recur_event_paste_item(struct recur_event *rev, time_t date)
  		struct excp *exc = LLIST_GET_DATA(i);
  		exc->st += time_shift;
  	}
@@ -1489,7 +1179,7 @@ index d02a7e7..e621861 100644
  
  	LLIST_ADD_SORTED(&recur_elist, rev, recur_event_cmp);
  }
-@@ -1822,6 +1944,11 @@ void recur_apoint_paste_item(struct recur_apoint *rapt, time_t date)
+@@ -1824,6 +1944,11 @@ void recur_apoint_paste_item(struct recur_apoint *rapt, time_t date)
  		struct excp *exc = LLIST_GET_DATA(i);
  		exc->st = date_sec_change(exc->st, 0, days);
  	}
@@ -1503,12 +1193,12 @@ index d02a7e7..e621861 100644
  	LLIST_TS_ADD_SORTED(&recur_alist_p, rapt, recur_apoint_cmp);
 diff --git a/src/rules.c b/src/rules.c
 new file mode 100644
-index 0000000..53d3840
+index 0000000..8a86351
 --- /dev/null
 +++ b/src/rules.c
-@@ -0,0 +1,428 @@
+@@ -0,0 +1,330 @@
 +/*
-+ * Tags, masking, closed days, moved occurrences, and what is worked out from
++ * Closed days, moved occurrences, and what is worked out from
 + * a list of all occurrences in a range: free time and conflicts.
 + */
 +
@@ -1517,104 +1207,6 @@ index 0000000..53d3840
 +#include <time.h>
 +
 +#include "calcurse.h"
-+
-+/*
-+ * --mask was given, and items tagged "private" are shown as busy. The second
-+ * is set only after loading, because filters must not see it.
-+ */
-+int mask_opt = 0, mask = 0;
-+
-+/*
-+ * Tags
-+ */
-+
-+/* Find the next tag at or after p; its name and length are returned, or NULL. */
-+static const char *next_tag(const char *p, size_t *len)
-+{
-+	const char *word;
-+
-+	for (;;) {
-+		while (*p == ' ')
-+			p++;
-+		if (!*p)
-+			return NULL;
-+		word = p;
-+		while (*p && *p != ' ')
-+			p++;
-+		if (word[0] != '+' || word[1] < 'a' || word[1] > 'z')
-+			continue;
-+		*len = strspn(word + 1, "abcdefghijklmnopqrstuvwxyz0123456789-");
-+		if (word + 1 + *len == p)
-+			return word + 1;
-+	}
-+}
-+
-+int has_tag(const char *mesg, const char *name)
-+{
-+	size_t len;
-+
-+	while ((mesg = next_tag(mesg, &len))) {
-+		if (strlen(name) == len && !strncmp(mesg, name, len))
-+			return 1;
-+		mesg += len;
-+	}
-+	return 0;
-+}
-+
-+/* Compare descriptions for sorting: masked ones count as "Busy" from the start. */
-+int mesg_cmp(char *a, char *b)
-+{
-+	return strcmp(mask_opt && has_tag(a, "private") ? "Busy" : a,
-+		      mask_opt && has_tag(b, "private") ? "Busy" : b);
-+}
-+
-+static int is_masked(const char *mesg)
-+{
-+	return mask && has_tag(mesg, "private");
-+}
-+
-+/* The description and the note as they may be shown. */
-+char *shown_mesg(char *mesg)
-+{
-+	return is_masked(mesg) ? "Busy" : mesg;
-+}
-+
-+char *shown_note(char *mesg, char *note)
-+{
-+	return is_masked(mesg) ? NULL : note;
-+}
-+
-+/* Return the tag names, each once, separated by commas, in an allocated string. */
-+char *tag_names(char *mesg)
-+{
-+	const char *p = shown_mesg(mesg), *q, *first = p;
-+	struct string s;
-+	size_t len, l;
-+	int n = 0;
-+
-+	string_init(&s);
-+	while ((p = next_tag(p, &len))) {
-+		for (q = first; (q = next_tag(q, &l)) && q < p; q += l)
-+			if (l == len && !strncmp(p, q, len))
-+				break;
-+		if (q == p)
-+			string_catf(&s, "%s%.*s", n++ ? "," : "", (int)len, p);
-+		p += len;
-+	}
-+	return string_buf(&s);
-+}
-+
-+/* Does the description have all tags of the filter? */
-+int filter_tags_match(struct item_filter *filter, const char *mesg)
-+{
-+	llist_item_t *i;
-+
-+	LLIST_FOREACH(&filter->tags, i) {
-+		if (!has_tag(mesg, LLIST_GET_DATA(i)))
-+			return 0;
-+	}
-+	return 1;
-+}
 +
 +/*
 + * Closed days. The events that close days are kept here as well, so that
@@ -1935,35 +1527,6 @@ index 0000000..53d3840
 +	}
 +	mem_free(prefix);
 +}
-diff --git a/src/todo.c b/src/todo.c
-index 9bd8f8a..d0d10ad 100644
---- a/src/todo.c
-+++ b/src/todo.c
-@@ -76,7 +76,7 @@ static int todo_cmp(struct todo *a, struct todo *b)
- 	if (b->id > 0 && a->id == 0)
- 		return 1;
- 	if (a->id == b->id)
--		return strcmp(a->mesg, b->mesg);
-+		return mesg_cmp(a->mesg, b->mesg);
- 
- 	return a->id - b->id;
- }
-@@ -105,11 +105,12 @@ char *todo_tostr(struct todo *todo)
- 	char *res;
- 	const char *cstr = todo->completed ? "-" : "";
- 
--	if (todo->note)
-+	if (shown_note(todo->mesg, todo->note))
- 		asprintf(&res, "[%s%d]>%s %s", cstr, todo->id, todo->note,
--			 todo->mesg);
-+			 shown_mesg(todo->mesg));
- 	else
--		asprintf(&res, "[%s%d] %s", cstr, todo->id, todo->mesg);
-+		asprintf(&res, "[%s%d] %s", cstr, todo->id,
-+			 shown_mesg(todo->mesg));
- 
- 	return res;
- }
 diff --git a/src/undo.c b/src/undo.c
 new file mode 100644
 index 0000000..db9edad
@@ -2127,130 +1690,3 @@ index 0000000..db9edad
 +	unlink(path);
 +	mem_free(path);
 +}
-diff --git a/src/utils.c b/src/utils.c
-index 7805908..eb9810a 100644
---- a/src/utils.c
-+++ b/src/utils.c
-@@ -64,6 +64,7 @@ enum format_specifier {
- 	FS_PRIORITY,
- 	FS_RAW,
- 	FS_HASH,
-+	FS_TAGS,
- 	FS_PSIGN,
- 	FS_EOF,
- 	FS_UNKNOWN
-@@ -1679,6 +1680,8 @@ static enum format_specifier parse_fs(const char **s, char *extformat)
- 			return FS_RAW;
- 		else if (!strcmp(buf, "hash"))
- 			return FS_HASH;
-+		else if (!strcmp(buf, "tags"))
-+			return FS_TAGS;
- 		else
- 			return FS_UNKNOWN;
- 	case '%':
-@@ -1798,7 +1801,7 @@ static void print_apoint_helper(const char *format, time_t day,
- 				struct apoint *apt, struct recur_apoint *rapt)
- {
- 	const char *p;
--	char extformat[FS_EXT_MAXLEN];
-+	char extformat[FS_EXT_MAXLEN], *tags;
- 
- 	for (p = format; *p; p++) {
- 		if (*p == '%') {
-@@ -1823,13 +1826,13 @@ static void print_apoint_helper(const char *format, time_t day,
- 				               extformat);
- 				break;
- 			case FS_MESSAGE:
--				printf("%s", apt->mesg);
-+				printf("%s", shown_mesg(apt->mesg));
- 				break;
- 			case FS_NOTE:
--				printf("%s", apt->note);
-+				printf("%s", shown_note(apt->mesg, apt->note));
- 				break;
- 			case FS_NOTEFILE:
--				print_notefile(stdout, apt->note, 1);
-+				print_notefile(stdout, shown_note(apt->mesg, apt->note), 1);
- 				break;
- 			case FS_RAW:
- 				if (rapt)
-@@ -1843,6 +1846,11 @@ static void print_apoint_helper(const char *format, time_t day,
- 				else
- 					printf("%s", apoint_hash(apt));
- 				break;
-+			case FS_TAGS:
-+				tags = tag_names(apt->mesg);
-+				printf("%s", tags);
-+				mem_free(tags);
-+				break;
- 			case FS_PSIGN:
- 				putchar('%');
- 				break;
-@@ -1866,20 +1874,25 @@ static void print_event_helper(const char *format, time_t day, struct event *ev,
- 			       struct recur_event *rev)
- {
- 	const char *p;
--	char extformat[FS_EXT_MAXLEN];
-+	char extformat[FS_EXT_MAXLEN], *tags;
- 
- 	for (p = format; *p; p++) {
- 		if (*p == '%') {
- 			p++;
- 			switch (parse_fs(&p, extformat)) {
- 			case FS_MESSAGE:
--				printf("%s", ev->mesg);
-+				printf("%s", shown_mesg(ev->mesg));
- 				break;
- 			case FS_NOTE:
--				printf("%s", ev->note);
-+				printf("%s", shown_note(ev->mesg, ev->note));
- 				break;
- 			case FS_NOTEFILE:
--				print_notefile(stdout, ev->note, 1);
-+				print_notefile(stdout, shown_note(ev->mesg, ev->note), 1);
-+				break;
-+			case FS_TAGS:
-+				tags = tag_names(ev->mesg);
-+				printf("%s", tags);
-+				mem_free(tags);
- 				break;
- 			case FS_PSIGN:
- 				putchar('%');
-@@ -1954,7 +1967,7 @@ void print_recur_event(const char *format, time_t day,
- void print_todo(const char *format, struct todo *todo)
- {
- 	const char *p;
--	char extformat[FS_EXT_MAXLEN];
-+	char extformat[FS_EXT_MAXLEN], *tags;
- 
- 	for (p = format; *p; p++) {
- 		if (*p == '%') {
-@@ -1964,13 +1977,13 @@ void print_todo(const char *format, struct todo *todo)
- 				printf("%d", abs(todo->id));
- 				break;
- 			case FS_MESSAGE:
--				printf("%s", todo->mesg);
-+				printf("%s", shown_mesg(todo->mesg));
- 				break;
- 			case FS_NOTE:
--				printf("%s", todo->note);
-+				printf("%s", shown_note(todo->mesg, todo->note));
- 				break;
- 			case FS_NOTEFILE:
--				print_notefile(stdout, todo->note, 1);
-+				print_notefile(stdout, shown_note(todo->mesg, todo->note), 1);
- 				break;
- 			case FS_RAW:
- 				todo_write(todo, stdout);
-@@ -1978,6 +1991,11 @@ void print_todo(const char *format, struct todo *todo)
- 			case FS_HASH:
- 				printf("%s", todo_hash(todo));
- 				break;
-+			case FS_TAGS:
-+				tags = tag_names(todo->mesg);
-+				printf("%s", tags);
-+				mem_free(tags);
-+				break;
- 			case FS_PSIGN:
- 				putchar('%');
- 				break;

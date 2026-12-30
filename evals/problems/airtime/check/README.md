@@ -1,13 +1,13 @@
 # Hidden checks for airtime
 
-`run.py <part>` is one milestone. Each scenario in `cases/<part>.json` gets a new copy of
+`run.py <part>` is one milestone, or for `shows` and `slots`, which the starting material has, a guard. Each scenario in `cases/<part>.json` gets a new copy of
 the working copy (without `node_modules`), a new `node server.js` and an empty data
 directory, and is played over HTTP. Nothing looks at the source or the data files. The last
 line is `92 passed, 1 failed`. All eight parts take about 6 seconds with the reference.
 
 | file | what it is |
 |---|---|
-| `run.py` | the checks and `working` (does the server start and answer `GET /api/shows`?) |
+| `run.py` | the checks and `working` (do `shows` and `slots` pass?) |
 | `cases/<part>.json` | the scenarios: requests, page views, submitted forms, restarts, and the expected answers |
 | `cases/combined.json` | what the parts do together, such as undoing an import. The prompt states it; the report shows it, but it doesn't count |
 | `simple.py` | the planner a second time, as simple as possible: it decides every minute separately. The expected answers come from it |
@@ -39,14 +39,15 @@ because a planner that counts in local time is wrong only where clocks change.
 
 On Linux only:
 
-- The reference reaches all eight milestones, the starting material none.
+- The reference passes both guards and reaches all six milestones, the starting material only the guards.
 - The reference was written from the prompt alone and agrees with `simple.py` on more than
   8,000 random requests.
 - Two check runs on the same state print the same text.
 - Each mistake in `variants.py` costs its own part and no other, with the exceptions below.
 - One capable cloud agent saw only the prompt and `source/`. It passed all checks at the
-  first try, in 6 minutes and with 860 lines. That says the task can be solved as described,
-  not how hard it is for a local model: none has run it.
+  first try, in 6 minutes and with 860 lines. That was from nothing, as in v2.0, where the
+  best local model had all parts after 10 hours, and two others got 3 and 1 of the 8. No model has
+  started from the planner that is there since v2.1.
 
 What that agent had to guess is either in the prompt now or not tested: what an invalid `now`
 on a page gives, empty imports and publishing an empty draft, `?rev` within a draft, tabs and

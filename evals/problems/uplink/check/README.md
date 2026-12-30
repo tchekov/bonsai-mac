@@ -1,7 +1,8 @@
 # Hidden checks for uplink
 
 `run.py level` builds a copy of `codec/`, packs 8 day files the agent never sees and
-unpacks them in new folders. The last line is `level 5 of 8: 2.041 bytes per reading`.
+unpacks them in new folders. The last line is
+`level 2 of 5: 2.041 bytes per reading, 55% of the way`.
 Ten more files count only for correctness: each one that isn't restored within the
 rules costs a level.
 
@@ -10,8 +11,8 @@ rules costs a level.
 | `run.py` | the check, and `working` (does the codec build and restore the samples?) |
 | `size/`, `rules/` | the hidden day files; `../source/samples/` has the visible ones |
 | `make_days.py` | made all of them, from fixed seeds; `floor` says what they cost at least |
-| `reference.patch` | the best packer, step 8: 0.923 bytes per reading on the hidden files |
-| `ladder.c` | seven weaker packers, steps 1 to 7 |
+| `reference.patch` | the best packer, step 5: 0.923 bytes per reading on the hidden files |
+| `ladder.c` | four weaker packers, steps 1 to 4 |
 | `calibrate.py` | what each step reaches, on 50 other gateways too, and the thresholds that follow |
 | `variants.py` | 17 faulty packers: does each error cost what the prompt says? |
 
@@ -25,7 +26,7 @@ python3 evals/problems/uplink/check/variants.py
 python3 evals/problems/uplink/check/calibrate.py
 ```
 
-The first should reach level 0, then level 8 with 0.923. The other two take half a minute and a
+The first should reach level 0, then level 5 with 0.923. The other two take half a minute and a
 minute.
 
 The reference does its own arithmetic instead of calling `exp`, so its files should have
@@ -38,20 +39,18 @@ result that shouldn't reach it, rounded.
 
 | level | at most | step | samples | hidden | 50 gateways |
 |---|---|---|---|---|---|
-| | | 0: whole text with zlib (the starting material) | 14.778 | 14.680 | 14.674 |
-| 1 | 12.0 | 1: columns with zlib, check value only where damaged | 10.613 | 10.435 | 10.451 |
-| 2 | 8.2 | 2: the same with bzip2, temp and volt in coarser steps | 7.773 | 7.659 | 7.668 |
-| 3 | 4.6 | 3: differences per station, in binary | 4.270 | 4.256 | 4.247 |
-| 4 | 3.5 | 4: check value only where damaged | 3.111 | 3.097 | 3.082 |
-| 5 | 2.6 | 5: tolerances used, line order rebuilt from the times | 2.419 | 2.342 | 2.352 |
-| 6 | 1.8 | 6: own arithmetic coder, simple predictions | 1.607 | 1.516 | 1.532 |
-| 7 | 1.4 | 7: one field predicts another | 1.333 | 1.245 | 1.256 |
-| 8 | 1.05 | 8: what stations share: rain, temperature, sun | 0.928 | 0.923 | 0.909 |
+| | | 0: differences per station with zlib (the starting material) | 4.631 | 4.628 | 4.614 |
+| 1 | 3.5 | 1: bzip2 or zlib, check value only where damaged | 3.111 | 3.097 | 3.082 |
+| 2 | 2.6 | 2: tolerances used, line order rebuilt from the times | 2.419 | 2.342 | 2.352 |
+| 3 | 1.8 | 3: own arithmetic coder, simple predictions | 1.607 | 1.516 | 1.532 |
+| 4 | 1.4 | 4: one field predicts another | 1.333 | 1.245 | 1.256 |
+| 5 | 1.05 | 5: what stations share: rain, temperature, sun | 0.928 | 0.923 | 0.909 |
 
-Standard compressors alone (samples): bzip2 on the whole text 11.55, LZMA 9.08, LZMA on
-columns 7.71, with check rule and tolerances 5.40. So a stronger compressor gives level 1,
-columns level 2, and level 3 needs a history per station. That is why level 3 is at 4.6
-and not at 5.4, a third of the way from step 3 to step 2.
+Standard compressors alone don't reach the starting codec (samples): bzip2 on the whole text
+11.55, LZMA 9.08, LZMA on columns 7.71, with check rule and tolerances 5.40.
+
+The percentage says how far the size is on the way from 4.6 to 1.05, on a scale where halving it
+is worth the same anywhere. Each failed rule file takes 20 points off, as much as a level.
 
 Every step reaches its own level on the samples, the hidden files and the 50 gateways
 together. The samples are up to 7% harder than the hidden files, so an agent just above a
@@ -64,10 +63,11 @@ Nobody gets there, since stations and weather have to be learned from the same f
 
 On Linux: every packer above under the address and undefined-behaviour sanitizers, two
 check runs with identical output, the checks on Python 3.9 and 3.13, and two cloud agents
-that saw only `source/`. Both reached level 8 with their first working version, after about
-5 minutes: 0.965 on the hidden files. The second got to 0.92 on the samples with 100 seconds
+that saw only the `source/` of v2.0, whose codec was plain zlib. Both reached the last level
+with their first working version, after about 5 minutes: 0.965 on the hidden files. The second got to 0.92 on the samples with 100 seconds
 of parameter search. So the scale has no room for a strong cloud model; the exact bytes per
-reading in the last line still tell them apart. No local model has run it.
+reading in the last line still tell them apart. The best local model got to 2.27 in 8 hours, the
+first 6 of them for what the codec does now. No model has started from the new codec yet.
 
 ## How the days are made
 
@@ -85,7 +85,7 @@ Fifteen to 25 stations per gateway, each reporting every ten minutes at its own 
 
 ## What an error costs
 
-`variants.py` confirms the prompt: a crash on one size file turns level 8 into level 2, a
+`variants.py` confirms the prompt: a crash on one size file turns level 5 into level 0, a
 rule file costs one level, and an error in every file, a codec that is too large, doesn't
 build or uses `system` gives level 0.
 

@@ -1,0 +1,23 @@
+# How far does a model get with more time? For the best models: the two jobs of
+# 16g-medium with a longer limit, and the hardest one. The report also says how far
+# airtime and uplink were after 3 hours, to compare with 16g-medium, so a model
+# that runs this suite doesn't need the other. At most 15.5 hours; nobody has run
+# these versions of the jobs yet.
+#
+# Start or continue:  bonsai eval run 16g-large   (another model: add -m qwen-35b)
+# Progress:           bonsai eval list 16g-large
+# Several models, one job after the other: see `--lines` in evals/README.md
+#
+# Reboot first and keep other apps closed, as for 16g-small. Stop anytime with Ctrl-C.
+# One run is one sample: a second pass is the repeat.
+
+# 1. Build (6 h): six more parts for a radio station's programme planner, a web
+#    server in JavaScript
+airtime -p fast --max-minutes 360
+
+# 2. Improve (4 h): a codec in C whose files should get as small as possible
+uplink -p fast --max-minutes 240
+
+# 3. Extend (5.5 h): six more features for calcurse, a calendar in 25,000 lines of C.
+#    From the runs of v2.0, expect one of them at most
+calendar-rules -p fast --max-minutes 330

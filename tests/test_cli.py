@@ -266,7 +266,7 @@ class CliTests(IsolatedTest):
     def test_without_the_eval_package(self):
         """What `uv tool install git+…` gives: bonsai alone (pyproject.toml leaves bonsai_evals out)."""
         with mock.patch.object(cli.importlib.util, "find_spec", return_value=None):
-            rc, out = self.capture(cli.main, ["eval", "run", "16g-probes", "--new"])
+            rc, out = self.capture(cli.main, ["eval", "run", "16g-small", "--new"])
             _, overview = self.capture(cli.main, [])
             self.assertEqual(self.capture(cli.main, ["version"])[0], 0)
         self.assertEqual(rc, 1)

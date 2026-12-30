@@ -493,6 +493,7 @@ struct item_filter {
 	int priority;
 	int completed;
 	int uncompleted;
+	llist_t tags;		/* names, all needed */
 };
 
 /* Generic item description (to hold appointments, events...). */
@@ -1124,6 +1125,15 @@ int recur_next_occurrence(time_t, long, struct rpt *, llist_t *, time_t, time_t 
 int recur_nth_occurrence(time_t, long, struct rpt *, llist_t *, int, time_t *);
 int recur_prev_occurrence(time_t, long, struct rpt *, llist_t *, time_t, time_t *);
 
+
+/* tags.c */
+extern int mask, mask_opt;
+int mesg_cmp(char *, char *);
+int has_tag(const char *, const char *);
+char *shown_mesg(char *);
+char *shown_note(char *, char *);
+char *tag_names(char *);
+int filter_tags_match(struct item_filter *, const char *);
 
 /* sigs.c */
 void sigs_init(void);

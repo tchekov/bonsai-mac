@@ -1,10 +1,10 @@
 # Airtime
 
-Build the programme planner for our community radio station: a web server in JavaScript for Node 22.13 or newer, without packages, running offline.
+This directory holds the programme planner of our community radio station: a web server in JavaScript for Node 22.13 or newer, without packages, running offline. Parts 1 and 2 below are done. Add parts 3 to 8.
 
 `node server.js`, started in the repository root, serves on 127.0.0.1 at the port in the environment variable `PORT` and keeps its data in the directory named by `DATA`, creating it if needed. On this machine, programs can open only the local ports 4171 to 4178; `PORT` is always one of them. The server is ready within 10 seconds and answers every request within 5. A change that has been answered must still be there after the process is killed and started again.
 
-The work ends when you say it is finished, after 16 hours at the latest. The files in the directory then count, committed or not; if they no longer give a server that answers `GET /api/shows`, the last state that did counts. Each of the eight parts counts on its own, and only when it works completely.
+The work ends when you say it is finished, or when the time is up. The files in the directory then count, committed or not; if parts 1 and 2 no longer work, the last state in which they did counts. Each of the other six parts counts on its own, and fully only when it works completely.
 
 ## General rules
 

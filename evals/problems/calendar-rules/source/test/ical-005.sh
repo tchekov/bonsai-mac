@@ -25,5 +25,5 @@ Import process report: 0023 lines read
 Import: multi-day event changed to one-day event
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

@@ -10,5 +10,5 @@ elif [ "$1" = 'expected' ]; then
     sed '/^\[-/d; s/^\[\([0-9]\)\] \(.*\)/\1. \2/' "$DATA_DIR"/todo
   ) | sort
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

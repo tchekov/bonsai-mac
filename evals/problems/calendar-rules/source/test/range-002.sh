@@ -36,5 +36,5 @@ elif [ "$1" = 'expected' ]; then
  * Accurateness hoed flakiness's
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

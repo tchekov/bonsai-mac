@@ -46,7 +46,7 @@ from bonsai.config import Settings
 from bonsai.models import MODELS, PROFILES, Profile, make_profile
 from .collection import DONE, LEGACY_DIR, EvalError, has_process, is_live, is_problem, load_problem, read_benches, read_runs
 
-FIRST = "16g-probes"        # the one to start with: a few hours, to share
+FIRST = "16g-small"         # the one to start with: a few hours, to share
 KILO_GONE = "it was for Kilo, which bonsai ran on up to 0.7: only its old runs count"
 
 

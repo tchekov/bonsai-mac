@@ -28,10 +28,10 @@ bonsai eval run parson-array-find --dry-run
 ```
 
 The same command without `--dry-run` is the quickest real run, under an hour. The suite to run and
-share is `16g-probes`, which takes a few hours:
+share is `16g-small`, which takes up to 4 hours:
 
 ```sh
-bonsai eval run 16g-probes
+bonsai eval run 16g-small
 ```
 
 Restart the Mac first and close other apps, because leftover swap makes a run slower.
@@ -79,8 +79,9 @@ continue. With `--repos` it deletes the working copies of finished runs.
 
 | suite | the question | time on an M1 Pro |
 |---|---|---|
-| `16g-probes` | **Start here.** What goes wrong that a large job wouldn't show? Two benchmarks, then a bug, a wrong assumption, a vague request and messy data. | not measured, a few hours |
-| `16g-jobs` | What is the hardest job a local model can do? Four large jobs. | not measured, at most 64 h |
+| `16g-small` | **Start here.** What can a new model do in an evening? Two benchmarks, a large job and a wrong assumption. | at most 3.7 h |
+| `16g-medium` | How much work gets done in the same time? Two large jobs that are started already, and a vague request. | at most 7.3 h |
+| `16g-large` | How far does a model get with more time? The two large jobs of `16g-medium` with a longer limit, and the hardest one. | at most 15.5 h |
 | `16g-profile-benchmarks` | How fast is each profile, and how much memory does it take? No agent. Useful after an update of macOS or llama.cpp. | 5 to 6 h |
 | `16g-splash` | Is Qwen 35B faster on [Splash](https://github.com/paperniuk/splash) than on llama.cpp? A trial, on M1 and M2 only. | 2 to 3.5 h, a guess |
 | `16g-spare-memory` | Do three profiles get better with 1 to 3 GB more? Benchmarks first, then two task runs. | about 6 h, an estimate |
@@ -92,7 +93,7 @@ The same command starts a suite, continues it after Ctrl-C, a crash or a restart
 pass once the last one is complete:
 
 ```sh
-bonsai eval run 16g-probes
+bonsai eval run 16g-small
 ```
 
 - **You see the suite and the problem.** The upper half of the window lists the suite's lines and their
@@ -112,9 +113,9 @@ To compare models on long jobs, take them through the suite one job at a time. `
 the first line of the pass is done:
 
 ```sh
-for n in 1 2 3 4; do
+for n in 1 2 3; do
   for m in qwen-35b bonsai; do
-    bonsai eval run 16g-jobs --lines $n -m $m -y; [ $? = 130 ] && break 2
+    bonsai eval run 16g-medium --lines $n -m $m -y; [ $? = 130 ] && break 2
   done
 done
 ```
@@ -133,8 +134,8 @@ A suite is a text file in `suites/`. Each line has the arguments of one `bonsai 
 # What does a smaller f16 window cost? About 3 hours.
 profile fast36 {"context": 36864, "kv": "f16", "wired_gb": 12.5}
 bench -p fast36 --sizes 4000,32000
-kennel --mode single -p fast36
-kennel --mode single -p fast
+sightings --mode single -p fast36
+sightings --mode single -p fast
 ```
 
 - The comment at the top is shown before the suite starts. Say what it compares and how long it takes.
@@ -147,13 +148,17 @@ kennel --mode single -p fast
 - A line without `-m` runs on whichever model the pass is for.
 - Don't list a problem twice to repeat it. A second pass is the repeat.
 
-For a Mac with more memory, copy `16g-probes.txt` to `32g-probes.txt`, for example, and add profiles
+For a Mac with more memory, copy `16g-small.txt` to `32g-small.txt`, for example, and add profiles
 with larger windows.
 
 A suite that has results is never renamed or deleted. It moves to `suites/legacy/`, with a first line
 that says what replaced it.
 
 ## Read the results
+
+A large job has two results of the same weight, such as `2/6 milestones, 53%`: the parts that work
+completely, and the share of hidden tests that pass. The first is what a user could rely on, the second shows a
+near miss.
 
 [`runs/README.md`](runs/README.md) compares the models: a row per problem, a column per model.
 `passes/<suite>/<pass>/report.md` is about one pass: the results, then speed and memory. bonsai updates
@@ -165,7 +170,7 @@ run each. Look into the logs before you believe an explanation, especially one t
 ## Sharing your results
 
 Every number here comes from one M1 Pro with 16 GB, so results from other Macs are worth a lot. A
-whole pass of `16g-probes` helps most. This shows what would be sent:
+whole pass of `16g-small` helps most. This shows what would be sent:
 
 ```sh
 bonsai eval share --dry-run

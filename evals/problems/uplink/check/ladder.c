@@ -1,15 +1,13 @@
-/* The weaker reference packers: one for each step below the best, chosen with -DSTEP=1 to 7.
+/* The weaker reference packers: one for each step below the best, chosen with -DSTEP=1 to 4.
+ * Step 0 is the starting material: differences to the station's reading before, with zlib.
  *
- *     1  the fields as columns, zlib, and the check value only where it is damaged
- *     2  the same with bzip2, and the unused digits of temp and volt left out
- *     3  numbers per station, each as the difference to the one before, in binary; bzip2 or zlib
- *     4  the same, with the check value only where it is damaged
- *     5  the same, with the tolerances used and the order of the lines rebuilt from the times
- *     6  an arithmetic coder of its own whose statistics adapt to each field; simple predictions
- *     7  one field predicts another: pump and total from the level, the level from the litres
+ *     1  the same with bzip2 or zlib, and the check value only where it is damaged
+ *     2  the same, with the tolerances used and the order of the lines rebuilt from the times
+ *     3  an arithmetic coder of its own whose statistics adapt to each field; simple predictions
+ *     4  one field predicts another: pump and total from the level, the level from the litres
  *
- * The best one (step 8, reference.patch) adds what stations share. calibrate.py builds this
- * file together with it, because steps 6 and 7 use its parts. */
+ * The best one (step 5, reference.patch) adds what stations share. calibrate.py builds this
+ * file together with it, because steps 3 and 4 use its parts. */
 #define main reference_main
 #define pack reference_pack
 #define unpack reference_unpack
@@ -19,7 +17,7 @@
 #undef unpack
 #include <bzlib.h>
 
-#if STEP <= 5
+#if STEP <= 2
 enum { ORDER, TIME, SEQ, LEVELS, PUMP, TOTAL, CHECK, TEMP, VOLT, STREAMS };
 
 typedef struct {
@@ -37,7 +35,7 @@ static void put_stream(Buffer *out, const Stream *s)
     unsigned b = sizeof best[1];
     compress2(best[0], &z, s->data, s->size, 9);
     BZ2_bzBuffToBuffCompress((char *)best[1], &b, (char *)s->data, (unsigned)s->size, 9, 0, 0);
-    int kind = STEP > 1 && b < z ? 2 : 1;
+    int kind = b < z ? 2 : 1;
     size_t size = kind == 2 ? b : z;
     const unsigned char *data = best[kind - 1];
     if (size >= s->size) {
@@ -78,57 +76,6 @@ static int get(int which)
     return stream[which].data[stream[which].at++];
 }
 
-#if STEP <= 2
-static void put_text(int which, const char *form, int value)
-{
-    char text[32];
-    sprintf(text, form, value);
-    for (const char *p = text; *p; p++)
-        put(which, *p);
-    put(which, '\n');
-}
-
-static int get_text(int which, int base)
-{
-    char *end;
-    int v = (int)strtol((char *)stream[which].data + stream[which].at, &end, base);
-    stream[which].at = (size_t)(end - (char *)stream[which].data) + 1;
-    return v;
-}
-
-/* Steps 1 and 2: every field of a line to its own column of text. */
-static void code_lines(bool packing, Day *d)
-{
-    static const char *form[] = {"%02d", "%05d", "%03d", "%04d", "%d", "%07d", "", "%d", "%d"};
-    for (int i = 0; i < d->count; i++) {
-        Reading *r = &d->r[i];
-        int *field[] = {&r->station, &r->time, &r->seq, &r->level, &r->pump, &r->total, NULL, &r->temp, &r->volt};
-        for (int f = 0; f < STREAMS; f++) {
-            if (f == CHECK)
-                continue;
-            int unit = STEP == 1 ? 1 : f == TEMP ? 5 : f == VOLT ? 25 : 1; /* the largest that stay within the rules */
-            if (packing)
-                put_text(f, form[f], rounded(*field[f], unit));
-            else
-                *field[f] = get_text(f, 10) * unit;
-        }
-        if (!packing && r->temp > 600)
-            r->temp = 600;
-        if (!packing && r->volt > 9999)
-            r->volt = 9999;
-        char text[128];
-        int right = check_value(text, first_fields(text, r));
-        if (packing && r->check == right)
-            put(CHECK, '\n');
-        else if (packing)
-            put_text(CHECK, "%02x", r->check);
-        else if (stream[CHECK].data[stream[CHECK].at] == '\n')
-            r->check = right, stream[CHECK].at++;
-        else
-            r->check = get_text(CHECK, 16);
-    }
-}
-#else
 static void put_number(int which, int value) /* small ones around 0 in one byte */
 {
     unsigned v = value < 0 ? 2 * (unsigned)-value - 1 : 2 * (unsigned)value;
@@ -156,11 +103,11 @@ static int number(bool packing, int which, int value)
 /* The value, or while it is close enough the one before. */
 static int held(bool packing, int which, int value, int before, int most)
 {
-    int next = STEP < 5 || abs(value - before) > most ? value : before;
+    int next = STEP < 2 || abs(value - before) > most ? value : before;
     return before + number(packing, which, next - before);
 }
 
-/* Steps 3 to 5: one station after the other. */
+/* One station after the other. */
 static void code_lines(bool packing, Day *d)
 {
     static Reading by[MAX_READINGS];
@@ -188,9 +135,7 @@ static void code_lines(bool packing, Day *d)
             r->total = last.total + number(packing, TOTAL, r->total - last.total);
             char text[128];
             int right = check_value(text, first_fields(text, r));
-            if (STEP == 3)
-                r->check = number(packing, CHECK, r->check);
-            else if (number(packing, CHECK, r->check == right))
+            if (number(packing, CHECK, r->check == right))
                 r->check = right;
             else
                 r->check = number(packing, CHECK, r->check);
@@ -206,12 +151,12 @@ static void code_lines(bool packing, Day *d)
             if (at[s] == n[s])
                 continue;
             int time = by[first[s] + at[s]].time;
-            if (STEP == 5 && ties && time < by[first[open[0]] + at[open[0]]].time)
+            if (STEP == 2 && ties && time < by[first[open[0]] + at[open[0]]].time)
                 ties = 0;
-            if (STEP < 5 || !ties || time == by[first[open[0]] + at[open[0]]].time)
+            if (STEP < 2 || !ties || time == by[first[open[0]] + at[open[0]]].time)
                 open[ties++] = s;
         }
-        if (STEP < 5) {
+        if (STEP < 2) {
             if (packing)
                 put(ORDER, d->r[i].station);
             else
@@ -228,7 +173,6 @@ static void code_lines(bool packing, Day *d)
             d->r[i] = by[first[open[pick]] + at[open[pick]]++];
     }
 }
-#endif
 
 static Buffer unpack(Buffer packed)
 {
@@ -272,7 +216,7 @@ static int held(Coder *c, Odds *wrong, Spread *size, int value, int guessed, int
     return clamp(guessed + code_small(c, size, hi - lo, off), lo, hi);
 }
 
-/* Steps 6 and 7: slot by slot, as the best packer does, but with less knowledge. */
+/* Steps 3 and 4: slot by slot, as the best packer does, but with less knowledge. */
 static void code_slots(Coder *c, Day *d, Grid *g)
 {
     static Reading made[MAX_READINGS], sorted[MAX_READINGS], before[100], older[100];
@@ -317,7 +261,7 @@ static void code_slots(Coder *c, Day *d, Grid *g)
                 *b = *o = r;
                 r.temp = b->temp = code_uniform(c, 1001, r.temp + 400) - 400;
                 r.volt = b->volt = code_uniform(c, 10000, r.volt);
-            } else if (STEP == 6) {
+            } else if (STEP == 3) {
                 r.pump = code_odds(c, &pump_odds[b->pump], r.pump);
                 bool same = r.pump == b->pump && b->pump == o->pump;
                 int grown = same && r.pump ? b->total - o->total : 0;

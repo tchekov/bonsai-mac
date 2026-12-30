@@ -574,8 +574,8 @@ class SummaryTests(_SuiteBase):
     def test_models_stand_side_by_side_in_the_order_of_the_suites(self):
         for problem in ("large", "aside"):
             shutil.copytree(self.root / "problems" / "hello", self.root / "problems" / problem)
-        self.write("16g-probes", "bench -p fast\nhello --mode single -p fast\n")
-        self.write("16g-jobs", "large -p fast\n")
+        self.write("16g-small", "bench -p fast\nhello --mode single -p fast\n")
+        self.write("16g-medium", "large -p fast\n")
         parts = [{"name": n, "kind": "milestone", "passed": n == "a"} for n in "ab"]
         for rid, extra in (("2026-12-06-0900-q", {"model": "qwen-35b", "quant": "UD-IQ2_XXS"}),
                            ("2026-12-06-1000-c", {"model": "lab/big", "quant": None, "local": False, "status": "timeout"})):

@@ -1,24 +1,22 @@
 """The handwritten cases of make_cases.py: calendars and commands. The results are the model's.
 
-A case with `today` uses nothing new: the untouched calcurse 4.9.1 has to agree as well. `needs`
-names earlier features, without which run.py skips the case.
+A case with `today` uses nothing new: the untouched calcurse 4.9.1 has to agree as well.
+`combined` has the cases that need two features.
 """
 from __future__ import annotations
 
 import model
 import run
 
-RANDOM = {"tags": 14, "mask": 14, "free": 14, "closed": 14, "moves": 14, "conflicts": 14, "undo": 10, "ical": 14}
-CASES: dict = {feature: [] for feature in run.FEATURES}
+RANDOM = {"tags": 14, "mask": 14, "free": 14, "closed": 14, "moves": 14, "conflicts": 14, "undo": 10, "ical": 14, "combined": 0}
+CASES: dict = {feature: [] for feature in run.PARTS}
 TAGS = [a for kind in ("apt", "recur-apt", "event", "recur-event", "todo") for a in (f"--format-{kind}", f"{kind} [%(tags)] %m\n")]
 HASHES = [a for kind in ("apt", "recur-apt", "event", "recur-event", "todo") for a in (f"--format-{kind}", "%(hash) %m\n")]
 NOTE = ">1f0c5d7e1c9c6b7f0a4fba9f7a3f2a7b6f6f6c1e"
 
 
-def add(feature: str, name: str, apts: list, *steps, todo=(), needs=(), today=False) -> None:
+def add(feature: str, name: str, apts: list, *steps, todo=(), today=False) -> None:
     case = {"name": name, "apts": list(apts), "todo": list(todo), "steps": [s if isinstance(s, dict) else {"args": s} for s in steps]}
-    if needs:
-        case["needs"] = list(needs)
     if today:
         case["today"] = True
     CASES[feature].append(case)
@@ -106,14 +104,14 @@ add("mask", "hash and raw form don't tell either", SECRET, ["-G", "--mask", *HAS
     todo=SECRET_TODO)
 add("mask", "only the exact tag counts", [f"04/{d:02}/2031 [1] {text}" for d, text in enumerate(
     ("Swim +private", "Swim +Private", "Swim +privates", "Swim private", "Swim +private.", "+private", "Swim +club +private +sea", "Swim +private-2", "Swim +not-private"), 1)],
-    ["-G", "--mask"], ["-Q", "--mask", "--from", "04/01/2031", "--days", "9"], needs=["tags"])
+    ["-G", "--mask"], ["-Q", "--mask", "--from", "04/01/2031", "--days", "9"])
 add("mask", "filters see the real description", SECRET, ["-G", "--mask", "--filter-pattern", "Therapy|Kim|ring"], ["-G", "--mask", "--filter-pattern", "Busy"],
     ["-G", "--mask", "--filter-hash", hash_of(SECRET[0])[:10]], ["-G", "--mask", "--filter-pattern", "private", "--filter-invert"], todo=SECRET_TODO)
-add("mask", "filters see the real tags", SECRET, ["-G", "--mask", "--filter-tag", "private"], ["-G", "--mask", "--filter-tag", "money"], needs=["tags"])
+add("mask", "filters see the real tags", SECRET, ["-G", "--mask", "--filter-tag", "private"], ["-G", "--mask", "--filter-tag", "money"])
 add("mask", "%(tags) for all five kinds", SECRET, ["-G", *TAGS], ["-G", "--mask", *TAGS], ["-Q", *TAGS, "--from", "03/03/2031", "--days", "5"], todo=SECRET_TODO)
 add("mask", "%(tags) in order, each once, without what isn't a tag",
     ["05/01/2031 [1] +zoo +ape and +bee", "05/02/2031 [1] +x +y +x +z +y", "05/03/2031 [1] No tag", "05/04/2031 [1] +A +3 b+c +d, +e +f-1", "05/05/2031 [1] +one  +two", "05/06/2031 [1] +ab +a +abc +ab"],
-    ["-G", "--format-event", "%(tags)\n"], ["-Q", "--from", "05/01/2031", "--days", "6", "--format-event", "<%(tags)> %m|%(tags)\n"], needs=["tags"])
+    ["-G", "--format-event", "%(tags)\n"], ["-Q", "--from", "05/01/2031", "--days", "6", "--format-event", "<%(tags)> %m|%(tags)\n"])
 PLAIN = [line.replace(" +money", "").replace(" +team", "") for line in SECRET]
 PLAIN_TODO = [line.replace(" +team", "") for line in SECRET_TODO]
 add("mask", "iCalendar", PLAIN, {"args": ["-x", "--mask"], "ical": True}, {"args": ["--export=ical", "--mask", "--export-uid"], "ical": True}, todo=PLAIN_TODO)
@@ -158,9 +156,9 @@ add("free", "hours that don't exist or end too early", WEEK, *(fails("--free", "
 add("free", "with filters", WEEK, ["--free", "45", "--hours", "08:00-18:00", "--from", "06/02/2031", "--filter-type", "recur-apt"],
     ["--free", "45", "--hours", "08:00-18:00", "--from", "06/02/2031", "--filter-pattern", "a"], ["--free", "45", "--hours", "08:00-18:00", "--from", "06/02/2031", "--filter-pattern", "a", "--filter-invert"])
 add("free", "filtered by tag", ["06/02/2031 @ 09:00 -> 06/02/2031 @ 10:00|Swim +sport", "06/02/2031 @ 12:00 -> 06/02/2031 @ 13:00|Film"],
-    ["--free", "30", "--from", "06/02/2031", "--filter-tag", "sport"], needs=["tags"])
+    ["--free", "30", "--from", "06/02/2031", "--filter-tag", "sport"])
 add("free", "masked is still busy, or free", ["06/02/2031 @ 09:00 -> 06/02/2031 @ 10:00|Doctor +private", "06/02/2031 @ 12:00 -> 06/02/2031 @ 13:00|Nap +private +free"],
-    ["--free", "30", "--mask", "--from", "06/02/2031"], needs=["mask"])
+    ["--free", "30", "--mask", "--from", "06/02/2031"])
 
 # ------------------------------------------------------------------ 4 closed days
 
@@ -178,17 +176,17 @@ add("closed", "a night that runs into a closed day", ["09/05/2031 @ 22:00 -> 09/
 add("closed", "a filter hides the closing event", SHOP, ["-Q", "--from", "09/03/2031", "--days", "3", "--filter-type", "recur-apt,recur-event"], ["-Q", "--from", "09/03/2031", "--days", "3", "--filter-pattern", "office"])
 add("closed", "only the exact tags count", ["10/01/2031 @ 09:00 -> 10/01/2031 @ 10:00 {1D} |Post +offices", "10/01/2031 @ 10:00 -> 10/01/2031 @ 11:00 {1D} |Post +Office", "10/01/2031 @ 11:00 -> 10/01/2031 @ 12:00 {1D} |office post",
                                                "10/01/2031 @ 12:00 -> 10/01/2031 @ 13:00 {1D} |+office", "10/02/2031 [1] Holiday +closed", "10/03/2031 [1] Holiday +Closed", "10/04/2031 [1] closed", "10/05/2031 [1] +closed"],
-    ["-Q", "--from", "10/01/2031", "--days", "5"], needs=["tags"])
+    ["-Q", "--from", "10/01/2031", "--days", "5"])
 add("closed", "closed on the first and the last day of the rule", ["09/01/2031 @ 09:00 -> 09/01/2031 @ 10:00 {1W -> 09/22/2031} |Market +office", "09/01/2031 [1] Rain +closed", "09/22/2031 [1] Snow +closed"],
     ["-Q", "--from", "08/31/2031", "--days", "31"])
 add("closed", "every month and every year", ["01/31/2031 [1] {1M} Closing the books +closed", "12/24/2030 [1] {1Y} Christmas +closed", "10/30/2031 @ 09:00 -> 10/30/2031 @ 10:00 {1D} |Mail +office"],
     ["-Q", "--from", "10/30/2031", "--days", "5", "--filter-type", "recur-apt"], ["-Q", "--from", "12/23/2031", "--days", "10", "--filter-type", "recur-apt"])
 add("closed", "a day closed twice", [SHOP[0], "09/03/2031 [1] Holiday +closed", "09/02/2031 [1] {1D -> 09/03/2031} Works +closed"], ["-Q", "--from", "09/01/2031", "--days", "4"])
 add("closed", "files and -G keep the rule", SHOP, ["-G"], ["-F", "--filter-pattern", "office"], ["-Q", "--from", "09/03/2031", "--days", "3"])
-add("closed", "free time on a closed day", SHOP, ["--free", "60", "--hours", "08:00-18:00", "--from", "09/03/2031", "--days", "3"],
-    ["--free", "60", "--hours", "08:00-18:00", "--from", "09/03/2031", "--days", "3", "--filter-type", "recur-apt"], needs=["free"])
-add("closed", "a watch every night, free time", ["09/01/2031 @ 22:00 -> 09/02/2031 @ 06:00 {1D} |Watch +office", "09/03/2031 [1] Holiday +closed"], ["--free", "60", "--from", "09/01/2031", "--days", "5"], needs=["free"])
-add("closed", "masked closing and office items", ["09/01/2031 @ 09:00 -> 09/01/2031 @ 10:00 {1D} |Case +office +private", "09/02/2031 [1] Funeral +closed +private"], ["-Q", "--mask", "--from", "09/01/2031", "--days", "3"], needs=["mask"])
+add("combined", "closed: free time on a closed day", SHOP, ["--free", "60", "--hours", "08:00-18:00", "--from", "09/03/2031", "--days", "3"],
+    ["--free", "60", "--hours", "08:00-18:00", "--from", "09/03/2031", "--days", "3", "--filter-type", "recur-apt"])
+add("combined", "closed: a watch every night, free time", ["09/01/2031 @ 22:00 -> 09/02/2031 @ 06:00 {1D} |Watch +office", "09/03/2031 [1] Holiday +closed"], ["--free", "60", "--from", "09/01/2031", "--days", "5"])
+add("closed", "masked closing and office items", ["09/01/2031 @ 09:00 -> 09/01/2031 @ 10:00 {1D} |Case +office +private", "09/02/2031 [1] Funeral +closed +private"], ["-Q", "--mask", "--from", "09/01/2031", "--days", "3"])
 add("closed", "without closed days as before", [line for line in SHOP if "+closed" not in line], ["-Q", "--from", "09/01/2031", "--days", "13"], today=True)
 
 # ------------------------------------------------------------------ 5 moved occurrences
@@ -214,10 +212,10 @@ add("moves", "raw form and hash include the moves", [YOGA % " ~10/13/2031=10/14/
     ["-G", "--filter-hash", hash_of(YOGA % " ~10/13/2031=10/14/2031@18:00")[:12]])
 add("moves", "filters on start and end ignore them", [YOGA % " ~10/06/2031=10/01/2031@18:00", BINS % " ~10/07/2031=10/20/2031"], ["-Q", "--from", "10/01/2031", "--days", "21", "--filter-start-from", "10/05/2031"],
     ["-Q", "--from", "10/01/2031", "--days", "21", "--filter-start-to", "10/06/2031"], ["-G", "--filter-end-from", "10/07/2031"])
-add("moves", "moved on or off a closed day", ["10/06/2031 @ 09:00 -> 10/06/2031 @ 10:00 {1W ~10/13/2031=10/15/2031@09:00 ~10/20/2031=10/21/2031@09:00} |Briefing +office", "10/15/2031 [1] Holiday +closed", "10/20/2031 [1] Strike +closed",
-                                                 "10/27/2031 [1] Storm +closed"], ALL[:3] + ["--to", "11/03/2031"], needs=["closed"])
-add("moves", "a closing event that is moved", ["10/01/2031 [1] {1W ~10/08/2031=10/09/2031} Cleaning +closed", "10/01/2031 @ 09:00 -> 10/01/2031 @ 10:00 {1D -> 10/16/2031} |Desk +office"], ALL[:3] + ["--to", "10/16/2031"], needs=["closed"])
-add("moves", "free time", [YOGA % " ~10/13/2031=10/14/2031@08:00"], ["--free", "60", "--from", "10/13/2031", "--days", "2"], needs=["free"])
+add("combined", "moves: moved on or off a closed day", ["10/06/2031 @ 09:00 -> 10/06/2031 @ 10:00 {1W ~10/13/2031=10/15/2031@09:00 ~10/20/2031=10/21/2031@09:00} |Briefing +office", "10/15/2031 [1] Holiday +closed", "10/20/2031 [1] Strike +closed",
+                                                 "10/27/2031 [1] Storm +closed"], ALL[:3] + ["--to", "11/03/2031"])
+add("combined", "moves: a closing event that is moved", ["10/01/2031 [1] {1W ~10/08/2031=10/09/2031} Cleaning +closed", "10/01/2031 @ 09:00 -> 10/01/2031 @ 10:00 {1D -> 10/16/2031} |Desk +office"], ALL[:3] + ["--to", "10/16/2031"])
+add("combined", "moves: free time", [YOGA % " ~10/13/2031=10/14/2031@08:00"], ["--free", "60", "--from", "10/13/2031", "--days", "2"])
 WHEN = "%(start:%F %H:%M) %(end:%F %H:%M) %s %e %S %E\n"
 add("moves", "start and end in other formats", [YOGA % " ~10/13/2031=10/14/2031@17:15"], ["-Q", "--from", "10/13/2031", "--days", "8", "--format-recur-apt", WHEN])
 add("moves", "old files are saved as before", [YOGA % " !11/03/2031", YOGA.replace("1W", "3D") % "", BINS % " !11/04/2031", "10/09/2031 @ 23:00 -> 10/11/2031 @ 00:00!Trip", "10/09/2031 [3] Fair"],
@@ -241,14 +239,14 @@ add("conflicts", "over midnight and up to midnight", ["11/14/2031 @ 22:00 -> 11/
 add("conflicts", "an item against itself", ["11/16/2031 @ 08:00 -> 11/17/2031 @ 10:00 {1D -> 11/19/2031} |Guard duty"], ["--conflicts", *NOVEMBER], ["--conflicts", "--from", "11/18/2031"])
 add("conflicts", "rules, ends and exceptions", ["11/03/2031 @ 09:00 -> 11/03/2031 @ 10:00 {1W -> 11/24/2031 !11/10/2031} |Stand-up", "11/03/2031 @ 09:30 -> 11/03/2031 @ 10:30 {1D} |Gym"], ["--conflicts", *NOVEMBER], ["--conflicts", "--from", "11/20/2031", "--days", "10"])
 add("conflicts", "what takes no time has no conflicts", ["11/18/2031 @ 09:00 -> 11/18/2031 @ 12:00|Exam", "11/18/2031 @ 10:00 -> 11/18/2031 @ 10:00|Reminder", "11/18/2031 @ 10:00 -> 11/18/2031 @ 11:00|Radio +free", "11/18/2031 [1] Holiday",
-                                                            "11/18/2031 @ 11:00 -> 11/18/2031 @ 11:30|Fire drill"], ["--conflicts", *NOVEMBER], needs=["free"])
+                                                            "11/18/2031 @ 11:00 -> 11/18/2031 @ 11:30|Fire drill"], ["--conflicts", *NOVEMBER])
 add("conflicts", "with filters", ["11/19/2031 @ 09:00 -> 11/19/2031 @ 12:00 {1W} |Class", "11/19/2031 @ 10:00 -> 11/19/2031 @ 11:00|Call", "11/19/2031 @ 10:30 -> 11/19/2031 @ 13:00|Walk"],
     ["--conflicts", *NOVEMBER, "--filter-type", "apt"], ["--conflicts", *NOVEMBER, "--filter-pattern", "^C"], ["--conflicts", *NOVEMBER, "--filter-pattern", "Class", "--filter-invert"], ["--conflicts", *NOVEMBER, "--filter-pattern", "Walk"])
-add("conflicts", "filtered by tag", ["11/19/2031 @ 09:00 -> 11/19/2031 @ 12:00|Class +school", "11/19/2031 @ 10:00 -> 11/19/2031 @ 11:00|Call", "11/19/2031 @ 10:30 -> 11/19/2031 @ 13:00|Walk +school"], ["--conflicts", *NOVEMBER, "--filter-tag", "school"], needs=["tags"])
-add("conflicts", "closed days", ["11/20/2031 @ 09:00 -> 11/20/2031 @ 10:00 {1D -> 11/23/2031} |Desk +office", "11/20/2031 @ 09:30 -> 11/20/2031 @ 10:30 {1D -> 11/23/2031} |Gym", "11/21/2031 [1] Holiday +closed"], ["--conflicts", *NOVEMBER], needs=["closed"])
-add("conflicts", "moved occurrences", ["11/24/2031 @ 09:00 -> 11/24/2031 @ 10:00 {1D -> 11/27/2031 ~11/25/2031=11/26/2031@09:30} |Desk", "11/25/2031 @ 09:00 -> 11/25/2031 @ 10:00|Doctor"], ["--conflicts", *NOVEMBER], needs=["moves"])
+add("conflicts", "filtered by tag", ["11/19/2031 @ 09:00 -> 11/19/2031 @ 12:00|Class +school", "11/19/2031 @ 10:00 -> 11/19/2031 @ 11:00|Call", "11/19/2031 @ 10:30 -> 11/19/2031 @ 13:00|Walk +school"], ["--conflicts", *NOVEMBER, "--filter-tag", "school"])
+add("combined", "conflicts: closed days", ["11/20/2031 @ 09:00 -> 11/20/2031 @ 10:00 {1D -> 11/23/2031} |Desk +office", "11/20/2031 @ 09:30 -> 11/20/2031 @ 10:30 {1D -> 11/23/2031} |Gym", "11/21/2031 [1] Holiday +closed"], ["--conflicts", *NOVEMBER])
+add("combined", "conflicts: moved occurrences", ["11/24/2031 @ 09:00 -> 11/24/2031 @ 10:00 {1D -> 11/27/2031 ~11/25/2031=11/26/2031@09:30} |Desk", "11/25/2031 @ 09:00 -> 11/25/2031 @ 10:00|Doctor"], ["--conflicts", *NOVEMBER])
 add("conflicts", "masked descriptions decide the order", ["11/28/2031 @ 09:00 -> 11/28/2031 @ 10:00|Zoo +private", "11/28/2031 @ 09:00 -> 11/28/2031 @ 10:00|Cinema", "11/29/2031 @ 09:00 -> 11/29/2031 @ 10:00|Ale +private", "11/29/2031 @ 09:00 -> 11/29/2031 @ 10:00|Bank"],
-    ["--conflicts", "--mask", *NOVEMBER], ["--conflicts", *NOVEMBER], needs=["mask"])
+    ["--conflicts", "--mask", *NOVEMBER], ["--conflicts", *NOVEMBER])
 
 # ------------------------------------------------------------------ 7 moving and undoing
 
@@ -307,12 +305,12 @@ EXPORT = {"args": ["-x"], "ical": True}
 BAND = "01/06/2032 @ 19:00 -> 01/06/2032 @ 21:00 {1W -> 02/24/2032 !01/20/2032%s} |Band practice%s"
 RENT = "01/01/2032 [1] {1M%s} Rent%s"
 add("ical", "categories of all five kinds", [BAND % ("", " +music +band"), RENT % ("", " +home"), "01/08/2032 @ 10:00 -> 01/08/2032 @ 11:00|+work Review +q1", "01/09/2032 [1] Fair +x +y +x", "01/10/2032 [1] Tea"], EXPORT, todo=["[1] Strings +music", "[2] Nothing"])
-add("ical", "what is no category", ["01/10/2032 [1] C++ +Not +3 a+b +ok", "01/11/2032 [1] +no, +Music"], EXPORT, needs=["tags"])
+add("ical", "what is no category", ["01/10/2032 [1] C++ +Not +3 a+b +ok", "01/11/2032 [1] +no, +Music"], EXPORT)
 add("ical", "a moved appointment", [BAND % (" ~01/13/2032=01/14/2032@18:30 ~02/03/2032=01/02/2032@20:00", " +music")], EXPORT, {"args": ["-x", "--export-uid"], "ical": True})
 add("ical", "a moved event", [RENT % (" ~02/01/2032=02/02/2032", "")], EXPORT)
 add("ical", "only moves with an effect are written", [BAND % (" ~01/14/2032=01/15/2032@18:30 ~01/20/2032=01/21/2032@19:00 ~03/02/2032=03/03/2032@19:00", ""), RENT % (" ~02/01/2032=02/02/2032 ~02/03/2032=02/04/2032", "")], EXPORT)
 add("ical", "closed days stay out of exports", ["01/05/2032 @ 09:00 -> 01/05/2032 @ 10:00 {1D ~01/07/2032=01/08/2032@09:00} |Desk +office", "01/08/2032 [1] Holiday +closed"], EXPORT)
-add("ical", "masked", [BAND % (" ~01/13/2032=01/14/2032@18:30", " +music +private"), "01/08/2032 @ 10:00 -> 01/08/2032 @ 11:00|Review +q1 +private", "01/09/2032 [1] Fair +x"], {"args": ["-x", "--mask"], "ical": True}, needs=["mask"])
+add("ical", "masked", [BAND % (" ~01/13/2032=01/14/2032@18:30", " +music +private"), "01/08/2032 @ 10:00 -> 01/08/2032 @ 11:00|Review +q1 +private", "01/09/2032 [1] Fair +x"], {"args": ["-x", "--mask"], "ical": True})
 add("ical", "exports without tags and moves as before", [BAND % ("", ""), RENT % (" !03/01/2032", ""), "01/08/2032 @ 10:00 -> 01/08/2032 @ 11:00!Review; late, long", "01/09/2032 [1] Fair"], ["-x"], ["-x", "--export-uid"], ["--export=pcal", "--filter-type", "event,apt"], todo=["[1] Strings", "[-3] Done"], today=True)
 
 

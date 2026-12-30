@@ -23,6 +23,6 @@ to do:
 	Appointment 3
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi
 

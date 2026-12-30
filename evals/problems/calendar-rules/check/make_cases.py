@@ -140,11 +140,8 @@ SHOW = ["--format-apt", "%(hash) %S %E %m|%(raw)", "--format-recur-apt", "R %S %
 TAGGED = [a for kind in ("apt", "recur-apt", "event", "recur-event", "todo") for a in (f"--format-{kind}", "[%(tags)] %m\n")]
 
 
-def case(calendar: Calendar, *steps: list, needs=(), **more) -> dict:
-    out = {"apts": calendar.apts, "todo": calendar.todo, "steps": [s if isinstance(s, dict) else {"args": s} for s in steps], **more}
-    if needs:
-        out["needs"] = list(needs)
-    return out
+def case(calendar: Calendar, *steps: list, **more) -> dict:
+    return {"apts": calendar.apts, "todo": calendar.todo, "steps": [s if isinstance(s, dict) else {"args": s} for s in steps], **more}
 
 
 def random_tags(r):
@@ -290,7 +287,7 @@ def main(argv: list) -> int:
         return 1 if bad else 0
     if len(argv) != 3 or argv[0] != "cases":
         sys.exit(__doc__)
-    for feature in run.FEATURES:
+    for feature in run.PARTS:
         written = [fill_in(c) for c in by_hand.CASES[feature]]
         cases = written + random_cases(feature, range(by_hand.RANDOM[feature]))
         problems = compare(argv[1], cases) + [f"today: {p}" for p in compare(argv[2], [c for c in cases if c.get("today")])]

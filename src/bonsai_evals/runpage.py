@@ -88,10 +88,10 @@ def _outcome(info: dict, seconds: float) -> list[str]:
             notes.append(f"measured: {scoring.measured(scoring.counted(checks)[0]) or 'nothing'}")
         elif scoring.missing(checks):
             notes.append("missing: " + ", ".join(_missed(c) for c in scoring.missing(checks)))
-        if seconds > scoring.EARLY_SECS and any(c.get("first") for c in scoring.counted(checks)):
+        if seconds > scoring.EARLY_SECS and scoring.allowed_longer(info) and any(c.get("first") for c in scoring.counted(checks)):
             early, of = scoring.reached_within(checks, scoring.EARLY_SECS), scoring.reached(checks)[1]
             notes.append(f"after the first {scoring.EARLY_SECS // 3600} hours: "
-                         + (f"level {early}" if scoring.kind(checks) == "levels" else f"{early} of {of}"))
+                         + (scoring.text(info["early"]["checks"]) if info.get("early") else f"level {early}" if scoring.kind(checks) == "levels" else f"{early} of {of}"))
     lines += [f"- {n}" for n in notes] + [""] * bool(notes)
     warnings = [scored_text(info)] if scored_text(info) else []
     if info.get("hidden_access"):
@@ -156,7 +156,9 @@ def _checks(info: dict) -> list[str]:
         lines += [f"## {'Milestones' if what == 'milestone' else 'Requirements'}", "",
                   *table([name, "reached" if what == "milestone" else "met", "tests"] + ["first reached"] * timed, rows), ""]
         if what == "milestone":
-            lines += ["Only a complete milestone counts; *tests* shows how close the others came."
+            lines += [("The percentage in the result weighs every milestone the same, and leaves out tests that "
+                       "passed before the agent started." if scoring.share(checks) is not None else
+                       "Only a complete milestone counts; *tests* shows how close the others came.")
                       + (" *First reached* is known to about "
                          f"{ui.duration(progress_stretch(info.get('seconds') or 0))}." if timed else ""), ""]
     guards = [c for c in checks if c.get("kind") == "guard"]

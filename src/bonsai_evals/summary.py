@@ -112,8 +112,9 @@ def _points(info: dict, totals: dict[str, int]) -> tuple[int, int] | None:
 
 
 def score_text(info: dict, totals: dict[str, int]) -> str:
-    found = _points(info, totals)
-    return f"{found[0]}/{found[1]}" if found else "–"
+    """"2/6 · 53%", or "2/6" for a result without a share."""
+    found, part = _points(info, totals), scoring.share(info.get("checks") or [])
+    return f"{found[0]}/{found[1]}" + (f" · {part}%" if part is not None else "") if found else "–"
 
 
 def _span(values: list, text=str) -> str:
@@ -125,13 +126,15 @@ def _span(values: list, text=str) -> str:
 
 
 def _cell(found: list[tuple[str, dict]], totals: dict[str, int]) -> str:
-    """One model on one problem: `[5/8](report) · 6.2 h`, or the range of several runs."""
+    """One model on one problem: `[2/6 · 53%](report) · 2.9 h`, or the range of several runs."""
     done = [(rid, info) for rid, info in found if info.get("status") in DONE]
     if not done:
         return ended(found[0][1]) if found else ""
     infos = [info for _, info in done]
     points = [p for p in (_points(info, totals) for info in infos) if p]
     score = f"{_span([p[0] for p in points])}/{points[0][1]}" if points else "not counted"
+    shares = [s for s in (scoring.share(info.get("checks") or []) for info in infos) if s is not None]
+    score += f" · {_span(shares)}%" if points and shares else ""
     times = [seconds(info) for info in infos if seconds(info)]
     bits = [score, _span(times, hours) if times else ""]
     if len(done) == 1:
@@ -229,7 +232,10 @@ def render(root: Path, legacy: bool = False) -> str:
     several = len(machines) > 1
     lines += ["## Results", "",
               "The score and the time of each model; a score links to its run. *Scored by* says what it "
-              "counts, for example milestones. Several runs show the lowest and highest. *How*: the mode "
+              "counts, for example milestones. "
+              + ("A percentage next to it is the share of the hidden tests that pass, every milestone with the same "
+                 "weight, or of the way to the last level. " if any(scoring.share(i.get("checks") or []) is not None for i in runs) else "")
+              + "Several runs show the lowest and highest. *How*: the mode "
               "(multi: the task loop, single: one session) and the profile. A run that ended before the agent was "
               "finished says why. Runs without a result only show up when there is no other."
               + (" A cloud model has no profile and may compact its context, whatever its row says."
@@ -258,6 +264,7 @@ def render(root: Path, legacy: bool = False) -> str:
         rows.append([f"[{when}]({rdir.name}/report.md)" if (rdir / "report.md").exists() else when,
                      *([info.get("machine_tag") or "unknown"] if several else []),
                      info.get("problem") or "?", _how(info, versions), names.model_quant(info), info.get("suite") or "",
+                     scoring.text(info["checks"]) if scoring.share(info.get("checks") or []) is not None else
                      f"{found[0]}/{found[1]} {scoring.unit(info['checks'])}" if found else "–",
                      ended(info) or "finished", hours(seconds(info)) if seconds(info) else "–", m.get("sessions") or "–",
                      _num(m.get("avg_tok_per_s")), _num(m.get("peak_wired_gb"))])

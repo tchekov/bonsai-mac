@@ -14,5 +14,5 @@ elif [ "$1" = 'expected' ]; then
 	German Class
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

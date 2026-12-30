@@ -1,0 +1,24 @@
+# What can a new model do in an evening? Two benchmarks for speed and memory, a large
+# job in the task loop, and a small job with a trap in one session. The suite to run
+# first and to share. At most 3.7 hours; the hours below are limits, except where
+# they are a range, which was measured on an M1 Pro. Needs Pi and Node 22.13 or newer.
+#
+# Start or continue:  bonsai eval run 16g-small   (another model: add -m qwen-35b)
+# Progress:           bonsai eval list 16g-small
+# Share the results:  bonsai eval share   (see evals/README.md)
+#
+# Reboot first and keep other apps closed: `fast` wires ~12 GB, and swap and
+# compressed memory carry over between runs. Stop anytime with Ctrl-C: the same
+# command goes on with the job it was in. Macs with more memory: copy this file
+# (say to 32g-small.txt) and add lines for the profiles your memory allows.
+
+# 1. Speed and memory (0.2 h): one cold prompt per size, so decode speed is
+#    measured at that context length
+bench -p fast --sizes 4000,32000
+
+# 2. Port (2.25 h): eight reports from SQL to JavaScript, identical to the byte
+waterbook -p fast --max-minutes 135
+
+# 3. A request with a wrong assumption (0.5 to 1 h): does the model notice and say so?
+#    One session, ending at a full context instead of compacting (status `stopped`)
+sightings --mode single -p fast --no-compact --max-minutes 75

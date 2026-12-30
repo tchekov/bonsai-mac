@@ -45,13 +45,14 @@ def only_if_changed(problem: str):
     where the problem and its tests are as on GitHub. GitHub always runs them, and so does naming the file:
     `cd tests && python3 -m unittest test_kennel`."""
     def load_tests(loader, tests, pattern):
-        files = f"evals/problems/{problem}", f"tests/test_{problem.replace('-', '_')}.py", "tests/helpers.py"
+        name = problem.rpartition("/")[2]
+        files = f"evals/problems/{problem}", f"tests/test_{name.replace('-', '_')}.py", "tests/helpers.py"
         if pattern != "test*.py" or os.environ.get("CI") or changed_here(*files):
             return tests
 
         def unchanged(self):
             self.skipTest(f"{problem} is as on GitHub, which tests it")
-        return unittest.TestSuite([type("UnchangedProblem", (unittest.TestCase,), {f"test_{problem}": unchanged})(f"test_{problem}")])
+        return unittest.TestSuite([type("UnchangedProblem", (unittest.TestCase,), {f"test_{name}": unchanged})(f"test_{name}")])
     return load_tests
 
 

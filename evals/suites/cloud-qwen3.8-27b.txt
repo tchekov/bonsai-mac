@@ -1,4 +1,5 @@
-# Qwen3.8 27B through OpenRouter: the lines of `16g-probes` and `16g-jobs`.
+# Qwen3.8 27B through OpenRouter: the jobs of `16g-small` and `16g-large`,
+# and the vague request of `16g-medium`.
 #
 # The full-precision model that Ternary Bonsai 2.5 27B compresses: next to the same
 # lines on the Mac, it shows what the ternary compression costs. The runs of
@@ -19,15 +20,13 @@
 # US dollars per million tokens (December 2026), for the estimate until bonsai has asked.
 price qwen/qwen3.8-27b@crusoe/bf16 {"input": 0.25, "output": 2.00, "cache_read": 0.15}
 
-# 1. The probes: one session each
-kennel --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
-sightings --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
-ledger-import --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
-sales-report --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
+# 1. One session each
+sightings --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 75
+ledger-import --mode single -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 75
 
 # 2. The large jobs in the task loop. No earlier runs to estimate the cost from:
 #    set a spending limit on the key
-airtime -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 960
-waterbook -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 960
-uplink -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 960
-calendar-rules -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 960
+waterbook -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 135
+airtime -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 360
+uplink -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 240
+calendar-rules -m qwen/qwen3.8-27b@crusoe/bf16 --max-minutes 330

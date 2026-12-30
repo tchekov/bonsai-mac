@@ -45,7 +45,7 @@ following sections, also.
 The `run-test` helper
 ---------------------
 
-The `run-test` helper is a simple C program that makes writing script-based
+The `run-test` helper, which `make check` builds as `build/run-test`, is a simple C program that makes writing script-based
 test cases much easier. Tests for the calcurse command line interface usually
 invoke the calcurse binary with some special command line options and compare
 the output with a hardcoded set of expected results. Unfortunately, comparing
@@ -69,7 +69,7 @@ Here is a simple example on how to use `run-test`:
     elif [ "$1" = 'expected' ]; then
       echo 'abracadabra'
     else
-      ./run-test "$0"
+      ../build/run-test "$0"
     fi
 
 If the script is run without any parameters, it simply invokes `run-test`,
@@ -80,8 +80,8 @@ passing `expected` as the first parameter which results in the script printing
 the expected result for this test (see the `elif` branch). Finally, `run-test`
 compares both outputs, prints a message indicating whether they are equal and
 sets the exit status accordingly. This exit status is then passed on to the
-original instance of the test script and returned since `./run-test "$0"` is
-the last command that is run if the script is invoked without any parameters.
+original instance of the test script and returned since
+`../build/run-test "$0"` is the last command that is run if the script is invoked without any parameters.
 
 You should stick to this strategy whenever you want to check the output of a
 non-interactive calcurse instance in a test. Check the following tests for some

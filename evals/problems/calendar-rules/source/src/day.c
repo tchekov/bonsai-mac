@@ -174,10 +174,10 @@ static int day_cmp(struct day_item **pa, struct day_item **pb)
 		if (!(a_state & APOINT_NOTIFY) && (b_state & APOINT_NOTIFY))
 			return 1;
 
-		return strcmp(day_item_get_mesg(a), day_item_get_mesg(b));
+		return mesg_cmp(day_item_get_mesg(a), day_item_get_mesg(b));
 	} else if ((a->type == EVNT || a->type == RECUR_EVNT) &&
 		   (b->type == EVNT || b->type == RECUR_EVNT)) {
-		return strcmp(day_item_get_mesg(a), day_item_get_mesg(b));
+		return mesg_cmp(day_item_get_mesg(a), day_item_get_mesg(b));
 	}
 
 	return a->type - b->type;

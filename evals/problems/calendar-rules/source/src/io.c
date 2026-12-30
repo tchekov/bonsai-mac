@@ -824,7 +824,8 @@ void io_load_todo(struct item_filter *filter)
 				(filter->regex && regexec(filter->regex, e_todo, 0, 0, 0)) ||
 				(filter->priority && id != filter->priority) ||
 				(filter->completed && !completed) ||
-				(filter->uncompleted && completed)
+				(filter->uncompleted && completed) ||
+				!filter_tags_match(filter, e_todo)
 			);
 			if (filter->hash) {
 				todo = todo_add(e_todo, id, completed, note);

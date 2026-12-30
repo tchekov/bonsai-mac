@@ -3,8 +3,8 @@
 
     calibrate.py [GATEWAYS]     default 50; about a minute
 
-Builds steps 1 to 7 (ladder.c) and step 8 (reference.patch) and packs one day each of 50 made-up
-gateways, the samples and the hidden size files. A threshold belongs a third of the way from the
+Builds the starting material (step 0), steps 1 to 4 (ladder.c) and step 5 (reference.patch), and
+packs one day each of 50 made-up gateways, the samples and the hidden size files. A threshold belongs a third of the way from the
 better of two neighbouring steps to the weaker one. Every packed file is unpacked and compared.
 bzip2's header is needed for the ladder; macOS and most Linux systems have it.
 """
@@ -23,19 +23,20 @@ import make_days
 import run
 
 HERE = Path(__file__).resolve().parent
-STEPS = 8
+STEPS = 5
 
 
 def build_all(tmp: Path) -> list[Path]:
-    """The reference packers, step 1 to 8."""
+    """The starting material and the reference packers: step 0 to 5."""
     (tmp / "x.patch").write_bytes((HERE / "reference.patch").read_bytes())
     (tmp / "codec").mkdir()
     (tmp / "codec" / "codec.c").write_bytes((run.SOURCE / "codec" / "codec.c").read_bytes())
+    (tmp / "start.c").write_bytes((run.SOURCE / "codec" / "codec.c").read_bytes())
     subprocess.run(["git", "apply", "x.patch"], cwd=tmp, check=True, env={"GIT_CEILING_DIRECTORIES": str(tmp.parent),
                                                                       "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin"})
     out = []
-    for step in range(1, STEPS + 1):
-        what = ["codec/codec.c"] if step == STEPS else [f"-DSTEP={step}", '-DREFERENCE="codec/codec.c"', f"-I{tmp}",
+    for step in range(STEPS + 1):
+        what = ["start.c"] if step == 0 else ["codec/codec.c"] if step == STEPS else [f"-DSTEP={step}", '-DREFERENCE="codec/codec.c"', f"-I{tmp}",
                                                        str(HERE / "ladder.c"), "-lbz2"]
         subprocess.run(["clang", "-std=c11", "-O2", "-w", "-o", f"step{step}", *what, "-lz", "-lm"], cwd=tmp, check=True)
         out.append(tmp / f"step{step}")
@@ -103,8 +104,8 @@ def main(argv: list) -> int:
 
         for label, size in STANDARD.items():
             row(label, lambda _, text, size=size: size(text))
-        steps = [row("step 0, the starting material", lambda _, text: 4 + len(zlib.compress(text, 9)))]
-        for step, codec in enumerate(codecs, 1):
+        steps = []
+        for step, codec in enumerate(codecs):
             steps.append(row(f"step {step}", lambda name, text, codec=codec: packed_size(codec, name, text, tmp)))
     print("\na third of the way up from the better step, and what is set in measure.py:")
     good = True

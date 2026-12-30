@@ -1796,5 +1796,5 @@ Import process report: 0238 lines read
 	Every other day - forever
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

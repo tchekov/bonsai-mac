@@ -77,10 +77,10 @@ wrong.</p>
 <h2 id="suites">Suites: a night's work</h2>
 <p>A comparison needs many runs, and one takes hours. A <strong>suite</strong> is a text file with one run per line. You
 start it in the evening, and it works through the list.</p>
-<pre><code># 16g-probes: what goes wrong that a large job wouldn't show?
-bench -p lite --sizes 4000,32000
-parson-array-find --mode single
-kennel --mode single</code></pre>
+<pre><code># 16g-small: what can a new model do in an evening?
+bench -p fast --sizes 4000,32000
+waterbook -p fast --max-minutes 135
+sightings --mode single -p fast --no-compact --max-minutes 75</code></pre>
 <p>Going through it once is a <strong>pass</strong>. Each run writes down which pass it belongs to, and that is enough for
 bonsai to know what is left ([[evals.suites.Pass]]). Start the suite again after Ctrl-C and it goes on; start it again
 when it is complete and a new pass begins.</p>

@@ -57,7 +57,7 @@ class UplinkTests(unittest.TestCase):
         self.assertEqual(make_days.check_value("00:03:17;S07;412;1834;1;0058213"), "2c")
 
     def test_the_level_is_decided_in_whole_numbers(self):
-        self.assertEqual([measure.level(size, 100) for size in (105, 106, 1200, 1201)], [8, 7, 1, 0])
+        self.assertEqual([measure.level(size, 100) for size in (105, 106, 350, 351)], [5, 4, 1, 0])
 
     def test_every_rule_about_the_unpacked_file(self):
         want = day(READING, READING)
@@ -104,8 +104,8 @@ class UplinkTests(unittest.TestCase):
     def test_the_check_scores_the_reference_and_a_crash(self):
         with tempfile.TemporaryDirectory(prefix="uplink-") as name:
             tmp = Path(name).resolve()
-            for n, (mistake, want) in enumerate((("nothing wrong", "level 8 of 8: 0.923 "),
-                                                 ("crashes without readings", "level 7 of 8: 0.923 "))):
+            for n, (mistake, want) in enumerate((("nothing wrong", "level 5 of 5: 0.923 "),
+                                                 ("crashes without readings", "level 4 of 5: 0.923 "))):
                 source = variants.reference(tmp / f"repo{n}")
                 variant = next(v for v in variants.VARIANTS if v[0] == mistake)
                 source.write_text(variants.with_mistake(source.read_text(), variant))

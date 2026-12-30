@@ -1,13 +1,13 @@
 diff --git a/codec/codec.c b/codec/codec.c
-index ab312df..f3a4996 100644
+index bfd49da..f3a4996 100644
 --- a/codec/codec.c
 +++ b/codec/codec.c
 @@ -3,14 +3,31 @@
   *     codec pack IN OUT
   *     codec unpack IN OUT
   *
-- * A packed file is the size of the day file (4 bytes, lowest first), then its text
-- * compressed with zlib. */
+- * Every field of a reading is stored as the difference to the station's reading before,
+- * and every field has a stream of its own, compressed with zlib. */
 + * Every reading is predicted from what both sides already know, and an arithmetic coder
 + * stores only what the prediction leaves open. Packing and unpacking run the same function
 + * (`code_day`), so they always make the same predictions:
@@ -23,8 +23,8 @@ index ab312df..f3a4996 100644
 + *   volt    the same with a gain per station, and a drop while the pump runs
 + *
 + * A file that doesn't look like this is stored with zlib instead. The first byte says which. */
-+#include <stdbool.h>
- #include <stdint.h>
+ #include <stdbool.h>
++#include <stdint.h>
  #include <stdio.h>
  #include <stdlib.h>
  #include <string.h>
@@ -45,34 +45,23 @@ index ab312df..f3a4996 100644
      if (!b.data)
          fail("out of memory");
      return b;
-@@ -50,33 +67,915 @@ static void write_file(const char *path, Buffer b)
-         fail("cannot write the output file");
- }
+@@ -52,7 +69,8 @@ static void write_file(const char *path, Buffer b)
  
--static Buffer pack(Buffer day)
-+/* ---- the day file ---------------------------------------------------------------- */
-+
+ /* ---- the day file ---------------------------------------------------------------- */
+ 
+-enum { MAX_READINGS = 4000, EVERY = 600 };
 +enum { MAX_READINGS = 4000, SLOTS = 144, EVERY = 600, DAY = 86400, LATEST = 3 };
 +enum { TEMP_OFF = 3, VOLT_OFF = 20 };
-+
-+typedef struct {
-+    int time, station, seq, level, pump, total, check, temp, volt;
-+} Reading;
-+
-+typedef struct {
-+    int gateway, year, month, day, count;
-+    Reading r[MAX_READINGS];
-+} Day;
-+
+ 
+ typedef struct {
+     int time, station, seq, level, pump, total, check, temp, volt;
+@@ -63,7 +81,15 @@ typedef struct {
+     Reading r[MAX_READINGS];
+ } Day;
+ 
+-/* The first six fields of a line; returns their length. */
 +static int check_value(const char *text, int length)
- {
--    uLongf size = compressBound(day.size);
--    Buffer out = new_buffer(4 + size);
--    for (int i = 0; i < 4; i++)
--        out.data[i] = (unsigned char)(day.size >> (8 * i));
--    if (compress2(out.data + 4, &size, day.data, day.size, 9) != Z_OK)
--        fail("cannot compress");
--    out.size = 4 + size;
++{
 +    unsigned v = 7;
 +    for (int i = 0; i < length; i++)
 +        v = (v * 31 + (unsigned char)text[i]) & 255;
@@ -80,54 +69,14 @@ index ab312df..f3a4996 100644
 +}
 +
 +/* One line without its check value; returns the length up to field 6. */
-+static int first_fields(char *out, const Reading *r)
-+{
-+    return sprintf(out, "%02d:%02d:%02d;S%02d;%03d;%04d;%d;%07d", r->time / 3600, r->time / 60 % 60, r->time % 60,
-+                   r->station, r->seq, r->level, r->pump, r->total);
-+}
-+
-+static Buffer format_day(const Day *d)
-+{
-+    Buffer out = new_buffer(64 + (size_t)d->count * 64);
-+    char *p = (char *)out.data;
-+    p += sprintf(p, "GWLOG;G%02d;%04d-%02d-%02d\n", d->gateway, d->year, d->month, d->day);
-+    for (int i = 0; i < d->count; i++) {
-+        const Reading *r = &d->r[i];
-+        p += first_fields(p, r);
-+        p += sprintf(p, ";%02x;%c%02d.%d;%d.%03d\n", r->check, r->temp < 0 ? '-' : '+', abs(r->temp) / 10,
-+                     abs(r->temp) % 10, r->volt / 1000, r->volt % 1000);
-+    }
-+    out.size = (size_t)(p - (char *)out.data);
-     return out;
+ static int first_fields(char *out, const Reading *r)
+ {
+     return sprintf(out, "%02d:%02d:%02d;S%02d;%03d;%04d;%d;%07d", r->time / 3600, r->time / 60 % 60, r->time % 60,
+@@ -112,135 +138,844 @@ static bool parse_day(Buffer text, Day *d)
+     return same;
  }
  
-+/* False if the text is anything but a day file in its usual form. */
-+static bool parse_day(Buffer text, Day *d)
-+{
-+    const char *p = (const char *)text.data;
-+    int used = 0;
-+    if (sscanf(p, "GWLOG;G%2d;%4d-%2d-%2d%n", &d->gateway, &d->year, &d->month, &d->day, &used) != 4)
-+        return false;
-+    for (p += used + 1, d->count = 0; p < (const char *)text.data + text.size; p += used + 1) {
-+        int h, m, s, whole, tenth, volts, thousandths;
-+        char sign;
-+        if (d->count == MAX_READINGS)
-+            return false;
-+        Reading *r = &d->r[d->count++];
-+        if (sscanf(p, "%2d:%2d:%2d;S%2d;%3d;%4d;%1d;%7d;%2x;%c%2d.%1d;%1d.%3d%n", &h, &m, &s, &r->station, &r->seq,
-+                   &r->level, &r->pump, &r->total, (unsigned *)&r->check, &sign, &whole, &tenth, &volts, &thousandths,
-+                   &used) != 14)
-+            return false;
-+        r->time = h * 3600 + m * 60 + s;
-+        r->temp = (sign == '-' ? -1 : 1) * (whole * 10 + tenth);
-+        r->volt = volts * 1000 + thousandths;
-+    }
-+    Buffer again = format_day(d);
-+    bool same = again.size == text.size && memcmp(again.data, text.data, text.size) == 0;
-+    free(again.data);
-+    return same;
-+}
-+
+-/* ---- the packed file --------------------------------------------------------------- */
 +/* ---- the arithmetic coder ---------------------------------------------------------- */
 +
 +/* Codes a value into, or reads it from, `buf`: every code_… function takes the value when
@@ -195,7 +144,9 @@ index ab312df..f3a4996 100644
 +        c->at--;
 +    c->buf.size = c->at;
 +}
-+
+ 
+-/* The fields are kept apart, each in a stream of its own that is compressed by itself. */
+-enum { ORDER, TIME, SEQ, LEVEL, PUMP, TOTAL, CHECK, TEMP, VOLT, STREAMS };
 +static int code_uniform(Coder *c, int choices, int value)
 +{
 +    uint64_t unit = ((uint64_t)1 << 32) / (uint64_t)choices;
@@ -206,7 +157,7 @@ index ab312df..f3a4996 100644
 +    narrow(c, unit * (uint64_t)value, unit * ((uint64_t)value + 1));
 +    return value;
 +}
-+
+ 
 +static bool code_bit(Coder *c, double chance, bool value)
 +{
 +    chance = chance < 0.0005 ? 0.0005 : chance > 0.9995 ? 0.9995 : chance;
@@ -218,7 +169,10 @@ index ab312df..f3a4996 100644
 +}
 +
 +/* A bit whose chance is learned; `yes` and `no` start as a guess. */
-+typedef struct {
+ typedef struct {
+-    unsigned char data[MAX_READINGS * 12];
+-    size_t size, at;
+-} Stream;
 +    double yes, no;
 +} Odds;
 +
@@ -228,36 +182,78 @@ index ab312df..f3a4996 100644
 +    *(value ? &o->yes : &o->no) += 1;
 +    return value;
 +}
-+
+ 
+-static Stream stream[STREAMS];
 +static double bell[2049]; /* the normal distribution's integral from -8 to 8 */
-+
+ 
+-/* A stream: how it is stored (0 as it is, 1 with zlib), packed size, plain size, data. */
+-static void put_stream(Buffer *out, const Stream *s)
 +static double small_exp(double x) /* for x <= 0; no libm, whose results differ between systems */
-+{
+ {
+-    static unsigned char packed[sizeof s->data + 1000];
+-    uLongf size = sizeof packed;
+-    if (compress2(packed, &size, s->data, s->size, 9) != Z_OK)
+-        fail("cannot compress");
+-    int kind = size < s->size;
+-    if (!kind)
+-        size = s->size;
+-    unsigned char head[5] = {(unsigned char)(kind | size >> 16 << 1), (unsigned char)size, (unsigned char)(size >> 8),
+-                             (unsigned char)s->size, (unsigned char)(s->size >> 8)};
+-    memcpy(out->data + out->size, head, 5);
+-    memcpy(out->data + out->size + 5, kind ? packed : s->data, size);
+-    out->size += 5 + size;
+-}
+-
+-static void get_stream(Buffer in, size_t *at, Stream *s)
+-{
+-    const unsigned char *head = in.data + *at;
+-    size_t size = (size_t)(head[0] >> 1) << 16 | head[1] | (size_t)head[2] << 8;
+-    uLongf plain = sizeof s->data;
+-    if (!(head[0] & 1))
+-        memcpy(s->data, head + 5, size);
+-    else if (uncompress(s->data, &plain, head + 5, size) != Z_OK)
+-        fail("not a packed file");
+-    *at += 5 + size;
 +    double y = x / 1024, e = 1 + y * (1 + y / 2 * (1 + y / 3 * (1 + y / 4)));
 +    for (int i = 0; i < 10; i++)
 +        e *= e;
 +    return x < -700 ? 0 : e;
-+}
-+
+ }
+ 
+-/* Small numbers around 0 take one byte, larger ones up to five. */
+-static void put_number(int which, int value)
 +static void make_bell(void)
-+{
+ {
+-    Stream *s = &stream[which];
+-    unsigned v = value < 0 ? 2 * (unsigned)-value - 1 : 2 * (unsigned)value;
+-    for (; v >= 128; v >>= 7)
+-        s->data[s->size++] = (unsigned char)(v | 128);
+-    s->data[s->size++] = (unsigned char)v;
 +    for (int i = 1; i <= 2048; i++) {
 +        double x = (i - 0.5) / 128 - 8;
 +        bell[i] = bell[i - 1] + small_exp(-x * x / 2);
 +    }
 +    for (int i = 0; i <= 2048; i++)
 +        bell[i] /= bell[2048];
-+}
-+
+ }
+ 
+-static int get_number(int which)
 +static double normal(double x)
-+{
+ {
+-    Stream *s = &stream[which];
+-    unsigned v = 0, byte = 128;
+-    for (int shift = 0; byte & 128; shift += 7)
+-        v |= ((byte = s->data[s->at++]) & 127) << shift;
+-    return v & 1 ? -(int)(v / 2) - 1 : (int)(v / 2);
 +    if (x <= -8 || x >= 8)
 +        return x > 0;
 +    double at = (x + 8) * 128;
 +    int i = (int)at;
 +    return bell[i] + (at - i) * (bell[i + 1] - bell[i]);
-+}
-+
+ }
+ 
+-/* Packing writes the value, unpacking reads it; both return it. */
+-static int number(bool packing, int which, int value)
 +enum { PARTS = 12 };
 +
 +/* A guess at a number: a mix of normal distributions. */
@@ -267,24 +263,47 @@ index ab312df..f3a4996 100644
 +} Guess;
 +
 +static void guess(Guess *g, double weight, double mean, double sd)
-+{
+ {
+-    if (packing)
+-        put_number(which, value);
+-    return packing ? value : get_number(which);
 +    g->weight[g->n] = weight;
 +    g->mean[g->n] = mean;
 +    g->sd[g->n++] = sd;
-+}
-+
+ }
+ 
+-/* A reading as differences to the station's one before. */
+-static void code_reading(bool packing, Reading *r, const Reading *last)
 +static double below(const Guess *g, double x)
-+{
+ {
+-    r->time = last->time + EVERY + number(packing, TIME, r->time - last->time - EVERY);
+-    r->seq = last->seq + 1 + number(packing, SEQ, r->seq - last->seq - 1);
+-    r->level = last->level + number(packing, LEVEL, r->level - last->level);
+-    r->pump = last->pump ^ number(packing, PUMP, r->pump ^ last->pump);
+-    r->total = last->total + number(packing, TOTAL, r->total - last->total);
+-    r->check = number(packing, CHECK, r->check);
+-    r->temp = last->temp + number(packing, TEMP, r->temp - last->temp);
+-    r->volt = last->volt + number(packing, VOLT, r->volt - last->volt);
 +    double sum = 0, all = 0;
 +    for (int i = 0; i < g->n; i++) {
 +        sum += g->weight[i] * normal((x - g->mean[i]) / g->sd[i]);
 +        all += g->weight[i];
 +    }
 +    return sum / all;
-+}
-+
+ }
+ 
+-/* All readings in the order of their lines. Before each one comes its station. */
+-static void code_day(bool packing, Day *d)
 +static int code_number(Coder *c, const Guess *g, int lo, int hi, int value)
-+{
+ {
+-    Reading last[100];
+-    for (int s = 0; s < 100; s++)
+-        last[s] = (Reading){.time = -EVERY, .station = s, .seq = -1};
+-    for (int i = 0; i < d->count; i++) {
+-        Reading *r = &d->r[i];
+-        r->station = number(packing, ORDER, r->station);
+-        code_reading(packing, r, &last[r->station]);
+-        last[r->station] = *r;
 +    double from = below(g, lo - 0.5), all = below(g, hi + 0.5) - from, flat = 0.002, n = (double)hi - lo + 1;
 +    double scale = 4294967296.0 - n;
 +#define EDGE(v) ((uint64_t)(scale * ((all > 1e-9 ? (1 - flat) * (below(g, (v) - 0.5) - from) / all : 0) + \
@@ -299,12 +318,13 @@ index ab312df..f3a4996 100644
 +            else
 +                top = middle - 1;
 +        }
-+    }
+     }
 +    narrow(c, EDGE(value), value == hi ? (uint64_t)1 << 32 : EDGE(value + 1));
 +#undef EDGE
 +    return value;
-+}
-+
+ }
+ 
+-static Buffer pack(Buffer text)
 +/* A small whole number around 0 whose usual size is learned. */
 +typedef struct {
 +    double size, n;
@@ -409,13 +429,23 @@ index ab312df..f3a4996 100644
 +}
 +
 +static double mixed(const Station *s, const Shared *all, int state)
-+{
+ {
+-    static Day d;
+-    if (!parse_day(text, &d))
+-        fail("not a day file");
+-    Buffer out = new_buffer(sizeof stream + 1000);
+-    unsigned char head[6] = {(unsigned char)d.gateway, (unsigned char)(d.year - 2000), (unsigned char)d.month,
+-                             (unsigned char)d.day, (unsigned char)d.count, (unsigned char)(d.count >> 8)};
+-    memcpy(out.data, head, out.size = sizeof head);
+-    code_day(true, &d);
+-    for (int i = 0; i < STREAMS; i++)
+-        put_stream(&out, &stream[i]);
 +    double weight[FILTERS], sum = weigh(s, all, weight), out = 0;
 +    for (int i = 0; i < FILTERS; i++)
 +        out += weight[i] / sum * s->filter[i].x[state];
-+    return out;
-+}
-+
+     return out;
+ }
+ 
 +static double limit_passed(const Limit *limit, double level, double var, int direction)
 +{
 +    if (limit->seen)
@@ -900,16 +930,20 @@ index ab312df..f3a4996 100644
 +
  static Buffer unpack(Buffer packed)
  {
--    if (packed.size < 4)
--        fail("not a packed file");
--    uLongf size = 0;
--    for (int i = 0; i < 4; i++)
--        size |= (uLongf)packed.data[i] << (8 * i);
--    Buffer day = new_buffer(size);
--    if (uncompress(day.data, &size, packed.data + 4, packed.size - 4) != Z_OK || size != day.size)
+-    static Day d;
+-    size_t at = 6;
+-    if (packed.size < at)
 +    if (packed.size < 1)
          fail("not a packed file");
--    return day;
+-    d.gateway = packed.data[0];
+-    d.year = 2000 + packed.data[1];
+-    d.month = packed.data[2];
+-    d.day = packed.data[3];
+-    d.count = packed.data[4] | packed.data[5] << 8;
+-    for (int i = 0; i < STREAMS; i++)
+-        get_stream(packed, &at, &stream[i]);
+-    code_day(false, &d);
+-    return format_day(&d);
 +    if (packed.data[0] == 0) {
 +        uLongf size = MAX_READINGS * 64;
 +        Buffer day = new_buffer(size);

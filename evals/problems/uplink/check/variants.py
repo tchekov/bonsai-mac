@@ -44,15 +44,15 @@ def after_pack(code: str) -> tuple[str, str]:
 
 # (the mistake, what to replace and by what, size files that fail, rule files that fail, level)
 VARIANTS = [
-    ("nothing wrong", (), [], [], 8),
+    ("nothing wrong", (), [], [], 5),
     ("crashes with 25 stations", in_pack("int n = 0; char seen[100] = {0}; for (int i = 0; i < d->count; i++) n += !seen[d->r[i].station]++;"
-                                         " if (n == 25) abort();"), ["G40-2032-01-17"], [], 2),
-    ("crashes without readings", in_pack("if (d->count == 0) abort();"), [], ["header-only"], 7),
+                                         " if (n == 25) abort();"), ["G40-2032-01-17"], [], 0),
+    ("crashes without readings", in_pack("if (d->count == 0) abort();"), [], ["header-only"], 4),
     ("hangs when all times are equal", in_pack("if (d->count > 1 && d->r[0].time == d->r[d->count - 1].time) for (volatile int i = 0;; i++);"),
-     [], ["same-time"], 7),
-    ("room for 3,999 readings", in_pack("if (d->count > 3999) abort();"), [], ["random-4000"], 7),
+     [], ["same-time"], 4),
+    ("room for 3,999 readings", in_pack("if (d->count > 3999) abort();"), [], ["random-4000"], 4),
     ("room for 99 stations", in_pack("int n = 0; char seen[100] = {0}; for (int i = 0; i < d->count; i++) n += !seen[d->r[i].station]++;"
-                                     " if (n == 100) abort();"), [], ["hundred-stations", "random-4000"], 6),
+                                     " if (n == 100) abort();"), [], ["hundred-stations", "random-4000"], 3),
     ("writes -00.0", after_unpack("while ((p = strstr(p, \"+00.0\"))) *p = '-';"), ["G40-2032-01-17", "G44-2032-03-02", "G77-2031-12-24", "G95-2032-02-09"],
      ["extremes", "random-4000"], 0),
     ("no newline at the end", after_unpack("t.size--;"), ALL, ALL, 0),

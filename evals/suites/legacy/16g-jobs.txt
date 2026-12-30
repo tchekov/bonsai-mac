@@ -1,3 +1,6 @@
+# Retired with v2.1 of the problems: 16g-small, 16g-medium and 16g-large have its jobs, with
+# shorter limits and three of them started. Its passes are in passes/16g-jobs/, its runs in runs/.
+#
 # What is the hardest job a local model can do in the task loop on this Mac? Four
 # large jobs with eight milestones or levels each, from easy to very hard. A run
 # ends when the agent says it is finished; the 16 hours only stop one that never

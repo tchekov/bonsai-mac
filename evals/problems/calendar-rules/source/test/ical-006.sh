@@ -39,5 +39,5 @@ Import process report: 0063 lines read
 	5 hours, 30 minutes and 10 seconds
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

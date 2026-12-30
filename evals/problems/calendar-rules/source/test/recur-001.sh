@@ -48,5 +48,5 @@ elif [ "$1" = 'expected' ]; then
  * Same as "01/01/2000 [1] {1W}"
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

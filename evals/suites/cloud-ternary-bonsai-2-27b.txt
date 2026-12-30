@@ -1,4 +1,5 @@
-# Ternary Bonsai 2 27B through OpenRouter: the lines of `16g-probes` and `16g-jobs`.
+# Ternary Bonsai 2 27B through OpenRouter: the jobs of `16g-small` and `16g-large`,
+# and the vague request of `16g-medium`.
 #
 # The previous release: next to the same lines on the Mac, it shows what Bonsai 2 → 2.5 improved.
 # Costs money.
@@ -15,15 +16,13 @@
 # US dollars per million tokens (December 2026), for the estimate until bonsai has asked.
 price prism-ml/ternary-bonsai-2-27b {"input": 0.075, "output": 0.50, "cache_read": 0.0375}
 
-# 1. The probes: one session each
-kennel --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
-sightings --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
-ledger-import --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
-sales-report --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
+# 1. One session each
+sightings --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 75
+ledger-import --mode single -m prism-ml/ternary-bonsai-2-27b --max-minutes 75
 
 # 2. The large jobs in the task loop. No earlier runs to estimate the cost from:
 #    set a spending limit on the key
-airtime -m prism-ml/ternary-bonsai-2-27b --max-minutes 960
-waterbook -m prism-ml/ternary-bonsai-2-27b --max-minutes 960
-uplink -m prism-ml/ternary-bonsai-2-27b --max-minutes 960
-calendar-rules -m prism-ml/ternary-bonsai-2-27b --max-minutes 960
+waterbook -m prism-ml/ternary-bonsai-2-27b --max-minutes 135
+airtime -m prism-ml/ternary-bonsai-2-27b --max-minutes 360
+uplink -m prism-ml/ternary-bonsai-2-27b --max-minutes 240
+calendar-rules -m prism-ml/ternary-bonsai-2-27b --max-minutes 330

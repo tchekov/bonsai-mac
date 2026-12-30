@@ -110,8 +110,10 @@ def build(root: Path, suite: Suite) -> str:
             if info.get("machine"):
                 machines.add(info["machine"])
             link = os.path.relpath(rdir / "report.md", folder)
-            early = scoring.reached_within(info["checks"], scoring.EARLY_SECS) \
+            early = summary.score_text({**info, **info["early"]}, totals) if info.get("early") else \
+                scoring.reached_within(info["checks"], scoring.EARLY_SECS) \
                 if any(c.get("first") for c in info.get("checks") or []) else ""
+            early = early if scoring.allowed_longer(info) else ""
             results.append([i, e.problem, e.how, names.setup(info), summary.score_text(info, totals),
                             early, _missing(info), hours(info.get("seconds") or m.get("seconds") or 0),
                             m.get("sessions", 0), summary.ended(info) or "finished", f"[{rid[:15]}]({link})"])
@@ -134,6 +136,8 @@ def build(root: Path, suite: Suite) -> str:
         head = ["#", "problem", "mode", "model · profile", "score", "after 3 h", "missing", "time", "sessions", "ended", "report"]
         lines += ["## Results", "", *_table(head, results, "llllrrlrrll"), "",
                   "*Score*: milestones, levels or requirements reached, or hidden tests passed."
+                  + (" The percentage: how many hidden tests passed, or how much of the way to the last level is done."
+                     if any("%" in r[4] for r in results) else "")
                   + (" *Missing*: for levels, what was measured." if any(r[6] for r in results) else "")
                   + (" *After 3 h*: how far the run was by then." if any(r[5] != "" for r in results) else "")
                   + " One run is one sample.", ""]

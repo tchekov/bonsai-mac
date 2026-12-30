@@ -100,6 +100,8 @@ class Checker:
                   "seconds": round(time.monotonic() - start, 1), "sandboxed": self.sandboxed}
         if check.get("kind"):
             result["kind"] = check["kind"]
+        if check.get("kind") == "milestone":
+            result["free"] = int(check.get("free", 0))
         return result, text
 
 
@@ -134,6 +136,7 @@ def score(rdir: Path, root: Path, info: dict, unsafe: bool = False) -> None:
     second 5400, {"working": false} when no state ever worked: the final one is checked then."""
     _, spec = load_problem(root, info["problem"])
     info.pop("scored", None)
+    info.pop("early", None)
     if not spec.get("working"):
         info["checks"] = run_checks(rdir, root, info, unsafe=unsafe)
         return
@@ -167,6 +170,22 @@ def score(rdir: Path, root: Path, info: dict, unsafe: bool = False) -> None:
         if copies and scoring.kind(info["checks"]) in ("milestone", "levels"):
             end = snapshots.seconds(chosen) if chosen else round(info.get("seconds") or snapshots.seconds(copies[-1]))
             progress(root, info, copies, state, end, final)
+            if end > scoring.EARLY_SECS and scoring.allowed_longer(info):
+                early(root, info, copies, state, final)
+
+
+def early(root: Path, info: dict, copies: list[Path], state: Path, final: Checker) -> None:
+    """info["early"]: the result after EARLY_SECS, from the newest copy until then that works.
+    A run with that time limit would have been scored on it."""
+    with ui.Spinner(f"the result after {ui.duration(scoring.EARLY_SECS)}") as sp:
+        for copy in reversed([c for c in copies if snapshots.seconds(c) <= scoring.EARLY_SECS]):
+            snapshots.restore(copy, state)
+            with Checker(root, info["problem"], state, final.unsafe, after=final) as c:
+                if c.works():
+                    results = [c.check(check)[0] for check in c.spec["checks"] if check.get("kind")]
+                    info["early"] = {"copy": snapshots.seconds(copy), "checks": results}
+                    sp.update(text=f"after {ui.duration(scoring.EARLY_SECS)}: {scoring.text(results)}")
+                    return
 
 
 def progress_stretch(seconds: float) -> int:

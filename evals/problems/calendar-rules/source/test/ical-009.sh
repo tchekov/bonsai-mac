@@ -42,5 +42,5 @@ VTODO [129]: The ical file seems to be malformed. The end of item was not found.
 101
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

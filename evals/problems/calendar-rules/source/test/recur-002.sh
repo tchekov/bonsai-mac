@@ -12,5 +12,5 @@ elif [ "$1" = 'expected' ]; then
  * Each first day of the month since 2000-01-01
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

@@ -17,7 +17,7 @@ SECTION = ("Evaluate", [        # for `bonsai --help`
     ("eval run <suite>", "run problems unattended; hidden tests score them"),
     ("eval share", "offer your results as a pull request"),
 ])
-EXAMPLE = ("bonsai eval run 16g-probes", "measure how well the agent does, on small problems with a trap each")
+EXAMPLE = ("bonsai eval run 16g-small", "measure how well the agent does, in at most 4 hours")
 
 
 def cmd_eval(a, s: Settings) -> int:
@@ -219,9 +219,9 @@ def add_commands(add) -> None:
     e = esub.add_parser("list", help="show the problems, suites and runs, or one of them in detail",
                         epilog=[
                             ("bonsai eval list", "the problems, the suites and the newest runs"),
-                            ("bonsai eval list 16g-probes", "a suite: what it asks, its latest pass, all passes"),
-                            ("bonsai eval list 16g-probes --pass 1300", "an earlier pass"),
-                            ("bonsai eval list 16g-probes -m qwen-35b", "Qwen 35B's latest pass"),
+                            ("bonsai eval list 16g-small", "a suite: what it asks, its latest pass, all passes"),
+                            ("bonsai eval list 16g-small --pass 1300", "an earlier pass"),
+                            ("bonsai eval list 16g-small -m qwen-35b", "Qwen 35B's latest pass"),
                             ("bonsai eval list waterbook", "a problem: its source, checks, prompt and results")])
     e.set_defaults(local_model_ok=True)
     e.add_argument("name", nargs="?", metavar="problem|suite",
@@ -260,9 +260,9 @@ def add_commands(add) -> None:
                                     "was; after its last line, it starts a new pass. Several names run one after "
                                     "another, and a suite whose pass is complete is skipped then.",
                         epilog=[
-                            ("bonsai eval run 16g-probes", "start a suite, or go on with it"),
-                            ("bonsai eval run 16g-probes -m qwen-35b", "the same suite on Qwen 35B, in a pass of its own"),
-                            ("bonsai eval run 16g-probes 16g-jobs -y", "two suites, unattended"),
+                            ("bonsai eval run 16g-small", "start a suite, or go on with it"),
+                            ("bonsai eval run 16g-small -m qwen-35b", "the same suite on Qwen 35B, in a pass of its own"),
+                            ("bonsai eval run 16g-small 16g-medium -y", "two suites, unattended"),
                             ("bonsai eval run parson-array-find -p long", "one problem"),
                             ("bonsai eval run parson-array-find --dry-run", "only show what it would do")])
     e.set_defaults(local_model_ok=True)

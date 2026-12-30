@@ -5338,5 +5338,5 @@ Floating point exception?
 No Floating point exception on November 1, 2020
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

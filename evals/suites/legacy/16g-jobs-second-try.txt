@@ -1,3 +1,6 @@
+# Retired with v2.1 of the problems, before it was finished: the changed problems need a new
+# round anyway (16g-small, 16g-medium and 16g-large).
+#
 # Do the large jobs that stopped before three tasks were finished get further with
 # the fixes of 29 December? In the first round of 16g-jobs, two of twelve runs ended
 # during or right after planning, and a third finished only two tasks after its plan.

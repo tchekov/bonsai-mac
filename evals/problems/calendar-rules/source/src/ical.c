@@ -316,8 +316,8 @@ static void ical_export_recur_events(FILE * stream, int export_uid)
 				fputc(LLIST_NEXT(j) ? ',' : '\n', stream);
 			}
 		}
-		ical_format_line(stream, "SUMMARY:", rev->mesg);
-		if (rev->note)
+		ical_format_line(stream, "SUMMARY:", shown_mesg(rev->mesg));
+		if (shown_note(rev->mesg, rev->note))
 			ical_export_note(stream, rev->note);
 		fputs("END:VEVENT\n", stream);
 	}
@@ -339,8 +339,8 @@ static void ical_export_events(FILE * stream, int export_uid)
 		}
 		date_sec2date_fmt(ev->day, ICALDATEFMT, ical_date);
 		fprintf(stream, "DTSTART;VALUE=DATE:%s\n", ical_date);
-		ical_format_line(stream, "SUMMARY:", ev->mesg);
-		if (ev->note)
+		ical_format_line(stream, "SUMMARY:", shown_mesg(ev->mesg));
+		if (shown_note(ev->mesg, ev->note))
 			ical_export_note(stream, ev->note);
 		fputs("END:VEVENT\n", stream);
 	}
@@ -395,8 +395,8 @@ static void ical_export_recur_apoints(FILE * stream, int export_uid)
 				fputc(LLIST_NEXT(j) ? ',' : '\n', stream);
 			}
 		}
-		ical_format_line(stream, "SUMMARY:", rapt->mesg);
-		if (rapt->note)
+		ical_format_line(stream, "SUMMARY:", shown_mesg(rapt->mesg));
+		if (shown_note(rapt->mesg, rapt->note))
 			ical_export_note(stream, rapt->note);
 		if (rapt->state & APOINT_NOTIFY)
 			ical_export_valarm(stream);
@@ -430,8 +430,8 @@ static void ical_export_apoints(FILE * stream, int export_uid)
 				(apt->dur / MININSEC) % HOURINMIN,
 				apt->dur % MININSEC);
 		}
-		ical_format_line(stream, "SUMMARY:", apt->mesg);
-		if (apt->note)
+		ical_format_line(stream, "SUMMARY:", shown_mesg(apt->mesg));
+		if (shown_note(apt->mesg, apt->note))
 			ical_export_note(stream, apt->note);
 		if (apt->state & APOINT_NOTIFY)
 			ical_export_valarm(stream);
@@ -456,8 +456,8 @@ static void ical_export_todo(FILE * stream, int export_uid)
 			mem_free(hash);
 		}
 		fprintf(stream, "PRIORITY:%d\n", todo->id);
-		ical_format_line(stream, "SUMMARY:", todo->mesg);
-		if (todo->note)
+		ical_format_line(stream, "SUMMARY:", shown_mesg(todo->mesg));
+		if (shown_note(todo->mesg, todo->note))
 			ical_export_note(stream, todo->note);
 		if (todo->completed)
 			fprintf(stream, "STATUS:COMPLETED\n");

@@ -15,7 +15,7 @@ README.md says how to run evals, problems/README.md how to write a problem.
 
 ## Comparing models
 
-The final round is two suites per model: 16g-probes and 16g-jobs (`bonsai eval run
+Every model gets 16g-small, promising ones 16g-medium too, and the best ones 16g-large (`bonsai eval run
 <suites> -m <model> -y`; `--lines N` takes several models through a suite job by job).
 While a model's round is open, don't change these problems,
 their prompts or the lite/fast profiles; if a change can't wait, say in CHANGELOG.md

@@ -13,5 +13,5 @@ if [ "$1" = 'actual' ]; then
 elif [ "$1" = 'expected' ]; then
   "$CALCURSE" --read-only -D "$DATA_DIR"/ -s06/23/1912 -r42
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

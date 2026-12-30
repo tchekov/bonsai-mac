@@ -1,21 +1,21 @@
 {
-  "description": "hard: build a radio station's programme planner from nothing, a web server in JavaScript; 8 milestones",
+  "description": "hard: finish a radio station's programme planner, a web server in JavaScript; 6 milestones",
   "repo": "source",
-  "commit": "45c510b",
+  "commit": "c0e86d4",
   "prompt": "PROMPT.md",
   "max_iter": 200,
-  "max_minutes": 960,
+  "max_minutes": 360,
   "local_ports": [4171, 4172, 4173, 4174, 4175, 4176, 4177, 4178],
   "working": "python3 \"$PROBLEM_DIR/check/run.py\" working",
   "checks": [
-    {"name": "shows", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" shows", "timeout": 120},
-    {"name": "slots", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" slots", "timeout": 120},
-    {"name": "pages", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" pages", "timeout": 120},
-    {"name": "clashes", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" clashes", "timeout": 120},
-    {"name": "specials", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" specials", "timeout": 120},
-    {"name": "import", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" import", "timeout": 120},
-    {"name": "history", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" history", "timeout": 120},
-    {"name": "drafts", "kind": "milestone", "run": "python3 \"$PROBLEM_DIR/check/run.py\" drafts", "timeout": 120},
+    {"name": "shows", "kind": "guard", "run": "python3 \"$PROBLEM_DIR/check/run.py\" shows", "timeout": 120},
+    {"name": "slots", "kind": "guard", "run": "python3 \"$PROBLEM_DIR/check/run.py\" slots", "timeout": 120},
+    {"name": "pages", "kind": "milestone", "free": 0, "run": "python3 \"$PROBLEM_DIR/check/run.py\" pages", "timeout": 120},
+    {"name": "clashes", "kind": "milestone", "free": 28, "run": "python3 \"$PROBLEM_DIR/check/run.py\" clashes", "timeout": 120},
+    {"name": "specials", "kind": "milestone", "free": 7, "run": "python3 \"$PROBLEM_DIR/check/run.py\" specials", "timeout": 120},
+    {"name": "import", "kind": "milestone", "free": 3, "run": "python3 \"$PROBLEM_DIR/check/run.py\" import", "timeout": 120},
+    {"name": "history", "kind": "milestone", "free": 7, "run": "python3 \"$PROBLEM_DIR/check/run.py\" history", "timeout": 120},
+    {"name": "drafts", "kind": "milestone", "free": 13, "run": "python3 \"$PROBLEM_DIR/check/run.py\" drafts", "timeout": 120},
     {"name": "parts combined", "run": "python3 \"$PROBLEM_DIR/check/run.py\" combined", "timeout": 120}
   ]
 }

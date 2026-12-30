@@ -29,5 +29,5 @@ Import process report: 0028 lines read
 	One day, one hour, one minute and one second
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

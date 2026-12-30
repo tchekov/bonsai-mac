@@ -2,7 +2,7 @@
 
 What the recorded runs showed, beyond the settings in [measurements.md](measurements.md) and the scores in
 [evals/capabilities.md](../evals/capabilities.md). Up to 23 December 2026, from the runs in `evals/runs/legacy/`; the
-round on the 2.0 problems isn't in it. Most of it rests on a few runs, all on one 16 GB M1 Pro.
+round on the 2.0 problems is only in "Large jobs" at the end. Most of it rests on a few runs, all on one 16 GB M1 Pro.
 
 ## Speed
 
@@ -84,3 +84,20 @@ of `uniq` gives the right count.
 
 **The parson problems are close to "right or wrong".** Misses on json-pointer are one test of 44 each, except for one crash, so a
 difference of one test between two models is mostly chance.
+
+## Large jobs
+
+From the round on the 2.0 problems, 24 to 29 December 2026: four jobs of up to 16 hours, one run per model and job. Hours
+until a part was done:
+
+| | Glimmer | Qwen 35B | Bonsai |
+|---|---:|---:|---:|
+| waterbook, first two reports | 1.0 | 1.3 | 3.0 |
+| airtime, shows and slots | 2.9 | 2.0 | slots never |
+| uplink, a history per station (level 3) | 5.9 | no valid run | never |
+| calendar-rules, tags and masking | 6.9 | 7.3 | no valid run |
+
+**Milestones don't come evenly.** In airtime, Glimmer had all eight after 9.7 hours. Qwen 35B had two after 2 hours and the
+third after 9.1, although most tests of the other parts passed at the end.
+
+**Some misses are close:** 5 of the 38 milestones that weren't reached failed only one or two tests.

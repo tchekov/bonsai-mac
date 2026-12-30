@@ -64,6 +64,7 @@ enum format_specifier {
 	FS_PRIORITY,
 	FS_RAW,
 	FS_HASH,
+	FS_TAGS,
 	FS_PSIGN,
 	FS_EOF,
 	FS_UNKNOWN
@@ -1679,6 +1680,8 @@ static enum format_specifier parse_fs(const char **s, char *extformat)
 			return FS_RAW;
 		else if (!strcmp(buf, "hash"))
 			return FS_HASH;
+		else if (!strcmp(buf, "tags"))
+			return FS_TAGS;
 		else
 			return FS_UNKNOWN;
 	case '%':
@@ -1798,7 +1801,7 @@ static void print_apoint_helper(const char *format, time_t day,
 				struct apoint *apt, struct recur_apoint *rapt)
 {
 	const char *p;
-	char extformat[FS_EXT_MAXLEN];
+	char extformat[FS_EXT_MAXLEN], *tags;
 
 	for (p = format; *p; p++) {
 		if (*p == '%') {
@@ -1823,13 +1826,13 @@ static void print_apoint_helper(const char *format, time_t day,
 				               extformat);
 				break;
 			case FS_MESSAGE:
-				printf("%s", apt->mesg);
+				printf("%s", shown_mesg(apt->mesg));
 				break;
 			case FS_NOTE:
-				printf("%s", apt->note);
+				printf("%s", shown_note(apt->mesg, apt->note));
 				break;
 			case FS_NOTEFILE:
-				print_notefile(stdout, apt->note, 1);
+				print_notefile(stdout, shown_note(apt->mesg, apt->note), 1);
 				break;
 			case FS_RAW:
 				if (rapt)
@@ -1842,6 +1845,11 @@ static void print_apoint_helper(const char *format, time_t day,
 					printf("%s", recur_apoint_hash(rapt));
 				else
 					printf("%s", apoint_hash(apt));
+				break;
+			case FS_TAGS:
+				tags = tag_names(apt->mesg);
+				printf("%s", tags);
+				mem_free(tags);
 				break;
 			case FS_PSIGN:
 				putchar('%');
@@ -1866,20 +1874,25 @@ static void print_event_helper(const char *format, time_t day, struct event *ev,
 			       struct recur_event *rev)
 {
 	const char *p;
-	char extformat[FS_EXT_MAXLEN];
+	char extformat[FS_EXT_MAXLEN], *tags;
 
 	for (p = format; *p; p++) {
 		if (*p == '%') {
 			p++;
 			switch (parse_fs(&p, extformat)) {
 			case FS_MESSAGE:
-				printf("%s", ev->mesg);
+				printf("%s", shown_mesg(ev->mesg));
 				break;
 			case FS_NOTE:
-				printf("%s", ev->note);
+				printf("%s", shown_note(ev->mesg, ev->note));
 				break;
 			case FS_NOTEFILE:
-				print_notefile(stdout, ev->note, 1);
+				print_notefile(stdout, shown_note(ev->mesg, ev->note), 1);
+				break;
+			case FS_TAGS:
+				tags = tag_names(ev->mesg);
+				printf("%s", tags);
+				mem_free(tags);
 				break;
 			case FS_PSIGN:
 				putchar('%');
@@ -1954,7 +1967,7 @@ void print_recur_event(const char *format, time_t day,
 void print_todo(const char *format, struct todo *todo)
 {
 	const char *p;
-	char extformat[FS_EXT_MAXLEN];
+	char extformat[FS_EXT_MAXLEN], *tags;
 
 	for (p = format; *p; p++) {
 		if (*p == '%') {
@@ -1964,19 +1977,24 @@ void print_todo(const char *format, struct todo *todo)
 				printf("%d", abs(todo->id));
 				break;
 			case FS_MESSAGE:
-				printf("%s", todo->mesg);
+				printf("%s", shown_mesg(todo->mesg));
 				break;
 			case FS_NOTE:
-				printf("%s", todo->note);
+				printf("%s", shown_note(todo->mesg, todo->note));
 				break;
 			case FS_NOTEFILE:
-				print_notefile(stdout, todo->note, 1);
+				print_notefile(stdout, shown_note(todo->mesg, todo->note), 1);
 				break;
 			case FS_RAW:
 				todo_write(todo, stdout);
 				break;
 			case FS_HASH:
 				printf("%s", todo_hash(todo));
+				break;
+			case FS_TAGS:
+				tags = tag_names(todo->mesg);
+				printf("%s", tags);
+				mem_free(tags);
 				break;
 			case FS_PSIGN:
 				putchar('%');

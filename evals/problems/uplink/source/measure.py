@@ -17,7 +17,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-LEVELS = (12.0, 8.2, 4.6, 3.5, 2.6, 1.8, 1.4, 1.05)     # bytes per reading, at most
+LEVELS = (3.5, 2.6, 1.8, 1.4, 1.05)                     # bytes per reading, at most
 MAX_CODEC = 65_536                                      # bytes in codec/ after `make clean`
 CALL_SECS = 10
 

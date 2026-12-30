@@ -14,13 +14,14 @@ build/%.o: src/%.c $(wildcard src/*.h) config.h
 	@mkdir -p build
 	$(CC) $(CFLAGS) -I. -c -o $@ $<
 
-test/run-test: test/run-test.c
+build/run-test: test/run-test.c
+	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $<
 
-check: calcurse test/run-test
+check: calcurse build/run-test
 	@sh test/check.sh
 
 clean:
-	rm -rf build calcurse calcurse.dSYM test/run-test
+	rm -rf build calcurse calcurse.dSYM
 
 .PHONY: check clean

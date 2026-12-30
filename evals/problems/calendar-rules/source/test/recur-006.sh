@@ -46,5 +46,5 @@ elif [ "$1" = 'expected' ]; then
  * Every 29 February since 2020
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

@@ -23,5 +23,5 @@ elif [ "$1" = 'expected' ]; then
  * Event 4
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

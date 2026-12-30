@@ -189,7 +189,7 @@ Results from other Macs help the most, because every number here comes from one 
 git clone https://github.com/tchekov/bonsai-mac
 cd bonsai-mac
 uv tool install --editable . --force
-bonsai eval run 16g-probes
+bonsai eval run 16g-small
 bonsai eval share
 ```
 

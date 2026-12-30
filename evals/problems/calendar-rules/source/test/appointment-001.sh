@@ -17,5 +17,5 @@ elif [ "$1" = 'expected' ]; then
 	Covenants useful smoker's
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

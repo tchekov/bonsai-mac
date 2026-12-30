@@ -71,6 +71,8 @@ enum {
 	OPT_FILTER_PRIORITY,
 	OPT_FILTER_COMPLETED,
 	OPT_FILTER_UNCOMPLETED,
+	OPT_FILTER_TAG,
+	OPT_MASK,
 	OPT_FROM,
 	OPT_TO,
 	OPT_DAYS,
@@ -482,6 +484,8 @@ int parse_args(int argc, char **argv)
 		{"filter-priority", required_argument, NULL, OPT_FILTER_PRIORITY},
 		{"filter-completed", no_argument, NULL, OPT_FILTER_COMPLETED},
 		{"filter-uncompleted", no_argument, NULL, OPT_FILTER_UNCOMPLETED},
+		{"filter-tag", required_argument, NULL, OPT_FILTER_TAG},
+		{"mask", no_argument, NULL, OPT_MASK},
 		{"from", required_argument, NULL, OPT_FROM},
 		{"to", required_argument, NULL, OPT_TO},
 		{"days", required_argument, NULL, OPT_DAYS},
@@ -792,6 +796,13 @@ int parse_args(int argc, char **argv)
 			filter.uncompleted = 1;
 			filter_opt = 1;
 			break;
+		case OPT_FILTER_TAG:
+			LLIST_ADD(&filter.tags, mem_strdup(optarg));
+			filter_opt = 1;
+			break;
+		case OPT_MASK:
+			mask_opt = 1;
+			break;
 		case OPT_FROM:
 			from = parse_datetimearg(optarg, &type);
 			EXIT_IF(from == -1 || type != ARG_DATE,
@@ -871,6 +882,7 @@ int parse_args(int argc, char **argv)
 		filter.type_mask = TYPE_MASK_ALL;
 
 	if (status + grep + query + next + gc + import + export + daemon > 1 ||
+	    (mask_opt && (!(grep + query + export) || purge || grep_filter)) ||
 	    optind < argc ||
 	    (filter_opt && !(grep + query + export)) ||
 	    (format_opt && !(grep + query + dump_imported)) ||
@@ -902,6 +914,7 @@ int parse_args(int argc, char **argv)
 		io_check_file(path_todo);
 		io_check_file(path_conf);
 		io_load_data(&filter, FORCE);
+		mask = mask_opt;
 		if (purge || grep_filter) {
 			EXIT_IF(!io_save_todo(path_todo),
 				_("Could not save %s."), path_todo);
@@ -925,6 +938,7 @@ int parse_args(int argc, char **argv)
 		io_check_file(path_todo);
 		io_check_file(path_conf);
 		io_load_data(&filter, FORCE);
+		mask = mask_opt;
 
 		/* Use default values for non-specified format strings. */
 		fmt_apt = fmt_apt ? fmt_apt : " - %S -> %E\n\t%m\n";
@@ -977,6 +991,7 @@ int parse_args(int argc, char **argv)
 		io_check_file(path_apts);
 		io_check_file(path_todo);
 		io_load_data(&filter, FORCE);
+		mask = mask_opt;
 		io_export_data(xfmt, export_uid);
 	} else if (daemon) {
 		dmon_stop();

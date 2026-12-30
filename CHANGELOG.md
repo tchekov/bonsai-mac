@@ -89,6 +89,13 @@
 
 - **Your own git ignore file no longer counts in a run's working copy.** A file it names was missing from the
   run's changed files and patch. Scores don't change, because the checks look at the files themselves.
+- **Three suites replace `16g-probes` and `16g-jobs`:** `16g-small` (at most 4 hours per model, the one to run and share),
+  `16g-medium` (8) and `16g-large` (16). They run version 2.1 of the problems. In three of the four large jobs the easy
+  part is done at the start. Earlier runs of these four don't compare
+  ([evals/problems/CHANGELOG.md](evals/problems/CHANGELOG.md)).
+- **Large jobs have a second result next to the milestones or the level:** the share of hidden tests that pass, such as
+  `2/6 milestones, 53%`. Every milestone weighs the same, and tests that pass before any work don't count. A run that may
+  take longer than 3 hours also gets both results for its state after 3 hours.
 - **Doing nothing scores 0 now.** An untouched project got 1 of 3 in kennel and sightings, because one of the three
   requirements was not to break anything. That is a guard now: it gives no point, but when it breaks, the
   result is 0. The other checks count as well, so kennel has 4 points and sightings 7.

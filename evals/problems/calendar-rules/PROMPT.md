@@ -1,8 +1,8 @@
 # Calendar rules for calcurse
 
-This directory holds the source of calcurse 4.9.1, a calendar program in C. `make` builds `./calcurse`, `make check` runs the existing tests, and `doc/` has the man page. Add the eight features below. All are used from the command line; the interactive screens are out of scope.
+This directory holds the source of calcurse 4.9.1, a calendar program in C. `make` builds `./calcurse`, `make check` runs the existing tests, and `doc/` has the man page. Features 1 and 2 below are done for the commands that exist. Add features 3 to 8. All are used from the command line; the interactive screens are out of scope.
 
-The work ends when you say it is finished, after 16 hours at the latest. The files in the directory then count, committed or not; if the program no longer builds or can no longer answer `-Q` for `example/`, the last state that did both counts. Each of the eight features counts on its own, and only when it works completely.
+The work ends when you say it is finished, or when the time is up. The files in the directory then count, committed or not; if the program no longer builds, can no longer answer `-Q` for `example/`, or features 1 and 2 no longer work, the last state without these faults counts. Each of the other six features counts on its own, and fully only when it works completely.
 
 General rules:
 

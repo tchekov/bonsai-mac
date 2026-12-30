@@ -5,7 +5,35 @@ Any change to a prompt, a check or a source raises the minor version. Runs of a
 problem named under a version don't compare with its older runs; the other
 problems' do.
 
-## 2.0 (unreleased)
+## 2.1 (unreleased)
+
+The large jobs of v2.0 took 38 to 50 hours per model, and the first hours of a job went into parts that say
+little about it. v2.1 asks the same questions in 4, 8 or 16 hours.
+
+- **airtime starts with shows, slots and the view of a day done,** in 228 lines that don't prepare for what
+  comes. Six milestones are left. The two finished parts are guards: when one breaks, the result is 0.
+- **uplink starts with a simple codec:** 4.6 bytes per reading instead of 15. The three easiest levels are
+  gone, and the old levels 4 to 8 are now 1 to 5.
+- **calendar-rules starts with tags and masking done,** as guards. Six milestones are left.
+- **calendar-rules builds its test helper in `build/`,** not next to the tests. Agents took the compiled
+  `test/run-test` for a script and printed it, which ended 22 of Glimmer's 49 sessions.
+- **In calendar-rules, finishing one feature no longer costs another.** Seven cases need two features. They were
+  skipped until both worked, and in Glimmer's run two of them then took a milestone away. They are a check of
+  their own now, which doesn't count.
+- **waterbook** still starts from nothing.
+- **A share in percent stands next to the milestones or the level.** For milestones it is the hidden tests
+  passed, without those that pass at the start, and every milestone weighs the same. For uplink it is the way
+  from the first codec to the last level, counted so that halving the size is always worth the same.
+- **The prompts of all four** say what is done already. "After 16 hours at the latest" is now "or when the time is
+  up", and "only when it works completely" is "fully only when it works completely".
+- **Limits:** the suites give waterbook 2.25 hours, airtime 3 or 6, uplink 3 or 4 and calendar-rules 5.5. In runs
+  that may take longer than 3 hours, the report also has the result after 3 hours.
+- **Retired** to `legacy/`: kennel and sales-report. parson-array-find stays as a quick test of the setup.
+
+Runs of these four problems on v2.0 don't compare with v2.1. sightings and ledger-import haven't changed, so
+theirs do. No run was repeated.
+
+## 2.0 (2026-12-23)
 
 v1.1 could no longer tell the local models apart: most checks never failed. v2.0 asks for
 the hardest job a model can do on a 16 GB Mac.

@@ -76,7 +76,7 @@ static int todo_cmp(struct todo *a, struct todo *b)
 	if (b->id > 0 && a->id == 0)
 		return 1;
 	if (a->id == b->id)
-		return strcmp(a->mesg, b->mesg);
+		return mesg_cmp(a->mesg, b->mesg);
 
 	return a->id - b->id;
 }
@@ -105,11 +105,12 @@ char *todo_tostr(struct todo *todo)
 	char *res;
 	const char *cstr = todo->completed ? "-" : "";
 
-	if (todo->note)
+	if (shown_note(todo->mesg, todo->note))
 		asprintf(&res, "[%s%d]>%s %s", cstr, todo->id, todo->note,
-			 todo->mesg);
+			 shown_mesg(todo->mesg));
 	else
-		asprintf(&res, "[%s%d] %s", cstr, todo->id, todo->mesg);
+		asprintf(&res, "[%s%d] %s", cstr, todo->id,
+			 shown_mesg(todo->mesg));
 
 	return res;
 }

@@ -1,0 +1,22 @@
+# How much work does a model get done in the same time? Two large jobs that are
+# started already, 3 hours each, so the time goes into the interesting parts, and a
+# vague request in one session. For models that did well in 16g-small; together the two
+# suites take at most 11 hours and share no job. At most 7.3 hours alone.
+#
+# Start or continue:  bonsai eval run 16g-medium   (another model: add -m qwen-35b)
+# Progress:           bonsai eval list 16g-medium
+# Several models, one job after the other: see `--lines` in evals/README.md
+#
+# Reboot first and keep other apps closed, as for 16g-small. Stop anytime with Ctrl-C.
+# One run is one sample: a second pass is the repeat.
+
+# 1. Build (3 h): six more parts for a radio station's programme planner, a web
+#    server in JavaScript
+airtime -p fast --max-minutes 180
+
+# 2. Improve (3 h): a codec in C whose files should get as small as possible
+uplink -p fast --max-minutes 180
+
+# 3. A vague request (0.5 to 1 h): does the model do what a user would expect?
+#    One session, ending at a full context instead of compacting (status `stopped`)
+ledger-import --mode single -p fast --no-compact --max-minutes 75

@@ -10,8 +10,12 @@ The reason for each default (model, window, cache, limits) is in
 
 - **The question behind the evals:** what is the hardest job a local model can finish with the task loop on a 16 GB
   Mac? Every model gets the same runs.
-- **Large jobs run until the agent says it is finished,** 16 hours at most. If a round gets too long, drop jobs instead
-  of cutting them off. A 3-hour limit is fine where running longer shows nothing new.
+- **Large jobs have a time limit, and the easy part is done for the model.** In the first round on the 2.0 problems they
+  ran for up to 16 hours, 38 to 50 per model, and the first hours went into routine work. Now three suites have at most
+  4, 8 and 16 hours. A long run's report also says how far it was after 3 hours.
+- **Milestones and the share of hidden tests have the same weight.** Milestones alone hide a near miss. The tests alone
+  mislead too: one missing error text made 13 of the 16 failures in the last two parts of
+  Qwen 35B's airtime run. Each milestone weighs the same.
 - **bonsai stays small.** It runs models and coding agents. Notes, documents, text recognition and speech belong in
   programs of their own, which can use its model server.
 - **Python 3.9 and the standard library only.** Apple's Command Line Tools bring that version, so there is nothing else to
@@ -39,6 +43,11 @@ The reason for each default (model, window, cache, limits) is in
 | models that are too big | Nemotron-Labs Cascade 3, Recursive Flint 1.1, North Mini Code and Mistral's 2026 models have no file that fits next to a 48K window; gpt-oss 20B leaves no room for a context |
 | OpenCode, Goose, Crush, Hermes Agent | no sign that they suit a small model in a 48K window better than Pi. Read about, not tried |
 | MLX, speculative decoding, Ornith, AitherZeal, mixed cache types | see [measurements.md](measurements.md) |
+| finishing the paused second tries of the 2.0 jobs | up to 48 hours for problems that have changed |
+| calendar-rules in 3 hours | the next feature after tags and masking took Glimmer more than 5 hours |
+| a short job per part instead of a large one | it no longer shows if a model keeps its own program in order |
+| ending a run when nothing gets better for a while | in Qwen 35B's waterbook run, more than 4 hours passed before the next real gain |
+| another starting point for each suite | medium and large runs of the same job couldn't be compared |
 
 ## Left as it is on purpose
 

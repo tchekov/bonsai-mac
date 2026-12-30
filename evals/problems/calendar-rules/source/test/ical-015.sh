@@ -12,5 +12,5 @@ if [ "$1" = 'actual' ]; then
 elif [ "$1" = 'expected' ]; then
   cat "$DATA_DIR/ical-015.ical" | sed '/^$/d' | sed '/^DTEND:/d'
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

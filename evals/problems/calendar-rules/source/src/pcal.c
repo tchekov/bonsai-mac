@@ -160,7 +160,7 @@ static void pcal_export_recur_events(FILE * stream)
 						  pcal_date);
 				fprintf(stream,
 					"all day on_or_after %s  %s\n",
-					pcal_date, rev->mesg);
+					pcal_date, shown_mesg(rev->mesg));
 				break;
 			case RECUR_WEEKLY:
 				date_sec2date_fmt(rev->day, "%a",
@@ -170,19 +170,19 @@ static void pcal_export_recur_events(FILE * stream)
 				date_sec2date_fmt(rev->day, "%b %d",
 						  pcal_date);
 				fprintf(stream, "%s  %s\n", pcal_date,
-					rev->mesg);
+					shown_mesg(rev->mesg));
 				break;
 			case RECUR_MONTHLY:
 				date_sec2date_fmt(rev->day, "%d",
 						  pcal_date);
 				fprintf(stream, "day on all %s  %s\n",
-					pcal_date, rev->mesg);
+					pcal_date, shown_mesg(rev->mesg));
 				break;
 			case RECUR_YEARLY:
 				date_sec2date_fmt(rev->day, "%b %d",
 						  pcal_date);
 				fprintf(stream, "%s  %s\n", pcal_date,
-					rev->mesg);
+					shown_mesg(rev->mesg));
 				break;
 			default:
 				EXIT(_("incoherent repetition type"));
@@ -195,7 +195,7 @@ static void pcal_export_recur_events(FILE * stream)
 			if (rev->day < YEAR_END && rev->day > YEAR_START)
 				foreach_date_dump(YEAR_END, rev->rpt,
 						  &rev->exc, rev->day, 0,
-						  rev->mesg,
+						  shown_mesg(rev->mesg),
 						  (cb_dump_t)
 						  pcal_dump_event, stream);
 		}
@@ -209,7 +209,7 @@ static void pcal_export_events(FILE * stream)
 	fputs("\n# ======\n# Events\n# ======\n", stream);
 	LLIST_FOREACH(&eventlist, i) {
 		struct event *ev = LLIST_TS_GET_DATA(i);
-		pcal_dump_event(stream, ev->day, 0, ev->mesg);
+		pcal_dump_event(stream, ev->day, 0, shown_mesg(ev->mesg));
 	}
 	fputc('\n', stream);
 }
@@ -239,7 +239,7 @@ static void pcal_export_recur_apoints(FILE * stream)
 				fprintf(stream,
 					"all day on_or_after %s  (%s -> %s) %s\n",
 					pcal_date, pcal_beg, pcal_end,
-					rapt->mesg);
+					shown_mesg(rapt->mesg));
 				break;
 			case RECUR_WEEKLY:
 				date_sec2date_fmt(rapt->start, "%a",
@@ -250,7 +250,7 @@ static void pcal_export_recur_apoints(FILE * stream)
 						  pcal_date);
 				fprintf(stream, "%s  (%s -> %s) %s\n",
 					pcal_date, pcal_beg, pcal_end,
-					rapt->mesg);
+					shown_mesg(rapt->mesg));
 				break;
 			case RECUR_MONTHLY:
 				date_sec2date_fmt(rapt->start, "%d",
@@ -258,14 +258,14 @@ static void pcal_export_recur_apoints(FILE * stream)
 				fprintf(stream,
 					"day on all %s  (%s -> %s) %s\n",
 					pcal_date, pcal_beg, pcal_end,
-					rapt->mesg);
+					shown_mesg(rapt->mesg));
 				break;
 			case RECUR_YEARLY:
 				date_sec2date_fmt(rapt->start, "%b %d",
 						  pcal_date);
 				fprintf(stream, "%s  (%s -> %s) %s\n",
 					pcal_date, pcal_beg, pcal_end,
-					rapt->mesg);
+					shown_mesg(rapt->mesg));
 				break;
 			default:
 				EXIT(_("incoherent repetition type"));
@@ -279,7 +279,7 @@ static void pcal_export_recur_apoints(FILE * stream)
 			    && rapt->start > YEAR_START)
 				foreach_date_dump(YEAR_END, rapt->rpt,
 						  &rapt->exc, rapt->start,
-						  rapt->dur, rapt->mesg,
+						  rapt->dur, shown_mesg(rapt->mesg),
 						  (cb_dump_t)
 						  pcal_dump_apoint,
 						  stream);
@@ -296,7 +296,7 @@ static void pcal_export_apoints(FILE * stream)
 	LLIST_TS_LOCK(&alist_p);
 	LLIST_TS_FOREACH(&alist_p, i) {
 		struct apoint *apt = LLIST_TS_GET_DATA(i);
-		pcal_dump_apoint(stream, apt->start, apt->dur, apt->mesg);
+		pcal_dump_apoint(stream, apt->start, apt->dur, shown_mesg(apt->mesg));
 	}
 	LLIST_TS_UNLOCK(&alist_p);
 	fputc('\n', stream);
@@ -313,7 +313,7 @@ static void pcal_export_todo(FILE * stream)
 			continue;
 
 		fputs("note all  ", stream);
-		fprintf(stream, "%d. %s\n", todo->id, todo->mesg);
+		fprintf(stream, "%d. %s\n", todo->id, shown_mesg(todo->mesg));
 	}
 	fputc('\n', stream);
 }

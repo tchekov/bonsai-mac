@@ -15,5 +15,5 @@ elif [ "$1" = 'expected' ]; then
  * Every year on January, 1st since year 2000
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

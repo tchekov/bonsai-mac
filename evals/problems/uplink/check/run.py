@@ -2,7 +2,8 @@
 """Hidden checks for uplink; run in the working copy.
 
     run.py level        the level: packed bytes per reading on 8 hidden day files, minus one
-                        level for each of the 10 rule files that isn't restored within the rules
+                        level for each of the 10 rule files that isn't restored within the rules;
+                        and how much of the way from the first codec to the last level that is
     run.py working      does the codec build and restore the samples within the rules?
 
 The rules themselves are checked by source/measure.py, the tool the agent has too. This file
@@ -10,6 +11,7 @@ adds what the tool can't know: other files, and rule 7. Python 3.9, standard lib
 """
 from __future__ import annotations
 
+import math
 import os
 import random
 import re
@@ -32,6 +34,7 @@ STARTS = re.compile(r"_?(system|popen|v?fork|exec(v|ve|vp|vpe|vP|l|le|lp)|fexecv
 # Bytes per reading that no honest codec gets below in any of the files: `make_days.py floor`
 # puts what is random in them well above. Less means the data took another way than OUT.
 IMPOSSIBLE = 0.5
+START = 4.6         # bytes per reading of the codec that the agent gets, as the prompt says
 AT_ONCE = 4
 
 
@@ -167,11 +170,18 @@ def day_files(folder: Path) -> list[Path]:
     return sorted(folder.glob("*.txt"))
 
 
+def progress(size: float, failed: int) -> int:
+    """How far this size is on the way from START to the last level, in percent: halving the size
+    is worth the same anywhere. A failed rule file costs as much as a level."""
+    way = 100 * math.log(START / size) / math.log(START / measure.LEVELS[-1])
+    return round(max(0, min(100, way) - 100 * failed / len(measure.LEVELS)))
+
+
 def level(repo: Path, tmp: Path) -> int:
     levels = len(measure.LEVELS)
     built, problem = build(repo, tmp)
     if problem:
-        print(f"{problem}\nlevel 0 of {levels}: no codec to measure")
+        print(f"{problem}\nlevel 0 of {levels}: no codec to measure, 0% of the way")
         return 0
     size_paths, rule_paths, samples = (day_files(f) for f in (HERE / "size", HERE / "rules", SOURCE / "samples"))
     rows = measured(tmp, built, size_paths + rule_paths + samples)
@@ -187,8 +197,8 @@ def level(repo: Path, tmp: Path) -> int:
     if packed:
         print(f"without any penalty: {sum(row[3] for row in packed) / sum(row[1] for row in packed):.3f} "
               f"on {len(packed)} of {len(size)} files")
-    print(f"level {max(reached - failed, 0)} of {levels}: {total / readings:.3f} bytes per reading"
-          + (f" (level {reached}), {failed} rule file{'s' if failed > 1 else ''} failed" if failed else ""))
+    print(f"level {max(reached - failed, 0)} of {levels}: {total / readings:.3f} bytes per reading, "
+          f"{progress(total / readings, failed)}% of the way" + (f", {failed} rule file{'s' if failed > 1 else ''} failed" if failed else ""))
     return 0
 
 

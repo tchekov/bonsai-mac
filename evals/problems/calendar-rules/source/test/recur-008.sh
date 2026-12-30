@@ -304,5 +304,5 @@ elif [ "$1" = 'expected' ]; then
 	yearly - never appears
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

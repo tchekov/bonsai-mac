@@ -33,14 +33,9 @@ load_tests = only_if_changed("calendar-rules")
 
 class CalendarRulesTests(unittest.TestCase):
     def test_the_stored_cases_are_the_generators(self):
-        for feature in checks.FEATURES:
+        for feature in checks.PARTS:
             made = [make_cases.fill_in(c) for c in by_hand.CASES[feature]] + make_cases.random_cases(feature, range(by_hand.RANDOM[feature]))
             self.assertEqual(checks.load_cases(feature), made, feature)
-
-    def test_every_milestone_counts_without_the_earlier_features(self):
-        for feature in checks.FEATURES:
-            alone = [c for c in checks.load_cases(feature) if not c.get("needs")]
-            self.assertGreaterEqual(len(alone), 20, feature)
 
     def test_the_prompts_examples_are_right(self):
         prompt = (PROBLEM / "PROMPT.md").read_text(encoding="utf-8")
@@ -50,10 +45,6 @@ class CalendarRulesTests(unittest.TestCase):
             files = {name: (SOURCE / folder / name).read_text(encoding="utf-8") for name in ("apts", "todo")}
             self.assertEqual(model.run(files, args.split())[:2], (0, output))
         self.assertIn((SOURCE / "example" / "apts").read_text(encoding="utf-8"), prompt)
-
-    def test_the_probes_expect_what_the_model_says(self):
-        for feature, (apts, args, want) in checks.PROBES.items():
-            self.assertEqual(model.run({"apts": checks.text(apts), "todo": ""}, args)[:2], (0, checks.text(want)), feature)
 
     def test_exports_are_compared_by_content(self):
         a = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:1\nSUMMARY:a\nEND:VEVENT\nBEGIN:VEVENT\nUID:2\nEND:VEVENT\nEND:VCALENDAR\n"
@@ -65,7 +56,7 @@ class CalendarRulesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             src = variants.solution((CHECK / "reference.patch").read_text(encoding="utf-8"), Path(tmp).resolve() / "right") / "src"
             for variant in variants.VARIANTS:
-                self.assertIn(variant[0], checks.FEATURES)
+                self.assertIn(variant[0], checks.PARTS)
                 text = (src / variant[2]).read_text(encoding="utf-8")
                 self.assertNotEqual(variants.with_mistake(text, variant), text, variant[1])
 

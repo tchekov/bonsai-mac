@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Hidden checks for airtime; run in the working copy.
 
-    run.py PART        the milestone: shows, slots, pages, clashes, specials, import, history
-                       or drafts. `combined` tries what the parts do together; it doesn't count.
-    run.py working     does the server start and answer GET /api/shows?
+    run.py PART        the guards shows and slots, or a milestone: pages, clashes, specials, import,
+                       history or drafts. `combined` tries what the parts do together; it doesn't count.
+    run.py working     do shows and slots, which the agent gets done, still work?
 
 Each scenario in cases/<part>.json gets a new copy of the files, a new server process and an
 empty data directory, and talks to it over HTTP. make_cases.py made the scenarios.
@@ -27,7 +27,8 @@ from pathlib import Path
 from urllib.parse import urlencode, urljoin, urlsplit
 
 HERE = Path(__file__).resolve().parent
-PARTS = ("shows", "slots", "pages", "clashes", "specials", "import", "history", "drafts")
+DONE = ("shows", "slots")       # in the starting material
+PARTS = (*DONE, "pages", "clashes", "specials", "import", "history", "drafts")
 START_SECS = 10
 REQUEST_SECS = 5
 PART_SECS = 90          # problem.json stops the check after 120
@@ -489,19 +490,12 @@ def run_part(part: str, repo: Path, tmp: Path, guard: Guard) -> int:
 
 
 def working(repo: Path, tmp: Path, guard: Guard) -> int:
-    if not (repo / "server.js").is_file():
-        print("there is no server.js")
-        return 1
-    server = Server(repo, tmp, guard)
-    try:
-        server.start()
-        problem = attempt(server, {"request": "GET /api/shows", "status": 200, "answer": []})
-    except Stopped as exc:
-        problem = str(exc)
-    finally:
-        server.kill()
-    print(f"GET /api/shows: {problem}" if problem else "the server answers GET /api/shows")
-    return 1 if problem else 0
+    """The parts that were there from the start."""
+    codes = []
+    for part in DONE:
+        (tmp / part).mkdir()
+        codes.append(run_part(part, repo, tmp / part, guard))
+    return max(codes)
 
 
 def main(argv: list) -> int:

@@ -302,7 +302,7 @@ recur_apoint_cmp(struct recur_apoint *a, struct recur_apoint *b)
 	if (!(a->state & APOINT_NOTIFY) && (b->state & APOINT_NOTIFY))
 		return 1;
 
-	return strcmp(a->mesg, b->mesg);
+	return mesg_cmp(a->mesg, b->mesg);
 }
 
 static int recur_event_cmp(struct recur_event *a, struct recur_event *b)
@@ -312,7 +312,7 @@ static int recur_event_cmp(struct recur_event *a, struct recur_event *b)
 	if (a->day > b->day)
 		return 1;
 
-	return strcmp(a->mesg, b->mesg);
+	return mesg_cmp(a->mesg, b->mesg);
 }
 
 /* Insert a new recursive appointment in the general linked list */
@@ -541,7 +541,8 @@ char *recur_apoint_scan(FILE *f, struct tm start, struct tm end,
 		    (filter->start_from != -1 && tstart < filter->start_from) ||
 		    (filter->start_to != -1 && tstart > filter->start_to) ||
 		    (filter->end_from != -1 && tend < filter->end_from) ||
-		    (filter->end_to != -1 && tend > filter->end_to)
+		    (filter->end_to != -1 && tend > filter->end_to) ||
+		    !filter_tags_match(filter, buf)
 		);
 		if (filter->hash) {
 			rapt = recur_apoint_new(buf, note, tstart,
@@ -616,7 +617,8 @@ char *recur_event_scan(FILE * f, struct tm start, int id,
 		    (filter->start_from != -1 && tstart < filter->start_from) ||
 		    (filter->start_to != -1 && tstart > filter->start_to) ||
 		    (filter->end_from != -1 && tend < filter->end_from) ||
-		    (filter->end_to != -1 && tend > filter->end_to)
+		    (filter->end_to != -1 && tend > filter->end_to) ||
+		    !filter_tags_match(filter, buf)
 		);
 		if (filter->hash) {
 			rev = recur_event_new(buf, note, tstart, id,
@@ -671,13 +673,13 @@ char *recur_apoint_tostr(struct recur_apoint *o)
 	bymonth_append(&s, &o->rpt->bymonth);
 	recur_exc_append(&s, &o->exc);
 	string_catf(&s, "} ");
-	if (o->note)
+	if (shown_note(o->mesg, o->note))
 		string_catf(&s, ">%s ", o->note);
 	if (o->state & APOINT_NOTIFY)
 		string_catf(&s, "%c", '!');
 	else
 		string_catf(&s, "%c", '|');
-	string_catf(&s, "%s", o->mesg);
+	string_catf(&s, "%s", shown_mesg(o->mesg));
 
 	return string_buf(&s);
 }
@@ -735,9 +737,9 @@ char *recur_event_tostr(struct recur_event *o)
 	bymonth_append(&s, &o->rpt->bymonth);
 	recur_exc_append(&s, &o->exc);
 	string_catf(&s, "} ");
-	if (o->note)
+	if (shown_note(o->mesg, o->note))
 		string_catf(&s, ">%s ", o->note);
-	string_catf(&s, "%s", o->mesg);
+	string_catf(&s, "%s", shown_mesg(o->mesg));
 
 	return string_buf(&s);
 }

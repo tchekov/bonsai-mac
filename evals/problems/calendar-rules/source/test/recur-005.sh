@@ -16,5 +16,5 @@ elif [ "$1" = 'expected' ]; then
 	Third recurrent appointment
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

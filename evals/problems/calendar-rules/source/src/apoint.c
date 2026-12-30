@@ -97,7 +97,7 @@ static int apoint_cmp(struct apoint *a, struct apoint *b)
 	if (!(a->state & APOINT_NOTIFY) && (b->state & APOINT_NOTIFY))
 		return 1;
 
-	return strcmp(a->mesg, b->mesg);
+	return mesg_cmp(a->mesg, b->mesg);
 }
 
 struct apoint *apoint_new(char *mesg, char *note, time_t start, long dur,
@@ -165,7 +165,7 @@ char *apoint_tostr(struct apoint *o)
 	string_catf(&s, " -> %02u/%02u/%04u @ %02u:%02u", lt.tm_mon + 1,
 		lt.tm_mday, 1900 + lt.tm_year, lt.tm_hour, lt.tm_min);
 
-	if (o->note)
+	if (shown_note(o->mesg, o->note))
 		string_catf(&s, ">%s ", o->note);
 
 	if (o->state & APOINT_NOTIFY)
@@ -173,7 +173,7 @@ char *apoint_tostr(struct apoint *o)
 	else
 		string_catf(&s, "%c", '|');
 
-	string_catf(&s, "%s", o->mesg);
+	string_catf(&s, "%s", shown_mesg(o->mesg));
 
 	return string_buf(&s);
 }
@@ -237,7 +237,8 @@ char *apoint_scan(FILE * f, struct tm start, struct tm end,
 		    (filter->start_from != -1 && tstart < filter->start_from) ||
 		    (filter->start_to != -1 && tstart > filter->start_to) ||
 		    (filter->end_from != -1 && tend < filter->end_from) ||
-		    (filter->end_to != -1 && tend > filter->end_to)
+		    (filter->end_to != -1 && tend > filter->end_to) ||
+		    !filter_tags_match(filter, buf)
 		);
 		if (filter->hash) {
 			apt = apoint_new(

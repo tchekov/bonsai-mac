@@ -54,5 +54,5 @@ elif [ "$1" = 'expected' ]; then
 	page 131: An example where the days generated makes a difference because of weekstart (RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU)
 EOD
 else
-  ./run-test "$0"
+  ../build/run-test "$0"
 fi

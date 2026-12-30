@@ -3,9 +3,10 @@
 
     variants.py [PART OF A NAME]
 
-Every variant is the reference with one mistake. For each, all eight milestones run. It has to
-cost its own and no other, except where the prompt builds one feature on another: 7 and 8 need
-the moves of 5 (load, save, exceptions).
+Every variant is the reference with one mistake. For each, all parts run. It has to
+cost its own milestone and no other, except where the prompt builds one feature on another: 7 and 8 need
+the moves of 5 (load, save, exceptions). Mistakes in tags and mask may cost anything: those two
+are guards, and the result is 0 without them. `combined` doesn't count, so it may fail with any.
 """
 from __future__ import annotations
 
@@ -21,28 +22,28 @@ import run
 
 HERE = Path(__file__).resolve().parent
 
-# (milestone, the mistake, file, right, wrong[, milestones that may fail as well])
+# (milestone, guard or "combined", the mistake, file, right, wrong[, milestones that may fail as well])
 VARIANTS = [
-    ("tags", "a tag may be followed by a comma", "rules.c", "if (word + 1 + *len == p)", "if (word + 1 + *len == p || word[1 + *len] == ',')"),
-    ("mask", "capitals are letters too", "rules.c", "if (word[0] != '+' || word[1] < 'a' || word[1] > 'z')\n\t\t\tcontinue;\n\t\t*len = strspn(word + 1, \"",
-     "if (word[0] != '+')\n\t\t\tcontinue;\n\t\t*len = strspn(word + 1, \"ABCDEFGHIJKLMNOPQRSTUVWXYZ", ("ical",)),
-    ("tags", "the beginning of a name is enough", "rules.c", "if (strlen(name) == len && !strncmp(mesg, name, len))", "if (!strncmp(mesg, name, strlen(name)))"),
-    ("tags", "one of several names is enough", "rules.c", "\t\tif (!has_tag(mesg, LLIST_GET_DATA(i)))\n\t\t\treturn 0;\n\t}\n\treturn 1;",
+    ("tags", "a tag may be followed by a comma", "tags.c", "if (word + 1 + *len == p)", "if (word + 1 + *len == p || word[1 + *len] == ',')"),
+    ("mask", "capitals are letters too", "tags.c", "if (word[0] != '+' || word[1] < 'a' || word[1] > 'z')\n\t\t\tcontinue;\n\t\t*len = strspn(word + 1, \"",
+     "if (word[0] != '+')\n\t\t\tcontinue;\n\t\t*len = strspn(word + 1, \"ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
+    ("tags", "the beginning of a name is enough", "tags.c", "if (strlen(name) == len && !strncmp(mesg, name, len))", "if (!strncmp(mesg, name, strlen(name)))"),
+    ("tags", "one of several names is enough", "tags.c", "\t\tif (!has_tag(mesg, LLIST_GET_DATA(i)))\n\t\t\treturn 0;\n\t}\n\treturn 1;",
      "\t\tif (has_tag(mesg, LLIST_GET_DATA(i)))\n\t\t\treturn 1;\n\t}\n\treturn !LLIST_FIRST(&filter->tags);"),
     ("tags", "to-dos forgotten", "io.c", "||\n\t\t\t\t!filter_tags_match(filter, e_todo)", ""),
     ("tags", "repeating events forgotten", "recur.c", "tend > filter->end_to) ||\n\t\t    !filter_tags_match(filter, buf)\n\t\t);\n\t\tif (filter->hash) {\n\t\t\tchar", "tend > filter->end_to)\n\t\t);\n\t\tif (filter->hash) {\n\t\t\tchar"),
-    ("mask", "the note is still shown", "rules.c", "return is_masked(mesg) ? NULL : note;", "return note;"),
+    ("mask", "the note is still shown", "tags.c", "return is_masked(mesg) ? NULL : note;", "return note;"),
     ("mask", "the hash gives it away", "recur.c", "\tstring_catf(&s, \"%s\", shown_mesg(o->mesg));\n\n\treturn string_buf(&s);\n}\n\nchar *recur_event_hash", "\tstring_catf(&s, \"%s\", o->mesg);\n\n\treturn string_buf(&s);\n}\n\nchar *recur_event_hash"),
-    ("mask", "sorted by the hidden description", "rules.c", "return strcmp(mask_opt && has_tag(a, \"private\") ? \"Busy\" : a,\n\t\t      mask_opt && has_tag(b, \"private\") ? \"Busy\" : b);", "return strcmp(a, b);"),
+    ("mask", "sorted by the hidden description", "tags.c", "return strcmp(mask_opt && has_tag(a, \"private\") ? \"Busy\" : a,\n\t\t      mask_opt && has_tag(b, \"private\") ? \"Busy\" : b);", "return strcmp(a, b);"),
     ("mask", "filters see the masked description", "io.c", "regexec(filter->regex, e_todo, 0, 0, 0)", "regexec(filter->regex, mask_opt && has_tag(e_todo, \"private\") ? \"Busy\" : e_todo, 0, 0, 0)"),
-    ("mask", "tags of a masked item are listed", "rules.c", "const char *p = shown_mesg(mesg), *q", "const char *p = mesg, *q"),
-    ("mask", "a tag written twice is listed twice", "rules.c", "\t\tif (q == p)\n\t\t\tstring_catf", "\t\tstring_catf", ("ical",)),
+    ("mask", "tags of a masked item are listed", "tags.c", "const char *p = shown_mesg(mesg), *q", "const char *p = mesg, *q"),
+    ("mask", "a tag written twice is listed twice", "tags.c", "\t\tif (q == p)\n\t\t\tstring_catf", "\t\tstring_catf"),
     ("mask", "to-dos forgotten in exports", "ical.c", "\"SUMMARY:\", shown_mesg(todo->mesg)", "\"SUMMARY:\", todo->mesg"),
     ("free", "a slot has to be longer than N", "rules.c", "if (end - start < min_len", "if (end - start <= min_len"),
     ("free", "midnight is 00:00", "rules.c", "a / 60, a % 60, b / 60, b % 60);", "a / 60, a % 60, b / 60 % 24, b % 60);"),
     ("free", "an appointment inside another ends the busy time", "rules.c", "t = MAX(t, occs[i].end);", "t = occs[i].end;"),
     ("free", "yesterday's appointments are over", "rules.c", "\t\tcollect_occurrences(t, end);\n", "\t\tcollect_occurrences(t, end);\n\t\tfor (i = 0; i < occs_n; i++)\n\t\t\tif (occs[i].start < day)\n\t\t\t\toccs[i].end = occs[i].start;\n"),
-    ("free", "+free counts for rules only", "rules.c", "if (apt->dur > 0 && !has_tag(apt->mesg, \"free\"))", "if (apt->dur > 0)"),
+    ("free", "+free counts for rules only", "rules.c", "if (apt->dur > 0 && !has_tag(apt->mesg, \"free\"))", "if (apt->dur > 0)", ("conflicts",)),
     ("free", "hours may be empty", "rules.c", "return *first >= 0 && *last > *first;", "return *first >= 0 && *last >= *first;"),
     ("free", "there is a minute 60", "rules.c", "return m > 59 ||", "return m > 60 ||", ("undo",)),
     ("free", "zero minutes are fine", "args.c", "EXIT_IF(min_len < 1,", "EXIT_IF(min_len < 0 || !is_all_digit(optarg),"),
@@ -57,11 +58,11 @@ VARIANTS = [
     ("moves", "a move without an occurrence takes effect", "day.c", "&&\n\t\t    recur_starts_on(start, dur, rpt, exc, m->day, NULL)) {", ") {"),
     ("moves", "moves are kept in the order written", "recur.c", "LLIST_ADD_SORTED(moves, m, move_cmp);", "LLIST_ADD(moves, m);", ("undo", "ical")),
     ("moves", "a moved night has no tail", "day.c", "(m->start < date && m->start + dur > date)) &&", "0) &&"),
-    ("moves", "a closed day holds back a moved occurrence", "day.c", "\t\t    recur_starts_on(start, dur, rpt, exc, m->day, NULL)) {", "\t\t    !(has_tag(mesg, \"office\") && occurrence_dropped(mesg, 1, exc, DAY(m->start))) &&\n\t\t    recur_starts_on(start, dur, rpt, exc, m->day, NULL)) {"),
-    ("moves", "a moved closing event still closes the old day", "rules.c", "if (recur_find_move(&rev->moves, day) == NULL &&\n\t\t    recur_starts_on", "if (recur_starts_on"),
-    ("moves", "a moved closing event doesn't close the new day", "rules.c", "if (m->start == day &&", "if (0 && m->start == day &&"),
+    ("combined", "a closed day holds back a moved occurrence", "day.c", "\t\t    recur_starts_on(start, dur, rpt, exc, m->day, NULL)) {", "\t\t    !(has_tag(mesg, \"office\") && occurrence_dropped(mesg, 1, exc, DAY(m->start))) &&\n\t\t    recur_starts_on(start, dur, rpt, exc, m->day, NULL)) {"),
+    ("combined", "a moved closing event still closes the old day", "rules.c", "if (recur_find_move(&rev->moves, day) == NULL &&\n\t\t    recur_starts_on", "if (recur_starts_on"),
+    ("combined", "a moved closing event doesn't close the new day", "rules.c", "if (m->start == day &&", "if (0 && m->start == day &&"),
     ("moves", "the hash filter doesn't see moves", "recur.c", "\t\t\trecur_move_dup(&rapt->moves, moves);\n\t\t\tchar *hash = recur_apoint_hash(rapt);", "\t\t\tchar *hash = recur_apoint_hash(rapt);\n\t\t\trecur_move_dup(&rapt->moves, moves);"),
-    ("moves", "moves not used for free time and conflicts", "rules.c", "if (recur_starts_on(r->start, r->dur, r->rpt, &r->exc, m->day, NULL))", "if (0)", ("conflicts",)),
+    ("combined", "moves not used for free time and conflicts", "rules.c", "if (recur_starts_on(r->start, r->dur, r->rpt, &r->exc, m->day, NULL))", "if (0)"),
     ("conflicts", "touching counts", "rules.c", "occs[j].start < occs[i].end; j++)", "occs[j].start <= occs[i].end; j++)"),
     ("conflicts", "overlaps that began before the range", "rules.c", "\t\t\tif (occs[j].start < from)\n\t\t\t\tcontinue;\n", ""),
     ("conflicts", "the overlap ends with the first", "rules.c", "c[n].end = MIN(occs[i].end, occs[j].end);", "c[n].end = occs[i].end;"),
@@ -115,7 +116,7 @@ def try_one(built: Path, variant: tuple, folder: Path) -> tuple:
     if res.returncode:
         return ["does not build"], res.stderr[:600]
     failed, first = [], ""
-    for feature in run.FEATURES:
+    for feature in run.PARTS:
         (folder / feature).mkdir()
         out = io.StringIO()
         if run.run_feature(feature, run.Program(folder / "calcurse", folder / feature), out):
@@ -138,8 +139,8 @@ def main(argv: list) -> int:
         subprocess.run(["make", "-j4", "calcurse"], cwd=right, check=True, stdout=subprocess.DEVNULL)
         results = pool.map(lambda job: try_one(right, job[1], tmp / f"v{job[0]}"), enumerate(chosen))
         for variant, (failed, first) in zip(chosen, results):
-            may = {variant[0], *(variant[5] if len(variant) > 5 else ())}
-            ok = variant[0] in failed and set(failed) <= may
+            may = {variant[0], "combined", *(variant[5] if len(variant) > 5 else ())}
+            ok = variant[0] in failed and (set(failed) <= may or variant[0] in run.DONE)
             bad += not ok
             print(f"{'ok  ' if ok else 'BAD '} {variant[0]:9} {variant[1]:52} fails: {', '.join(failed) or 'nothing'} ({first})")
     print(f"{len(chosen) - bad} of {len(chosen)} variants fail their own milestone and no other they shouldn't")
