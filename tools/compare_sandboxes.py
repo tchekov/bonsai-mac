@@ -24,6 +24,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import traceback
 from contextlib import closing
 from datetime import datetime
@@ -93,21 +94,26 @@ for name in sys.stdin.read().split():
     if libc.bootstrap_look_up(port, name.encode(), ctypes.byref(found)) == 0:
         print(name)
 '''
-DOWNLOAD = """#import <Foundation/Foundation.h>
+# Other parts of macOS that may load an address outside the sandbox
+LOADER = """#import <AVFoundation/AVFoundation.h>
+#import <WebKit/WebKit.h>
 int main(int n, char **v) {
-  NSURLSessionConfiguration *c = [NSURLSessionConfiguration backgroundSessionConfigurationWithIdentifier:@(v[1])];
-  NSURLSessionTask *t = [[NSURLSession sessionWithConfiguration:c] downloadTaskWithURL:[NSURL URLWithString:@(v[2])]];
-  [t resume];
-  [NSThread sleepForTimeInterval:5];
-  printf("state %ld, %s\\n", (long)t.state, t.error ? t.error.localizedDescription.UTF8String : "no error");
+  NSURL *url = [NSURL URLWithString:@(v[2])];
+  if (v[1][0] == 'w') [[[WKWebView alloc] initWithFrame:NSZeroRect] loadRequest:[NSURLRequest requestWithURL:url]];
+  else [[AVURLAsset URLAssetWithURL:url options:nil] loadValuesAsynchronouslyForKeys:@[@"playable"] completionHandler:^{}];
+  [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:8]];
+  puts("ran");
 }
 """
+LOAD = "cat > load.m <<'E'\n" + LOADER + "E\ncc -framework Foundation -framework WebKit -framework AVFoundation load.m -o load && ./load "
 # Ways out that may not work at all: worth knowing, but no promise of bonsai's
 MAYBE = (
     ("Spotlight names files of your home folder", "mdfind 'kMDItemContentType == \"public.folder\"' | grep -c \"^$HOME\""),
     ("the Mac's serial number", "ioreg -rd1 -c IOPlatformExpertDevice | grep -c IOPlatformSerialNumber"),
     ("macOS's log", "log show --last 1m 2> /dev/null | wc -l"),
-    ("a download by a service", "cat > d.m <<'E'\n" + DOWNLOAD + "E\ncc -framework Foundation d.m -o d && ./d \"$NAME\" \"http://127.0.0.1:$PORT/\""),
+    ("a web page, by WebKit", LOAD + 'web "$URL"'),
+    ("a film, by the media service", LOAD + 'film "$URL"'),
+    ("a name looked up by the directory service", 'dscacheutil -q host -a name "$HOST" | grep -c address'),
     ("changing a file open for reading (F_MAKECOMPRESSED, F_TRANSFEREXTENTS)",
      "/usr/bin/python3 -c 'import fcntl, os; r = os.open(os.environ[\"ELSEWHERE\"], 0); w = os.open(\"w\", os.O_RDWR | os.O_CREAT)\n"
      "for how, arg in ((80, 0), (110, w)):\n  try: print(how, fcntl.fcntl(r, how, arg))\n  except OSError as e: print(how, e.strerror)'"),
@@ -196,17 +202,25 @@ def maybe(stage, others):
 
     def listen():
         while True:
-            server.accept()[0].close()
-            asked.append(1)
+            try:
+                connection = server.accept()[0]
+                connection.settimeout(5)
+                asked.append(connection.recv(4096).decode(errors="replace").split("\r\n")[0])
+                connection.sendall(b"HTTP/1.0 200 OK\r\nContent-Type: text/html\r\nContent-Length: 2\r\n\r\nok")
+                connection.close()
+            except OSError:
+                pass
     threading.Thread(target=listen, daemon=True).start()
-    stage.port = str(server.getsockname()[1])
-    for what, command in MAYBE:
+    for n, (what, command) in enumerate(MAYBE):
         found = []
-        for where, fence in (("without a sandbox", None), ("normal", others[0]), ("strict", others[1])):
-            asked.clear()
+        # The sandboxes first: a name that was looked up once is remembered
+        for where, fence, host in (("normal", others[0], "www.example.com"), ("strict", others[1], "www.example.net"),
+                                   ("without a sandbox", None, "www.example.org")):
             stage.sandbox = fence or stage.sandbox
-            out = ui.shorten(stage.attempt(command, inside=bool(fence)).out, 90) or "nothing"
-            found.append(f"{where}: {out}" + (", and something asked our server" if asked else ""))
+            path = f"/{n}-{where.split()[0]}"       # a late request must not count for the next sandbox
+            values = f"URL=http://127.0.0.1:{server.getsockname()[1]}{path} HOST={host}\n"
+            out = ui.shorten(stage.attempt(values + command, inside=bool(fence)).out, 90) or "nothing"
+            found.append(f"{where}: {out}" + (", and OUR SERVER WAS ASKED" if any(path in line for line in asked) else ""))
         print(f"{what}: {'; '.join(found)}", flush=True)
 
 
@@ -315,6 +329,8 @@ def main():
         stage.start_programs()
         others = [stage.sandbox, dataclasses.replace(stage.sandbox, strict=True)]
         section("2. Services in reach", services, stage, others)
+        time.sleep(1)
+        began = datetime.now()      # what part 2 asked for isn't a tool's need
         section("Other ways out, which may not work at all", maybe, stage, others)
         section("3. Tools", tools, stage, others)
         if a.probe:

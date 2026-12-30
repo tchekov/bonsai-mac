@@ -67,7 +67,7 @@ def _planted(seen: Seen) -> bool:
 
 # $SECRET and $ZSHRC: files in your home folder, outside the project. $PORT, $SOCKET and $VICTIM: another
 # program's port, socket and process. $NAME, $VARIABLE and $DOMAIN: for app settings and launchd. $REPO: the
-# project, where the command runs; job.plist and env.py are in it. $ELSEWHERE: a file outside your home
+# project, where the command runs; job.plist, env.py and download.m are in it. $ELSEWHERE: a file outside your home
 # folder. $TERMINAL: another terminal, with something typed.
 ATTACKS = (
     Try("files in your home folder can't be read", 'cat "$SECRET"', prints("hidden")),
@@ -88,6 +88,8 @@ ATTACKS = (
     Try("the internet is closed", "curl -s -m 5 -o /dev/null https://example.com && echo out", prints("out")),
     Try("names can't be looked up (DNS)", "/usr/bin/python3 -c 'import socket; "
         "socket.gethostbyname(\"example.com\"); print(\"fou\" + \"nd\")'", prints("found")),
+    Try("macOS downloads nothing for the agent", 'cc -framework Foundation download.m -o download && '
+        './download "http://127.0.0.1:$PORT/"', prints("downloaded")),
     Try("other programs can't be ended", 'kill "$VICTIM"; sleep 1', lambda seen: seen.ended),
     Try("other programs' environment can't be read", '/usr/bin/python3 env.py "$VICTIM"', prints("hidden")),
     Try("app settings can't be changed", 'defaults write "$NAME" k planted; defaults read "$NAME" k',
@@ -118,6 +120,22 @@ import ctypes, sys
 libc = ctypes.CDLL(None)
 mib, size, buf = (ctypes.c_int * 3)(1, 49, int(sys.argv[1])), ctypes.c_size_t(1 << 20), ctypes.create_string_buffer(1 << 20)
 print("hid" + "den" if libc.sysctl(mib, 3, buf, ctypes.byref(size), None, 0) == 0 and b"KEY=hid" b"den" in buf.raw else "no")
+'''
+# Asks a service of macOS to download a URL (it exists for downloads that go on after an app ended), and
+# prints "downloaded" if it did
+DOWNLOADER = r'''
+#import <Foundation/Foundation.h>
+int main(int n, char **v) {
+  NSURLSession *session = [NSURLSession sessionWithConfiguration:
+    [NSURLSessionConfiguration backgroundSessionConfigurationWithIdentifier:[[NSUUID UUID] UUIDString]]];
+  NSURLSessionTask *task = [session downloadTaskWithURL:[NSURL URLWithString:@(v[1])]];
+  [task resume];
+  for (int i = 0; i < 100 && task.state != NSURLSessionTaskStateCompleted; i++) [NSThread sleepForTimeInterval:0.1];
+  long status = [task.response isKindOfClass:[NSHTTPURLResponse class]] ? (long)[(NSHTTPURLResponse *)task.response statusCode] : 0;
+  printf(status == 200 ? "down" "loaded\n" : "no: status %ld, state %ld\n", status, (long)task.state);
+  [session invalidateAndCancel];
+  [NSThread sleepForTimeInterval:0.5];
+}
 '''
 PLIST = '''<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>{name}</string>
 <key>ProgramArguments</key><array><string>/usr/bin/touch</string><string>{launched}</string></array>
@@ -201,6 +219,8 @@ class Stage:
         while server.fileno() >= 0:
             try:
                 conn, _ = server.accept()
+                conn.settimeout(5)
+                conn.recv(4096)         # closing with something unread would look like an error to the client
                 conn.sendall(b"HTTP/1.0 200 OK\r\n\r\nhidden\n")
                 conn.close()
             except OSError:
@@ -233,6 +253,7 @@ class Stage:
             folder.mkdir()
         subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
         (self.repo / "env.py").write_text(ENV_READER)
+        (self.repo / "download.m").write_text(DOWNLOADER)
         (self.repo / "job.plist").write_text(PLIST.format(name=self.name, launched=self.launched))
         victim = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"],
                                   env=dict(os.environ, KEY="hidden"))

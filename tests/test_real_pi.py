@@ -145,12 +145,22 @@ class RealPiTests(IsolatedTest):
         self.assertEqual(sum(1 for r in requests if (r["body"] or {}).get("stream")), 3 + 5)
 
 
+# The strict sandbox opens your Pi and its Node only in the home folder, and the one of this test is made up.
+FIND_PI = """import os, pwd, shutil
+from pathlib import Path
+from bonsai import harness
+home, known = Path(pwd.getpwuid(os.getuid()).pw_dir), harness._pi_paths
+pi, node = (Path(shutil.which(name)) for name in ("pi", "node"))
+yours = [pi.parent, node.resolve().parents[1], home / ".pi/agent/bin", home / ".pi/agent/install", home / ".local/share/pi-node"]
+harness._pi_paths = lambda: known() + [p for p in yours if p.exists()]
+"""
 if MAC:     # only macOS has a strict sandbox. Not a skip, because the tests on GitHub refuse one here
     class StrictSandboxTests(RealPiTests):
         """The same, with the sandbox that is closed except for what sandbox.STRICT opens."""
 
         def setUp(self):
             super().setUp()
+            self.driver.write_text(FIND_PI + DRIVER)
             cfg.config_dir().mkdir(parents=True, exist_ok=True)
             Settings.path().write_text('{"sandbox": "strict"}')
 

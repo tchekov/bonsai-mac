@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26, macos-15]
+        runner: [macos-26-intel, macos-15-intel]     # on 30 December no Apple silicon Mac was free
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
