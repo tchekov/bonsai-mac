@@ -54,13 +54,17 @@ def species(model: str) -> str:
     return SPECIES.get(model) or OTHERS[zlib.crc32(model.encode()) % len(OTHERS)]
 
 
+def first_model(records: list[dict], model: str) -> str:
+    """The model of a plan's first session, before that `model`."""
+    return next((r["model"] for r in records if isinstance(r.get("model"), str)), model)
+
+
 def of_plan(state: dict, records: list[dict], model: str, working: bool = False) -> Tree:
-    """The tree of a plan, from its state.json and its sessions' records. The model of the first session
-    decides what grows, before that `model`. `working`: one more session goes on right now."""
+    """The tree of a plan, from its state.json and its sessions' records. first_model decides what grows.
+    `working`: one more session goes on right now."""
     status = Plan.overall_status(state)
     stuck = status == "blocked" and not any(t.waits_for_answer for t in Plan.tasks(state))
-    first = next((r["model"] for r in records if isinstance(r.get("model"), str)), model)
-    return Tree(species(first), max(1, min(MOST, len(records) + working)), str(state.get("created")),
+    return Tree(species(first_model(records, model)), max(1, min(MOST, len(records) + working)), str(state.get("created")),
                 "finished" if status == "done" else "stuck" if stuck else "growing")
 
 

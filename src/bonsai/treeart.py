@@ -694,6 +694,19 @@ def fir_lights(s, ends, top, state, seed):
     s.disc(0, top + .05 if done else top + .02, .05 if done else .03, "gold", 4, minpx=1.0)
 
 
+def stump(n, seed, state, dot=0.0, area=9e9):
+    """What is left of a run in which no task was done, whatever grew there: a cut trunk with one new shoot."""
+    s, q = Scene(dot), rnd(seed, "stump")
+    w, h, sd = .30, q.uniform(.34, .50), q.choice((-1, 1))
+    pot(s, .62)
+    s.poly([(-w * 1.35, 0), (w * 1.35, 0), (w, h), (-w, h)], "bark", 2, 1)
+    s.disc(0, h, w, "bark", 3, ry=w * .34)
+    s.disc(0, h, w * .5, "bark", 1, ry=w * .14)
+    s.limb([(sd * w, h * .4), (sd * w * 1.6, h * 1.1), (sd * w * 1.7, h * 1.7)], .03, .02, "green", 2, keep=True)
+    s.disc(sd * w * 1.75, h * 1.85, .10, "green", 3, ry=.07, minpx=.7)
+    return s
+
+
 SPECIES = {make.__name__: make for make in (pine, cherry, fir, willow, windswept, squares, spiral)}
 
 
@@ -707,8 +720,8 @@ def frame_for(scene: Scene, n: int, cols: int, rows: int):
 
 def draw(species: str, n: int, cols: int, rows: int, seed: str, state: str = "growing"):
     """The tree of `n` sessions as rows of (character, foreground, background). `state`: "growing", "finished"
-    (it blossoms, or its lights are on) or "stuck" (it has lost leaves)."""
-    n, make, area = max(1, n), SPECIES[species], cols * rows
+    (it blossoms, or its lights are on), "stuck" (it has lost leaves) or "stump" (the same for every species)."""
+    n, make, area = max(1, n), stump if state == "stump" else SPECIES[species], cols * rows
     x0, _, x1, _ = frame_for(make(n, seed, state, 0.0, area), n, cols, rows)
     scene = make(n, seed, state, (x1 - x0) / cols / 2, area)     # now it knows how large a dot is
     return cells(scene, cols, rows, frame_for(scene, n, cols, rows))

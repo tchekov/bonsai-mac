@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 from . import config as cfg
-from . import harness, machine, models, runners, server, ui
+from . import garden, harness, machine, models, runners, server, ui
 from .clihelp import command_rows
 from .config import Settings
 from .models import FILES, MODELS
@@ -527,6 +527,7 @@ def setup(settings: Settings, assume_yes: bool = False, model_dir: str = "", ski
     show_settings()
     if harness.executable():
         check_pi_sandbox(settings)
+    garden.offer(settings, assume_yes)
     shell = os.path.basename(os.environ.get("SHELL", ""))
     from . import completion
     if shell in completion.SCRIPTS:

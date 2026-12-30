@@ -21,7 +21,7 @@ EXAMPLE = ("bonsai eval run 16g-small", "measure how well the agent does, in at 
 
 
 def cmd_eval(a, s: Settings) -> int:
-    from . import authoring, clean, collection, listing, share
+    from . import authoring, clean, collection, garden, listing, share
     from .collection import EvalError
     unsafe = bool(getattr(a, "unsafe_no_sandbox", False))
     try:
@@ -42,6 +42,8 @@ def cmd_eval(a, s: Settings) -> int:
             return listing.list_runs(root, s)
         if a.eval_cmd == "list":
             return _eval_list(a, s, root)
+        if a.eval_cmd == "garden":
+            return garden.garden(root)
         if a.eval_cmd == "new":
             return authoring.new_problem(root, a.name, a.repo, a.commit, a.description)
         if a.eval_cmd == "check":
@@ -233,6 +235,10 @@ def add_commands(add) -> None:
     e.add_argument("-m", "--model", choices=list(models.MODELS), help=f"show the suites' latest passes on {local} (default: your choice in "
                    "`bonsai model`)")
     e.add_argument("--all", action="store_true", help="show every run, not only the newest")
+    e = esub.add_parser("garden", help="show the runs as trees, on a shelf per week or per day",
+                        description="Show every run of a problem in many sessions as the tree it grew, older versions "
+                                    "of the problems included. It blossoms if the plan was finished, which doesn't "
+                                    "mean that the hidden tests passed. Runs in a single session have no tree.")
     e = esub.add_parser("new", help="create the files of a new problem",
                         epilog=[
                             ("bonsai eval new my-feature --repo https://github.com/owner/project.git",

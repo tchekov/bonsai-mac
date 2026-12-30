@@ -10,7 +10,7 @@ from unittest import mock
 
 from helpers import FAKE_PI, IsolatedTest, flat, terminal, too_wide
 
-from bonsai import cloud, cutoff, events, harness, machine, models, preflight, proc, rules, runners, session, summary, task, ui
+from bonsai import cloud, cutoff, events, garden, harness, machine, models, preflight, proc, rules, runners, session, summary, task, ui
 from bonsai.config import Settings
 from bonsai.plan import Plan
 
@@ -596,6 +596,19 @@ class TaskLoopTests(IsolatedTest):
             rc, out = self.run_task(goal)
         self.assertEqual((rc, self.records()[-1]["interrupted"]), (130, True), out)
         self.assertIn("with a new one: `bonsai task --fresh`", out)
+
+    def test_a_run_is_noted_for_the_garden_only_if_it_is_on(self):
+        self.settings.garden = True
+        self.ctrl_c(goal="Build it")                            # before its first task was done
+        for on, more in ((False, {}), (True, {"label": "an eval run"})):
+            self.settings.garden = on
+            self.script(step(*ALL_DONE))
+            self.assertEqual(self.run_task("Build it", assume_yes=True, **more)[0], 0)
+        self.assertFalse(garden.path().exists())
+        self.script(step(*ALL_DONE))
+        self.run_task("Build more", assume_yes=True)
+        self.assertEqual([(p.name, p.tree.species, p.tree.sessions, p.tree.state) for p in garden.noted()],
+                         [("proj", "pine", 1, "finished")])
 
     def cut_off(self):
         self.ctrl_c(step("add T1 T2", "bonsai checkpoint --task T0 --status done"), goal="Build it")

@@ -35,6 +35,10 @@ The reason for each default (model, window, cache, limits) is in
   has shown the gain yet.
 - **A task's tree follows from the plan and its logs.** Nothing about it is saved, so it is the same in `bonsai task`,
   `watch` and `status`. The three local models have one species each.
+- **The garden is opt-in.** `bonsai garden` needs a note about every task, which looks like logging. So it is off until
+  someone types yes, `-y` doesn't count, and the goal is never in the notes. Eval runs are in the repository anyway, so
+  `bonsai eval garden` needs none. A run that you end before its first task is done gets no tree. In December those were
+  18 of the 19 runs in which no task was done.
 
 ## Tried or looked at, and dropped
 
@@ -56,6 +60,7 @@ The reason for each default (model, window, cache, limits) is in
 | a short job per part instead of a large one | it no longer shows if a model keeps its own program in order |
 | ending a run when nothing gets better for a while | in Qwen 35B's waterbook run, more than 4 hours passed before the next real gain |
 | task trees with more and finer branches, or in braille dots | they looked worse than simple shapes in quarter blocks |
+| a garden as a calendar, a row per project or a hill | the calendar showed only 29 of 115 trees, most projects would have one or two, and the hill had no room for names |
 | another starting point for each suite | medium and large runs of the same job couldn't be compared |
 
 ## Left as it is on purpose

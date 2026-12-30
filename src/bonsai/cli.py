@@ -26,6 +26,7 @@ COMMANDS = [
         ('steer "message"', "tell the working agent something without stopping it"),
         ("watch", "follow the running task from any terminal"),
         ("status", "the task's progress, the loaded model, memory"),
+        ("garden", "your past tasks, each as the tree it grew"),
     ]),
     ("Model", [
         ("model [name]", "show the local models, or choose the one to use"),
@@ -402,6 +403,13 @@ def cmd_status(a, s: Settings) -> int:
     return 0
 
 
+def cmd_garden(a, s: Settings) -> int:
+    from . import garden
+    if a.on or a.off:
+        return garden.turn_on(s) if a.on else garden.turn_off(s)
+    return garden.garden(s)
+
+
 def cmd_profiles(a, s: Settings) -> int:
     from . import harness
     ui.title(f"Profiles of {s.model_name}")
@@ -731,6 +739,12 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--live", action="store_true", help="stay on the screen and keep up to date, until Ctrl-C")
     sp.add_argument("--tree", action="store_true", help="show the tree of the task instead of bonsai's own, as large "
                     "as it fits: it grows with every session and blossoms when the plan is done")
+    sp = add("garden", cmd_garden, "Show your past tasks, each as the tree it grew, on a shelf per week or per day. More sessions "
+             "make a larger tree, a finished plan makes it blossom, and a stump means that no task was done. bonsai "
+             "only notes your tasks for this if you turn it on.")
+    one = sp.add_mutually_exclusive_group()
+    one.add_argument("--on", action="store_true", help="from now on, note every task that ends")
+    one.add_argument("--off", action="store_true", help="note nothing any more; it offers to delete the notes")
     sp = add("profile", cmd_profile, "Show the model's profiles: how much context each has, how fast it is and "
              "how much memory it takes. Or make your own, one value at a time.")
     sp.set_defaults(local_model_ok=True)

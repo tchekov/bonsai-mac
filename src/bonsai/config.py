@@ -146,6 +146,7 @@ class Settings:
     status_minutes: int = 10     # a status line during long sessions (speed, context, memory); 0 = off
     sandbox: str = SANDBOXES[0]  # the agent's, one of SANDBOXES (evals: EVAL_SANDBOX, or --sandbox)
     tool_minutes: int = 10       # a tool call running longer ends the session (Pi; an endless loop, say); 0 = off
+    garden: bool = False         # note every task that ends, for `bonsai garden`; only you turn it on
     # What a service doesn't say about a model: {"<id>": {"context": 128000, "output": 8192, "price": {…}}}
     cloud_models: dict[str, dict] = field(default_factory=dict)
     profiles: dict[str, dict[str, Profile]] = field(        # each model's, as PROFILES

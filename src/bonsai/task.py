@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import config as cfg
-from . import cloud, cutoff, gitsafe, harness, machine, preflight, proc, rules, runners
+from . import cloud, cutoff, garden, gitsafe, harness, machine, preflight, proc, rules, runners
 from . import sandbox, server, session, steer, summary, taskview, ui
 from .brief import brief
 from .config import Settings
@@ -602,7 +602,7 @@ def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, t
                      minutes=opts.max_minutes, used=used, **limits)
     steer.clear(plan.project)       # messages for a run that is over are stale
 
-    caffeinate = proc.keep_awake()
+    caffeinate, code = proc.keep_awake(), 130       # 130: Ctrl-C, also where it raises
     try:
         state = plan.normalize()
         if ui.Screen.active is None:        # else an eval suite's view shows it all the time
@@ -611,12 +611,15 @@ def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, t
         started = time.monotonic() - used
         with opts.view(plan, started=started, minutes=opts.max_minutes,
                        **limits) if opts.view else nullcontext() as view:
-            return _loop(opts, settings, plan, project, target, started, view)
+            code = _loop(opts, settings, plan, project, target, started, view)
+            return code
     except PlanError as exc:
         ui.fail(str(exc))
         ui.hint("bonsai stopped without running git or writing there; inspect .bonsai/ before resuming")
         return 1
     finally:
+        if settings.garden and not opts.label:      # an eval run is in `bonsai eval garden` anyway
+            garden.note(plan, target.model, interrupted=code == 130)
         try:
             delete_old_sessions(plan)
         except (OSError, ValueError, KeyboardInterrupt):

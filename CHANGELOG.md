@@ -46,6 +46,11 @@ when it is blocked, and the last check of a run goes through a list. The evals c
   made of Sierpinski triangles for Muse Glimmer, and four others for cloud models. `bonsai task` and `bonsai watch` show
   it if the window has room, from 118 columns or about 44 rows, and the finished tree stays in the terminal.
   `bonsai status --tree` shows it in any window, as large as it fits.
+- **`bonsai garden` shows your past tasks,** each as the tree it grew. There is a shelf per week, or per day after Tab,
+  and you walk through them with the arrow keys. The trees get larger with the window.
+  It is off until you say yes in `bonsai setup` or run `bonsai garden --on`, because bonsai notes each task for it: the
+  date, the folder's name, the model, the sessions and tasks, and whether it finished. The notes stay on your Mac.
+  `bonsai eval garden` shows the recorded eval runs in the same way, without any notes.
 - **`bonsai task --resume` lists the plans in a folder,** and `bonsai task --resume 2` goes on with the second one.
   Only the plan is switched, not your code. So bonsai asks first if there are commits since you last worked on
   that plan, or uncommitted files. If you go on, the first session is told to check the notes and finished tasks

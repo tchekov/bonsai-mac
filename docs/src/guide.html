@@ -16,6 +16,7 @@ bonsai setup</code></pre>
   <li>the model, a 6 GB file whose checksum is verified after the download;</li>
   <li>tab completion for zsh or bash.</li>
 </ul>
+<p>It also asks if you want <a href="#garden">a garden of your tasks</a>, which is off unless you say yes.</p>
 <p>Models are stored in <code>~/.local/share/bonsai/models</code>. To keep them somewhere else, or to use a copy you
 already have, name the folder: <code>bonsai setup --model-dir &lt;folder&gt;</code>. bonsai remembers it.</p>
 
@@ -43,6 +44,19 @@ session, and blossoms when the plan is done. If all that is left is blocked, it 
 the model decides the species. <code>bonsai status --tree</code> shows it as large as your window allows.</p>
 <p>When the run ends, the list stays in the terminal, and a table of all sessions follows:</p>
 <img src="images/task-end.svg" alt="The end of a bonsai task run: a table of its sessions, trends per session, and the plan-complete summary">
+
+<h3 id="garden">A garden of past tasks</h3>
+<p><code>bonsai garden</code> shows the trees of your past tasks, with a shelf for each week and the newest at the bottom.
+The arrow keys take you from tree to tree and from shelf to shelf, and the last lines tell you about the tree you are at.
+Tab switches between a shelf per week and one per day, Home and End go to the oldest and the newest tree, and
+<code>q</code> ends it. In a large window, or with a small font, the trees get larger and show more detail.</p>
+<p>A tree without blossoms belongs to a plan that isn't finished, and a stump to a run in which no task was done. If you
+end a run yourself before its first task is done, it gets no tree.</p>
+<p>The garden is off until you turn it on, in <code>bonsai setup</code> or with <code>bonsai garden --on</code>, because
+bonsai has to take notes for it. When a run of <code>bonsai task</code> ends, it adds a line to
+<code>~/.local/state/bonsai/garden.jsonl</code>: when the plan was made, the folder's name, the model, how many
+sessions and tasks there were, and whether the plan is finished. Your goal isn't in it, and the file stays on your Mac.
+<code>bonsai garden --off</code> ends this and offers to delete the notes.</p>
 
 <h3 id="steps">Seeing every step</h3>
 <p><code>bonsai task -v</code> prints everything the agent does, one step after the other, instead of the live view:</p>
