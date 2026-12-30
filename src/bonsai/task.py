@@ -591,7 +591,8 @@ def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, t
         ui.fail(str(exc))
         return 1
     used = opts.time_used if opts.resumed else 0
-    limits = {"ends_at": harness.context_limit(target.window), "tool_limit": session.tool_limit(settings)}
+    limits = {"ends_at": harness.context_limit(target.window), "tool_limit": session.tool_limit(settings),
+              "model": target.model}
     runners.register(plan.project, local=target.profile is not None,
                      profile=target.profile.tag if target.profile else "",
                      minutes=opts.max_minutes, used=used, **limits)

@@ -137,6 +137,19 @@ class RunTests(TaskLoopTests):
         self.assertNotIn("bonsai checkpoint", end)
         self.assertIn("reading the context", out)
 
+    def test_the_finished_tree_stays_above_the_tasks(self):
+        noted, note = [], runners.register
+        for size, tree in (((130, 40), True), ((80, 24), False)):
+            self.script(step("add T1", "bonsai checkpoint --task T0 --status done", sleep=0.3),
+                        step("bonsai checkpoint --task T1 --status done", sleep=0.3))
+            with window(*size), mock.patch.object(runners, "register",
+                                                  side_effect=lambda *a, **k: noted.append(k) or note(*a, **k)):
+                rc, out = self.run_task("Build it", assume_yes=True, view=taskview.TaskView)
+            self.assertEqual(rc, 0, out)
+            above, below = ui.strip_ansi(self.after(out)).split("Tasks\n    ✓")
+            self.assertEqual(("██" in above, "██" in below), (tree, False), above)
+        self.assertEqual(noted[0]["model"], "bonsai")       # for `bonsai watch`
+
     def test_the_agent_and_the_logs_are_the_same_without_it(self):
         def run(view):
             self.script(*self.SCRIPT)

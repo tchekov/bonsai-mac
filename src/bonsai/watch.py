@@ -170,7 +170,7 @@ class LiveView(taskview.TaskView):
             started = time.monotonic()
         super().__init__(Plan(Path(run["project"])), started=started - float(run.get("used") or 0),
                          minutes=float(run.get("minutes") or 0), ends_at=int(run.get("ends_at") or 0),
-                         tool_limit=float(run.get("tool_limit") or 0),
+                         tool_limit=float(run.get("tool_limit") or 0), model=str(run.get("model") or ""),
                          single=_problem(Path(run["project"])) if run.get("kind") == "single" else "")
         self.project, self.local = project, run.get("local", True)
         self._log, self._pos, self._figures, self._calls = None, 0, events.Stats(), {}
@@ -183,6 +183,8 @@ class LiveView(taskview.TaskView):
         new, self._pos = new_events(newest, self._pos) if newest else ([], 0)
         for ev in new:
             self._add(ev, str(run.get("replan") or ""))
+        if not self._current:           # the last session's record comes a moment after the end of its log
+            self._records = read_records(self.plan.logs)
         if self.local and time.monotonic() - self._sampled >= MEMORY_SAMPLE_SECS:
             self._memory, self._sampled = machine.memory(), time.monotonic()
         now = run.get("now")

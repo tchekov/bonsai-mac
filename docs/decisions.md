@@ -28,6 +28,8 @@ The reason for each default (model, window, cache, limits) is in
 - **The check against the goal has a list, and bonsai counts what is open.** The agent isn't asked if it needs another
   session: in the first round on the 2.0 problems it stopped with room left and missed parts of the goal. Not evaluated
   yet.
+- **A task's tree follows from the plan and its logs.** Nothing about it is saved, so it is the same in `bonsai task`,
+  `watch` and `status`. The three local models have one species each.
 
 ## Tried or looked at, and dropped
 
@@ -48,6 +50,7 @@ The reason for each default (model, window, cache, limits) is in
 | calendar-rules in 3 hours | the next feature after tags and masking took Glimmer more than 5 hours |
 | a short job per part instead of a large one | it no longer shows if a model keeps its own program in order |
 | ending a run when nothing gets better for a while | in Qwen 35B's waterbook run, more than 4 hours passed before the next real gain |
+| task trees with more and finer branches, or in braille dots | they looked worse than simple shapes in quarter blocks |
 | another starting point for each suite | medium and large runs of the same job couldn't be compared |
 
 ## Left as it is on purpose

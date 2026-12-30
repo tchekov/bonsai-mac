@@ -8,7 +8,7 @@ arrives in message(): it shows among the last steps, and warnings and errors are
 
 Nothing here reaches the agent or the logs. With `-v` and in scripts there is no view, and every step is
 printed. `bonsai watch` shows the same view of a run in another process (watch.py), and `bonsai eval run`
-shows it under the lines of its suite (bonsai_evals/suiteview.py).
+shows it under the lines of its suite (bonsai_evals/suiteview.py), where there is no room for the tree.
 
 View is the screen, Content is what a run shows on it, and TaskView is both.
 """
@@ -19,8 +19,9 @@ import os
 import threading
 import time
 from datetime import datetime
+from typing import Sequence
 
-from . import events, summary, ui
+from . import events, summary, tasktree, ui
 from .plan import Plan, PlanError, Task
 from .rules import NUDGE_SHARE
 from .session import memory_trouble, running_text
@@ -32,6 +33,7 @@ WHOLE_EVERY = 50          # times it is drawn: 5 seconds
 PLAN_SECS = 1.0           # how often state.json is looked at
 BAR = 10
 PAD = "    "
+TASK_ROWS = 8             # at least so many are left for the tasks when their tree stands above them
 
 
 def possible() -> bool:
@@ -139,15 +141,17 @@ class Content:
     The task loop and run_session tell it."""
 
     def __init__(self, plan: Plan | None, *, started: float, minutes: float, ends_at: int, tool_limit: float = 0,
-                 single: str = "", lock: threading.RLock | None = None):
+                 model: str = "", single: str = "", lock: threading.RLock | None = None):
         """`started`: the run's start (time.monotonic); `ends_at`: the context that ends a session.
-        `single`: the problem of an eval run that is one session: it has no plan, and one row."""
+        `model`: Target.model, for the tree. `single`: the problem of an eval run that is one session: it has no
+        plan, and one row."""
         self.plan, self.started, self.minutes = plan, started, minutes
-        self.ends_at, self.tool_limit, self.single = ends_at, tool_limit, single
+        self.ends_at, self.tool_limit, self.model, self.single = ends_at, tool_limit, model, single
         self.lock = lock or threading.RLock()
         self.shown = False
         self.stopping = ""                  # what to say while Ctrl-C ends the session
         self.idle = "getting the next session ready"    # what goes on between two sessions
+        self._state: dict = {}
         self._tasks: list[Task] = []
         self._records: list[dict] = []
         self._plan_seen: tuple = ()         # (when, state.json's mtime) at the last look
@@ -215,7 +219,8 @@ class Content:
         try:
             changed = self.plan.state_path.stat().st_mtime_ns
             if not self._plan_seen or changed != self._plan_seen[1]:
-                self._tasks = Plan.tasks(self.plan.load())
+                self._state = self.plan.load()
+                self._tasks = Plan.tasks(self._state)
         except (OSError, PlanError):
             changed = None
         self._plan_seen = (time.monotonic(), changed)
@@ -343,42 +348,73 @@ class TaskView(Content, View):
         View.__init__(self)
         Content.__init__(self, plan, lock=self.lock, **about)
         self.shows = self
+        self._with_tree = False         # is it on the screen?
 
     def opening(self) -> None:
+        if self.plan:
+            self._records = summary.read_records(self.plan.logs)
         self._look()
 
     def name(self, room: int) -> str:
         """What the run is about, in at most `room` columns: here its folder."""
         return ui.short_path(self.plan.project, room)
 
+    def tree(self) -> tasktree.Tree | None:
+        """None if there is no plan (yet), so nothing that grows."""
+        return tasktree.of_plan(self._state, self._records, self.model, bool(self._current)) if self._state else None
+
     def print_end(self) -> None:
         self.print_tasks()
 
     def print_tasks(self) -> None:
         """The whole list, on no screen: when the view closes, for `bonsai task --dry-run`, and for the
-        last run in `bonsai watch`."""
+        last run in `bonsai watch`. The finished tree stands above it if the view had room for it."""
         if self.single:             # its one row says nothing new
             return
         self._look()
         self._records, self._current = summary.read_records(self.plan.logs), ""
+        tree = self.tree()
+        if self._with_tree and tree and tree.state == "finished":
+            for line in ["", *tree.lines(*tasktree.MEDIUM)]:
+                ui.say(f"  {line}")
         ui.heading("Tasks")
         for line in self._task_lines():
             ui.say(line)
 
     def lines(self) -> list[str]:
-        """The whole screen. The tasks get the rows that the rest leaves."""
+        """The whole screen, with the tree at the right, or else above the tasks if there is room."""
         self.look_again()
+        size, (cols, rows) = ui.shutil.get_terminal_size(), tasktree.MEDIUM
+        tree = self.tree()
+        art = tree.lines(cols, rows) if tree else []
+        if not art or size.columns < 60 + cols + 2 or size.lines <= rows:
+            return self._text(size.lines, art if size.columns > cols + 2 else [])
+        with ui.room_beside(cols + 2):
+            text, left = self._text(size.lines), ui.width()
+        self._with_tree = True
+        text += [""] * (rows - len(text))
+        art += [""] * (len(text) - rows)
+        return [line + " " * (left - ui.visible_len(line)) + part if part else line for line, part in zip(text, art)]
+
+    def _text(self, height: int, art: Sequence[str] = ()) -> list[str]:
+        """All but the tree at the right. The tasks get the rows that the rest leaves. `art`: the tree, if it may
+        stand above them."""
         facts = f" {ui.DOT} ".join([*self.tasks_done(), self.time_text()])
         room = ui.width() - len(f"  {self.COMMAND}  ") - len(facts) - 4
         path = [self.name(room)] if room >= 12 else []
         head = ["", f"  {ui.style(self.COMMAND, 'leaf', 'bold')}  {ui.muted(f' {ui.DOT} '.join([*path, facts]))}", ""]
         steps = [_fit(s) for s in self._steps[-STEPS:]] + [self._doing()]
         hint = ["", *ui.wrap(PAD + ui.marked(self.HINT, ui.muted), ui.width() - 1)]
-        context, height = self._context_lines(), ui.shutil.get_terminal_size().lines
+        context = self._context_lines()
         # A low window leaves out the hint first, then the older steps
         for shown, foot in ((steps, hint), (steps, []), (steps[-2:], [])):
             below = ["", *context, "", *shown, *foot]
             room = height - len(head) - len(below)
             if room >= 5:
                 break
+        spare = room - len(art) - 1 - max(0, STEPS - len(self._steps))      # with room for the steps to come
+        self._with_tree = bool(art) and spare >= min(TASK_ROWS, len(self._task_lines()))
+        if self._with_tree:
+            head += [*(f"  {line}" for line in art), ""]
+            room -= len(art) + 1
         return head + self._task_lines(max(1, room)) + below

@@ -113,7 +113,20 @@ def visible_len(text: str) -> int:
 def width() -> int:
     """Columns to fill: the terminal's, but at least 60 (narrower terminals wrap what
     bonsai prints a second time) and at most 120 (longer lines are hard to read)."""
-    return max(60, min(shutil.get_terminal_size((100, 24)).columns, 120))
+    return max(60, min(shutil.get_terminal_size((100, 24)).columns - getattr(_beside, "columns", 0), 120))
+
+
+_beside = threading.local()
+
+
+@contextmanager
+def room_beside(columns: int) -> Iterator[None]:
+    """Meanwhile, and in this thread only, width() leaves `columns` free at the right, for a picture."""
+    _beside.columns = columns
+    try:
+        yield
+    finally:
+        _beside.columns = 0
 
 
 # --------------------------------------------------------------------------
@@ -269,16 +282,16 @@ DOT = "·"
 BULLET = "•"
 
 
-def _emit(line: str, stream=None, indent: int | str | None = None, note: bool = False) -> None:
-    """Print `line`, wrapped to the terminal (see `wrap`), or give it to the live view that has the
-    terminal (`Screen`)."""
+def _emit(line: str, stream=None, indent: int | str | None = None, note: bool = False, whole: bool = False) -> None:
+    """Print `line`, wrapped to the terminal (see `wrap`) unless it is `whole`, or give it to the live
+    view that has the terminal (`Screen`)."""
     if Screen.active is not None:
         Screen.active.message(line, "problem" if stream else "note" if note else "")
         return
     stream = stream or sys.stdout
     try:
         with Spinner.aside():
-            print("\n".join(wrap(line, indent=indent)), file=stream, flush=True)
+            print(line if whole else "\n".join(wrap(line, indent=indent)), file=stream, flush=True)
     except BrokenPipeError:     # `bonsai eval list | head`, or `| less` and q: nobody reads on
         # What a command still prints while it ends, and Python's own flush at exit, go nowhere.
         null = os.open(os.devnull, os.O_WRONLY)
@@ -289,6 +302,11 @@ def _emit(line: str, stream=None, indent: int | str | None = None, note: bool = 
 
 def say(text: str = "") -> None:
     _emit(text)
+
+
+def row(text: str) -> None:
+    """A row that is laid out for the terminal's real width, where say() stops at 120 columns."""
+    _emit(text, whole=True)
 
 
 def ok(text: str) -> None:
@@ -808,14 +826,18 @@ def logo_room() -> int:
     return max(20, width() - 2 - TREE_WIDTH - 4)
 
 
-def beside_tree(lines: Sequence[str]) -> list[str]:
-    """`lines` to the right of the tree, centred on it; more than nine go on below."""
-    art = tree()
+def beside(art: list[str], lines: Sequence[str], room: int) -> list[str]:
+    """`lines`, cut to `room` columns, to the right of a picture and centred on it. More than it has rows
+    go on below."""
     top = max(0, (len(art) - len(lines)) // 2)
-    text = [""] * top + [clip(line, logo_room()) for line in lines]
-    art += [" " * TREE_WIDTH] * (len(text) - len(art))
+    text = [""] * top + [clip(line, room) for line in lines]
+    art = art + [" " * visible_len(art[0])] * (len(text) - len(art))
     text += [""] * (len(art) - len(text))
     return [f"  {row}    {line}".rstrip() for row, line in zip(art, text)]
+
+
+def beside_tree(lines: Sequence[str]) -> list[str]:
+    return beside(tree(), lines, logo_room())
 
 
 def logo(lines: Sequence[str]) -> None:

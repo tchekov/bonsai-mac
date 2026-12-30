@@ -34,7 +34,7 @@ def register(project: Path, local: bool, profile: str = "", kind: str = "task", 
     kind "task": a `bonsai task` loop, which holds the plan lock; "single": a single-session
     eval run, which has no plan; "bench": a benchmark in a suite, which has no session. `local`: it
     uses the local model server. `facts`: "minutes" (the run's limit), "used" (seconds of them, before
-    this process), "ends_at" (the context that ends a session) and "tool_limit"."""
+    this process), "ends_at" (the context that ends a session), "tool_limit" and "model"."""
     info = {"project": str(project), "pid": os.getpid(), "local": local, "profile": profile,
             "kind": kind, "started": time.strftime("%Y-%m-%dT%H:%M:%S"), **facts}
     _mine.clear()

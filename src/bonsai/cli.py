@@ -6,11 +6,12 @@ import difflib
 import importlib.util
 import itertools
 import os
+import shutil
 import sys
 import time
 from pathlib import Path
 
-from . import __version__, machine, server, ui
+from . import __version__, machine, server, tasktree, ui
 from . import config as cfg
 from .clihelp import ARGV, command_rows, example_lines, help_lines, incomplete_lines, name_rows
 from .config import Settings
@@ -317,13 +318,17 @@ def _memory_warning(level: str) -> str:
     return ui.warn_text(f"! memory is getting full: {advice}")
 
 
-def status_lines(s: Settings, agent: str) -> list[str]:
+def status_lines(s: Settings, agent: str, task_tree: bool = False) -> list[str]:
+    """`task_tree`: with the tree of the task, as large as the terminal allows, instead of bonsai's own."""
     from .runners import running_tasks
-    tree = ui.width() >= STATUS_WITH_TREE
-    room = ui.logo_room() if tree else ui.width()
+    here = Path.cwd().resolve()
+    runs = sorted(running_tasks(), key=lambda r: str(r.get("started", "")), reverse=True)
+    grown = _task_tree(s, here, runs) if task_tree else None
+    with_logo = not grown and ui.width() >= STATUS_WITH_TREE
+    room = TEXT_BESIDE if grown else ui.logo_room() if with_logo else ui.width()
     missing = ui.marked("`bonsai setup` gets it", ui.muted)
-    here = all(cfg.find_model(s, k) for k in s.model_files())
-    rows = [("model", s.model_name + ("" if here else f"  {ui.warn_text('! not downloaded')}  {missing}")),
+    found = all(cfg.find_model(s, k) for k in s.model_files())
+    rows = [("model", s.model_name + ("" if found else f"  {ui.warn_text('! not downloaded')}  {missing}")),
             ("agent", agent), *_server_rows(s)]
     mem = machine.memory()
     if mem:
@@ -332,8 +337,6 @@ def status_lines(s: Settings, agent: str) -> list[str]:
                                f"{ui.gib(mem.swap_used)} swap"))
         if mem.level:
             rows.append(("", _memory_warning(mem.level)))
-    here = Path.cwd().resolve()
-    runs = sorted(running_tasks(), key=lambda r: str(r.get("started", "")), reverse=True)
     mine = next((r for r in runs if Path(r["project"]).resolve() == here), None)
     lines, status = _run_rows(mine) if mine else _plan_rows(here)
     others = []
@@ -345,24 +348,57 @@ def status_lines(s: Settings, agent: str) -> list[str]:
                 status = its_status
     shown = [("" if i else "here" if others and not mine else "task", line) for i, line in enumerate(lines)]
     rows += shown + others if mine else others + shown
+    if task_tree and not grown:
+        rows.append(("tree", ui.marked("none yet: it grows with `bonsai task`", ui.muted)))
     head = ui.style(f"bonsai {__version__}", "leaf", "bold")
-    out = ["", *(ui.beside_tree([head, *ui.kv_lines(rows, 2, room)]) if tree
-                 else [f"  {head}", *ui.kv_lines(rows, 4)])]
     follow = {"running": "follow it: `bonsai watch` · tell the agent something: `bonsai steer \"…\"`",
               "paused": "go on with it: `bonsai task`", "blocked": "try the blocked tasks again: `bonsai task`",
               "asks": "answer the agent's question and go on: `bonsai task`"}.get(status)
-    if follow:
-        out += ["", *ui.wrap(f"    {ui.marked(follow, ui.muted)}")]
-    return out + [""]
+    below = ["", *ui.wrap(f"    {ui.marked(follow, ui.muted)}")] if follow else []
+    alone = [f"  {head}", *ui.kv_lines(rows, 4)]
+    if grown:
+        body = _with_task_tree(grown, alone, [head, *ui.kv_lines(rows, 2, room)], len(below))
+    else:
+        body = ui.beside_tree([head, *ui.kv_lines(rows, 2, room)]) if with_logo else alone
+    return ["", *body, *below, ""]
+
+
+TEXT_BESIDE = 64            # columns for the rows beside the tree of a task
+
+
+def _task_tree(s: Settings, here: Path, runs: list[dict]) -> tasktree.Tree | None:
+    """The tree of the task that runs in this folder, or else of the newest one that runs, or else of the
+    plan that waits here."""
+    from .summary import read_records
+    tasks = sorted((r for r in runs if r.get("kind", "task") == "task"), key=lambda r: Path(r["project"]).resolve() != here)
+    run = tasks[0] if tasks else {"project": here}
+    plan = Plan(Path(run["project"]))
+    try:
+        return tasktree.of_plan(plan.load(), read_records(plan.logs), str(run.get("model") or s.model),
+                                working=bool(tasks)) if plan.exists() else None
+    except PlanError:       # the plan's row says what is wrong
+        return None
+
+
+def _with_task_tree(tree: tasktree.Tree, alone: list[str], narrow: list[str], below: int) -> list[str]:
+    """The tree above the rows (`alone`) or beside them (`narrow`), wherever it gets larger, but never smaller
+    than bonsai's own. `below`: the rows under both."""
+    window = shutil.get_terminal_size((100, 24))
+    free = window.lines - below - 3         # an empty row at both ends, and the prompt
+    above = tasktree.largest(window.columns - 4, free - len(alone) - 1) or tasktree.SMALL
+    beside = tasktree.largest(window.columns - TEXT_BESIDE - 7, free)
+    if beside and beside > above:
+        return ui.beside(tree.lines(*beside), narrow, TEXT_BESIDE)
+    return [*(f"  {line}" for line in tree.lines(*above)), "", *alone]
 
 
 def cmd_status(a, s: Settings) -> int:
     agent = _agent_text()       # asked once: it can take the agent half a second to say its version
     if a.live and ui.TTY:
-        ui.live(lambda: status_lines(s, agent) + [ui.muted("    every 2 seconds · Ctrl-C ends it")])
+        ui.live(lambda: status_lines(s, agent, a.tree) + [ui.muted("    every 2 seconds · Ctrl-C ends it")])
         return 0
-    for line in status_lines(s, agent):
-        ui.say(line)
+    for line in status_lines(s, agent, a.tree):
+        ui.row(line)
     return 0
 
 
@@ -693,6 +729,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("status", cmd_status, "Show what is running and how far it is, what the server has loaded and how much "
              "memory is left.")
     sp.add_argument("--live", action="store_true", help="stay on the screen and keep up to date, until Ctrl-C")
+    sp.add_argument("--tree", action="store_true", help="show the tree of the task instead of bonsai's own, as large "
+                    "as it fits: it grows with every session and blossoms when the plan is done")
     sp = add("profile", cmd_profile, "Show the model's profiles: how much context each has, how fast it is and "
              "how much memory it takes. Or make your own, one value at a time.")
     sp.set_defaults(local_model_ok=True)

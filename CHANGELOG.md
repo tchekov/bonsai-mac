@@ -41,6 +41,11 @@ when it is blocked, and the last check of a run goes through a list. The evals c
 - `bonsai setup` names the macOS version next to the chip.
 - **`bonsai watch` shows the live view of `bonsai task`,** from any terminal: the tasks, how full the context is and
   the last steps. When its run ends, it still goes on with the next one of an eval suite, now also after a benchmark.
+- **Every task grows a tree.** It gets a shoot in every session and blossoms, or lights its candles, when the plan is
+  done. Every run has its own, and each model has its species: a pine for Bonsai, a cherry for Qwen 35B, a fir
+  made of Sierpinski triangles for Muse Glimmer, and four others for cloud models. `bonsai task` and `bonsai watch` show
+  it if the window has room, from 118 columns or about 44 rows, and the finished tree stays in the terminal.
+  `bonsai status --tree` shows it in any window, as large as it fits.
 - **`bonsai task --resume` lists the plans in a folder,** and `bonsai task --resume 2` goes on with the second one.
   Only the plan is switched, not your code. So bonsai asks first if there are commits since you last worked on
   that plan, or uncommitted files. If you go on, the first session is told to check the notes and finished tasks
