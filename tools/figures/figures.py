@@ -5,8 +5,8 @@
     python3 tools/figures/figures.py --models bonsai,qwen-35b
     python3 tools/figures/figures.py --no-extract
 
-It extracts the data to build/figures/data and builds build/figures/site/; --no-extract uses the
-data as it is there.
+It extracts the data to build/figures/data and builds build/figures/site/, a page per round of
+evals; --no-extract uses the data as it is there.
 
 Each figure is one function, `name(d) -> HTML`, listed in SECTIONS; it returns "" when the
 chosen models have nothing to show in it. `d` holds the tables extract.py writes, the models
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import math
 import shutil
 import subprocess
@@ -65,41 +66,84 @@ OLD_NAME = "Bonsai, old setup"
 
 @dataclass(frozen=True)
 class Round:
-    """A set of suites whose runs are compared with each other."""
+    """A set of suites whose runs are compared with each other. Each round has a page of its own."""
+    title: str
     suites: tuple[str, ...]
     problems: dict[str, str]         # in the figures' order, with the names they use
-    long_job: str = ""               # the job whose single runs are shown
+    long_job: str                    # the job whose single runs are shown
+    quotes: dict[str, list[str]]     # word for word from the models' reasoning in this round's logs
+    one_test_run: bool = True        # the long job's tests run as a whole, so their number grows (test_runs)
 
 
 ROUNDS = {
     "v1": Round(
+        "Nine jobs of up to a few hours",
         ("16g-defaults", "16g-vague-prompt", "16g-single-session", "16g-variety", "16g-hard", "16g-repeats"),
         {"parson-array-find": "array-find", "parson-json-pointer": "json-pointer", "parson-json-patch": "json-patch",
          "orderdesk-refactor": "orderdesk", "sqlite-reports": "sqlite-reports", "signup-a11y": "signup-a11y",
          "semver-tests": "semver-tests", "sales-report": "sales-report", "ledger-import": "ledger (vague)"},
-        long_job="parson-json-patch"),
+        long_job="parson-json-patch",
+        quotes={     # cut where a sentence or clause ends
+            "bonsai": ["Ugh, I keep going back and forth.",             # 2026-12-17-0046
+                       "I think I finally get it!!",                    # 2026-12-18-1810; followed by "no wait"
+                       "Hmm, hmm, hmm.",                                # the same thought
+                       "Damn it—I wrote a weird line"],                 # 2026-12-20-1457
+            QWEN: ["Wait. Wait wait wait.",                             # 2026-12-19-0733
+                   "Oh. I think I've got it!!!",                        # 2026-12-20-0225, the failing test in test_runs; it hadn't
+                   "Actually, you know what?",                          # 2026-12-19-0733
+                   "I give up trying to remember the exact BNF"],       # 2026-12-21-0410
+            GLIMMER: ["Wait why did I write comma?",                     # 2026-12-22-0140
+                      "Actually keep simple?",                           # 2026-12-22-0643
+                      "Hmm might be overkill but safe.",                 # 2026-12-22-0643
+                      "Oops - my loop didn't actually construct?"]}),    # 2026-12-22-0509
     "v2": Round(
-        ("16g-jobs", "16g-probes"),
+        "Four large jobs and four small ones with a trap",
+        ("16g-jobs", "16g-jobs-second-try", "16g-probes"),
         {"airtime": "airtime", "waterbook": "waterbook", "uplink": "uplink", "calendar-rules": "calendar-rules",
          "kennel": "kennel", "sightings": "sightings", "ledger-import": "ledger (vague)",
          "sales-report": "sales-report"},
-        long_job="airtime"),
+        long_job="airtime",
+        quotes={
+            "bonsai": ["I got it now!!!",                                # 2026-12-27-1003, which ended at level 0
+                       "I'm confusing myself.",                          # 2026-12-26-0537
+                       "OK, I think I've been overthinking this.",       # the same run
+                       "Hmm wait, that's weird."],                       # 2026-12-24-2231
+            QWEN: ["Finally revealed!",                                 # 2026-12-28-1035
+                   "Damn, off by one.",                                 # 2026-12-24-0943
+                   "I think I finally remember the real rule!",         # the same run
+                   "Hmm, hmm, hmm."],                                   # 2026-12-28-1035
+            GLIMMER: ["Ugh, the flush interacts.",                       # 2026-12-28-0210
+                      "I give up deriving; empirical test will tell.",   # the same run
+                      "Not hang now though - completes.",                # 2026-12-26-2139
+                      "Enough recon."]},                                 # 2026-12-29-0438
+        one_test_run=False),         # a test file per milestone, often run alone
 }
 
-ROUND = "v1"         # the one the pages show; the next is "v2", once the models have run it
+# The round of the main page. Earlier ones are in a folder with their name; later ones aren't published,
+# and `--round` draws them.
+ROUND = "v1"
+
+# Runs that a bug in bonsai ended early: they say nothing about the model, so no comparison has them.
+# The scoreboard says so where the model has no other run of the job. Calendar and energy keep them.
+SPOILED = {
+    "2026-12-27-0939": "bonsai didn't recognise the tasks in the plan and stopped",
+    "2026-12-29-0241": "bonsai cut the plan off while it was being written",
+}
 
 LOOP, ONE = "multi", "single"
 MODES = {LOOP: "Task loop", ONE: "One session"}
 
 
-# Each figure's number, a faint id to talk about it. A new figure takes the next one; a retired
-# figure's number is not used again (11, the single run that 12 shows better).
+# Each figure's number, a faint id to talk about it. A new figure takes the next one, and a retired
+# figure's number is not used again.
 NUMBERS = {
     "reference-job": 1, "speed-over-time": 2, "calendar": 3, "speed-by-context": 4, "memory": 5, "where-time-goes": 6, "settings": 7,
     "time-and-tokens": 8, "speed-or-tokens": 9, "one-session-or-loop": 10, "context-use": 12, "plans": 13, "tools": 14, "vague-request": 15,
     "energy": 16, "compression": 17, "scoreboard": 18, "test-runs": 19, "speed-and-tokens": 20, "hidden-tests": 21, "hundred-tokens": 22,
     "sessions": 23, "thinking-out-loud": 24, "which-model": 25, "before-first-change": 26, "time-by-phase": 27,
+    "milestones": 28, "session-ends": 29,
 }
+RETIRED = {11: ("anatomy", "context-use")}     # number: (name, the figure that shows it better), so that old links still work
 
 
 def figure(name: str, *args, **kw) -> str:
@@ -122,12 +166,22 @@ def num(v, default=None):
     return int(x) if x.is_integer() else x
 
 
-class Tables:
-    """What extract.py wrote; read once for all sets of models."""
+TABLES = ("runs", "sessions", "steps", "benches", "checks", "milestones", "tasks", "calls", "tests", "words", "phases")
 
-    def __init__(self):
-        for name in ("runs", "sessions", "steps", "benches", "checks", "tasks", "calls", "tests", "words", "phases"):
+
+class Tables:
+    """What extract.py wrote; read once for all sets of models. With `until` (a date), only what had
+    started by the end of that day: the write-up's figures stay as they were."""
+
+    def __init__(self, until: str = "9999"):
+        for name in TABLES:
             setattr(self, name, load(name))
+        self.runs = [r for r in self.runs if r["started"][:10] <= until]
+        self.benches = [b for b in self.benches if b["started"][:10] <= until]
+        known = {r["run"] for r in self.runs}
+        for name in TABLES:
+            if name not in ("runs", "benches"):
+                setattr(self, name, [row for row in getattr(self, name) if row["run"] in known])
 
 
 class Data:
@@ -136,11 +190,13 @@ class Data:
     def __init__(self, tables: Tables, models: list[str], round_: str = ROUND):
         self.t, self.round = tables, ROUNDS[round_]
         self.models = {m: MODELS[m] for m in models}
-        self.samples = sorted(
+        ran = sorted(
             (r for r in tables.runs
              if r["suite"] in self.round.suites and r["problem"] in self.round.problems and r["model"] in self.models
-             and r["quant"] in self.models[r["model"]].quants and r["status"] in ("complete", "stopped", "failed")
+             and r["quant"] in self.models[r["model"]].quants and r["status"] in ("complete", "timeout", "stopped", "failed")
              and num(r["output_tokens"], 0) > 0), key=lambda r: r["started"])
+        self.samples = [r for r in ran if r["run"][:15] not in SPOILED]
+        self.spoiled = {(r["problem"], r["mode"], r["model"]): SPOILED[r["run"][:15]] for r in ran if r["run"][:15] in SPOILED}
         self.ran = {m: model for m, model in self.models.items() if any(r["model"] == m for r in self.samples)}
         # everything these models ever ran on the Mac, for the figures about the project
         self.history = sorted((r for r in tables.runs if r["model"] in self.models and r["started"]),
@@ -177,8 +233,8 @@ class Data:
         return out
 
     def latest(self, problem: str, model: str) -> dict | None:
-        """The task loop's latest complete run on `fast`."""
-        runs = [r for r in self.cells().get((problem, LOOP, model), []) if finished(r)]
+        """The task loop's latest run on `fast` that finished or used all its time."""
+        runs = [r for r in self.cells().get((problem, LOOP, model), []) if r["status"] in ("complete", "timeout") and r["profile"] == "fast"]
         return runs[-1] if runs else None
 
 
@@ -207,12 +263,20 @@ def full_marks(r: dict) -> bool:
     return r["score_passed"] != "" and r["score_passed"] == r["score_total"]
 
 
-UNITS = {"": "hidden tests", "milestone": "milestones", "levels": "level", "requirement": "requirements"}
+# "critical" is what a requirement was called in the runs of 24 December, until they are scored again.
+UNITS = {"": "hidden tests", "milestone": "milestones", "levels": "level", "requirement": "requirements",
+         "critical": "requirements"}
+
+
+def tests_only(d: Data) -> bool:
+    """Are all the round's scores numbers of hidden tests?"""
+    return all(r["score_unit"] == "" for r in d.samples)
 
 
 def facts(r: dict) -> dict:
     return {"time": hours_text(num(r["hours"])), UNITS[r["score_unit"]]: score(r), "context": f"{num(r['context'], 0) // 1024}K",
-            "tokens written": f"{num(r['output_tokens'], 0):,}", "started": when(r["started"])}
+            "tokens written": f"{num(r['output_tokens'], 0):,}", "started": when(r["started"]),
+            "ended": "at the time limit" if r["status"] == "timeout" else ""}
 
 
 def thousands(v: float) -> str:
@@ -268,7 +332,7 @@ def which_model(d: Data) -> str:
     beats every run of the other. Time compares finished runs only: one that ran out of context
     was quick for the wrong reason."""
     cells, body, measures = d.cells(), "", (
-        ("Tests passed", "better", lambda r: r["profile"] == "fast", lambda r: num(r["score"], 0), score),
+        ("Tests passed" if tests_only(d) else "Score", "better", lambda r: r["profile"] == "fast", lambda r: num(r["score"], 0), score),
         ("Time", "faster", finished, lambda r: -num(r["hours"]), lambda r: hours_text(num(r["hours"]))))
 
     def ahead(xs: list[float], ys: list[float]) -> int:
@@ -304,9 +368,14 @@ def which_model(d: Data) -> str:
         f'<div class="pairs">{"".join(f"<h4>{title}</h4>" for title, *_ in measures)}{body}</div>')
 
 
+TAGS = {        # how a run ended, if not by itself: (the tag, the legend, the tooltip)
+    "stopped": ("full", "ran out of context", "context full"), "timeout": ("limit", "stopped at the time limit", "time limit")}
+BUG = ("bug", "a bug in bonsai ended it, so it doesn't count")
+
+
 def scoreboard(d: Data) -> str:
     """Hidden tests and time of every job. A session with more than 48K says so; next to one
-    with 48K the two share the cell. The red tag marks a run that stopped at a full context."""
+    with 48K the two share the cell. The tags say how a run ended if not by itself."""
     cells = d.cells()
 
     def em(text: str, small: str = "") -> str:        # a cell's text is as large as fits
@@ -314,6 +383,9 @@ def scoreboard(d: Data) -> str:
 
     def cell(p: str, mode: str, m: str) -> str:
         runs = cells.get((p, mode, m))
+        if not runs and (p, mode, m) in d.spoiled:
+            about = tip(f"{d.models[m].name} · {d.round.problems[p]}", {"left out": d.spoiled[(p, mode, m)]})
+            return f'<td><div class="cs"><div class="c edge" style="--c:{POORLY}"{about}><span>–</span><em>{BUG[0]}</em></div></div></td>'
         if not runs:
             return '<td class="none">–</td>'
         sizes = sorted({num(r["context"]) // 1024 for r in runs})
@@ -323,9 +395,9 @@ def scoreboard(d: Data) -> str:
             total = num(mine[0]["score_total"], 0)
             got = [num(r["score_passed"], 0) for r in mine]
             share = sum(got) / (total * len(got)) if total else 0
-            full = any(r["status"] == "stopped" for r in mine)
+            ended = next((tag for status, tag in TAGS.items() if any(r["status"] == status for r in mine)), None)
             about = {"context": f"{size}K", UNITS[mine[0]["score_unit"]]: ", ".join(f"{g}/{total}" for g in got),
-                     "time": ", ".join(hours_text(num(r["hours"])) for r in mine), "ended": "context full" if full else ""}
+                     "time": ", ".join(hours_text(num(r["hours"])) for r in mine), "ended": ended[2] if ended else ""}
             color = PASSED if share == 1 else MOSTLY if share >= 0.9 else HALF if share >= 0.5 else POORLY
             time = hours_text(gmean([num(r["hours"]) for r in mine]))
             more = f" · {size}K" if size > 48 and len(sizes) == 1 else ""
@@ -334,7 +406,7 @@ def scoreboard(d: Data) -> str:
                 f'<div class="c{" edge" if color == POORLY else ""}" style="--c:{color}"'
                 f'{tip(f"{d.models[m].name} · {d.round.problems[p]}", about)}>'
                 f'<b style="--n:{em(got_text, f"/{total}")}">{got_text}<small>/{total}</small></b>'
-                f'<span style="--n:{em(time + more)}">{time}{more}</span>{"<em>full</em>" if full else ""}</div>')
+                f'<span style="--n:{em(time + more)}">{time}{more}</span>{f"<em>{ended[0]}</em>" if ended else ""}</div>')
         return f'<td><div class="cs">{"".join(parts)}</div></td>'
 
     modes = [mode for mode in MODES if d.jobs(mode)]
@@ -350,7 +422,7 @@ def scoreboard(d: Data) -> str:
         tables.append(f'<table class="{"second" if i and beside else ""}"><tr><th class="r0"></th><th class="g" colspan="{len(d.models)}">'
                       f'{MODES[mode]}</th></tr><tr><th class="r0"></th>{heads}</tr>{body}</table>')
     count = {8: "eight", 9: "nine"}.get(len(jobs), len(jobs))
-    units = [UNITS[u] for u in UNITS if any(r["score_unit"] == u for rs in cells.values() for r in rs)]
+    units = list(dict.fromkeys(UNITS[u] for u in UNITS if any(r["score_unit"] == u for rs in cells.values() for r in rs)))
     what = join([u.replace("level", "levels") for u in units]).capitalize()
     return figure(
         "scoreboard", f"Results for all {count} jobs",
@@ -358,7 +430,9 @@ def scoreboard(d: Data) -> str:
         f'<div class="boards{f" m{len(d.models)}" if beside else ""}">{"".join(tables)}</div>',
         key("all passed", PASSED, "sq") + key("90% or more", MOSTLY, "sq") + key("half or more", HALF, "sq edge")
         + key("less", POORLY, "sq edge")
-        + '<span class="k"><em>full</em>ran out of context</span>')
+        + "".join(f'<span class="k"><em>{tag}</em>{text}</span>' for tag, text in
+                  [*(t[:2] for t in TAGS.values()), BUG]
+                  if any(f"<em>{tag}</em>" in table for table in tables)))
 
 
 def time_and_tokens(d: Data) -> str:
@@ -390,7 +464,8 @@ def time_and_tokens(d: Data) -> str:
     return figure(
         "time-and-tokens", "Time and tokens for each job",
         ("The big numbers are averages over the jobs that every model finished. " if done and len(d.ran) > 1 else "")
-        + "Every run is a dot, and hollow dots didn't get the full score. Both scales are logarithmic.",
+        + "Every run is a dot, and hollow dots didn't get the full score."
+        + (" Runs at 16 h hit the time limit." if any(r["status"] == "timeout" for r in runs) else "") + " Both scales are logarithmic.",
         rows(groups, [(averages[0], hours, time_ticks, "time"), (averages[1], tokens, token_ticks, "tokens written")]),
         "" if done else model_key(d))
 
@@ -460,20 +535,20 @@ def speed_or_tokens(d: Data) -> str:
 
 
 def hidden_tests(d: Data) -> str:
-    """A square per hidden test (or milestone, level, requirement), for the task loop's runs on `fast`. checks.csv names the failed
+    """A square per hidden test, for the task loop's runs on `fast`. checks.csv names the failed
     ones, so repeats that miss the same test share its square; passed tests have no names, so
-    the failures go last."""
-    runs = {k: [r for r in rs if r["profile"] == "fast"] for k, rs in d.cells().items() if k[1] == LOOP}
+    the failures go last. Jobs with milestones or levels are in `milestones`."""
+    runs = {k: [r for r in rs if r["profile"] == "fast" and r["score_unit"] == ""] for k, rs in d.cells().items() if k[1] == LOOP}
     where = {r["run"]: k for k, rs in runs.items() for r in rs}
     failed = defaultdict(Counter)
     for c in d.t.checks:
-        if c["run"] in where and c["result"] != "ok" and (c["check_file"].startswith("hidden") or c["check_file"] in UNITS):
+        if c["run"] in where and c["result"] != "ok" and c["check_file"].startswith("hidden"):
             k = where[c["run"]]
             # the name without the error behind it, which differs between runs
             short = c["check"].split(":")[0] if k[0] in ("orderdesk-refactor", "sqlite-reports") else c["check"][:45]
             failed[k][short] += 1
     body = '<div></div>' + "".join(f'<div class="mname"><i style="--c:{m.color}"></i>{m.name}</div>' for m in d.models.values())
-    total, plain = 0, all(r["score_unit"] == "" for rs in runs.values() for r in rs)
+    total = 0
     for p, name in d.round.problems.items():
         n = max((num(r["score_total"], 0) for k, rs in runs.items() if k[0] == p for r in rs), default=0)
         if not n:
@@ -494,11 +569,77 @@ def hidden_tests(d: Data) -> str:
     if not total:
         return ""
     return figure(
-        "hidden-tests", f"All {total} hidden tests" if plain else f"All {total} tests, milestones and levels",
-        f"One square is one {'hidden test' if plain else 'of them'}, for all runs in the task loop. The number before the squares says how many runs. "
+        "hidden-tests", f"All {total} hidden tests",
+        "One square is one hidden test, for all runs in the task loop. The number before the squares says how many runs. "
         "One mistake can fail several tests at once.",
         f'<div class="tests" style="grid-template-columns:auto repeat({len(d.models)}, minmax(0, 1fr))">{body}</div>',
         key("passed in every run", OVERLAY1, "t") + key("failed in some runs", TEXT, "some") + key("failed in every run", TEXT, "all"))
+
+
+JOB_ABOUT = {"airtime": "a web app from nothing", "waterbook": "SQL reports to JavaScript", "uplink": "a file format, as small as possible",
+             "calendar-rules": "new features in old C code"}
+
+
+def milestones(d: Data) -> str:
+    """When each run of a large job reached its milestones or levels, a panel per job, and above
+    them the jobs that all models ran, added up."""
+    runs = {k: rs for k, rs in d.cells().items() if k[1] == LOOP and all(r["score_unit"] in ("milestone", "levels") for r in rs)}
+    if not runs:
+        return ""
+    reached = defaultdict(list)
+    for row in d.t.milestones:
+        reached[row["run"]].append((num(row["at"]), row["name"]))
+    limit = max(num(r["hours"]) for rs in runs.values() for r in rs)
+    hours = [(h, f"{h} h" if h else "0") for h in range(0, math.ceil(limit) + 1, 2 if limit > 6 else 1)]
+
+    def steps(plot: Plot, model: str, at: list[tuple], end: float, weight: float, about, finished_: bool) -> None:
+        """A line that climbs by `weight` at each (hour, name), until `end`."""
+        color, points = MODELS[model].color, [(0, 0)]
+        for i, (h, name) in enumerate(sorted(at), 1):
+            points.append((h, i * weight))
+            plot.dot(h, i * weight, color, about(h, name), "small", model)
+        plot.line([*points, (end, len(at) * weight)], color, step=True, model=model)
+        if finished_:
+            plot.dot(end, len(at) * weight, color, tip(MODELS[model].name, {"finished after": hours_text(end)}), "sq", model)
+
+    jobs = [p for p in d.round.problems if any((p, LOOP, m) in runs for m in d.models)]
+    total = {p: max(num(r["score_total"], 0) for (q, _, _), rs in runs.items() if q == p for r in rs) for p in jobs}
+    common = [p for p in jobs if len(d.ran) > 1 and all((p, LOOP, m) in runs for m in d.ran)]
+    body, lead = "", ""
+    if len(common) > 1:
+        top = sum(total[p] for p in common)
+        plot = Plot(Scale(0, limit), Scale(0, top), hours, [(v, str(v)) for v in range(0, top + 1, 4)], 190, xlabel="hours per job", cls="wide")
+        costs = []
+        for m, model in d.ran.items():
+            mine = [r for p in common for r in runs[(p, LOOP, m)]]
+            # a job with several runs counts with their average
+            weights = {r["run"]: 1 / len(runs[(r["problem"], LOOP, m)]) for r in mine}
+            at = sorted((h, weights[r["run"]], f"{d.round.problems[r['problem']]}: {name}") for r in mine for h, name in reached[r["run"]])
+            points, got = [(0, 0)], 0.0
+            for h, w, name in at:
+                got += w
+                points.append((h, got))
+                plot.dot(h, got, model.color, tip(model.name, {name: f"after {hours_text(h)}", "in all": f"{got:g} of {top}"}), "small", m)
+            plot.line([*points, (limit, got)], model.color, step=True, model=m)
+            if got:
+                costs.append((hours_text(sum(num(r["hours"]) * weights[r["run"]] for r in mine) / got), model.name, model.color, m))
+        names = join([d.round.problems[p] for p in common])
+        body = f"<h4>{'Both' if len(common) == 2 else 'All'} jobs that every model ran: {names}</h4>{plot.html()}"
+        lead = draw.numbers(f"working time per milestone, on {names}", costs) if len(costs) == len(d.ran) else ""
+    panels = ""
+    for p in jobs:
+        plot = Plot(Scale(0, limit), Scale(0, total[p]), hours, [(v, str(v)) for v in range(0, total[p] + 1, 2)], 130, cls="wide")
+        for m, model in d.models.items():
+            for r in runs.get((p, LOOP, m), []):
+                steps(plot, m, reached[r["run"]], num(r["hours"]), 1,
+                      lambda h, name, r=r, model=model: tip(f"{model.name} · {name}", {"after": hours_text(h), "in the end": score(r)}),
+                      r["status"] == "complete")
+        panels += f'<div><h4>{esc(d.round.problems[p])}<span>{esc(JOB_ABOUT.get(p, ""))}</span></h4>{plot.html()}</div>'
+    return figure(
+        "milestones", "When each milestone was reached",
+        "Every step up is a milestone that still worked at the end. A run without a square was still going at the time limit, or gave up.",
+        f'{body}<div class="cols two">{panels}</div>',
+        ("" if lead else model_key(d)) + key("a milestone or level", SUBTEXT0) + key("the model said it was finished", SUBTEXT0, "sq"), lead)
 
 
 VAGUE = "ledger-import"
@@ -529,9 +670,9 @@ VAGUE_RUNS = 2       # at most as many for each model
 
 def vague_request(d: Data) -> str:
     """The checks of the vague request, a column per model, joined from its latest runs in the
-    task loop (in one session where the round has no loop run of it)."""
+    task loop (in one session where the round has no loop run of it, also those that filled their context)."""
     mode = LOOP if VAGUE in d.jobs(LOOP) else ONE
-    runs = {m: [r for r in d.cells().get((VAGUE, mode, m), []) if r["status"] == "complete"][-VAGUE_RUNS:] for m in d.models}
+    runs = {m: [r for r in d.cells().get((VAGUE, mode, m), []) if r["status"] == "complete" or mode == ONE][-VAGUE_RUNS:] for m in d.models}
     runs = {m: rs for m, rs in runs.items() if rs}
     results: dict[str, dict[str, dict[str, bool]]] = defaultdict(lambda: defaultdict(dict))      # group, check, run
     used = {r["run"] for rs in runs.values() for r in rs}
@@ -741,6 +882,37 @@ def time_by_phase(d: Data) -> str:
         f'<div class="bars">{rows([("", [names, *items])], [("", PERCENT, PERCENT_TICKS, "")])}</div>', **legend)
 
 
+SESSION_ENDS = [("task finished", SAGE), ("task goes on in the next one", GREY), ("context full", CREAM), ("one output too large", ROSE)]
+
+
+def session_ends(d: Data) -> str:
+    """How the task loop's sessions ended. "One output too large": the window had room, but not for what
+    the last command printed, and the server refused the next request."""
+    models = {r["run"]: r["model"] for r in d.samples if r["mode"] == LOOP and r["profile"] == "fast"}
+    count = {m: Counter() for m in d.models}
+    for s in d.t.sessions:
+        if s["run"] not in models:
+            continue
+        how = (0 if s["task_status"] == "done" else 3 if "refused the next request" in s["ended_early"] else
+               2 if s["context_full"] == "True" else 1)
+        count[models[s["run"]]][how] += 1
+    count = {m: n for m, n in count.items() if n}
+    if all(n[0] >= 0.9 * sum(n.values()) for n in count.values()):
+        return ""                  # as in the first round: nearly every session finished its task
+    shown = [(i, name, color) for i, (name, color) in enumerate(SESSION_ENDS) if any(n[i] for n in count.values())]
+    items = [(MODELS[m].name, [stacked(MODELS[m].name, [(name, n[i], color) for i, name, color in shown if n[i]],
+                                       lambda name, share, n=n: {"sessions": f"{share * sum(n.values()):.0f} of {sum(n.values())}"})])
+             for m, n in count.items()]
+    each = [(f"{sum(n.values()) / n[0]:.1f}", MODELS[m].name, MODELS[m].color, "") for m, n in count.items() if n[0]]
+    return figure(
+        "session-ends", "How the sessions of the task loop ended",
+        "Share of all sessions, planning included. A session that doesn't finish its task leaves it to the next one."
+        + (" “One output too large” means that a command printed more than the rest of the window holds." if any(n[3] for n in count.values()) else ""),
+        draw.numbers("sessions for each finished task", each)
+        + f'<div class="bars">{rows([("", items)], [("", PERCENT, PERCENT_TICKS, "")])}</div>',
+        "".join(key(name, color, "sq") for _, name, color in shown))
+
+
 def hundred_tokens(d: Data) -> str:
     """What the task loop's output was: tokens split by characters, as the logs don't count them
     apart. Code that stayed is the lines the final diff adds."""
@@ -814,7 +986,11 @@ def before_first_change(d: Data) -> str:
 
 def plans(d: Data) -> str:
     runs = {r["run"]: r for r in d.samples if r["mode"] == LOOP and r["profile"] != "lite"}
-    count = Counter(t["run"] for t in d.t.tasks if t["run"] in runs and t["task"] != "T0")
+    count, done = Counter(), Counter()
+    for t in d.t.tasks:
+        if t["run"] in runs and t["task"] != "T0":
+            count[t["run"]] += 1
+            done[t["run"]] += t["status"] == "done"
     if not count:
         return ""
     top = max(count.values())
@@ -826,16 +1002,22 @@ def plans(d: Data) -> str:
             same = defaultdict(list)
             for r in d.cells().get((p, LOOP, k), []):
                 if count[r["run"]]:
-                    same[count[r["run"]]].append(r)
-            lanes += lane("".join(
-                dot(scale(n), m.color, tip(f"{m.name} · {d.round.problems[p]}", {"tasks planned": n, "runs": len(rs) if len(rs) > 1 else "",
-                                                                         UNITS[rs[0]["score_unit"]]: ", ".join(map(score, rs))}))
-                for n, rs in same.items()), k)
+                    same[(count[r["run"]], done[r["run"]])].append(r)
+            marks = ""
+            for (n, finished_), rs in same.items():
+                about = tip(f"{m.name} · {d.round.problems[p]}", {"tasks planned": n, "finished": finished_, "runs": len(rs) if len(rs) > 1 else "",
+                                                                  UNITS[rs[0]["score_unit"]]: ", ".join(map(score, rs))})
+                if finished_ < n:
+                    marks += link(scale(finished_), scale(n)) + dot(scale(finished_), m.color, about, shape="hollow")
+                marks += dot(scale(n), m.color, about)
+            lanes += lane(marks, k)
         items.append((d.round.problems[p], [lanes]))
     jobs = d.shared(lambda r: count[r["run"]] > 0)
     average = [(f"{sum(sum(count[r['run']] for r in rs[m]) / len(rs[m]) for rs in jobs.values()) / len(jobs):.0f}", model.name, model.color, m)
                for m, model in d.ran.items()] if jobs else []
-    return figure("plans", "How many tasks each model planned", "Every run in the task loop is a dot.",
+    short = any(done[run] < n for run, n in count.items())
+    return figure("plans", "How many tasks each model planned",
+                  "Every run in the task loop is a dot." + (" A hollow dot is how many of them it had finished in the end." if short else ""),
                   (draw.numbers(f"tasks on average, on the {len(jobs)} jobs all of them planned" if len(d.ran) > 1 else "tasks on average", average)
                    if jobs else "")
                   + rows([("", items)], [("", scale, [(i, str(i)) for i in range(0, top + 2, 2 if top < 24 else 5)], "tasks planned")]), "" if jobs else model_key(d))
@@ -894,23 +1076,6 @@ def tools(d: Data) -> str:
     return figure("tools", "Which tools the models used", "Share of all tool calls in this round.", f'<div class="bars">{body}</div>', **legend)
 
 
-# Word for word from the reasoning in these runs' logs, cut where a sentence or clause ends
-QUOTES = {
-    "bonsai": ["Ugh, I keep going back and forth.",             # 2026-12-17-0046
-               "I think I finally get it!!",                    # 2026-12-18-1810; followed by "no wait"
-               "Hmm, hmm, hmm.",                                # the same thought
-               "Damn it—I wrote a weird line"],                 # 2026-12-20-1457
-    QWEN: ["Wait. Wait wait wait.",                             # 2026-12-19-0733
-           "Oh. I think I've got it!!!",                        # 2026-12-20-0225, the failing test in test_runs; it hadn't
-           "Actually, you know what?",                          # 2026-12-19-0733
-           "I give up trying to remember the exact BNF"],       # 2026-12-21-0410
-    GLIMMER: ["Wait why did I write comma?",                     # 2026-12-22-0140
-              "Actually keep simple?",                           # 2026-12-22-0643
-              "Hmm might be overkill but safe.",                 # 2026-12-22-0643
-              "Oops - my loop didn't actually construct?"],      # 2026-12-22-0509
-}
-
-
 def thinking_out_loud(d: Data) -> str:
     """How many words of reasoning go by, on average, until each word of extract.WORDS comes up.
     Words that came up fewer than 10 times in all are left out."""
@@ -932,7 +1097,7 @@ def thinking_out_loud(d: Data) -> str:
     most = max(total, key=lambda w: total[w])
     often = [(f"{count[(k, '')] / count[(k, most)]:,.0f}", m.name, m.color, k) for k, m in d.models.items() if count[(k, most)]]
     quotes = "".join(f'<div><div class="mname"><i style="--c:{m.color}"></i>{m.name}</div>'
-                     + "".join(f"<blockquote>“{esc(q)}”</blockquote>" for q in QUOTES.get(k, [])) + "</div>"
+                     + "".join(f"<blockquote>“{esc(q)}”</blockquote>" for q in d.round.quotes.get(k, [])) + "</div>"
                      for k, m in d.models.items())
     return figure(
         "thinking-out-loud", "Thinking out loud",
@@ -1027,6 +1192,8 @@ STUCK = {"2026-12-20-0225": "a mistake in that test"}
 
 def test_runs(d: Data) -> str:
     """Every result of the project's own tests during the runs of context_use."""
+    if not d.round.one_test_run:
+        return ""
     results = {}
     for r in long_runs(d):
         begin = starts(d, r["run"])
@@ -1086,7 +1253,7 @@ def sessions(d: Data) -> str:
     for c in d.t.calls:
         if c["run"] in calls:
             calls[c["run"]][int(c["session"])].append(c["kind"])
-    widest = max(len(ks) for by in calls.values() for ks in by.values())
+    widest = max((len(ks) for by in calls.values() for ks in by.values()), default=1)
     body = ""
     for r in picks:
         body += run_title(d, r)
@@ -1097,7 +1264,7 @@ def sessions(d: Data) -> str:
                      f'<span>{s["task"]}</span><div>{blocks}</div></div>')
     return figure(
         "sessions", "What a session looks like",
-        f"One {JOB_NAMES.get(d.round.long_job, d.round.long_job)} run per model. Every row is a session, every block one tool call.",
+        f"One {JOB_NAMES.get(d.round.long_job, d.round.long_job)} run with a full score per model. Every row is a session, every block one tool call.",
         f'<div style="--n:{widest}">{body}</div>', "".join(key(n, c, "sq") for n, c in kinds.items()))
 
 
@@ -1249,7 +1416,7 @@ MILESTONES = [   # (date, label or "" for the model's name, line above the plot,
     ("2026-12-08T00:00", "f16 cache", 0, "bonsai"),
     ("2026-12-14T12:00", "", 0, QWEN),
     ("2026-12-15T09:00", "PrismML", 1, "bonsai"),
-    ("2026-12-19T17:00", "", 0, GLIMMER),
+    ("2026-12-19T17:00", "", 2, GLIMMER),
 ]
 
 
@@ -1434,8 +1601,8 @@ def energy(d: Data) -> str:
     n = (datetime.fromisoformat(dates[-1]) - first).days + 1
     top = max(sum(sum(v) for v in by.values()) for by in days.values()) / 1000
     top = math.ceil(top * 5) / 5
-    plot = Plot(Scale(0, n), Scale(0, top), [(i + 0.5, f"{(first + timedelta(days=i)).day}") for i in range(n)],
-                [(i / 5, f"{i / 5:.1f}") for i in range(round(top * 5) + 1)], 250, "kWh per day", "December")
+    plot = Plot(Scale(0, n), Scale(0, top), [(i + 0.5, f"{day.day}" if i and day.day > 1 else f"{day.day} {day:%b}") for i in range(n) for day in [first + timedelta(days=i)]],
+                [(i / 5, f"{i / 5:.1f}") for i in range(round(top * 5) + 1)], 250, "kWh per day")
     since = (datetime.fromisoformat(POWER_SINCE) - first).days
     if 0 < since < n:
         plot.upright(since, "measured from here")
@@ -1457,18 +1624,18 @@ def energy(d: Data) -> str:
                   + plot.html())
 
 
-# -- the page ---------------------------------------------------------------------------
-SECTIONS = [   # (id, title, [(heading, [figure, …])])
+# -- the pages --------------------------------------------------------------------------
+SECTIONS = [   # (id, title, [(heading, [figure, …])]) on every round's page
     ("results", "Results", [
-        ("", [which_model, scoreboard, time_and_tokens, speed_or_tokens, hidden_tests, vague_request, compression])]),
+        ("", [which_model, scoreboard, milestones, time_and_tokens, speed_or_tokens, hidden_tests, vague_request, compression])]),
     ("work", "How the models work", [
-        ("", [one_session_or_loop, where_time_goes, time_by_phase, hundred_tokens, before_first_change, plans, tools, thinking_out_loud]),
+        ("", [one_session_or_loop, session_ends, where_time_goes, time_by_phase, hundred_tokens, before_first_change, plans, tools, thinking_out_loud]),
         ("Single runs", [context_use, test_runs, sessions])]),
-    ("mac", "The Mac and the project", [
-        ("Speed and memory", [memory, speed_by_context, settings, speed_over_time]),
-        ("The project so far", [reference_job, speed_and_tokens, calendar, energy])]),
 ]
-FIGURES = {fn.__name__.replace("_", "-"): fn for _, _, parts in SECTIONS for _, fns in parts for fn in fns}
+PROJECT = ("mac", "The Mac and the project", [         # not about one round, so only on the main page
+    ("Speed and memory", [memory, speed_by_context, settings, speed_over_time]),
+    ("The project so far", [reference_job, speed_and_tokens, calendar, energy])])
+FIGURES = {fn.__name__.replace("_", "-"): fn for _, _, parts in [*SECTIONS, PROJECT] for _, fns in parts for fn in fns}
 
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -1482,6 +1649,9 @@ main {{ max-width: 860px; margin: 0 auto; padding: 0 16px 80px; }}
 header {{ max-width: 860px; margin: 0 auto; padding: 40px 16px 12px; }}
 h1 {{ font-size: 26px; line-height: 1.2; font-weight: 600; margin: 0 0 6px; }}
 header p {{ color: {subtext}; margin: 0; }}
+header p + p {{ margin-top: 6px; }}
+header a {{ color: {link}; text-decoration: none; }}
+header a:hover {{ text-decoration: underline; }}
 nav {{ position: sticky; top: 0; z-index: 5; background: {crust}; border-bottom: 1px solid {line}; }}
 nav div {{ max-width: 860px; margin: 0 auto; padding: 0 16px; display: flex; gap: 22px; overflow-x: auto; }}
 nav a {{ color: {subtext}; text-decoration: none; padding: 13px 0 11px; white-space: nowrap; border-bottom: 2px solid transparent; }}
@@ -1497,10 +1667,16 @@ main .fig {{ scroll-margin-top: 64px; }}
 @media (max-width: 600px) {{ nav div {{ gap: 16px; font-size: 13px; }} main {{ padding: 0 8px 60px; }} main h2, main h3.part, ul.toc {{ margin-left: 8px; margin-right: 8px; }} }}
 </style></head><body>
 <header><h1>{title}</h1>
-<p>{lead}</p></header>
+<p>{lead}</p>
+<p>{others}</p></header>
 <nav><div>{menu}</div></nav>
 <main>{body}</main>
 <script>{js}
+{{
+  // A link to a figure that only another round has goes there
+  const place = {elsewhere}[location.hash.slice(1)];
+  if (place) location.replace(place);
+}}
 {{
   // The menu marks the section on the screen
   const links = new Map([...document.querySelectorAll("nav a")].map((a) => [a.hash.slice(1), a]));
@@ -1516,28 +1692,61 @@ main .fig {{ scroll-margin-top: 64px; }}
 """
 
 
-def page(d: Data) -> tuple[str, int]:
-    """The page with every figure these models have, and how many there are."""
+def dates(d: Data) -> str:
+    """When the round's first and last run started: "24 to 29 December"."""
+    a, b = (datetime.fromisoformat(r["started"]) for r in (d.samples[0], d.samples[-1]))
+    return f"{a.day}{'' if a.month == b.month else f' {a:%B}'} to {b.day} {b:%B}"
+
+
+def pages(tables: Tables, models: list[str], current: str = ROUND) -> dict[str, tuple[str, int]]:
+    """(HTML, number of figures) of the page of each round up to the current one, by its folder. The main
+    page, "", has the current round and the project's own figures, so no figure is on two pages with
+    the same data."""
+    published = list(ROUNDS)[:list(ROUNDS).index(current) + 1]
+    rounds = {name: d for name in published for d in [Data(tables, models, name)] if d.samples}
+    if not rounds:
+        raise SystemExit(f"no runs of {', '.join(models)}")
+    main = list(rounds)[-1]
+    drawn, shown = {}, {}
+    for name, d in rounds.items():
+        place = "" if name == main else f"{name}/"
+        drawn[place] = (d, [])
+        for id_, title, groups in [*SECTIONS, *([PROJECT] if name == main else [])]:
+            figs = [(heading, [html for fn in fns for html in [fn(d)] if html]) for heading, fns in groups]
+            if any(htmls for _, htmls in figs):
+                drawn[place][1].append((id_, title, [(heading, htmls) for heading, htmls in figs if htmls]))
+        shown[place] = {name_of(html) for _, _, figs in drawn[place][1] for _, htmls in figs for html in htmls}
+    return {place: page(place, drawn, shown) for place in drawn}
+
+
+def name_of(html: str) -> str:
+    return html.split('id="', 1)[1].split('"', 1)[0]
+
+
+def page(place: str, drawn: dict[str, tuple[Data, list]], shown: dict[str, set[str]]) -> tuple[str, int]:
+    """The page in this folder; `drawn` has every page's data and sections, `shown` the names of its figures."""
+    d, sections_ = drawn[place]
+    up, others = "../" if place else "", sorted((other for other in drawn if other != place), key=bool)      # the main page first
     menu, body, count = "", "", 0
-    for id_, title, parts in SECTIONS:
-        drawn = [(heading, [(fn, html) for fn in fns for html in [fn(d)] if html]) for heading, fns in parts]
-        drawn = [(heading, figs) for heading, figs in drawn if figs]
-        if not drawn:
-            continue
+    for id_, title, figs in sections_:
         menu += f'<a href="#{id_}">{title}</a>'
-        names = [(html.split('id="', 1)[1].split('"', 1)[0], html.split("<h3>", 1)[1].split("</h3>", 1)[0])
-                 for _, figs in drawn for _, html in figs]
-        toc = "".join(f'<li><a href="#{n}"><span>{NUMBERS[n]}</span>{t}</a></li>' for n, t in names)
+        toc = "".join(f'<li><a href="#{n}"><span>{NUMBERS[n]}</span>{html.split("<h3>", 1)[1].split("</h3>", 1)[0]}</a></li>'
+                      for _, htmls in figs for html in htmls for n in [name_of(html)])
         body += f'<section id="{id_}"><h2>{title}</h2><ul class="toc">{toc}</ul>'
-        for heading, figs in drawn:
-            body += (f'<h3 class="part">{heading}</h3>' if heading else "") + "".join(html for _, html in figs)
-            count += len(figs)
+        for heading, htmls in figs:
+            body += (f'<h3 class="part">{heading}</h3>' if heading else "") + "".join(htmls)
+            count += len(htmls)
         body += "</section>"
+    # figures that only another page has; if several do, the main page's
+    elsewhere = {name: f"{up}{other}index.html#{name}" for other in reversed(others) for name in shown[other] - shown[place]}
+    elsewhere.update({old: elsewhere.get(new, f"#{new}") for old, new in RETIRED.values()})
+    links = [f'<a href="{up}{other}index.html">{esc(r.round.title)}, {dates(r)}</a>' for other in others for r in [drawn[other][0]]]
     names = [m.name for m in d.models.values()]
     text = PAGE.format(
-        css=draw.css("fonts"), js=draw.JS, font=draw.FONT, crust=draw.CRUST, faint=OVERLAY0, text=TEXT, subtext=SUBTEXT0, subtext1=draw.SUBTEXT1,
-        line=SURFACE0, title=f"{join(names)} on a 16 GB Mac", menu=menu, body=body,
-        lead=f"{count} figures from {len(d.history)} runs of {join([m.full for m in d.models.values()])}. Point at a mark, or tap it, for the numbers behind it.")
+        css=draw.css(up + "fonts"), js=draw.JS, font=draw.FONT, crust=draw.CRUST, faint=OVERLAY0, text=TEXT, subtext=SUBTEXT0, subtext1=draw.SUBTEXT1,
+        line=SURFACE0, link=BLUE, title=f"{join(names)} on a 16 GB Mac", menu=menu, body=body, elsewhere=json.dumps(elsewhere, sort_keys=True),
+        lead=f"{esc(d.round.title)}, {dates(d)}, in {count} figures. Point at a mark, or tap it, for the numbers behind it.",
+        others=("Other rounds: " if len(links) > 1 else "The other round: ") + " · ".join(links) if links else "")
     return text, count
 
 
@@ -1552,21 +1761,25 @@ def pick_models(text: str) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--models", default=",".join(MODELS), help="which models, in this order (default: %(default)s)")
-    ap.add_argument("--round", default=ROUND, choices=list(ROUNDS), help="which round of evals (default: %(default)s)")
     ap.add_argument("--out", type=Path, default=SITE, help="where the page goes (default: build/figures/site)")
+    ap.add_argument("--round", default=ROUND, choices=ROUNDS, help="the round of the main page, also one that isn't published yet (default: %(default)s)")
+    ap.add_argument("--until", default="9999", metavar="DATE", help="leave out what started after this day, such as 2026-12-23")
     ap.add_argument("--no-extract", action="store_true", help="use build/figures/data as it is")
     a = ap.parse_args(argv)
     models = pick_models(a.models)
     if not a.no_extract:
         subprocess.run([sys.executable, str(HERE / "extract.py")], check=True)
-    tables = Tables()
-    text, count = page(Data(tables, models, a.round))
+    tables = Tables(a.until)
     shutil.copytree(FONTS, a.out / "fonts", dirs_exist_ok=True)
-    (a.out / "index.html").write_text(text)
+    counts = []
+    for place, (text, count) in pages(tables, models, a.round).items():
+        (a.out / place).mkdir(exist_ok=True)
+        (a.out / place / "index.html").write_text(text)
+        counts.append(f"{place}index.html with {count}")
     rest = Counter(r["model"] for r in tables.runs if r["model"] not in MODELS)
     if rest:
         print("not in MODELS, so not drawn: " + ", ".join(f"{m} ({n} run{'s' * (n > 1)})" for m, n in rest.items()))
-    print(f"wrote {a.out}/index.html: {count} figures of {join([MODELS[m].name for m in models])}")
+    print(f"wrote {a.out}/: {' and '.join(counts)} figures of {join([MODELS[m].name for m in models])}")
     return 0
 
 

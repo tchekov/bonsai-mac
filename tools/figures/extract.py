@@ -26,6 +26,8 @@ logs; writes one table per level, each row keyed by the run id (`run`):
   checks.csv         each result line of a hidden check (checks/*.txt): every FAIL, and
                      the `ok` lines where a check lists them; or each milestone, level or
                      requirement of a problem that has them; `label` is for sorting by hand
+  milestones.csv     when a run first reached each milestone or level it still had at the end,
+                     in hours of work (see milestone_rows())
   tasks.csv          the tasks T0 planned (plan/state.json)
 
 Every row says model (bonsai, qwen-35b), quant (Q2_0, PTQ1_0, …) and profile (fast, long, …),
@@ -83,6 +85,7 @@ FIELDS = {      # each table's columns
         "peak_wired_gb", "min_free_gb", "swap_growth_gb", "peak_swap_gb", "peak_server_footprint_gb",
         "paged_in_gb", "pressure", "draft_tokens", "draft_accepted", "error", "idle_wired_gb"],
     "checks": ["run", "check_file", "result", "group", "check", "label"],
+    "milestones": ["run", "name", "at"],
     "tasks": ["run", "task", "title", "status", "estimate_pct", "files"],
 }
 
@@ -561,6 +564,21 @@ def check_rows(run_id: str, rdir: Path, info: dict):
                        "group": m.group(2) or "", "check": m.group(3)[:300], "label": ""}
 
 
+def milestone_rows(run_id: str, info: dict):
+    """The milestones or levels a run had at the end, and when it first reached each. The scorer
+    looks at a copy of the project every 10 to 20 minutes, so that is how exact the times are. A
+    level that was skipped counts as reached with the next one."""
+    for c in info.get("checks") or []:
+        first = c.get("first") or []
+        if c.get("kind") == "milestone" and c.get("passed") and first:
+            yield {"run": run_id, "name": c["name"], "at": round(first[0][0] / 3600, 2)}
+        elif c.get("kind") == "levels":
+            for n in range(1, scoring.level(c)[0] + 1):
+                at = next((secs for secs, level in first if level >= n), None)
+                if at is not None:
+                    yield {"run": run_id, "name": f"level {n}", "at": round(at / 3600, 2)}
+
+
 def task_rows(run_id: str, rdir: Path):
     state = read_json(rdir / "plan" / "state.json") or {}
     for t in state.get("tasks") or []:
@@ -617,7 +635,7 @@ def main(argv: list[str] | None = None) -> int:
             "runs": [row], "sessions": session_rows(rid, logs, info), "steps": step_rows(rid, sessions),
             "calls": calls, "tests": tests, "words": word_rows(rid, sessions),
             "phases": phase_rows(rid, rdir, info, sessions) if info.get("mode") == "multi" and row["harness"] == "pi" else (),
-            "checks": check_rows(rid, rdir, info), "tasks": task_rows(rid, rdir),
+            "checks": check_rows(rid, rdir, info), "tasks": task_rows(rid, rdir), "milestones": milestone_rows(rid, info),
         }.items():
             tables[name].extend(rows)
     tables["benches"].extend(bench_rows())

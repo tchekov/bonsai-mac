@@ -27,7 +27,7 @@ def run(model, problem, mode, passed, total, unit="", **more):
 
 def tables(*runs):
     t = figures.Tables.__new__(figures.Tables)
-    for name in ("sessions", "steps", "benches", "checks", "tasks", "calls", "tests", "words", "phases"):
+    for name in figures.TABLES:
         setattr(t, name, [])
     t.runs = list(runs)
     return t
@@ -39,26 +39,68 @@ class FigureTests(unittest.TestCase):
     def test_a_figure_has_only_the_chosen_models(self):
         t = tables(run("bonsai", "parson-json-pointer", "multi", 43, 44), run("qwen-35b", "parson-json-pointer", "multi", 44, 44),
                    run("glimmer", "parson-json-pointer", "multi", 44, 44))
-        two = figures.scoreboard(figures.Data(t, ["bonsai", "qwen-35b"]))
-        three = figures.scoreboard(figures.Data(t, ["bonsai", "qwen-35b", "glimmer"]))
+        two = figures.scoreboard(figures.Data(t, ["bonsai", "qwen-35b"], "v1"))
+        three = figures.scoreboard(figures.Data(t, ["bonsai", "qwen-35b", "glimmer"], "v1"))
         self.assertNotIn("Glimmer", two)
         self.assertIn("Glimmer", three)
         self.assertEqual((two.count('class="c"'), three.count('class="c"')), (2, 3))
         self.assertIn(">43<small>/44</small></b>", two)
 
-    def test_the_page_leaves_out_figures_without_data(self):
-        page, count = figures.page(figures.Data(tables(run("glimmer", "parson-json-pointer", "multi", 44, 44)), ["glimmer"]))
-        self.assertIn('id="scoreboard"', page)
-        self.assertNotIn('id="speed-or-tokens"', page)         # needs a second model
-        self.assertEqual(page.count("<figure "), count)
-        for target in re.findall(r'href="#([^"]+)"', page):    # the menus lead somewhere
-            self.assertIn(f'id="{target}"', page)
+    def test_a_page_per_round(self):
+        t = tables(run("glimmer", "parson-json-pointer", "multi", 44, 44), run("glimmer", "airtime", "multi", 8, 8, "milestone", suite="16g-jobs"))
+        self.assertEqual(set(figures.pages(t, ["glimmer"], "v1")), {""})           # a later round isn't published
+        pages = figures.pages(t, ["glimmer"], "v2")
+        self.assertEqual(set(pages), {"", "v1/"})
+        for page, count in pages.values():
+            self.assertIn('id="scoreboard"', page)
+            self.assertNotIn('id="speed-or-tokens"', page)         # needs a second model
+            self.assertEqual(page.count("<figure "), count)
+            for target in re.findall(r'href="#([^"]+)"', page):    # the menus lead somewhere
+                self.assertIn(f'id="{target}"', page)
+        main, first = pages[""][0], pages["v1/"][0]
+        self.assertIn('href="v1/index.html"', main)
+        self.assertIn('href="../index.html"', first)
+        self.assertIn('"hidden-tests": "v1/index.html#hidden-tests"', main)       # an old link finds its figure
+        self.assertIn('id="calendar"', main)
+        self.assertNotIn('id="calendar"', first)                                  # the same data only once
+        self.assertIn('"calendar": "../index.html#calendar"', first)
+
+    def test_a_run_at_the_time_limit_counts(self):
+        d = figures.Data(tables(run("bonsai", "airtime", "multi", 1, 8, "milestone", suite="16g-jobs", hours="16", status="timeout")), ["bonsai"], "v2")
+        self.assertIn("<em>limit</em>", figures.scoreboard(d))
+        self.assertIsNotNone(d.latest("airtime", "bonsai"))
+
+    def test_a_run_that_bonsai_broke_is_left_out(self):
+        broken = run("qwen-35b", "uplink", "multi", 0, 8, "levels", suite="16g-jobs", run="2026-12-27-0939-m1pro")
+        d = figures.Data(tables(broken, run("bonsai", "uplink", "multi", 2, 8, "levels", suite="16g-jobs")), ["bonsai", "qwen-35b"], "v2")
+        self.assertEqual([r["model"] for r in d.samples], ["bonsai"])
+        self.assertIn("<em>bug</em>", figures.scoreboard(d))
+        d = figures.Data(tables(broken, run("qwen-35b", "uplink", "multi", 4, 8, "levels", suite="16g-jobs-second-try")), ["qwen-35b"], "v2")
+        self.assertNotIn("<em>bug</em>", figures.scoreboard(d))       # there is a second try
+
+    def test_milestones_climb_and_stop(self):
+        t = tables(*(run(m, p, "multi", 2, 8, "milestone", suite="16g-jobs", hours=h, status=how) for p in ("airtime", "waterbook")
+                     for m, h, how in (("bonsai", "16", "timeout"), ("qwen-35b", "8", "complete"))))
+        t.milestones = [{"run": r["run"], "name": n, "at": at} for r in t.runs for n, at in (("shows", "1"), ("slots", "3"))]
+        html = figures.milestones(figures.Data(t, ["bonsai", "qwen-35b"], "v2"))
+        self.assertEqual(re.findall(r">([\d.]+ h)</b>", html), ["8.0 h", "4.0 h"])       # 32 and 16 hours for 4 milestones
+        self.assertEqual(html.count('class="dot sq"'), 2)                              # only Qwen's runs finished
+        self.assertEqual(figures.milestones(figures.Data(tables(run("bonsai", "orderdesk-refactor", "multi", 71, 71)), ["bonsai"], "v1")), "")
+
+    def test_how_sessions_ended(self):
+        t = tables(run("bonsai", "airtime", "multi", 1, 8, "milestone", suite="16g-jobs"))
+        t.sessions = [{"run": t.runs[0]["run"], "task_status": status, "context_full": full, "ended_early": why} for status, full, why in (
+            ("done", "False", ""), ("in_progress", "True", "the context is nearly full (43.1K)"), ("in_progress", "False", ""),
+            ("in_progress", "True", "the context is full (the model server refused the next request)"))]
+        html = figures.session_ends(figures.Data(t, ["bonsai"], "v2"))
+        self.assertIn(">4.0</b>", html)
+        self.assertEqual(html.count("1 of 4"), 4)
 
     def test_a_model_is_ahead_only_with_every_run(self):
         t = tables(run("bonsai", "semver-tests", "multi", 47, 50, hours="2"), run("bonsai", "semver-tests", "multi", 50, 50, hours="3"),
                    run("qwen-35b", "semver-tests", "multi", 48, 50, hours="1"),
                    run("bonsai", "sales-report", "single", 0, 25, hours="0.1", status="stopped"), run("qwen-35b", "sales-report", "single", 25, 25))
-        html = figures.which_model(figures.Data(t, ["bonsai", "qwen-35b"]))
+        html = figures.which_model(figures.Data(t, ["bonsai", "qwen-35b"], "v1"))
         counts = re.findall(r"<b style=[^>]*>(\d+)</b>", html)
         self.assertEqual(counts, ["0", "1", "1", "0", "0", "1"])       # tests, then time without the stopped run
         self.assertEqual(html.count("<i "), 3)
@@ -66,7 +108,7 @@ class FigureTests(unittest.TestCase):
     def test_averages_compare_the_same_jobs(self):
         t = tables(run("bonsai", "semver-tests", "multi", 50, 50, hours="2"), run("qwen-35b", "semver-tests", "multi", 50, 50, hours="1"),
                    run("bonsai", "sales-report", "multi", 25, 25, hours="8"))
-        d = figures.Data(t, ["bonsai", "qwen-35b", "glimmer"])               # Glimmer has no runs in this round
+        d = figures.Data(t, ["bonsai", "qwen-35b", "glimmer"], "v1")               # Glimmer has no runs in this round
         self.assertEqual(list(d.shared()), [("semver-tests", "multi")])
         self.assertIn(">2.0 h</b>Bonsai", figures.time_and_tokens(d))
 
@@ -77,11 +119,16 @@ class FigureTests(unittest.TestCase):
         self.assertIn("Milestones passed", figures.scoreboard(d))
         self.assertEqual(figures.time_and_tokens(d).count("dot hollow"), 2)       # one run, in both panels
 
+    def test_every_kind_of_check_has_a_name(self):
+        recorded = {c.get("kind", "") for p in ROOT.glob("evals/runs/*/run.json")
+                    for c in json.loads(p.read_text(encoding="utf-8")).get("checks") or []}
+        self.assertLessEqual((set(extract.scoring.KINDS) | recorded) - {"guard"}, set(figures.UNITS))
+
     def test_every_program_is_named_or_in_other(self):
         t = tables(run("bonsai", "parson-json-pointer", "multi", 44, 44))
         step = defaultdict(str, run=t.runs[0]["run"], tools="bash", commands=";".join(["make"] * 80 + ["ls"] * 19 + ["git"]))
         t.steps = [step]
-        html = figures.tools(figures.Data(t, ["bonsai"]))
+        html = figures.tools(figures.Data(t, ["bonsai"], "v1"))
         bars = html.split("What bash ran")[1].split('<div class="from')[1:]
         named = [re.findall(r'<span class="from\d+">([^<]+)</span></b>', b) for b in bars]
         self.assertEqual(named[:2], [["make", "other"], ["make", "ls"]])      # the 1% git never has room, nor has its "other"
@@ -91,7 +138,24 @@ class FigureTests(unittest.TestCase):
     def test_every_figure_has_its_own_number(self):
         self.assertEqual(set(figures.NUMBERS), set(figures.FIGURES))
         self.assertEqual(len(set(figures.NUMBERS.values())), len(figures.NUMBERS))
-        self.assertNotIn(11, figures.NUMBERS.values())         # retired
+        self.assertFalse(set(figures.RETIRED) & set(figures.NUMBERS.values()))
+        for old, new in figures.RETIRED.values():
+            self.assertNotIn(old, figures.FIGURES)
+            self.assertIn(new, figures.FIGURES)
+
+    def test_tables_until_a_day(self):
+        rows = {"runs": [{"run": "a", "started": "2026-12-23T23:00:00"}, {"run": "b", "started": "2026-12-24T01:00:00"}],
+                "benches": [{"started": "2026-12-24T01:00:00"}], "steps": [{"run": "a"}, {"run": "b"}]}
+        with mock.patch.object(figures, "load", lambda name: rows.get(name, [])):
+            t = figures.Tables("2026-12-23")
+        self.assertEqual(([r["run"] for r in t.runs], t.benches, t.steps), (["a"], [], [{"run": "a"}]))
+
+    def test_when_levels_were_reached(self):
+        info = {"checks": [{"name": "bytes", "kind": "levels", "passed": True, "summary": "level 3 of 8: 5 bytes",
+                            "first": [[3600, 1], [7200, 3]]}]}
+        self.assertEqual([(r["name"], r["at"]) for r in extract.milestone_rows("r", info)], [("level 1", 1), ("level 2", 2), ("level 3", 2)])
+        lost = {"name": "closed", "kind": "milestone", "passed": False, "first": [[3600, 1]]}
+        self.assertEqual(list(extract.milestone_rows("r", {"checks": [lost]})), [])
 
     def test_text_is_escaped(self):
         self.assertEqual(draw.words(5, "a<b"), '<span class="w " style="left:5%">a&lt;b</span>')

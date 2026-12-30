@@ -5,19 +5,20 @@
     python3 tools/blog.py --figures
 
 It writes build/blog/index.html, to read before pushing; with --figures it first draws the
-post's figures again from evals/.
+post's figures again, after a fix or a change of their look, and says for each whether its
+numbers are still the same.
 
 The Pages build (tools/gendocs.py) calls build() to publish the page at /blog/, so a
 change to post.md goes live with the next push to main. docs/blog/ holds the post and its
-own copies of the figures it shows, figures/NAME.html, drawn by tools/figures/figures.py:
-new eval runs and new models change the post only when someone runs this with --figures.
+own copies of the figures it shows, figures/NAME.html, drawn by tools/figures/figures.py. A
+test compares them with what figures.py draws now, so they can't fall behind.
 
-post.md starts with `# Title` and a comment with the dates and the figures' models:
-`<!-- published: 2026-12-20 | updated: 2026-12-21 | models: bonsai, qwen-35b -->`
-(updated is optional, and so is `round: v2` for another round of evals than figures.py's
-default). A line `[Figure scoreboard: anything]` places the figure of that name. The rest is
-a small part of Markdown: ## headings, paragraphs, `- ` lists, **bold**, *italics*, `code`
-and [links](url). Straight quotes become curly ones.
+post.md starts with `# Title` and a comment with the dates and the data its figures show:
+`<!-- published: 2026-12-20 | updated: 2026-12-21 | models: bonsai, qwen-35b | round: v1 | until: 2026-12-23 -->`
+(updated is optional). The figures have these models, this round of evals, and no run that
+started after `until`: later runs never change the post. A line `[Figure scoreboard: anything]`
+places the figure of that name. The rest is a small part of Markdown: ## headings, paragraphs,
+`- ` lists, **bold**, *italics*, `code` and [links](url). Straight quotes become curly ones.
 """
 from __future__ import annotations
 
@@ -157,25 +158,46 @@ def build(out: Path, src: Path = SRC) -> int:
     return len(figure_names((src / "post.md").read_text()))
 
 
-def draw_figures(src: Path = SRC) -> list[str]:
-    """Draw the figures the post shows, for its models, in place of the ones in docs/blog."""
+def drawn_now(src: Path = SRC) -> dict[str, str]:
+    """The figures the post shows, by name, drawn from build/figures/data with the post's own data."""
     md = (src / "post.md").read_text()
     about, names = header(md), figure_names(md)
-    unknown = [n for n in names if n not in figures.FIGURES]
-    if unknown:
-        raise SystemExit(f"post.md: no figure {', '.join(unknown)}; there are {', '.join(figures.FIGURES)}")
-    models = figures.pick_models(about.get("models", ",".join(figures.MODELS)))
-    data = figures.Data(figures.Tables(), models, about.get("round", figures.ROUND))
+    missing = [k for k in ("models", "round", "until") if not about.get(k)]
+    if missing:
+        raise SystemExit(f"post.md: the comment under the title needs {', '.join(missing)}, or new runs would change the figures")
+    replaced = dict(figures.RETIRED.values())
+    for name in names:
+        if name not in figures.FIGURES:
+            hint = f"{replaced[name]} shows it now" if name in replaced else f"there are {', '.join(figures.FIGURES)}"
+            raise SystemExit(f"post.md: no figure {name}; {hint}")
+    data = figures.Data(figures.Tables(about["until"]), figures.pick_models(about["models"]), about["round"])
     drawn = {name: figures.FIGURES[name](data) for name in names}
     empty = [name for name, text in drawn.items() if not text]
     if empty:
-        raise SystemExit(f"nothing to show in {', '.join(empty)} for {', '.join(models)}")
-    (src / "figures").mkdir(exist_ok=True)
-    for old in (src / "figures").glob("*.html"):
-        old.unlink()
+        raise SystemExit(f"nothing to show in {', '.join(empty)} for {about['models']}")
+    return drawn
+
+
+def numbers(figure: str) -> list[str]:
+    """What a figure says, without how it looks: its tooltips and its big numbers."""
+    return sorted(re.findall(r'data-tip="([^"]*)"', figure) + re.findall(r'<b style="color:[^>]*>([^<]*)</b>', figure))
+
+
+def draw_figures(src: Path = SRC) -> dict[str, str]:
+    """Draw the post's figures in place of the ones in docs/blog. Returns what changed, by name."""
+    folder, changes = src / "figures", {}
+    folder.mkdir(exist_ok=True)
+    drawn = drawn_now(src)
     for name, text in drawn.items():
-        (src / "figures" / f"{name}.html").write_text(text)
-    return names
+        path = folder / f"{name}.html"
+        old = path.read_text() if path.is_file() else ""
+        changes[name] = ("new" if not old else "unchanged" if old == text else "new look or text, same numbers"
+                         if numbers(old) == numbers(text) else "NUMBERS CHANGED, check them against the post")
+        path.write_text(text)
+    for path in folder.glob("*.html"):
+        if path.stem not in drawn:
+            path.unlink()
+    return changes
 
 
 PAGE = """<!doctype html>
@@ -241,7 +263,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if a.figures:
         subprocess.run([sys.executable, str(ROOT / "tools" / "figures" / "extract.py")], check=True)
-        print(f"drew {', '.join(draw_figures())} into docs/blog/figures")
+        for name, change in draw_figures().items():
+            print(f"{name}: {change}")
     n = build(a.out)
     print(f"wrote {a.out / 'index.html'} with {n} figures")
     return 0

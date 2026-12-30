@@ -6,12 +6,14 @@ Figures of the evals, drawn from the runs and benchmarks in `evals/`, for one mo
 python3 tools/figures/figures.py
 ```
 
-This reads the runs (about 10 seconds) and draws `build/figures/site/index.html`.
+This reads the runs (about 10 seconds) and draws the current round of evals into
+`build/figures/site/index.html`, and each earlier one into a folder with its name next to it.
 
 | option | |
 |---|---|
 | `--models bonsai,qwen-35b` | only these models, in this order |
-| `--round v2` | another round of evals |
+| `--round v2` | with this round as the current one, also before it is published |
+| `--until 2026-12-23` | without the runs that started after this day |
 | `--no-extract` | draw again from the same tables |
 
 `python3 tools/figures/extract.py` writes only the tables, to `build/figures/data/*.csv`.
@@ -20,6 +22,7 @@ This reads the runs (about 10 seconds) and draws `build/figures/site/index.html`
 `runs.csv` (setup, status, score, metrics, what came before the first edit), `sessions.csv`,
 `steps.csv` (one row per model step), `benches.csv`, `tasks.csv` (the tasks T0 planned), `calls.csv` (one row per tool
 call and what it was for), `tests.csv` (every time the model ran the project's own tests),
+`milestones.csv` (when a run reached each milestone or level),
 `phases.csv` (a task-loop run's model time by phase), `words.csv` (how often a word comes up in the reasoning) and `checks.csv` (every check
 line, ok or failed, with an empty `label` column for sorting failures by hand). Its
 docstring says where each column comes from. Standard library only, so it runs with the
@@ -33,23 +36,56 @@ reach it with the Tab key for the numbers behind it; a model's name in the legen
 others. The font is Inter, in `docs/fonts/` (its licence is next to it).
 
 `figures.py` has one function per figure, `name(d) -> HTML`, listed by section in
-`SECTIONS`. `d` holds the tables, the chosen models and the round. A figure that has nothing
-to show for these models returns "" and is left out. The page has three sections; add a
-heading inside one before adding a fourth. Figures go by name: `figures/#scoreboard` links to
-one, and `[Figure scoreboard: …]` places it in the post. The faint number in a figure's corner is
-an id to talk about it (`NUMBERS` in figures.py), not a position: a new figure takes the next one,
-and a retired figure leaves a gap.
+`SECTIONS` (about one round) and `PROJECT` (the Mac and the project, on the main page only). `d` holds
+the tables, the chosen models and the round. A figure that has nothing to show for these models or
+this round returns "" and is left out. Add a heading inside a section before adding another section.
+
+## Versions, copies and replacements
+
+A figure is a question, such as "how did the sessions end?". It has one function, one name and one
+number, and it can be drawn from several sets of data:
+
+| where | which data | when it changes |
+|---|---|---|
+| `/figures/` | the current round (`ROUND`), and everything about the Mac and the project | with every push |
+| `/figures/NAME/` | each earlier round | with the code |
+| the write-up | what the comment at the top of post.md says: `models`, `round` and `until` | with the code, through `blog.py --figures` |
+
+Older versions of a figure are in git, never in the repository under another name. What to do when:
+
+- **The same question, drawn better** (a fix, new colours, another chart type): change the function.
+  Then run `python3 tools/blog.py --figures`. It draws the post's copies again and says for each
+  whether only its look changed or also its numbers. As long as a copy is outdated,
+  `tests/test_docs.py` fails.
+- **New data for the same question:** nothing to do. A new round gets a page, and the post stays as it
+  is, because no run after `until` gets into it. To move the post to newer data, change `round` or
+  `until`, and check its text against the list at the end of this page.
+- **A new question:** a new function with a new name and the next number in `NUMBERS`.
+- **Two figures for one question:** keep the better one and delete the other's function. Its number
+  goes to `RETIRED`, with its name and the figure that replaces it, and isn't used again. Links to the old
+  name then lead to the replacement. If the post still shows the old one, `blog.py` stops and names the
+  replacement.
+
+Figures go by name: `figures/#scoreboard` links to one, and `[Figure scoreboard: …]` places it in the
+post. A figure has the same name and number on every page, so `figures/v1/#scoreboard` is the first
+round's once a later one is current. A link to a figure that only another round has leads there. The
+faint number in a figure's corner is an id to talk about it, not a position; with two rounds, say which one.
 
 ## A new model, a new round
 
 - **A model** is one line in `MODELS`: id, short name, full name, colour and the files (quants) its runs in the
   rounds used. `SPARE` in draw.py is a colour for the next one. Until it has a line, its runs
   aren't drawn, and figures.py says so. Three more places are picked by hand and are
-  optional: `MEMORY` and `SPEED_BENCHES` (its benchmarks) and `QUOTES`.
-- **A round** is an entry in `ROUNDS`: the suites whose runs are compared, their problems in
-  the figures' order, and the job whose single runs are shown. `v1` is December 2026, `v2` the
-  problems v2.0. `ROUND` is the one the pages show. Milestones, levels and requirements are
-  drawn like hidden tests. So far `v2` was only tried with made-up runs.
+  optional: `MEMORY` and `SPEED_BENCHES` (its benchmarks), and its quotes in `ROUNDS`.
+- **A round** is an entry in `ROUNDS`: a title, the suites whose runs are compared, their problems in
+  the figures' order, the job whose single runs are shown, and quotes. `v1` is December 2026, `v2` the
+  problems v2.0. Repeats of the same problems are one more suite in their round. A new round is for
+  problems that changed so much that old and new scores don't belong in one table. `ROUND` is the one on
+  the main page, and rounds after it aren't published. It stays `v1` until the problems v2.1 have run: `v2` is
+  unfinished, and only `--round v2` draws it.
+- **A run that a bug in bonsai ended** goes to `SPOILED` with the reason. No comparison has it, and the
+  scoreboard shows "bug" until the model has another run of that job. A run that failed through the
+  model's own doing stays in. So far there are two, both in `v2`.
 
 ## How they look
 
@@ -93,23 +129,29 @@ figures.py decides which runs each figure shows; new runs land in the figures by
 rules, so a figure changes without anyone touching it. Change a rule on purpose, here
 and in the code, not by accident.
 
-- **A round's runs** are all complete, stopped or failed runs of its suites by the chosen models, on
-  the files in `MODELS`. The `lite` profile is left out where jobs are compared.
+- **A round's runs** are all runs of its suites by the chosen models that ended (finished, at the time
+  limit, stopped or failed), on the files in `MODELS`, without those in `SPOILED`. The `lite` profile is left out where jobs are compared.
 - **which-model:** per pair of models, the jobs both ran on `fast`; the task loop and one
   session count apart. A model is ahead only if each of its runs beats every run of the other.
   Most jobs ran once, so a win can be luck. Tests compare the share that passed. Time leaves
   out runs that ran out of context, as those stop early.
 - **scoreboard:** every run of a cell: the range of scores and the geometric mean of the time,
   the colour by the mean score. A session with more than 48K says so; where a model ran
-  both, the cell is split. "full" marks a run that stopped at a full context.
+  both, the cell is split. "full" marks a run that stopped at a full context, "limit" one that the
+  time limit ended.
+- **milestones:** task-loop runs of jobs with milestones or levels. Only those that still worked at the
+  end count, at the time they were first reached, which is known to 10 to 20 minutes. The upper plot
+  and the big numbers are over the jobs that all models have a run of; a job with several runs counts
+  with their average. The big numbers use the whole time of the runs, also what came after the last
+  milestone. The upper plot at 3 hours is what a time limit of 3 hours per job would have shown.
 - **time-and-tokens:** only problems at least two of the models ran in that mode, the longest
   last. The averages are over finished runs on `fast`.
 - **speed-or-tokens:** the other models against the first one in `--models`. Finished runs on
   `fast` only, the largest gain first. A model's average is over all jobs it shares with the first.
-- **hidden-tests:** task-loop runs on `fast`. Passed tests have no names in the logs, so the
+- **hidden-tests:** task-loop runs on `fast` of jobs that hidden tests score; the others are in milestones. Passed tests have no names in the logs, so the
   failed ones go last.
 - **vague-request:** each model's latest two complete task-loop runs (`VAGUE_RUNS`); in a round
-  without any, its single sessions. All the scores are in the scoreboard.
+  without any, its single sessions, also those that filled their context. All the scores are in the scoreboard.
 - **compression:** Qwen3.8 27B is the full-precision model Bonsai is compressed from. Its runs are
   in the cloud (`cloud-qwen3.8-27b-kilo`), in one session, with Kilo instead of Pi. Next
   to it only the sessions with the most context a model ran, as the cloud model had all it needed.
@@ -119,6 +161,9 @@ and in the code, not by accident.
   single session. Only scores below full are written out. Problems that most models ran in
   one session come first. "As long as" is the average over the model's own pairs where both runs
   finished, so it compares the two modes, not the models.
+- **session-ends:** the sessions of task-loop runs on `fast`, from `iterations.jsonl`. "One output too
+  large" is a request that the model server refused. In `v2`, 18 of the 19 had printed a compiled program.
+- **plans:** all tasks at the end of a run, also those added on the way, without T0.
 - **where-time-goes, hundred-tokens:** a run's output is split by the length of its text:
   thinking, messages, and what went into tool calls. run.json's `reasoning_share` leaves the
   tool calls out, so it makes the thinking look bigger than it was.
@@ -134,9 +179,10 @@ and in the code, not by accident.
   fit, in one order for all, and "other" is the rest; on a phone this chart is hidden. Scripts inside a command, such as here-documents, aren't programs.
 - **thinking-out-loud:** every run of the round. The words are `WORDS` in extract.py, without
   those that came up fewer than 10 times in all; the quotes are picked by hand from the
-  logs, word for word.
-- **context-use, test-runs:** each model's latest complete run of the round's long job on
-  `fast`; a model without one isn't shown. The upper line is a session's limit, 6K
+  round's logs, word for word.
+- **context-use, test-runs:** each model's latest run of the round's long job on `fast` that finished or
+  used all its time; a model without one isn't shown. test-runs needs a job whose tests run as a whole
+  (`one_test_run`). The upper line is a session's limit, 6K
   before the 48K window is full (42K on this axis, where 1K is 1,024 tokens). The dashed line and
   the markers sit where bonsai sends its message, at 80% of the limit.
   A task's label is left out where the next one is too close. `STUCK` in the code
@@ -160,9 +206,9 @@ and in the code, not by accident.
 ## The write-up
 
 The page is built from `docs/blog/post.md` on every push to main (the Pages workflow runs
-`tools/gendocs.py`, which calls `tools/blog.py`). The comment under its title names the models
-its figures compare: `models: bonsai, qwen-35b`. `docs/blog/figures/` keeps the post's own
-copies, so new runs and models change the post only when someone draws them again:
+`tools/gendocs.py`, which calls `tools/blog.py`). The comment under its title says which data its
+figures show: `models: bonsai, qwen-35b | round: v1 | until: 2026-12-23`. `docs/blog/figures/` has the
+post's own copies. This draws them again after a change to the code here:
 
 ```sh
 python3 tools/blog.py --figures
@@ -170,10 +216,10 @@ python3 tools/blog.py --figures
 
 The preview is in `build/blog/`.
 
-The post quotes numbers that come from the figures. After drawing them again, check
+The post quotes numbers that come from the figures. When `blog.py --figures` says that numbers changed, check
 these against them, and keep the post about as long as it is (it grows by replacing
 sentences, not by adding paragraphs). For the figures that aren't in the post, look at
-`figures.py --models bonsai,qwen-35b`.
+the page of `figures.py --models bonsai,qwen-35b --until 2026-12-23`.
 
 - reference-job: "almost 14 hours", "about an hour and a half", "a bit less than one", "a little over 4
   hours", and the tokens of the first run and a recent one (184,000 and 45,000, `runs.csv`).

@@ -17,6 +17,9 @@ The reason for each default (model, window, cache, limits) is in
 - **Python 3.9 and the standard library only.** Apple's Command Line Tools bring that version, so there is nothing else to
   install.
 - **Eval results stay in this repository** for now, although a clone gets larger with every round.
+- **A figure is a question, not a picture.** It has one function, one name and one number, and is drawn from several sets of
+  runs: a page per eval round, and the write-up. Old looks are only in git. The rules are in
+  [tools/figures/README.md](../tools/figures/README.md#versions-copies-and-replacements).
 - **A task that the agent blocks itself** doesn't count towards the three failed tasks in a row that end a run.
 
 ## Tried or looked at, and dropped

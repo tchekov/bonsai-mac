@@ -243,7 +243,8 @@ class Plot:
     def at(self, x: float, y: float) -> tuple[float, float]:
         return self.x(x), round(100 - self.y(y), 2)
 
-    def line(self, points: list[tuple[float, float]], color: str, area: bool = False, step: bool = False, cls: str = "") -> None:
+    def line(self, points: list[tuple[float, float]], color: str, area: bool = False, step: bool = False, cls: str = "",
+             model: str = "") -> None:
         if not points:
             return
         xy = [self.at(*p) for p in points]
@@ -252,7 +253,8 @@ class Plot:
             path += f"H{px}V{py}" if step else f"L{px} {py}"
         if area:
             self.shapes.append(f'<path class="area" style="fill:{color}" d="{path}V100H{xy[0][0]}Z"/>')
-        self.shapes.append(f'<path class="{cls}" style="stroke:{color}" d="{path}"/>')
+        m = f' data-m="{model}"' if model else ""
+        self.shapes.append(f'<path class="{cls}"{m} style="stroke:{color}" d="{path}"/>')
 
     def dot(self, x: float, y: float, color: str, about: str = "", shape: str = "", model: str = "") -> None:
         px, py = self.at(x, y)
@@ -509,6 +511,9 @@ CSS = f"""
 .fig h4.next + .sub {{ font-size: 13px; margin: 2px 0 8px; }}
 .fig .cols.some {{ grid-template-columns: repeat(auto-fit, minmax(min(236px, 100%), 1fr)); gap: 20px 18px; }}
 .fig .cols.some h4 {{ margin: 0; }}
+.fig .cols.two {{ grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px 24px; margin-top: 18px; }}
+.fig .cols.two h4 {{ margin: 0 0 12px; }}
+.fig .cols.two h4 span {{ margin-left: 8px; font-weight: 400; color: {SUBTEXT0}; }}
 .fig .waffle {{ display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; max-width: 220px; }}
 .fig .waffle i {{ aspect-ratio: 1; border-radius: 2px; background: var(--c); }}
 .fig .parts {{ margin: 10px 0 0; display: grid; grid-template-columns: auto auto 1fr; gap: 2px 8px; align-items: center; color: {SUBTEXT0}; }}
