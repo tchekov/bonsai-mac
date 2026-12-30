@@ -85,6 +85,8 @@ continue. With `--repos` it deletes the working copies of finished runs.
 | `16g-profile-benchmarks` | How fast is each profile, and how much memory does it take? No agent. Useful after an update of macOS or llama.cpp. | 5 to 6 h |
 | `16g-splash` | Is Qwen 35B faster on [Splash](https://github.com/paperniuk/splash) than on llama.cpp? A trial, on M1 and M2 only. | 2 to 3.5 h, a guess |
 | `16g-spare-memory` | Do three profiles get better with 1 to 3 GB more? Benchmarks first, then two task runs. | about 6 h, an estimate |
+| `16g-qwen-prompts` | Does Qwen 35B read prompts faster with fewer experts on the CPU, or in larger batches? Benchmarks only. | about 40 min, an estimate |
+| `16g-nudge-reread` | Can the message at 80% of the context do without reading the session again? One large job on Bonsai. | at most 2.25 h |
 | `cloud-qwen3.8-27b` | What does the compression cost? The model that Bonsai 2.5 was made from, on the same problems. | |
 | `cloud-ternary-bonsai-2-27b` | What got better from Bonsai 2 to 2.5? | |
 | `cloud-deepseek-v4.1-flash-1017` | How far does a much larger, inexpensive model get? | |

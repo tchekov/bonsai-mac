@@ -99,6 +99,8 @@
 - **Doing nothing scores 0 now.** An untouched project got 1 of 3 in kennel and sightings, because one of the three
   requirements was not to break anything. That is a guard now: it gives no point, but when it breaks, the
   result is 0. The other checks count as well, so kennel has 4 points and sightings 7.
+- **Two suites for open questions:** `16g-qwen-prompts` tries to make Qwen 35B read prompts faster, and
+  `16g-nudge-reread` a message at 80% of the context that doesn't make the server read the session again.
 - **sales-report accepts two ways of counting** five order lines that stand in the data twice, written a little
   differently. One such decision cost 11 of 25 checks before.
 
@@ -127,7 +129,8 @@ changed, so read "What to do" if you used 0.7.1.
     everything that is missing.
   - Tasks have no size label any more. The agent called every one of them "small". The warning about
     plans with fewer than six tasks is gone too: those runs did better than the others.
-  - No local model has finished a run with these changes yet, so they aren't measured.
+  - At the release, no local model had finished a run with these changes. What the first runs showed is in
+    the [findings](docs/findings.md#large-jobs).
 - **Cloud models run in the same sandbox as local ones.** `bonsai cloud --key` saves your OpenRouter key,
   `bonsai cloud qwen/qwen3.8-27b` shows a model's window and price, and `-m qwen/qwen3.8-27b` uses it
   for `code`, `task` and `eval run`. The agent never sees the key, and the summary says what a run
@@ -230,8 +233,9 @@ rm ~/Library/LaunchAgents/dev.bonsai.server.plist
 ### Evals
 
 - **Harder problems (version 2.0).** Four large jobs with eight milestones or levels each, and four small
-  ones with a trap. The older problems were too easy to tell the models apart. No local model has run
-  the new ones yet. [What changed](evals/problems/CHANGELOG.md).
+  ones with a trap. The older problems were too easy to tell the models apart. At the release, no
+  local model had run the new ones; [the first results](evals/capabilities.md#harder-problems) came a week later.
+  [What changed](evals/problems/CHANGELOG.md).
 - **Two suites replace five:** `16g-probes`, the one to run and share, and `16g-jobs`. The old suites,
   problems and results are in `legacy/` folders. Lists leave them out, but every command still finds
   them by name.

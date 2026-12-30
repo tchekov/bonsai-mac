@@ -1,0 +1,16 @@
+# Can the message at 80% of the context do without reading the session again? With
+# --no-reasoning-preserve, bonsai's default, the server drops the earlier thinking at that message
+# and reads the rest again. In the first round on the 2.0 problems that took Bonsai about 8 minutes
+# each time, 7 hours in all, and freed about 9K tokens. This run keeps the thinking instead.
+#
+# Start or continue:  bonsai eval run 16g-nudge-reread -y
+# Progress:           bonsai eval list 16g-nudge-reread
+#
+# Compare it with the waterbook line of 16g-small on Bonsai, which has the same limit: the time
+# after each message, how the session went on without the freed room, and the milestones. In that
+# round a session first got to 80% after about an hour. One run is one sample.
+
+profile keep {"file": "bonsai-ptq1", "context": 49152, "kv": "f16", "wired_gb": 11.7, "ubatch": 256, "server_args": "--reasoning-preserve", "use": "fast, but earlier thinking stays"}
+
+# 1. Port: eight reports from SQL to JavaScript (at most 2.25 h)
+waterbook -m bonsai -p keep --max-minutes 135

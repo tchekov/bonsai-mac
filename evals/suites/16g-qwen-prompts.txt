@@ -1,0 +1,26 @@
+# Does Qwen 35B read prompts faster with fewer experts on the CPU, or in larger batches?
+# In recorded sessions `fast` read 86 tokens a second, a third of what the benchmarks showed
+# with the one sentence they repeated until 0.9. Five benchmarks, about 40 minutes, an estimate.
+#
+# Start or continue:  bonsai eval run 16g-qwen-prompts -y
+# Progress:           bonsai eval list 16g-qwen-prompts
+#
+# Reboot first, use a still wallpaper and keep other apps closed. Watch line 4: its 13.5 GB
+# wired is an estimate, and macOS may refuse to load it. The suite goes on then.
+
+profile ub2048 {"file": "qwen-35b", "context": 49152, "kv": "f16", "cpu_moe": 10, "ubatch": 2048, "wired_gb": 12.7, "use": "fast, with prompts read in larger batches"}
+profile cpu4 {"file": "qwen-35b", "context": 49152, "kv": "q4_0", "cpu_moe": 4, "wired_gb": 12.8, "use": "experts of 4 layers on the CPU, q4_0 cache"}
+profile cpu0 {"file": "qwen-35b", "context": 49152, "kv": "q4_0", "cpu_moe": 0, "wired_gb": 13.5, "use": "every layer on the GPU, q4_0 cache"}
+
+# 1. Today's `fast` (8 min)
+bench -m qwen-35b -p fast --sizes 4000,32000
+
+# 2. The same with a GPU batch of 2048 instead of 512 (8 min)
+bench -m qwen-35b -p ub2048 --sizes 4000,32000
+
+# 3. Fewer layers on the CPU, paid for with the smaller cache (8 min each)
+bench -m qwen-35b -p cpu4 --sizes 4000,32000
+bench -m qwen-35b -p cpu0 --sizes 4000,32000
+
+# 4. Today's `fast` again, because equal benchmarks have differed by up to 30% (8 min)
+bench -m qwen-35b -p fast --sizes 4000,32000 --max-tokens 129

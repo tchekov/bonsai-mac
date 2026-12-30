@@ -64,5 +64,6 @@ In the order in which they look worthwhile. The gains are calculated from old ru
 2. **Starting without a plan,** and planning only if one session isn't enough: 20 to 35% less time on small jobs, nothing on
    large ones. Don't build it before it is measured how much the final check against the goal finds, and whether one session is
    as good as the loop on small jobs.
-3. **A nudge that doesn't make the server read the session again** (`--reasoning-preserve`): about 3%.
+3. **A nudge that doesn't make the server read the session again** (`--reasoning-preserve`): about 3%. The suite
+   `16g-nudge-reread` tries it.
 4. **Going on with the next task in the same session** while there is room: 2 to 5% for Qwen 35B and Glimmer.
