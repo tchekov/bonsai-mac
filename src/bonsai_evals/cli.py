@@ -115,7 +115,7 @@ def _eval_run(a, s: Settings, root: Path, unsafe: bool) -> int:
         raise EvalError("--pass names one suite's pass: give that suite alone")
     model_flag = getattr(a, "local_model", "")
     # Runs are compared with each other, so the setting for your own tasks doesn't count here
-    s.sandbox = a.sandbox or cfg.SANDBOXES[0]
+    s.sandbox = a.sandbox or cfg.EVAL_SANDBOX
     live = possible() and not (a.steps or a.verbose)
 
     def start(name: str, assume_yes: bool = True) -> int:

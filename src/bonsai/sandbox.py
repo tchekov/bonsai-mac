@@ -16,8 +16,8 @@ fence as the agent itself, and a little more:
   clipboard, changed app settings, signals to other programs or a look at their
   environment, on Linux no session bus (`systemd-run --user`) and a private /tmp.
 
-The agent's sandbox on macOS can also be strict (`"sandbox": "strict"` in config.json): closed
-except for what STRICT opens, instead of open except for what the rules close.
+The agent's sandbox on macOS is strict unless config.json says `"sandbox": "normal"`: closed except
+for what STRICT opens, instead of open except for what the rules close. Evals use the normal one.
 
 macOS uses Seatbelt (`sandbox-exec`), Linux uses bubblewrap (`bwrap`). Before
 first use in a process, `verify()` proves the fence holds on this machine by

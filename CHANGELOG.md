@@ -9,13 +9,12 @@ when it is blocked, and the last check of a run goes through a list. The evals c
 
 - **`bonsai doctor` looks for what is wrong.** It checks this Mac, the programs, the model file, your settings,
   the model server and the agent's sandbox, changes nothing, and names the command that fixes each problem.
-  `bonsai doctor --sandbox` tries 20 ways out of the sandbox one by one, which is worth it after a macOS
+  `bonsai doctor --sandbox` tries 24 ways out of the sandbox one by one, which is worth it after a macOS
   update. It replaces `tools/check_sandbox.py`.
-- **A strict sandbox, if you want it.** With `"sandbox": "strict"` in `config.json`, everything is closed to the
-  agent except what its tools need. It can't read your other disks, the settings of your apps or `/tmp`, and
-  it reaches only a few services of macOS. Some tools may stop working, and `xcodebuild` probably does. The
-  normal sandbox stays the default. `bonsai doctor --sandbox` tries the sandbox you chose, and
-  `bonsai eval run <problem> --sandbox strict` tries it on one problem.
+- **A strict sandbox, on by default.** Everything is closed to the agent except what its tools need. It can't read
+  your other disks, the settings of your apps or `/tmp`, and it reaches only a few services of macOS. The sandbox
+  you know allows everything that bonsai doesn't forbid, and is now called normal. `bonsai doctor --sandbox` tries the
+  one you use. Evals keep the normal one, and `bonsai eval run <problem> --sandbox strict` tries the other.
 - **`bonsai task --dry-run` checks that a run could start, and starts nothing.** It shows the goal, the model and
   the limits. If the folder has a plan, it also shows the tasks and which one is next. It can't show a plan for
   a new goal, because the model makes that in the first session.
@@ -119,6 +118,9 @@ when it is blocked, and the last check of a run goes through a list. The evals c
 
 ### What breaks
 
+- **Some tools may stop working in `bonsai code` and `bonsai task`,** because of the strict sandbox. On a Mac with
+  macOS 26, it worked with C, C++, Swift, Python, Node, Ruby, Perl, SQLite, CMake and git. Go, Rust, Java and Swift
+  packages are untested, and `xcodebuild` probably fails. `"sandbox": "normal"` in `config.json` brings the old one back.
 - **`bonsai watch` no longer prints every step by itself.** `-v` does that now, and `-vv` prints what `-v` did, as in
   `bonsai task`. In a script it still prints every step.
 - **`bonsai task --new` is gone.** `bonsai task "…"` starts a new plan without it and keeps the old one. If the old

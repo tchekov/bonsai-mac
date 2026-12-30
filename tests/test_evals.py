@@ -639,7 +639,7 @@ class SandboxGateTests(_EvalBase):
         """Runs are compared, and a run in another sandbox says so."""
         path = Settings.path()
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text('{"sandbox": "strict"}')
+        path.write_text('{"sandbox": "strict"}')     # also the default
         for options, strict in ((), False), (("--sandbox", "strict"), True):
             harness.sandbox_for.reset_mock()
             rc, out = self.capture(cli.main, ["eval", "--evals", str(self.root), "run", "hello", "--mode", "single", *options])

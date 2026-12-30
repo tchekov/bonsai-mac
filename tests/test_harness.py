@@ -522,7 +522,7 @@ class PiSecurityTests(IsolatedTest):
 
     def test_a_sandbox_that_does_not_start_says_why(self):
         """macOS refuses the rules, or it refuses any sandbox: only the first is bonsai's bug."""
-        for empty_one_starts, says in ((True, "doesn't accept bonsai's sandbox rules"),
+        for empty_one_starts, says in ((True, "doesn't accept bonsai's strict sandbox rules"),
                                        (False, "run bonsai from a normal terminal")):
             def run(argv, **kw):
                 ok = empty_one_starts and argv[2] == "(version 1)(allow default)"

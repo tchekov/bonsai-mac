@@ -391,7 +391,7 @@ def sandbox_for(project: Path, port: int, kind: str = "task",
     Pi has no sandbox of its own. On macOS we wrap the process in Seatbelt with
     writes only inside the project and one localhost `port` open, the model's. An eval
     problem can name `local_ports` for a server the agent builds (problem.json).
-    `strict`: the "sandbox" setting, for one that is closed except for what sandbox.STRICT opens.
+    `strict`: closed except for what sandbox.STRICT opens, as the "sandbox" setting says.
     Elsewhere there is no safe loopback-only fence, so callers must opt in with
     --unsafe-no-sandbox.
     """
@@ -426,7 +426,7 @@ def check_sandbox(project: Path, settings: cfg.Settings, unsafe: bool = False,
                     "so Pi can't start")
             ui.hint(ui.shorten(error, 200))
             if strict:
-                ui.hint(f'until that is fixed, take `"sandbox": "strict"` out of {ui.home_path(settings.path())}')
+                ui.hint(f'until that is fixed, put `"sandbox": "normal"` into {ui.home_path(settings.path())}')
             ui.hint("this is a bug in bonsai, not in your setup. A newer version may have the fix: "
                     "`uv tool upgrade bonsai-mac`")
             ui.hint(f"if not, please report the two lines above: {cfg.REPO_URL}/issues")

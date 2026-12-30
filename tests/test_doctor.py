@@ -49,7 +49,7 @@ class DoctorTests(IsolatedTest):
         self.assertEqual(rc, 0, out)
         for text in ("Apple M1 Pro · 16 GB · macOS 26.7.3", "of disk space free", "PrismML's llama-server", "llama-swap v286",
                      f"Pi {harness.PI_VERSION}", "checksum matches", "none yet", "not running", "held in a quick test",
-                     "to try all 20 ways out", "nothing to fix"):
+                     "to try all 24 ways out", "nothing to fix"):
             self.assertIn(text, out)
         self.assertNotIn("llama-server build", out)     # Homebrew's: this model doesn't need it
 
@@ -216,14 +216,15 @@ class SandboxCheckTests(IsolatedTest):
         self.assertEqual(sandboxcheck.quick(make), [])
 
     def test_doctor_tries_the_sandbox_of_your_settings(self):
-        cfg.write_config({"sandbox": "strict"})
-        with mock.patch.object(sandboxcheck, "run", return_value=(x for x in ())) as run:
-            _, out = self.capture(cli.main, ["doctor", "--sandbox"])
-        make, attacks = run.call_args.args
-        self.assertIn("Ways out of the strict sandbox", out)
-        self.assertEqual(attacks, sandboxcheck.ATTACKS + sandboxcheck.STRICT_ATTACKS)
-        with mock.patch("bonsai.sandbox.Sandbox.kind", "seatbelt"):
-            self.assertTrue(make(self.tmp).strict)
+        for raw, strict in (({}, True), ({"sandbox": "normal"}, False)):
+            cfg.write_config(raw)
+            with mock.patch.object(sandboxcheck, "run", return_value=(x for x in ())) as run:
+                _, out = self.capture(cli.main, ["doctor", "--sandbox"])
+            make, attacks = run.call_args.args
+            self.assertEqual("Ways out of the strict sandbox" in out, strict)
+            self.assertEqual(attacks, sandboxcheck.ATTACKS + (sandboxcheck.STRICT_ATTACKS if strict else ()))
+            with mock.patch("bonsai.sandbox.Sandbox.kind", "seatbelt"):
+                self.assertEqual(make(self.tmp).strict, strict)
 
 
 if __name__ == "__main__":

@@ -66,6 +66,7 @@ def free_port() -> int:
 @unittest.skipUnless((harness.node_version() or (0,)) >= harness.PI_MIN_NODE, "Pi needs a newer Node")
 class RealPiTests(IsolatedTest):
     ENV: dict = {}      # for bonsai; a subclass runs the same task with other settings
+    CONFIG = '{"sandbox": "normal"}'
 
     def setUp(self):
         super().setUp()
@@ -89,6 +90,8 @@ class RealPiTests(IsolatedTest):
                     "BONSAI_LLAMA_SWAP": str(self.served / "llama-swap"),
                     "BONSAI_LLAMA_SERVER": str(self.served / "llama-server"),
                     "BONSAI_PRISMML_SERVER": str(self.served / "llama-server"), **self.ENV}
+        cfg.config_dir().mkdir(parents=True, exist_ok=True)
+        Settings.path().write_text(self.CONFIG)
         settings = Settings(model_dir=str(models))
         model = settings.profile("fast").gguf
         with open(models / model.name, "wb") as fh:
@@ -166,13 +169,13 @@ harness._pi_paths = lambda: known() + [p for p in yours if p.exists()]
 """
 if MAC:     # only macOS has a strict sandbox. Not a skip, because the tests on GitHub refuse one here
     class StrictSandboxTests(RealPiTests):
-        """The same, with the sandbox that is closed except for what sandbox.STRICT opens."""
+        """The same, with the sandbox that is closed except for what sandbox.STRICT opens: the default."""
+
+        CONFIG = "{}"
 
         def setUp(self):
             super().setUp()
             self.driver.write_text(FIND_PI + DRIVER)
-            cfg.config_dir().mkdir(parents=True, exist_ok=True)
-            Settings.path().write_text('{"sandbox": "strict"}')
 
 
 if __name__ == "__main__":

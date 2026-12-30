@@ -26,9 +26,10 @@ DEFAULT_CLOUD_URL = "https://openrouter.ai/api/v1"
 TASK_MAX_MINUTES = 720
 EVAL_MAX_MINUTES = 1440
 
-# The agent's sandbox: open except for what its rules close, or closed except for what they open
-# (sandbox.STRICT).
-SANDBOXES = ("normal", "strict")
+# The agent's sandbox: closed except for what its rules open (sandbox.STRICT), or open except for
+# what they close. Evals keep the normal one, so that a tool it refuses doesn't count as the model's mistake.
+SANDBOXES = ("strict", "normal")
+EVAL_SANDBOX = "normal"
 
 DEFAULT_PROFILE = "lite"
 # `bonsai task`: each model's fast. On Bonsai, f16 decodes 20-50% faster than q4_0 at the
@@ -143,7 +144,7 @@ class Settings:
     cloud_url: str = DEFAULT_CLOUD_URL  # the service cloud models run on (cloud.py; its key is not kept here)
     idle_unload_minutes: int = 60
     status_minutes: int = 10     # a status line during long sessions (speed, context, memory); 0 = off
-    sandbox: str = SANDBOXES[0]  # the agent's, one of SANDBOXES (evals take theirs from the command line)
+    sandbox: str = SANDBOXES[0]  # the agent's, one of SANDBOXES (evals: EVAL_SANDBOX, or --sandbox)
     tool_minutes: int = 10       # a tool call running longer ends the session (Pi; an endless loop, say); 0 = off
     # What a service doesn't say about a model: {"<id>": {"context": 128000, "output": 8192, "price": {…}}}
     cloud_models: dict[str, dict] = field(default_factory=dict)
