@@ -134,22 +134,43 @@ to 54K), as on upstream ([Q2_0](#kv-types-and-rejected-configurations-q2_0)).
 
 | cell | decode | wired | read back from SSD |
 |---|---|---:|---|
-| 48K f16, 10 layers on the CPU (Qwen 35B's `fast`) | 22.8 → 20.8 at 43K | 12.1-12.2 | ~1 GB a prompt |
+| 48K f16, 10 layers on the CPU (Qwen 35B's `fast` until 0.9) | 22.8 → 20.8 at 43K | 12.1-12.2 | ~1 GB a prompt |
 | 48K f16, 18 layers (Qwen 35B's `lite`) | 20.6 → 13.4 at 43K | 10.5-10.6 | ~2 GB |
 | 48K f16, 8 layers | 16.8 → 15.3 at 43K | 12.4, "warn" | 2-4 GB |
 | 16K f16, 6 layers | 26.1-26.7 | 12.1 | <1 GB |
 | 128K f16, 14 layers | 7.8-8.3 | 13.4, "warn" | 14-115 GB; the server died at 126K |
 | 256K q8_0, 14 layers | – | – | did not load ("Compute error") |
 
-Fewer layers on the CPU is not faster once memory runs short: the experts on
-the CPU and the n-gram table are mapped files, and they are what macOS evicts.
-10 layers at 48K is the sweet spot; long and max need a q4_0 cache and more
-layers on the CPU. On the second day those held up:
+The experts on the CPU and the n-gram table are mapped files, and they are what
+macOS evicts when memory runs short. These benchmarks repeated one sentence, which
+needs few of the experts, so they hid how much is read back; the next table has
+real text. long and max have a q4_0 cache. On the second day those held up:
 
 | cell | decode | wired | read back from SSD |
 |---|---|---:|---|
 | 96K q4_0, 14 layers (Qwen 35B's `long`) | 15.7 / 14.3 → 14.9 at 88K | 10.9 | ~1.5 GB |
 | 192K q4_0, 18 layers (Qwen 35B's `max`) | 12.3 / 11.4 → 11.0 at 178K | 11.1-11.2 | |
+
+**Qwen 35B with real text** (`16g-qwen-prompts` and the first line of `16g-small`, 30 December 2026, 48K,
+llama.cpp b13580). Since 0.9 the benchmarks read bonsai's source code. Each cell gives the 4K prompt, then the 31K one:
+
+| cell | reads, tok/s | writes, tok/s | wired | least free | read back from SSD, 31K prompt |
+|---|---|---|---:|---:|---:|
+| f16, 10 layers on the CPU, 13:43 | 88 / 84 | 17.9 / 16.2 | 11.8 | 1.0 | 112 GB |
+| the same, 17:57 | 92 / 97 | 16.9 / 17.3 | 11.8 | 1.1 | 95 GB |
+| the same, 18:14 | 147 / 139 | 20.4 / 16.3 | 11.8 | 1.1 | 41 GB |
+| the same, GPU batch 2048 | 163 / 160 | 17.3 / 16.2 | 12.0 | 1.0 | 39 GB |
+| q4_0, 4 layers | 223 / 224 | 26.5 / 25.6 | 12.0 | 1.0 | 6 GB |
+| q4_0, no layers (`fast` since 0.9) | 266 / 249 | 28.6 / 27.3 | 12.7, "warn" | 0.6 | 6 GB |
+
+Real text needs more of the experts than a repeated sentence does. With 10 layers on the CPU they don't all stay in
+memory, so macOS reads them from the SSD again and again. On the GPU they are wired, so macOS can't drop them, and
+the smaller q4_0 cache makes room for that. The two changes were only measured together. `fast` now has no layers on
+the CPU. The price is memory: only 0.6 GB stayed free, and the 40 recorded task runs on the old `fast` wired up to
+1 GB more than its benchmarks. That would be about 13.6 GB here, close to the 13.8 GB that a profile should wire at most.
+If it gets too tight, 4 layers on the CPU are the way back: about 10% slower, with 1.0 GB free. Each new cell was
+measured once and up to 31K, so a nearly full window is open. `lite`, `long` and `max` keep 18, 14 and 18 layers on
+the CPU and have no benchmark with real text yet.
 
 **Task runs, second day** (the medium problem, `parson-json-pointer`, Pi):
 
@@ -202,7 +223,7 @@ The profiles that came of it, measured, are under
 [Models and profiles](#models-and-profiles-16g-profile-design-december-2026).
 
 The risk is the memory that isn't wired. The experts on the CPU (2.3 GiB on
-`fast`) and the table's hot rows share the ~3 GB macOS leaves, so a request
+`fast` until 0.9, none since) and the table's hot rows share the ~3 GB macOS leaves, so a request
 may keep reading from the SSD: slower, not a stall. `bonsai bench` warns when
 that happens.
 

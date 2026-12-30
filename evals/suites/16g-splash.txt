@@ -1,7 +1,7 @@
 # Is Qwen 35B faster on Splash than on llama.cpp? The same two files on another
 # server, which keeps the experts used most on the GPU, reads the others from
-# the SSD and drafts with a second model. On llama.cpp, `fast` decodes 20 to 23
-# tokens a second and wires 12.2 GB. On a 16 GB M4, Splash's makers measured 15
+# the SSD and drafts with a second model. On llama.cpp, `fast` decodes 27 to 29
+# tokens a second and wires 12.7 GB. On a 16 GB M4, Splash's makers measured 15
 # to 18 with a slightly larger file, so it may be no faster here. The first two
 # lines answer that in half an hour. A trial: M1 and M2 only, macOS 26.4 or later.
 #

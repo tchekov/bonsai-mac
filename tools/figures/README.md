@@ -190,7 +190,7 @@ and in the code, not by accident.
 - **sessions:** per model the slowest run of the long job that passed every hidden test.
 - **memory:** `fast` and `long` of each model on a 16 GB track. The dashed line is where
   `MemoryGuard` (rules.py) ends a session.
-- **settings:** means over every benchmark of a setting. `QWEN4_LAYERS` is what the fast profile uses.
+- **settings:** means over every benchmark of a setting. `QWEN4_LAYERS` is what the fast profile used until 0.9; since then it has none, on a q4_0 cache.
 - **reference-job:** the JSON Pointer job in the task loop, for Bonsai and Qwen 35B only up to
   17 December (`STORY_ENDS`), before the repeats. With Glimmer it goes on to the latest run.
   Runs that failed more than 5 hidden tests, or whose tests crashed, are left out as broken.

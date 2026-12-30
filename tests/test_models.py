@@ -48,7 +48,7 @@ class TableTests(unittest.TestCase):
         fast, qwen = PROFILES["bonsai"]["fast"], PROFILES["qwen-35b"]["fast"]
         self.assertEqual((fast.model_ref, fast.tag, fast.slug), ("bonsai/bonsai-fast", "bonsai · fast", "bonsai-fast"))
         self.assertEqual((qwen.model_id, qwen.slug), ("bonsai-qwen-35b-fast", "qwen-35b-fast"))
-        self.assertEqual((fast.label, qwen.label), ("48K · f16 KV", "48K · f16 KV"))
+        self.assertEqual((fast.label, qwen.label), ("48K · f16 KV", "48K · q4_0 KV"))
         self.assertEqual(make_profile("x", {"file": "bonsai-pq2", "server_args": "--spec-type ngram-mod"}).label,
                          "48K · f16 KV · bonsai-pq2, --spec-type ngram-mod")
 

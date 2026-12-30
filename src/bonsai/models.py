@@ -359,14 +359,16 @@ add(Model(
     ),
     server_args="-ot per_layer_token_embd=CPU --load-mode mmap --lazy-mode on",
     min_build=12969, moe_layers=40, sampling={"min_p": 0.01},
-    # The table and the experts on the CPU share what memory is left, so fewer layers on the CPU is not
-    # faster: 8 decoded at 17 tok/s against 10's 22, at "warn" pressure. 128K at f16 (14 layers)
-    # read 115 GB back from the SSD and crashed at 126K; 256K at q8_0 didn't load.
+    # The table and the experts on the CPU share what memory is left, and macOS reads what doesn't fit
+    # back from the SSD: 41 to 112 GB for one 31K prompt of real text with 10 layers on the CPU, 6 GB with none.
+    # The q4_0 cache makes room for that, but only 0.6 GB stayed free; with 4 layers, 1.0 GB, about 10% slower.
+    # 128K at f16 (14 layers) crashed at 126K; 256K at q8_0 didn't load. The speeds of lite, long and max are
+    # from a repeated sentence.
     profiles={
         "lite": dict(cpu_moe=18, wired_gb=10.6, decode="20.6 → 13.4 tok/s",
                      use="leaves ~5 GB; experts of 18 layers on the CPU"),
-        "fast": dict(cpu_moe=10, wired_gb=12.2, decode="22.8 → 20.8 tok/s",
-                     use="the task default; experts of 10 layers on the CPU"),
+        "fast": dict(kv="q4_0", wired_gb=12.7, decode="28.6 → 27.3 tok/s",
+                     use="the task default; every layer on the GPU"),
         "long": dict(context=98304, kv="q4_0", cpu_moe=14, wired_gb=10.9, decode="15.7 → 14.9 tok/s",
                      use="96K; experts of 14 layers on the CPU"),
         "max": dict(context=196608, kv="q4_0", cpu_moe=18, wired_gb=11.2, decode="12.3 → 11.0 tok/s",

@@ -5,6 +5,9 @@
 # Start or continue:  bonsai eval run 16g-qwen-prompts -y
 # Progress:           bonsai eval list 16g-qwen-prompts
 #
+# Answered on 30 December 2026: yes, and `fast` now has the settings of `cpu0`, so another pass
+# would measure those in lines 1 and 5 (docs/measurements.md).
+#
 # Reboot first, use a still wallpaper and keep other apps closed. Watch line 4: its 13.5 GB
 # wired is an estimate, and macOS may refuse to load it. The suite goes on then.
 

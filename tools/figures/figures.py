@@ -1368,7 +1368,7 @@ DRAFTS = [("bonsai", "no drafts", "2026-12-15-0914", "fast-ptq1"), ("bonsai", "M
           (QWEN, "MTP, 1 token", "2026-12-16-1844", "mtp1-qwen-35b"), (QWEN, "MTP, 2 tokens", "2026-12-16-1839", "mtp-qwen-35b")]
 
 
-QWEN4_LAYERS = 10        # what its fast profile uses
+QWEN4_LAYERS = 10        # what its fast profile used until 0.9, and in every run the figures show
 
 
 def settings(d: Data) -> str:

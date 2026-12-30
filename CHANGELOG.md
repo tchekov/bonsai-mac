@@ -67,6 +67,11 @@ when it is blocked, and the last check of a run goes through a list. The evals c
 
 ### Changed
 
+- **Qwen 35B's `fast` runs every layer on the GPU, on a q4_0 cache.** Before, the experts of 10 layers ran on the CPU, and
+  macOS kept reading them back from the SSD. In a benchmark with real text the new `fast` reads prompts at 249 to 266
+  tokens a second and writes 27 to 29, against 84 to 147 and 16 to 20. It wires about 1 GB more (12.7 GB), so keep other apps
+  closed. The v2.1 round is its first task run, so the default changed before one had finished. Runs before that used
+  the old settings.
 - **bonsai warns about memory only when it matters.** `bonsai status` told you to close other apps as soon as
   macOS reported "warn", which a loaded model causes by itself: it came up in 623 of 917 recorded sessions, and
   they ran at a similar speed to the others. Now bonsai goes by wired memory, the part that can't be swapped out.

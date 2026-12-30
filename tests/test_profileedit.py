@@ -128,7 +128,7 @@ class CommandTests(IsolatedTest):
         self.assertIn("bonsai code -m qwen-35b -p q36", " ".join(out.split()))
         self.assertEqual(set(self.config()["profiles"]), {"qwen-35b"})
         p = cfg.Settings.load().profile("q36", "qwen-35b")
-        self.assertEqual((p.context, p.model, p.cpu_moe, p.model_id), (36864, "qwen-35b", 10, "bonsai-qwen-35b-q36"))
+        self.assertEqual((p.context, p.model, p.cpu_moe, p.model_id), (36864, "qwen-35b", 0, "bonsai-qwen-35b-q36"))
         rc, out = self.run_cli(["profile", "-m", "qwen-35b", "edit", "fast"], answers("64K"))   # -m before too
         self.assertEqual(rc, 0, out)
         os.environ.pop("BONSAI_MODEL")

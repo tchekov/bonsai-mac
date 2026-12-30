@@ -29,14 +29,17 @@ compared. So the speeds of Qwen's runs leave out the time with 1 GB or more in s
 
 **It reads prompts more slowly than the benchmarks say:** 86 tok/s for requests of 2,000 tokens or more in sessions,
 against 230 to 260. In the holiday round's small jobs it was 90 to 120. The benchmarks' prompt repeated one sentence until
-bonsai 0.9, which may be the reason. Bonsai has no such gap (53 to 56 and about 55). Fewer experts on the CPU went with
-faster reading, but the rows other than `fast` are few requests on few problems:
+bonsai 0.9. With real text they say 84 to 147 for the same settings, and show why: macOS read 41 to 112 GB of experts back
+from the SSD during one 31K prompt. Bonsai has no such gap (53 to 56 and about 55). With every layer on the
+GPU and a q4_0 cache, a benchmark read 249 and wrote 27 tok/s after that prompt, so `fast` uses that since 0.9
+([measurements.md](measurements.md#models-and-profiles-16g-profile-design-december-2026)). The recorded runs already pointed
+that way, though the rows other than `fast` are few requests on few problems:
 
 | layers with experts on the CPU | cache | requests | tok/s |
 |---:|---|---:|---:|
 | 18 (`lite`) | f16 | 16 | 61 |
 | 14 (`long`) | q4_0 | 17 | 86 |
-| 10 (`fast`) | f16 | 580 | 86 |
+| 10 (`fast` until 0.9) | f16 | 580 | 86 |
 | 8 | f16 | 12 | 99 |
 
 **Qwen 35B and Glimmer read the same first 4K tokens again in nearly every session of the loop:** 188 of 189 and 65 of 65

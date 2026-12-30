@@ -62,9 +62,11 @@ class SwapConfigTests(IsolatedTest):
         """Its n-gram table stays on the CPU, and it knows other effort levels than Bonsai."""
         argv = self.argv(self.s.profile("fast", "qwen-35b"))
         for flag, want in (("-ot", "per_layer_token_embd=CPU"), ("--load-mode", "mmap"), ("--lazy-mode", "on"),
-                           ("--reasoning-effort", "high"), ("--n-cpu-moe", "10"), ("--min-p", "0.01")):
+                           ("--reasoning-effort", "high"), ("-ctk", "q4_0"), ("--min-p", "0.01")):
             self.assertEqual(self.value(argv, flag), want, flag)
         self.assertNotIn("--chat-template-file", argv)
+        self.assertNotIn("--n-cpu-moe", argv)
+        self.assertEqual(self.value(self.argv(self.s.profile("long", "qwen-35b")), "--n-cpu-moe"), "14")
 
     def test_server_args_come_last_and_switches_go_into_the_environment(self):
         p = make_profile("x", {"kv": "q4_0", "server_args": "LLAMA_ATTN_ROT_DISABLE=1 -ctv f16"})
