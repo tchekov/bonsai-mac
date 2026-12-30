@@ -1,14 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (unreleased)
+
+bonsai finds more mistakes by itself: `bonsai doctor` looks for what is wrong with your setup, a run asks you
+when it is blocked, and the last check of a run goes through a list. The evals come in 4, 8 and 16 hours.
 
 ### New
 
-- **A trial of Qwen 35B on Splash**, a server that isn't based on llama.cpp, on M1 and M2 Macs with macOS
-  26.4 or later. `bonsai setup --download qwen-35b-splash` installs its
-  [community port](https://github.com/paperniuk/splash) for these chips (0.14 GB) and a draft model
-  (0.79 GB), and the suite `16g-splash` compares it with llama.cpp. Not measured yet. No profile uses it
-  unless you write one.
 - **`bonsai doctor` looks for what is wrong.** It checks this Mac, the programs, the model file, your settings,
   the model server and the agent's sandbox, changes nothing, and names the command that fixes each problem.
   `bonsai doctor --sandbox` tries 20 ways out of the sandbox one by one, which is worth it after a macOS
@@ -29,7 +27,7 @@
 - **`bonsai bench --server-args "…"` tries flags of llama-server.** It measures each profile without and with them,
   side by side.
 - **`bonsai bench` reads real text,** bonsai's own source code, instead of one sentence that repeats. Eval suites
-  measure with it too. Don't compare decode speeds with older results if flags for drafting were on, or on Qwen4.
+  measure with it too. Don't compare decode speeds with older results if flags for drafting were on, or for Qwen 35B.
 - `bonsai setup` names the macOS version next to the chip.
 - **`bonsai watch` shows the live view of `bonsai task`,** from any terminal: the tasks, how full the context is and
   the last steps. When its run ends, it still goes on with the next one of an eval suite, now also after a benchmark.
@@ -40,6 +38,11 @@
 - **A suite that tests what more memory is worth**, `16g-spare-memory`: Bonsai's faster PQ2_0 file on `fast`,
   80K with an f16 cache for `long`, and a larger file of Muse Glimmer (`bonsai setup --download glimmer-xs`,
   11.5 GB). No built-in profile changes.
+- **A trial of Qwen 35B on Splash**, a server that isn't based on llama.cpp, on M1 and M2 Macs with macOS
+  26.4 or later. `bonsai setup --download qwen-35b-splash` installs its
+  [community port](https://github.com/paperniuk/splash) for these chips (0.14 GB) and a draft model
+  (0.79 GB), and the suite `16g-splash` compares it with llama.cpp. Not measured yet. No profile uses it
+  unless you write one.
 - **`bonsai eval run` has a live view.** The upper half shows the suite's lines with their results so far, the
   lower half the problem at work, as in `bonsai task`. Lines that finished in an earlier pass also show how long
   they took then. A long suite is shortened at both ends to fit the window. When the suite ends or you press
@@ -115,6 +118,25 @@
   one isn't finished, it asks first. In a script, add `-y`.
 - **`bonsai eval run` no longer prints every step by itself** either. `-v` does that now, and `-vv` prints what `-v`
   did. In a script it still prints every step. The report of each run is only in its `report.md`.
+- **Settings from before 0.8 are no longer recognized.** Until now bonsai named the new form of an old model, such as
+  `qwen4`, or of an old key of a profile, such as `spec`, and passed over `harness` and `weights`. Now they are
+  unknown like any typo, and bonsai stops at them.
+- **`tools/migrate_evals.py` is gone,** which brought eval results from before 0.8 into today's form.
+
+### What to do
+
+1. Let running tasks and evals finish, then update and look for problems. The model server can keep running.
+
+   ```sh
+   uv tool upgrade bonsai-mac
+   bonsai doctor
+   ```
+
+2. If bonsai stops at an unknown setting, it names the file and the place. Delete `harness` and `weights` there. For
+   the others, [0.8.0](#080-2026-12-23) says what replaced them.
+3. If you have eval results from before 0.8, bring them into the new form with 0.8.0 first (`git checkout v0.8.0`, then
+   "What to do" there).
+4. An interrupted eval run starts over, because the instructions for the agent changed.
 
 ## 0.8.0 (2026-12-23)
 
