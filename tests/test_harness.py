@@ -14,7 +14,7 @@ from unittest import mock
 from helpers import IsolatedTest
 
 from bonsai import config as cfg
-from bonsai import events, harness, preflight, session
+from bonsai import events, harness, preflight, session, ui
 from bonsai.models import make_profile
 
 
@@ -229,6 +229,40 @@ def launch(script):
 
 
 @unittest.skipUnless(shutil.which("lsof") or os.access("/usr/sbin/lsof", os.X_OK), "needs lsof")
+class PiecesTests(unittest.TestCase):
+    """The pieces of an answer, as Pi streams them."""
+
+    def pieces(self, *updates):
+        adapter = harness.PiAdapter(deltas=True)
+        return [ev["part"] for u in updates for ev in adapter.feed({"type": "message_update", "assistantMessageEvent": u})]
+
+    def test_thinking_and_text(self):
+        got = self.pieces({"type": "thinking_start", "contentIndex": 0}, {"type": "thinking_delta", "contentIndex": 0, "delta": "Hm"},
+                          {"type": "thinking_end", "contentIndex": 0, "content": "Hm"},
+                          {"type": "text_delta", "contentIndex": 1, "delta": "Yes"})
+        self.assertEqual(got, [{"type": "reasoning", "text": "Hm", "index": 0}, {"type": "text", "text": "Yes", "index": 1}])
+
+    def test_a_tool_call_cut_off_anywhere(self):
+        args = {"path": "a \\ \"b\".c", "content": "if (x) {\n\t\"é\\\\\"[1, 2];\n}", "n": [1, {"a": "b"}], "last": True}
+        text = json.dumps(args)
+        got = self.pieces({"type": "toolcall_start", "contentIndex": 0, "toolName": "write"},
+                          *({"type": "toolcall_delta", "contentIndex": 0, "delta": c} for c in text))
+        self.assertEqual({p["tool"] for p in got}, {"write"})
+        inputs = [p["state"]["input"] for p in got]
+        self.assertEqual(inputs[-1], {**args, "filePath": args["path"]})
+        seen = ""
+        for inp in inputs:          # each letter shows as soon as it is there, and nothing that isn't in it
+            for key in ("path", "content"):
+                self.assertTrue(args[key].startswith(inp.get(key, "")), inp)
+            self.assertTrue(inp.get("content", "").startswith(seen) or not seen)
+            seen = inp.get("content", seen)
+        self.assertGreater(len({i.get("content") for i in inputs}), len(args["content"]) - 2)
+
+    def test_only_who_asks_gets_them(self):
+        self.assertEqual(harness.PiAdapter().feed({"type": "message_update", "assistantMessageEvent": {
+            "type": "text_delta", "contentIndex": 0, "delta": "x"}}), [])
+
+
 class LeftoverServerTests(IsolatedTest):
     """A server in a process group of its own, as Pi's bash starts it, outlives the session."""
     SERVER = ("import socket, sys, time\n"
@@ -313,6 +347,27 @@ class PiSessionTests(IsolatedTest):
         self.assertIn("step_finish", {l["type"] for l in lines})
         self.assertIn("tool_use", {l["type"] for l in lines})
         self.assertIn("text", {l["type"] for l in lines})
+
+    def test_a_terminal_shows_the_answer_before_it_is_complete(self):
+        update = lambda text: {"type": "message_update", "assistantMessageEvent": {
+            "type": "text_delta", "contentIndex": 0, "delta": text}}
+        start = {"type": "message_start", "message": {"role": "assistant"}}
+        end = {"type": "message_end", "message": {"role": "assistant", "stopReason": "stop", "usage": {"output": 9},
+                                                  "content": [{"type": "text", "text": "first line\nsecond line"}]}}
+        script = self.tmp / "slow_pi.py"
+        script.write_text("import json, sys, time\n"
+                          f"for e in {[start, update('first'), update(' line' + chr(10) + 'sec'), 'wait', end, start, update('cut off')]!r}:\n"
+                          "    time.sleep(0.5) if e == 'wait' else print(json.dumps(e), flush=True)\n")
+        log = self.tmp / "live.jsonl"
+        with mock.patch.object(ui, "TTY", True):
+            _, out = self.capture(session.run_session, launch(script), log, status_every=0)
+        self.assertRegex(out, r"│ sec\x1b\[K\r\n")                      # a row of its own above the spinner, for now
+        self.assertLess(out.index("│ first line\n"), out.index("│ sec\x1b"))
+        for line in ("first line", "second line", "cut off"):           # each of them printed once for good
+            self.assertEqual(out.count(f"│ {line}\n"), 1, out)
+        self.assertNotIn("delta", {json.loads(l)["type"] for l in log.read_text().splitlines()})
+        _, out = self.capture(session.run_session, launch(script), log, status_every=0)
+        self.assertEqual(out, "    │ first line\n    │ second line\n")   # a script gets whole answers
 
     def test_a_tool_call_past_the_limit_ends_the_session(self):
         # this one doesn't react to being asked to abort the call, so it is terminated

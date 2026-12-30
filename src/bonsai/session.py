@@ -30,6 +30,7 @@ from .proc import stop_listeners
 MEMORY_SAMPLE_SECS = 15   # how often run_session reads memory and power (macOS: vm_stat, sysctl, ioreg, a few ms)
 MEMORY_LOG_EVERY = 4      # every 4th reading (a minute) also goes to the session's memory log
 NOTE_SECS = 2             # how often run_session notes what the model does, for `bonsai watch` in another terminal
+STREAM_SECS = 0.1         # how often run_session shows what the model has written since
 TIME_LIMIT = "the time limit was reached"
 STOPPING = "stopping the agent (a few seconds)…"
 EXIT_GRACE_SECS = 5       # Pi's time to exit once its output has ended
@@ -90,11 +91,12 @@ class RunResult:
 
 class _Agent:
     """Pi, running one session. Its events, in the shape events.py reads, are also written to the
-    log with `record` before they reach the queue."""
+    log with `record` before they reach the queue. With `deltas`, the queue also gets the pieces of an
+    answer (harness.PiAdapter), which aren't logged."""
 
-    def __init__(self, launch: harness.Launch, record, err):
+    def __init__(self, launch: harness.Launch, record, err, deltas: bool = False):
         self.events: queue.Queue = queue.Queue()        # None: there will be no more
-        self._record, self._adapter = record, harness.PiAdapter(session_id=launch.session_id)
+        self._record, self._adapter = record, harness.PiAdapter(session_id=launch.session_id, deltas=deltas)
         self._stdin = threading.Lock()
         self._proc = subprocess.Popen(launch.argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err,
                                       text=True, encoding="utf-8", errors="replace", bufsize=1, env=launch.env,
@@ -112,7 +114,8 @@ class _Agent:
                 if ev.get("type") == "agent_settled":
                     self.close()        # nothing more to send, so Pi exits
                 for out in self._adapter.feed(whole_characters(ev)):
-                    self._record(out)
+                    if out["type"] != "delta":
+                        self._record(out)
                     self.events.put(out)
         finally:
             self.events.put(None)       # or run_session would wait for ever
@@ -319,18 +322,26 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
 
         record({"type": "session_meta", "timestamp": int(time.time() * 1000), "label": label,
                 "context_limit": context_limit})
-        agent = _Agent(launch, record, err)
-        spinner = ui.Spinner(label).begin()
+        spinner = ui.Spinner(label)
+        agent = _Agent(launch, record, err, deltas=spinner.live)    # in a script, whole events are enough
+        spinner.begin()
+        printed = events.View(str(launch.cwd), verbose)
+        calls: dict = {}            # the tool calls that run: id -> (when it started, its tool_start part)
+
+        def show(lines: Sequence[str]) -> None:
+            """Print `lines`, above what the model is writing now."""
+            if spinner.live:
+                spinner.above = printed.live([part for _, part in calls.values()])
+            if lines:
+                ui.say("\n".join(lines))
 
         def end(why: str) -> str:
             ui.say(f"    {ui.warn_text('↳')} {ui.muted('ending the session: ' + why)}")
             return why
 
         try:
-            printed = events.View(str(launch.cwd), verbose)
             meter = _Meter(stats, memlog, memory) if memory else None
-            calls: dict = {}            # the tool calls that run: id -> (when it started, its tool_start part)
-            last_status, noted = start, ("", 0.0)
+            last_status, noted, streamed = start, ("", 0.0), 0.0
             stop_at = None              # Pi was asked to abort: when it has to be ended
             while True:
                 try:
@@ -339,7 +350,9 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
                     ev = {}
                 if ev is None:
                     break
-                if ev:
+                if ev and ev["type"] == "delta":
+                    printed.stream(ev)
+                elif ev:
                     kind, part = ev.get("type"), ev.get("part") or {}
                     stats.add(ev, after_end=bool(ended))
                     if kind == "tool_start":
@@ -353,8 +366,7 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
                     if view:
                         view.step(ev)
                     else:
-                        for line in printed.lines(ev):
-                            ui.say(line)
+                        show(printed.lines(ev))
                     why = "" if ended or not should_end else should_end(ev)
                     if why:
                         ended = end(why)
@@ -380,6 +392,9 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
                     stop_at = None
                     agent.stop()
                 spinner.update(detail=events.live_detail(stats, window))
+                if spinner.live and (now - streamed >= STREAM_SECS or not ev):
+                    streamed = now
+                    show(printed.settled())
                 doing, since_when, n = agent.now
                 if doing != noted[0] or now - noted[1] >= NOTE_SECS:    # for `bonsai watch`
                     noted = (doing, now)
@@ -411,6 +426,7 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
         finally:
             with _undisturbed():
                 spinner.stop()
+                show(printed.unfinished())
                 rc = agent.finish()
                 _stop_servers(launch)
     try:

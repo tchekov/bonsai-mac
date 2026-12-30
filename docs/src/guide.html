@@ -45,9 +45,10 @@ rest is thinking. As long as the token count grows, the model is working.</p>
 <p><code>bonsai task -v</code> prints everything the agent does, one step after the other, instead of the live view:</p>
 <img src="images/session.svg" alt="The output of bonsai task -v: one session finishes T2 and the next starts T3">
 <p><code>∴</code> is what the model thinks, <code>│</code> what it says, and the other lines are its tool calls. In what
-it says, names and code are purple. When a
+it says, names and code are purple. You see the text while the model writes it, and also the end of a file or a long
+command. A finished thought is shortened to its first and last two lines, and a file to its name. When a
 session ends, bonsai sums it up and names the next task. <code>-vv</code> adds whole thoughts, whole commands and
-their output. In a script, <code>bonsai task</code> always prints the steps.</p>
+their output. In a script, <code>bonsai task</code> always prints the steps, each one when it is complete.</p>
 
 <h3 id="goal">Writing a goal</h3>
 <p>The result depends mostly on the goal. In the evals, both main models did nearly everything they were told precisely,
@@ -65,7 +66,7 @@ is no plan to show yet, because the first session makes it.</p>
 <h3 id="steer">Following and steering</h3>
 <p><code>bonsai watch</code> shows the live view of a running task from any terminal and any folder. Ctrl-C only ends the
 watching. <code>-v</code> prints every step of the run so far and then follows it, and <code>-vv</code> adds whole thoughts
-and every diff, as in <code>bonsai task</code>. <code>-n 30</code> starts with the last 30 lines. With nothing running,
+and every diff, as in <code>bonsai task</code>, but only once a thought or text is complete. <code>-n 30</code> starts with the last 30 lines. With nothing running,
 <code>bonsai watch</code> shows the tasks of the last run. In an eval suite, <code>-v</code> starts with the suite's
 earlier problems. <code>bonsai status</code> is about the server and the memory
 too, and <code>--live</code> keeps it on the screen.</p>

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from . import ui
@@ -371,33 +372,39 @@ def _formatted(line: str) -> str:
     return "".join(show(p, "bold") if i % 2 else show(p) for i, p in enumerate(_BOLD.split(line)))
 
 
-def _message(text) -> list[str]:
-    """The agent's text: every line, wrapped, never shortened. It is what the agent tells
-    you (its report, an edge case it is unsure about), so none of it is left out. Without
-    colour, and in a ``` block, it stays as the agent wrote it."""
-    out, block = [], False
-    for line in _lines(text):
-        fence = line.lstrip().startswith("```")
+def _is_fence(line: str) -> bool:
+    return line.lstrip().startswith("```")
+
+
+def _message(lines: list[str], skip: int = 0) -> list[str]:
+    """The agent's text after its first `skip` lines: every line, wrapped, never shortened. It is
+    what the agent tells you (its report, an edge case it is unsure about), so none of it is left
+    out. Without colour, and in a ``` block, it stays as the agent wrote it."""
+    out, block = [], sum(map(_is_fence, lines[:skip])) % 2 == 1
+    for line in lines[skip:]:
+        fence = _is_fence(line)
         out += _barred(ui.leaf("│"), line if block or fence or not ui.COLOR else _formatted(line))
         block ^= fence
     return out
 
 
-def _thinking(text, verbose: bool) -> list[str]:
+HEAD = 2        # so many of a thought's first lines are always shown
+
+
+def _thinking(lines: list[str], verbose: bool, skip: int = 0) -> list[str]:
     """Reasoning: the first and last two lines, the middle elided (all of them with
-    `verbose`); each line cut at the end of the terminal unless `verbose` wraps it."""
-    lines = [l.strip() for l in _lines(text)]
-    if not lines:
-        return []
+    `verbose`); each line cut at the end of the terminal unless `verbose` wraps it.
+    Without the first `skip` lines: at most HEAD unless `verbose`, or all of them."""
+    lines = [l.strip() for l in lines]
     bar, room = ui.faint("∴"), ui.width() - len(PAD) - 2
     if verbose:
-        return [w for l in lines for w in _barred(bar, l, ui.muted)]
-    first, hidden, last = head_tail(lines)
+        return [w for l in lines[skip:] for w in _barred(bar, l, ui.muted)]
+    first, hidden, last = head_tail(lines, HEAD)
     out = [f"{PAD}{bar} {ui.muted(ui.shorten(l, room))}" for l in first]
     if hidden:
         out.append(f"{PAD}{bar} {ui.muted(f'… {hidden} more line' + ('s' if hidden != 1 else ''))}")
     out += [f"{PAD}{bar} {ui.muted(ui.shorten(l, room))}" for l in last]
-    return out
+    return out[skip:]
 
 
 def _tool_lines(part: dict, root: str, verbose: bool) -> list[str]:
@@ -539,9 +546,9 @@ def render(ev: dict, root: str = "", verbose: bool = False) -> list[str]:
     if kind == "text":
         if is_compaction(ev):
             return _wrapped(f"{PAD}{ui.warn_text('⟳')} ", COMPACTION_NOTE, ui.warn_text)
-        return _message(part.get("text"))
+        return _message(_lines(part.get("text")))
     if kind == "reasoning":
-        return _thinking(part.get("text"), verbose)
+        return _thinking(_lines(part.get("text")), verbose)
     if kind == "error":
         return _wrapped(f"{PAD}{ui.error_text(ui.FAIL)} {ui.error_text('error:')} ", error_message(ev))
     return []
@@ -550,26 +557,130 @@ def render(ev: dict, root: str = "", verbose: bool = False) -> list[str]:
 STEP_RULE = "┄" * 3        # between one step's tool calls and the next step
 
 
+class _Block:
+    """A thought, a text or a tool call that the model is writing (from its "delta" events)."""
+
+    def __init__(self, kind: str, index: int):
+        self.kind, self.index = kind, index
+        self.done: list[str] = []       # its finished lines, as _lines() gives them
+        self.rest = ""                  # what came after them
+        self.printed = 0                # so many of its lines are printed for good
+        self.call: dict = {}            # a tool call: the part of its latest event
+
+    def add(self, part: dict) -> None:
+        if self.kind == "tool":
+            self.call = part
+            return
+        self.rest += part["text"]
+        if "\n" in part["text"]:
+            whole, _, self.rest = self.rest.rpartition("\n")
+            self.done += _lines(whole)
+
+    def lines(self) -> list[str]:
+        return self.done + _lines(self.rest)
+
+
+def _last_text(value) -> str:
+    """The string in a tool call's arguments that was written last."""
+    while isinstance(value, (dict, list)) and value:
+        value = list(value.values() if isinstance(value, dict) else value)[-1]
+    return value if isinstance(value, str) else ""
+
+
 class View:
     """Renders the events of one session in order, as `bonsai task` and `bonsai watch` show
     them, with a faint rule where a new step starts so that a step's thinking and text read
     together with the tool calls they lead to.
 
     A step's events come as thinking and text, then its tool calls: so one starts at thinking
-    or text after a tool call. Steps that only call tools read as one list."""
+    or text after a tool call. Steps that only call tools read as one list.
+
+    An answer can also be shown while the model writes it. stream() takes the pieces; settled() gives
+    the lines that won't change any more, to be printed; live() the rows for what is still being
+    written, to be shown below them for now. When the whole thought or text comes as an event,
+    lines() leaves out what settled() gave. So both ways print the same in the end."""
 
     def __init__(self, root: str = "", verbose: bool = False):
         self.root, self.verbose = root, verbose
         self._after_tool = False      # the last shown agent event was a tool call
+        self._answer: list[_Block] = []
 
     def lines(self, ev: dict) -> list[str]:
         kind = ev.get("type")
-        out = render(ev, self.root, self.verbose)
+        if kind in ("reasoning", "text") and not is_compaction(ev):
+            i = next((i for i, b in enumerate(self._answer) if b.kind == kind), None)
+            printed = 0 if i is None else self._answer[i].printed
+            self._answer = self._answer[0 if i is None else i + 1:]
+            out = self._rows(kind, _lines((ev.get("part") or {}).get("text")), printed)
+        else:
+            self._answer = []
+            out = render(ev, self.root, self.verbose)
         if not out or kind not in ("reasoning", "text", "tool_use", "steer", "error"):
             return out
+        return self._rule(kind) + out
+
+    def _rows(self, kind: str, lines: list[str], skip: int) -> list[str]:
+        return _message(lines, skip) if kind == "text" else _thinking(lines, self.verbose, skip)
+
+    def _rule(self, kind: str) -> list[str]:
+        """The rule, if a new step starts with an event of this kind."""
         new_step = self._after_tool and kind != "tool_use"
         self._after_tool = kind == "tool_use"
-        return ([f"{PAD}{ui.faint(STEP_RULE)}"] if new_step else []) + out
+        return [f"{PAD}{ui.faint(STEP_RULE)}"] if new_step else []
+
+    def stream(self, ev: dict) -> None:
+        """A piece of the answer that the model is writing (a "delta" event)."""
+        part = ev["part"]
+        block = next((b for b in self._answer if b.index == part["index"]), None)
+        if block is None:
+            block = _Block(part["type"], part["index"])
+            self._answer.append(block)
+        block.add(part)
+
+    def settled(self) -> list[str]:
+        """The lines of the answer so far that are new and stay as they are."""
+        out = []
+        for block in self._answer:
+            if block.kind == "tool" or not (lines := block.lines()):
+                continue
+            out += self._rule(block.kind)
+            if block is self._answer[-1]:       # it goes on
+                # of a shortened thought's later lines, only its end tells which ones stay
+                lines = block.done if self.verbose or block.kind == "text" else block.done[:HEAD]
+            out += self._rows(block.kind, lines, block.printed)
+            block.printed = len(lines)
+        return out
+
+    def live(self, running: Sequence[dict] = (), limit: int = 6) -> list[str]:
+        """The last `limit` rows of what settled() left out: what the model is writing, or the tool
+        calls that are `running` (their tool_start parts)."""
+        out = []
+        for block in self._answer:
+            if block.kind == "tool":
+                out += self._call_rows(block.call, limit if block is self._answer[-1] else 0)
+            elif block.kind == "text":
+                out += _message(block.lines(), block.printed)
+            else:       # wrapped, never shortened: its newest words have to be in sight
+                out += _thinking(block.lines()[max(block.printed, len(block.done) - limit):], True)
+        for part in running if not self._answer else ():
+            out += self._call_rows(part, 0)
+        return out[-limit:]
+
+    def _call_rows(self, part: dict, limit: int) -> list[str]:
+        """A tool call's line, and in `limit` rows also the end of a file, an edit or a command that
+        doesn't fit there."""
+        head = _tool_lines(part, self.root, False)
+        inp = part["state"]["input"]
+        text = ui.safe(_last_text(inp)).rstrip()
+        if not limit or not text or text in ui.strip_ansi(head[0]) or text == inp.get("filePath"):
+            return head
+        rows = [w for l in text.splitlines()[-limit:] for w in _barred(ui.faint("│"), l, ui.muted, True, PAD + "  ")]
+        return head + rows[-(limit - 1):]
+
+    def unfinished(self) -> list[str]:
+        """The rest of an answer that was cut off, so that no event will bring its end."""
+        return [l for b in list(self._answer) if b.kind != "tool"
+                for l in self.lines({"type": b.kind, "part": {"text": "\n".join(b.lines())}})]
 
 
 def live_detail(stats: Stats, context_limit: int = 0) -> str:

@@ -4,13 +4,14 @@ profile adding JSON Pointer to parson.c, in six sessions, on an M1 Pro with 16 G
 
     python3 tools/example_run.py docs/images
 
-run.svg          the whole run with -v as a sped-up recording; the end of one session plays slowly enough to read
+run.svg          the whole run with -v as a sped-up recording; the first steps and a few later ones play slowly enough to read
 view.svg         the live view, in the middle of a session
 session.svg      the end of one session and the start of the next
 task-end.svg     the end of the run: sessions, trends and the summary
 context.svg      a chart of how full the context was
 
-bonsai's own code prints every line. Not real: the pace, and what only moves on a live screen.
+bonsai's own code prints every line. Not real: the pace, and what only moves on a live screen. The log has
+only whole answers, so where run.svg shows them being written, they are cut into pieces here.
 """
 import atexit
 import io
@@ -48,6 +49,7 @@ from bonsai.summary import session_line, session_summary  # noqa: E402
 
 GB = 2**30
 SHOWN = 3                  # the session to watch, T2: its first test run fails
+PIECES = 10                # at most so many for one thought, text or tool call
 BLUE, LINE, YELLOW = "#89b4fa", "#45475a", "#f9e2af"
 PROFILE = PROFILES["bonsai"]["fast"]
 
@@ -59,6 +61,20 @@ def printed(call, *args) -> list[str]:
     return out.getvalue().split("\n")[:-1]
 
 
+def pieces(ev: dict) -> list[dict]:
+    """A thought, a text or a tool call from the log as if it came from the model just now."""
+    part, adapter = ev.get("part") or {}, harness.PiAdapter(deltas=True)
+    kind = {"reasoning": "thinking", "text": "text", "tool_use": "toolcall"}.get(ev["type"])
+    if not kind:
+        return []
+    text = part.get("text") or json.dumps({k: v for k, v in part["state"]["input"].items() if k != "filePath"})
+    size = math.ceil(len(text) / min(PIECES, max(3, len(text) // 40)))
+    updates = [{"type": f"{kind}_delta", "delta": text[i:i + size]} for i in range(0, len(text), size)]
+    if kind == "toolcall":
+        updates.insert(0, {"type": "toolcall_start", "toolName": part["tool"]})
+    return [out for u in updates for out in adapter.feed({"type": "message_update", "assistantMessageEvent": u})]
+
+
 class Run:
     """What `bonsai task` printed: (session, minutes since the start, line) for every line at `width` columns."""
 
@@ -66,6 +82,9 @@ class Run:
         os.environ["COLUMNS"] = str(width)
         self.lines: list[tuple[int, float, str]] = []
         self.tokens: list[list[tuple[float, int]]] = []       # each session's (minute, context)
+        # Line where a thought, a text or a tool call begins -> where it ends, and while it is being
+        # written: (lines so far, live rows)
+        self.written: dict[int, tuple[int, list[tuple[int, list[str]]]]] = {}
         self.plan = Plan(HOME / "code" / "parson")
         if not self.plan.dir.exists():
             shutil.copytree(RUN / "plan", self.plan.dir)
@@ -117,7 +136,14 @@ class Run:
                                      pressure=m["pressure"])
                 self.add(n, start + seconds / 60, [status_line(round(seconds), stats, WINDOW, now)])
             else:
+                begin, moments = len(self.lines), []
+                for piece in pieces(ev):
+                    view.stream(piece)
+                    self.add(n, start + seconds / 60, view.settled())
+                    moments.append((len(self.lines), view.live()))
                 self.add(n, start + seconds / 60, view.lines(ev))
+                if moments:
+                    self.written[begin] = len(self.lines), moments
         stats.add_memory(int(record["peak_wired_gb"] * GB), int(record["min_available_gb"] * GB), 0, "normal", 0)
         ended = datetime.combine(datetime.now(), (begun + timedelta(seconds=record["seconds"])).time())
         self.add(n, self.end, [
@@ -140,25 +166,39 @@ def run_svg(run: Run) -> str:
     part to watch. The clock in the title bar shows how much time has really passed."""
     cols, rows, command = 80, 30, "bonsai task -v @goal.md"
     lines = [(0, 0.0, f"{ui.accent('$')} {ui.bold(command)}"), (0, 0.0, "")] + run.lines
+    written = {i + 2: (end + 2, [(n + 2, live) for n, live in moments])
+               for i, (end, moments) in run.written.items()}
     while not lines[-1][2]:
         lines.pop()
     last = len(RECORDS) + 1
 
     first, end = (next(i for i, (n, _, _) in enumerate(lines) if n == which) for which in (1, last))
-    watch = range(*(i + 2 for i in run.excerpt()))
-    # Seconds: the command, then a line of the first steps, of the part to watch, and of a full screen
-    typing, slow, read, quick = 1.2, 0.5, 0.32, 0.07
-    shown = [(0.0, 1, 0.0)]                       # (when, lines printed so far, minute of the run)
+    start, stop = run.excerpt()
+    watch = range(start + 2, (start + stop) // 2 + 2)       # until the tests pass again
+    # Seconds: the command, then after a line of the first steps, of the part to watch, and of a full screen;
+    # and a piece of what the model writes
+    typing, slow, read, quick, piece = 1.2, 0.5, 0.32, 0.07, 0.09
+    # When, lines printed so far, minute of the run, live rows
+    shown: list[tuple[float, int, float, list[str]]] = [(0.0, 1, 0.0, [])]
     now = typing + 0.4
 
-    def show(count: int, wait: float) -> None:
+    def show(count: int, wait: float, live: list[str] = []) -> None:
         nonlocal now
-        shown.append((now, count, max(shown[-1][2], lines[count - 1][1])))
+        shown.append((now, count, max(shown[-1][2], lines[count - 1][1]), live))
         now += wait
 
     def line_by_line(start: int, stop: int, wait: float) -> None:
         for i in range(start, stop):
             show(i + 1, wait if lines[i][2] else 0.0)
+
+    def as_written(start: int, stop: int, wait: float) -> int:
+        """Lines as the model writes them. Returns where it stopped: what begins before `stop` is finished."""
+        while start < stop:
+            start, moments = written.get(start, (start + 1, []))
+            for count, live in moments:
+                show(count, piece, live)
+            show(start, wait if lines[start - 1][2] else 0.0)
+        return start
 
     def fast_forward(start: int, stop: int, before: float, after: float, seconds: float) -> None:
         """From a line in `before` seconds up to a top speed, and down to a line in `after`."""
@@ -181,10 +221,9 @@ def run_svg(run: Run) -> str:
             now += 1 / 30
 
     line_by_line(1, first, quick)
-    line_by_line(first, rows, slow)               # until the first screen is full, its top stays
-    fast_forward(rows, watch.start, slow, read, 5.5)
-    line_by_line(watch.start, watch.stop, read)
-    fast_forward(watch.stop, end, read, quick, 6.5)
+    full = as_written(first, rows, slow)          # until the first screen is full, its top stays
+    fast_forward(full, watch.start, slow, read, 5.5)
+    fast_forward(as_written(watch.start, watch.stop, read), end, read, quick, 6.5)
     line_by_line(end, len(lines), quick)
     total = now + 15
 
@@ -198,17 +237,32 @@ def run_svg(run: Run) -> str:
         return f"@keyframes {name}{{{''.join(out)}100%{{transform:translateY({before:g}px)}}}}"
 
     top, width = BAR + PAD / 2, PAD * 2 + cols * CW
-    minutes = sorted({int(m) for _, _, m in shown})
+    minutes = sorted({int(m) for _, _, m, _ in shown})
+    scrolled = [max(0, n + len(live) - rows) for _, n, _, live in shown]
+    # The live rows are a film: a screen for every moment, one below the other, and the first one is empty.
+    film: list[tuple[int, list[str]]] = [(0, [])]
+    frames = []
+    for (_, n, _, live), up in zip(shown, scrolled):
+        if live and film[-1] != (n - up, live):
+            film.append((n - up, live))
+        frames.append(len(film) - 1 if live else 0)
     css = [f".a{{animation-duration:{total:.1f}s;animation-iteration-count:infinite;animation-timing-function:step-end}}",
-           steps("scroll", [(when, -max(0, n - rows) * LH) for when, n, _ in shown]),
-           steps("cover", [(when, min(n, rows) * LH) for when, n, _ in shown]),
-           steps("clock", [(when, -minutes.index(int(m)) * BAR) for when, _, m in shown]),
+           steps("scroll", [(when, -up * LH) for (when, *_), up in zip(shown, scrolled)]),
+           steps("cover", [(when, (n - up) * LH) for (when, n, *_), up in zip(shown, scrolled)]),
+           steps("live", [(when, -i * rows * LH) for (when, *_), i in zip(shown, frames)]),
+           steps("clock", [(when, -minutes.index(int(m)) * BAR) for when, _, m, _ in shown]),
            f"@keyframes type{{0%{{transform:none;animation-timing-function:steps({len(command)},end)}}"
            f"{100 * typing / total:.2f}%,100%{{transform:translateX({len(command) * CW:.1f}px);opacity:0}}}}",
            "@media print,(prefers-reduced-motion:reduce){.a{animation:none}"
            f"#scroll{{transform:translateY({-(len(lines) - rows) * LH}px)}}#cover,#type{{display:none}}"
            f"#clock{{transform:translateY({-(len(minutes) - 1) * BAR}px)}}}}"]
     body = "".join(line_svg(parse_line(line), top + i * LH)[0] for i, (_, _, line) in enumerate(lines))
+    drawn: dict[str, int] = {}                    # a row that several moments show is drawn once
+    for row in (row for _, live in film for row in live):
+        drawn.setdefault(row, len(drawn))
+    defs = "".join(f'<g id="r{i}">{line_svg(parse_line(row), 0)[0]}</g>' for row, i in drawn.items())
+    live = "".join(f'<use href="#r{drawn[row]}" y="{top + (i * rows + at + k) * LH:g}"/>'
+                   for i, (at, live) in enumerate(film) for k, row in enumerate(live))
     clock = "".join(f'<text x="{width - PAD:.0f}" y="{BAR / 2 + 4 + i * BAR:g}" text-anchor="end" font-size="12" '
                     f'fill="{FG}">{m // 60}h{m % 60:02d}m</text>' for i, m in enumerate(minutes))
     height = BAR + PAD + rows * LH
@@ -217,6 +271,7 @@ def run_svg(run: Run) -> str:
         f'<clipPath id="b"><rect width="{width:g}" height="{BAR}"/></clipPath>'
         f'<g clip-path="url(#w)"><g id="scroll" class="a" style="animation-name:scroll">{body}</g>'
         f'<rect id="cover" class="a" style="animation-name:cover" y="{top:g}" width="{width:g}" height="{height}" fill="{BG}"/>'
+        f'<defs>{defs}</defs><g id="live" class="a" style="animation-name:live">{live}</g>'
         f'<g id="type" class="a" style="animation-name:type"><rect id="typed" x="{PAD + 2 * CW:.1f}" y="{top:g}" '
         f'width="{len(command) * CW + 2:.1f}" height="{LH}" fill="{BG}"/></g></g>'
         f'<g clip-path="url(#b)"><g id="clock" class="a" style="animation-name:clock">{clock}</g></g>'),

@@ -75,7 +75,7 @@ from the task's latest checkpoint.
 
 While it runs, you see how far the plan is, how full the context is and what the agent does right
 now. `bonsai task -v` prints every step instead, as in the recording above: the model's thinking
-(`∴`), what it says (`│`) and its tool calls. Both end with a table of all sessions. The
+(`∴`), what it says (`│`) and its tool calls, word by word as the model writes them. Both end with a table of all sessions. The
 [user guide](https://tchekov.github.io/bonsai-mac/guide.html#tasks) explains the output, the
 limits and when a run stops.
 

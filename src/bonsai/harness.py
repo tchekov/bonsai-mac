@@ -549,14 +549,18 @@ class PiAdapter:
     """Translate the events of Pi's RPC mode into step_finish/tool_use/text events.
 
     Pi doesn't name the session there, so `session_id` (the id bonsai chose) goes first; a user
-    message after the first is a steering message (type "steer")."""
+    message after the first is a steering message (type "steer"). With `deltas`, an answer also comes
+    piece by piece while the model writes it, as "delta" events for the terminal (events.View.stream):
+    what belongs in the log are the whole ones after them."""
 
-    def __init__(self, clock=time.monotonic, session_id: str = ""):
+    def __init__(self, clock=time.monotonic, session_id: str = "", deltas: bool = False):
         self._clock = clock
         self._assistant_start: float | None = None
         self._first_token: float | None = None
         self._tool_calls: dict[str, tuple[str, dict]] = {}
         self._session_id = session_id
+        self._deltas = deltas
+        self._writing: dict[int, dict] = {}     # the tool calls of this answer: their place in it -> name, JSON, input
         self._user_messages = 0
         # What the model does right now, for the live view (it isn't logged): "reading" until its first
         # token, then "thinking" or "writing"; since when (time.monotonic); the tokens of this answer.
@@ -579,6 +583,7 @@ class PiAdapter:
             if msg.get("role") == "assistant":
                 self._assistant_start = self._clock()
                 self._first_token = None
+                self._writing = {}
             return []
         if kind == "message_update":
             # Pi's assistant message timestamp stays at the start, so measure
@@ -588,7 +593,7 @@ class PiAdapter:
                 if str(delta).endswith("_delta"):
                     self._first_token = self._clock()
             self._streamed(ev)
-            return []
+            return self._delta(ev.get("assistantMessageEvent") or {}) if self._deltas else []
         if kind == "message_end":
             msg = ev.get("message") or {}
             if msg.get("role") == "user":
@@ -641,6 +646,24 @@ class PiAdapter:
         said = (ev.get("usage") or {}).get("output")
         self.now = (want, since if doing == want else time.monotonic(),
                     max(n + 1, said if isinstance(said, int) else 0))
+
+    def _delta(self, piece: dict) -> list[dict]:
+        """A piece of the answer as a "delta" event. A tool call's always has the whole call so far."""
+        kind, index = str(piece.get("type") or ""), piece.get("contentIndex") or 0
+        text = str(piece.get("delta") or "")
+        if kind in ("text_delta", "thinking_delta"):
+            part = {"type": "text" if kind == "text_delta" else "reasoning", "text": text}
+        elif kind in ("toolcall_start", "toolcall_delta"):
+            call = self._writing.setdefault(index, {"name": piece.get("toolName") or "?", "json": "", "input": {}})
+            call["json"] += text
+            args = _json_so_far(call["json"])
+            if args is not None:
+                call["input"] = _tool_input(_tool_name(call["name"]), args)
+            part = {"type": "tool", "tool": _tool_name(call["name"]),
+                    "state": {"status": "pending", "input": call["input"]}}
+        else:
+            return []
+        return [{"type": "delta", "part": {**part, "index": index}}]
 
     def _assistant(self, msg: dict) -> list[dict]:
         """A message's events: its thinking and text, then its step_finish. One that ended in an
@@ -726,6 +749,28 @@ class PiAdapter:
             state["error"] = first
         return {"type": "tool_use", "timestamp": _ms(ev.get("timestamp")),
                 "part": {"tool": name, "callID": call_id, "state": state}}
+
+
+_JSON_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*("?)|[{}\[\]]', re.S)
+
+
+def _json_so_far(text: str) -> dict | None:
+    """The first part of a JSON object, read as if it ended there: a string that goes on is cut off.
+    None where that makes no sense (after a comma, say)."""
+    end, brackets = "", []
+    for m in _JSON_TOKEN.finditer(text):
+        token = m.group()
+        if token in ("{", "["):
+            brackets.append("}" if token == "{" else "]")
+        elif token in ("}", "]"):
+            brackets = brackets[:-1]
+        elif not m.group(1):
+            text, end = text[:m.end()], '"'     # without the backslash of an escape that is half there
+    try:
+        value = json.loads(text + end + "".join(reversed(brackets)))
+    except (ValueError, RecursionError):
+        return None
+    return value if isinstance(value, dict) else None
 
 
 def _tool_name(name: str) -> str:

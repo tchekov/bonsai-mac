@@ -755,7 +755,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="only check that a run could start, and show the plan so far, the limits and the next task")
     sp.add_argument("--effort", dest="variant", metavar="LEVEL", default="high", help=EFFORT_HELP)
     sp.add_argument("-v", dest="steps", action="store_true",
-                    help="print every step instead of the live view, as `bonsai watch -v` does")
+                    help="print every step instead of the live view, while the model writes it")
     sp.add_argument("-vv", "--verbose", action="store_true", help="print the steps in full, as `bonsai watch -vv` does")
     sp.add_argument("-y", "--yes", action="store_true",
                     help="don't ask: start even if another task is using the model server, the plan here isn't "

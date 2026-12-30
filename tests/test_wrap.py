@@ -131,6 +131,37 @@ class WrapTests(unittest.TestCase):
         self.assertIn("            swap +0.2 GB", out.getvalue())   # kv values wrap under the value
 
 
+class SpinnerTests(unittest.TestCase):
+    """The rows above the spinner go away before anything else is printed."""
+
+    def test_rows_above(self):
+        out = io.StringIO()
+        spinner = ui.Spinner("working", live=True)
+        with redirect_stdout(out), mock.patch.object(ui.Spinner, "_active", spinner):
+            with terminal(80):
+                spinner.above = ["a" * 80, "b" * 90]
+                spinner._draw()
+            full, cut, line = out.getvalue().split("\r\n")
+            self.assertTrue(full.endswith("a" * 80))            # erasing after a full row would eat its last letter
+            self.assertEqual(cut, "b" * 79 + "…")
+            self.assertIn("working", line)
+            for cols, lines in ((80, 2), (50, 4)):              # 50: the terminal has wrapped both rows
+                out.truncate(out.seek(0))
+                spinner._shown = ["a" * 80, "b" * 80, "working"]
+                with terminal(cols):
+                    ui.say("done")
+                self.assertEqual(out.getvalue(), "\r\x1b[2K" + "\x1b[A\x1b[2K" * lines + "done\n")
+
+    def test_a_low_window_keeps_the_newest_rows(self):
+        out = io.StringIO()
+        spinner = ui.Spinner("working", live=True)
+        spinner.above = [f"row {i}" for i in range(6)]
+        with redirect_stdout(out), terminal(80), mock.patch.dict("os.environ", {"LINES": "5"}):
+            spinner._draw()
+        self.assertEqual([r[:5] for r in ui.strip_ansi(out.getvalue()).replace("\r", "").split("\n")[:-1]],
+                         ["row 3", "row 4", "row 5"])
+
+
 class NarrowCliTests(IsolatedTest):
     """The command line's own views at 60 and 80 columns."""
     EVALS = Path(__file__).resolve().parents[1] / "evals"

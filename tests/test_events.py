@@ -270,6 +270,83 @@ class EventTests(unittest.TestCase):
         self.assertEqual(events.live_detail(st, 98304), "step 4 · ctx 24.6K/96K (25%) · 5.8 t/s")
 
 
+class LiveAnswerTests(unittest.TestCase):
+    """An answer shown while the model writes it."""
+
+    THOUGHT = "\n".join(f"thought {i} " + "with some more words " * (i % 3 * 4) for i in range(9))
+    TEXT = ("## Done\n\n- **a.c** has `get` now\n- a long point " + "that has to be wrapped " * 9
+            + "\n```c\nint **x = 2 ** 8;\n\n```\nand **that** is all 🎉")
+
+    @staticmethod
+    def pieces(kind, text, index, size):
+        return [{"type": "delta", "part": {"type": kind, "text": text[i:i + size], "index": index}}
+                for i in range(0, len(text), size)]
+
+    @staticmethod
+    def call(index, **inp):
+        return {"type": "delta", "part": {"type": "tool", "tool": "write", "index": index,
+                                          "state": {"status": "pending", "input": inp}}}
+
+    def printed(self, view, evs):
+        """What run_session would print, and the live rows after each piece."""
+        out, live = [], []
+        for ev in evs:
+            if ev["type"] == "delta":
+                view.stream(ev)
+                out += view.settled()
+                live.append(view.live())
+            else:
+                out += view.lines(ev)
+        return out, live
+
+    def test_it_ends_up_as_the_whole_events_show_it(self):
+        whole = lambda kind, text: {"type": kind, "part": {"type": kind, "text": text}}
+        tool = {"type": "tool_use", "part": {"tool": "write", "state": {"status": "completed", "input": {"filePath": "a.c"}}}}
+        finish = {"type": "step_finish", "part": {}}
+        for lines in range(1, 10):
+            thought = "\n".join(self.THOUGHT.split("\n")[:lines])
+            said = [whole("reasoning", thought), whole("text", self.TEXT), finish, tool]
+            streams = lambda size: [*self.pieces("reasoning", thought, 0, size), *self.pieces("text", self.TEXT, 1, size),
+                                    self.call(2, filePath="a.c"), *said]
+            for verbose in (False, True):
+                for color in (False, True):
+                    with mock.patch.object(ui, "COLOR", color):
+                        want = self.printed(events.View(verbose=verbose), said * 2)[0]
+                        for size in (1, 7, 50, 5000):
+                            got, _ = self.printed(events.View(verbose=verbose), streams(size) * 2)
+                            self.assertEqual(got, want, (lines, verbose, size))
+
+    def test_a_shortened_thought_shows_its_newest_words_meanwhile(self):
+        view = events.View()
+        out, live = self.printed(view, self.pieces("reasoning", self.THOUGHT + "\n" + "word " * 200 + "newest", 0, 40))
+        self.assertEqual([l.split()[2] for l in out], ["0", "1"])       # the others can still be left out
+        self.assertTrue(live[-1][-1].endswith("newest"))
+        self.assertEqual({len(rows) for rows in live[-10:]}, {6})
+        self.assertEqual(view.live(limit=3), live[-1][-3:])
+        view.stream(self.call(1))
+        self.assertIn("6 more lines", "".join(view.settled()))          # the model went on, so it is over
+
+    def test_a_file_that_is_being_written(self):
+        view = events.View()
+        view.stream(self.call(0, filePath="a.c", content="\n".join(f"line {i}" for i in range(30))))
+        rows = view.live()
+        self.assertEqual(view.settled(), [])
+        self.assertIn("a.c", rows[0])
+        self.assertEqual([r.split("│ ")[1] for r in rows[1:]], [f"line {i}" for i in range(25, 30)])
+        view.stream(self.call(0, filePath="a.c"))
+        self.assertEqual(len(view.live()), 1)           # only the path so far: it isn't shown twice
+        view.lines({"type": "step_finish", "part": {}})
+        self.assertEqual(view.live(), [])
+        running = {"tool": "bash", "state": {"status": "running", "input": {"command": "make test"}}}
+        self.assertIn("make test", view.live([running])[0])
+
+    def test_an_answer_that_was_cut_off_is_kept(self):
+        view = events.View(verbose=True)
+        out, _ = self.printed(view, self.pieces("reasoning", "one\ntwo\nthr", 0, 3))
+        self.assertEqual([l.split()[-1] for l in out + view.unfinished()], ["one", "two", "thr"])
+        self.assertEqual(view.unfinished(), [])
+
+
 if __name__ == "__main__":
     unittest.main()
 

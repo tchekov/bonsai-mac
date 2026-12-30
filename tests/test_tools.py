@@ -47,6 +47,7 @@ class TermshotTests(IsolatedTest):
         run = (self.tmp / "run.svg").read_text()
         for text in ("#06", "T5 done", "… 16 more lines", "plan complete", "prefers-reduced-motion:reduce"):
             self.assertIn(text, run)
+        self.assertGreater(run.count('<use href="#r'), 100)         # text that is still being written
         self.assertIn("T2 done", (self.tmp / "session.svg").read_text())
         self.assertIn("3 of 6 tasks done", (self.tmp / "view.svg").read_text())
 

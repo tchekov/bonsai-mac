@@ -276,9 +276,9 @@ def _emit(line: str, stream=None, indent: int | str | None = None, note: bool = 
         Screen.active.message(line, "problem" if stream else "note" if note else "")
         return
     stream = stream or sys.stdout
-    Spinner.clear_active()
     try:
-        print("\n".join(wrap(line, indent=indent)), file=stream, flush=True)
+        with Spinner.aside():
+            print("\n".join(wrap(line, indent=indent)), file=stream, flush=True)
     except BrokenPipeError:     # `bonsai eval list | head`, or `| less` and q: nobody reads on
         # What a command still prints while it ends, and Python's own flush at exit, go nowhere.
         null = os.open(os.devnull, os.O_WRONLY)
@@ -433,9 +433,8 @@ def confirm(question: str, default: bool = False, assume_yes: bool = False) -> b
     if not sys.stdin.isatty():
         return default
     suffix = "[Y/n]" if default else "[y/N]"
-    Spinner.clear_active()
     try:
-        with Screen.aside():
+        with Spinner.aside(), Screen.aside():
             answer = input(f"  {accent('?')} {question} {muted(suffix)} ").strip().lower()
     except EOFError:
         return default
@@ -446,9 +445,8 @@ def confirm(question: str, default: bool = False, assume_yes: bool = False) -> b
 
 def ask(question: str, note: str = "") -> str:
     """A line typed by the user, "" if they only pressed Enter. Ask only where someone can answer."""
-    Spinner.clear_active()
     try:
-        with Screen.aside():
+        with Spinner.aside(), Screen.aside():
             for line in wrap(f"  {accent('?')} {question}" + (f" {muted(note)}" if note else "")):
                 print(line)
             return input(f"    {accent('>')} ").strip()
@@ -630,20 +628,24 @@ def home_path(path) -> str:
 # Spinner / live status line
 
 class Spinner:
-    """A single live status line at the bottom of the output.
+    """A live status line at the bottom of the output, and above it the rows in `above`, if any:
+    text that isn't finished yet.
 
-    Lines printed through this module while the spinner runs appear above it.
+    Lines printed through this module while the spinner runs appear above them.
     On a non-TTY nothing animates; `done()`/`fail()` still print a final line. Under a live view
     (`Screen`) nothing animates either: the view shows the active spinner's text.
     """
 
     FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
     _active: "Spinner | None" = None
-    _lock = threading.Lock()
+    _lock = threading.RLock()
 
     def __init__(self, text: str, live: bool | None = None):
         self.text = text
         self.detail = ""
+        self.above: Sequence[str] = ()
+        self._shown: list[str] = []         # the rows in the terminal
+        self._frames = itertools.cycle(self.FRAMES)
         self.start = time.monotonic()
         self.live = (TTY and Screen.active is None) if live is None else live
         self._stop = threading.Event()
@@ -651,12 +653,21 @@ class Spinner:
 
     # -- class helpers
     @classmethod
-    def clear_active(cls) -> None:
+    @contextmanager
+    def aside(cls) -> Iterator[None]:
+        """Take the active spinner away while something is printed, and put it back below."""
         sp = cls._active
-        if sp is not None and sp.live:
-            with cls._lock:
-                sys.stdout.write("\r\033[2K")
-                sys.stdout.flush()
+        if sp is None or not sp.live:
+            yield
+            return
+        with cls._lock:
+            # Row by row: clearing the whole screen at once puts it into the scrollback of some terminals.
+            sys.stdout.write("\r\033[2K" + "\033[A\033[2K" * sp._rows_above())
+            sp._shown = []
+            sys.stdout.flush()
+            yield
+            if sp._thread is not None and not sp._stop.is_set():
+                sp._draw()
 
     # -- lifecycle
     def __enter__(self) -> "Spinner":
@@ -700,13 +711,30 @@ class Spinner:
             line = shorten(strip_ansi(line), cols - 2)
         return line
 
+    def _rows_above(self) -> int:
+        """How many lines above the cursor are its own. A window that became narrower has wrapped them."""
+        cols = max(1, shutil.get_terminal_size().columns)
+        return max(0, sum(max(1, -(-visible_len(row) // cols)) for row in self._shown) - 1)
+
+    def _draw(self) -> None:
+        size = shutil.get_terminal_size()
+        above = list(self.above)[-max(1, size.lines - 2):] if self.above else []
+        rows = [clip(row, size.columns) for row in above] + [self._line(next(self._frames))]
+        # Drawn over the last ones, not after clearing them: that would flicker. And without wrapping: a row
+        # that is too wide after all (emoji) must stay one row. (\033[K after a full row would eat its end.)
+        up = self._rows_above()
+        out = ("\r" + (f"\033[{up}A" if up else "") + "\033[?7l"
+               + "\r\n".join(row + ("\033[K" if visible_len(row) < size.columns else "") for row in rows)
+               + "\033[J\033[?7h")
+        self._shown = rows
+        sys.stdout.write(out)
+        sys.stdout.flush()
+
     def _run(self) -> None:
-        for frame in itertools.cycle(self.FRAMES):
-            if self._stop.wait(0.1):
-                break
+        while not self._stop.wait(0.1):
             with Spinner._lock:
-                sys.stdout.write("\r\033[2K" + self._line(frame))
-                sys.stdout.flush()
+                if not self._stop.is_set():
+                    self._draw()
 
     def stop(self) -> None:
         self._stop.set()
@@ -714,8 +742,8 @@ class Spinner:
             self._thread.join(timeout=1)
             self._thread = None
         if Spinner._active is self:
-            Spinner.clear_active()
-            Spinner._active = None
+            with Spinner.aside():       # it has stopped, so it doesn't come back
+                Spinner._active = None
 
     def done(self, text: str | None = None, show_time: bool = True) -> None:
         self.stop()
