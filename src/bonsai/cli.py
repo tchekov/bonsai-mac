@@ -10,6 +10,7 @@ import shutil
 import sys
 import time
 from pathlib import Path
+from typing import Callable, Union
 
 from . import __version__, machine, server, tasktree, ui
 from . import config as cfg
@@ -22,7 +23,7 @@ COMMANDS = [
     ("Work", [
         ("setup", "install the server, the model and the agent (Pi)"),
         ("code [dir]", "work together with the agent in a project"),
-        ('task ["goal"]', "let it do a big job alone, task by task; without a goal, it goes on"),
+        ('task ["goal"]', "let it do a big job alone, task by task; without a goal, list your plans"),
         ('steer "message"', "tell the working agent something without stopping it"),
         ("watch", "follow the running task from any terminal"),
         ("status", "the task's progress, the loaded model, memory"),
@@ -234,13 +235,37 @@ def cmd_cloud(a, s: Settings) -> int:
     return 0
 
 
-PLAN_STATUS = {"done": "✓ complete", "blocked": "! stuck: only blocked tasks are left"}
+STATES = {"running": ("● running", ui.leaf), "paused": ("○ paused", ui.muted), "stopped": ("○ stopped", ui.muted),
+          "done": ("✓ complete", ui.leaf), "blocked": ("! stuck", ui.warn_text)}
+BAR = 10                    # columns of a progress bar, and of the longest state
 
 
-def _plan_rows(directory: Path) -> tuple[list[str], str]:
-    """What `bonsai status` says about the plan in `directory`: its lines (none without a plan),
-    and "running", "paused", "asks" (the agent needs an answer) or the plan's own status ("done",
-    "blocked")."""
+def _state(name: str, text: str = "") -> str:
+    """A state and what is said about it, which starts in the same column after every state and every bar."""
+    shown, colour = STATES[name]
+    return colour(shown) + (" " * (BAR - len(shown) + 2) + text if text else "")
+
+
+def _below_state(text: str) -> Value:
+    """A line that goes on under such a text, or at the left where it would be too long."""
+    return lambda room: " " * (BAR + 2) + text if BAR + 2 + ui.visible_len(text) <= room else text
+
+
+# What stands beside a label: text that is wrapped, or a function that makes one line of it for the columns
+# there are, because it knows what to leave out
+Value = Union[str, Callable[[int], str]]
+
+
+def _kv_lines(rows: list[tuple[str, Value]], indent: int, limit: int) -> list[str]:
+    """ui.kv_lines for such rows."""
+    room = limit - indent - max(len(label) for label, _ in rows) - 2
+    return ui.kv_lines([(label, value(room) if callable(value) else value) for label, value in rows], indent, limit)
+
+
+def _plan_rows(directory: Path, beside_a_run: bool = False) -> tuple[list[Value], str]:
+    """What `bonsai status` says about the plan in `directory`: its lines (none without a plan; one if
+    it waits here while something runs elsewhere), and "running", "paused", "asks" (the agent needs an
+    answer) or the plan's own status ("done", "blocked")."""
     plan = Plan(directory)
     if not plan.exists():
         return [], ""
@@ -252,42 +277,61 @@ def _plan_rows(directory: Path) -> tuple[list[str], str]:
     status = Plan.overall_status(state)
     task = None if status == "done" else Plan.next_task(state)
     if plan.lock_owner():
-        status, shown = "running", ui.leaf("● running")
-    elif status in PLAN_STATUS:
-        shown = (ui.leaf if status == "done" else ui.warn_text)(PLAN_STATUS[status])
-    else:
-        status, shown = "paused", ui.muted("○ paused")
+        status = "running"
+    elif status not in ("done", "blocked"):
+        status = "paused"
+    about = f"{task.id} {' '.join(ui.safe(task.title).split())}" if task else ""
+    if status == "blocked":
+        about = f"only blocked tasks are left{f' {ui.DOT} {about}' if about else ''}"
+    shown = _state(status, f"this folder's plan: {done} of {total} done" if beside_a_run else about)
     if status == "blocked" and any(t.waits_for_answer for t in Plan.tasks(state)):
         status = "asks"
+    if beside_a_run:
+        return [shown], status
     # The bar comes first, so that it starts where the memory bar does
-    return [f"{ui.progress_bar(done / total if total else 0, 10)}  {done} of {total} tasks done",
-            shown + (f"  {task.id} {ui.shorten(ui.safe(task.title), 60)}" if task else "")], status
+    return [f"{ui.progress_bar(done / total if total else 0, BAR)}  {done} of {total} tasks done",
+            lambda room: ui.clip(shown, room)], status
 
 
-def _run_rows(run: dict) -> tuple[list[str], str]:
+def _run_name(project: Path) -> Value:
+    """An eval run by its id, which says when it started, the Mac, the problem, the model and the profile.
+    Its folder is always evals/runs/<id>/repo. If the id is too long, the Mac goes first. Any other project
+    by its folder."""
+    if not (project.parent / "run.json").exists():
+        return lambda room: ui.short_path(project, room)
+    name, start = project.parent.name, len("2026-12-30-2247")
+    return lambda room: name if len(name) <= room else f"{name[:start]}…{name[start + 1 + len(name) - room:]}"
+
+
+def _run_rows(run: dict) -> tuple[list[Value], str]:
     """The same about a run that is going on (runners.py), which may have no plan."""
     from . import events, watch
     project, kind = Path(run["project"]), run.get("kind", "task")
-    if kind == "task":
-        return _plan_rows(project)
     if kind == "bench":
-        return [f"{ui.leaf('● running')}  benchmark"], ""
+        return [_state("running", "benchmark")], ""
     logs = watch.session_logs(project)
+    if kind == "task":
+        rows, status = _plan_rows(project)
+        if status == "running":
+            said, stats = events.read_log(logs[-1]) if logs else ([], None)
+            over = not said or said[-1].get("type") == "session_end"
+            rows.append(_below_state("a session is starting" if over else events.live_detail(stats)))
+        return rows, status
     if not logs:                        # the model is still loading
-        return [f"{ui.leaf('● running')}  single session"], "running"
+        return [_state("running", "single session")], "running"
     stats = events.read_log(logs[-1])[1]
     took = ui.duration(max(0.0, time.time() - stats.started_ms / 1000)) if stats.started_ms else ""
-    return [f"{ui.leaf('● running')}  single session" + (f" {ui.DOT} {took}" if took else ""),
-            events.live_detail(stats)], "running"
+    return [_state("running", "single session" + (f" {ui.DOT} {took}" if took else "")),
+            _below_state(events.live_detail(stats))], "running"
 
 
 def _server_rows(s: Settings) -> list[tuple[str, str]]:
     if not server.is_up(s):
-        return [("server", f"{ui.muted('○ stopped')}  {ui.muted('code and task start it')}")]
+        return [("server", _state("stopped", ui.muted("code and task start it")))]
     mode, pid = server.current_mode(), server.server_pid(s)
     detail = [] if mode in (None, "all") else ["pinned to " + _model_id_text(s, mode)]
     detail += [f"pid {pid}"] if pid else []
-    rows = [("server", f"{ui.leaf('● running')}  {s.base_url}" + (ui.muted(f" ({', '.join(detail)})") if detail else ""))]
+    rows = [("server", _state("running", s.base_url) + (ui.muted(f" ({', '.join(detail)})") if detail else ""))]
     gone = server.missing_files()
     if gone:
         rows.append(("", ui.error_text(f"{ui.FAIL} it refers to {ui.home_path(gone[0])}, which is gone: new models won't start")))
@@ -319,52 +363,74 @@ def _memory_warning(level: str) -> str:
     return ui.warn_text(f"! memory is getting full: {advice}")
 
 
-def status_lines(s: Settings, agent: str, task_tree: bool = False) -> list[str]:
+def _load_row(cpu: machine.CpuMeter) -> list[tuple[str, Value]]:
+    """How busy the Mac is. The bar is the GPU's, which does the model's work. The power is the whole Mac's."""
+    gpu, cores, power = machine.gpu_load(), cpu.percent(), machine.power()
+    items = [f"{gpu}% GPU" if gpu is not None else "", f"{cores}% CPU" if cores is not None else "",
+             f"{power.watts:.0f} W" if power else ""]
+    bar = ui.progress_bar(gpu / 100, BAR) + "  " if gpu is not None else ""
+    return [("load", bar + f" {ui.DOT} ".join(filter(None, items)))] if any(items) else []
+
+
+def status_lines(s: Settings, agent: str, cpu: machine.CpuMeter, task_tree: bool = False) -> list[str]:
     """`task_tree`: with the tree of the task, as large as the terminal allows, instead of bonsai's own."""
     from .runners import running_tasks
     here = Path.cwd().resolve()
     runs = sorted(running_tasks(), key=lambda r: str(r.get("started", "")), reverse=True)
     grown = _task_tree(s, here, runs) if task_tree else None
     with_logo = not grown and ui.width() >= STATUS_WITH_TREE
-    room = TEXT_BESIDE if grown else ui.logo_room() if with_logo else ui.width()
     missing = ui.marked("`bonsai setup` gets it", ui.muted)
     found = all(cfg.find_model(s, k) for k in s.model_files())
-    rows = [("model", s.model_name + ("" if found else f"  {ui.warn_text('! not downloaded')}  {missing}")),
-            ("agent", agent), *_server_rows(s)]
+    rows: list[tuple[str, Value]] = [
+        ("model", s.model_name + ("" if found else f"  {ui.warn_text('! not downloaded')}  {missing}")),
+        ("agent", agent), *_server_rows(s)]
     mem = machine.memory()
     if mem:
-        bar = ui.progress_bar(mem.wired / mem.total, 10) + "  " if mem.total else ""
+        bar = ui.progress_bar(mem.wired / mem.total, BAR) + "  " if mem.total else ""
         rows.append(("memory", f"{bar}{ui.gib(mem.wired)} wired {ui.DOT} {ui.gib(mem.free)} free {ui.DOT} "
                                f"{ui.gib(mem.swap_used)} swap"))
         if mem.level:
             rows.append(("", _memory_warning(mem.level)))
+    rows += _load_row(cpu)
     mine = next((r for r in runs if Path(r["project"]).resolve() == here), None)
-    lines, status = _run_rows(mine) if mine else _plan_rows(here)
-    others = []
+    lines, status = _run_rows(mine) if mine else _plan_rows(here, beside_a_run=bool(runs))
+    waits = not mine and status in ("paused", "blocked", "asks")
+    others: list[tuple[str, Value]] = []
     for run in runs:
         if run is not mine:
             state, its_status = _run_rows(run)
-            others += [("task", ui.short_path(Path(run["project"]), room - 15)), *(("", line) for line in state)]
+            others += [("task", _run_name(Path(run["project"]))), *(("", line) for line in state)]
             if status != "running":     # what runs decides the hint, not a plan that waits here
                 status = its_status
     shown = [("" if i else "here" if others and not mine else "task", line) for i, line in enumerate(lines)]
     rows += shown + others if mine else others + shown
     if task_tree and not grown:
-        rows.append(("tree", ui.marked("none yet: it grows with `bonsai task`", ui.muted)))
+        rows.append(("tree", ui.marked("none yet: it grows with `bonsai task \"goal\"`", ui.muted)))
     head = ui.style(f"bonsai {__version__}", "leaf", "bold")
     follow = {"running": "follow it: `bonsai watch` · tell the agent something: `bonsai steer \"…\"`",
-              "paused": "go on with it: `bonsai task`", "blocked": "try the blocked tasks again: `bonsai task`",
-              "asks": "answer the agent's question and go on: `bonsai task`"}.get(status)
-    below = ["", *ui.wrap(f"    {ui.marked(follow, ui.muted)}")] if follow else []
-    alone = [f"  {head}", *ui.kv_lines(rows, 4)]
+              "paused": "go on with it: `bonsai task --resume`",
+              "blocked": "try the blocked tasks again: `bonsai task --resume`",
+              "asks": "answer the agent's question and go on: `bonsai task --resume`"}.get(status)
+    hints = [follow] if follow else []
+    if waits:
+        hints.append(f"cancel {'the plan in this folder' if others else 'it'}: `bonsai task --cancel`")
+    below = ["", *ui.wrap("    " + ui.marked(" · ".join(hints), ui.muted), ui.width() - 1)] if hints else []
     if grown:
-        body = _with_task_tree(grown, alone, [head, *ui.kv_lines(rows, 2, room)], len(below))
+        body = _with_task_tree(grown, head, rows, len(below))
+    elif with_logo:
+        body = ui.beside_tree([head, *_kv_lines(rows, 2, ui.logo_room() - 1)])
     else:
-        body = ui.beside_tree([head, *ui.kv_lines(rows, 2, room)]) if with_logo else alone
+        body = _alone(head, rows)
     return ["", *body, *below, ""]
 
 
-TEXT_BESIDE = 64            # columns for the rows beside the tree of a task
+TEXT_BESIDE = 64            # columns that the tree of a task leaves for the rows beside it, at least
+TEXT_WIDEST = 100           # longer lines are hard to read
+
+
+def _alone(head: str, rows: list[tuple[str, Value]]) -> list[str]:
+    """The rows with nothing beside them. The last column stays free, because the live view needs it."""
+    return [f"  {head}", *_kv_lines(rows, 4, ui.width() - 1)]
 
 
 def _task_tree(s: Settings, here: Path, runs: list[dict]) -> tasktree.Tree | None:
@@ -381,24 +447,27 @@ def _task_tree(s: Settings, here: Path, runs: list[dict]) -> tasktree.Tree | Non
         return None
 
 
-def _with_task_tree(tree: tasktree.Tree, alone: list[str], narrow: list[str], below: int) -> list[str]:
-    """The tree above the rows (`alone`) or beside them (`narrow`), wherever it gets larger, but never smaller
-    than bonsai's own. `below`: the rows under both."""
+def _with_task_tree(tree: tasktree.Tree, head: str, rows: list[tuple[str, Value]], below: int) -> list[str]:
+    """The tree above the rows or beside them, wherever it gets larger, but never smaller than bonsai's own.
+    `below`: the rows under both."""
     window = shutil.get_terminal_size((100, 24))
     free = window.lines - below - 3         # an empty row at both ends, and the prompt
+    alone = _alone(head, rows)
     above = tasktree.largest(window.columns - 4, free - len(alone) - 1) or tasktree.SMALL
     beside = tasktree.largest(window.columns - TEXT_BESIDE - 7, free)
     if beside and beside > above:
-        return ui.beside(tree.lines(*beside), narrow, TEXT_BESIDE)
+        room = min(window.columns - beside[0] - 7, TEXT_WIDEST)
+        return ui.beside(tree.lines(*beside), [head, *_kv_lines(rows, 2, room)], room)
     return [*(f"  {line}" for line in tree.lines(*above)), "", *alone]
 
 
 def cmd_status(a, s: Settings) -> int:
     agent = _agent_text()       # asked once: it can take the agent half a second to say its version
+    cpu = machine.CpuMeter()    # after that, or it would measure the agent's start
     if a.live and ui.TTY:
-        ui.live(lambda: status_lines(s, agent, a.tree) + [ui.muted("    every 2 seconds · Ctrl-C ends it")])
+        ui.live(lambda: status_lines(s, agent, cpu, a.tree) + [ui.muted("    every 2 seconds · Ctrl-C ends it")])
         return 0
-    for line in status_lines(s, agent, a.tree):
+    for line in status_lines(s, agent, cpu, a.tree):
         ui.row(line)
     return 0
 
@@ -525,7 +594,7 @@ def _local_model(a) -> None:
 
 def cmd_task(a, s: Settings) -> int:
     from .plan import Plan
-    from .task import TaskOptions, list_plans, run_task
+    from .task import TaskOptions, cancel_plan, list_plans, run_task
     from .taskview import TaskView, possible
     opts = TaskOptions(
         directory=Path(a.dir).expanduser(), goal=" ".join(a.goal).strip(), resume=a.resume or 0, fresh=a.fresh,
@@ -535,10 +604,22 @@ def cmd_task(a, s: Settings) -> int:
         commit=a.commit, view=TaskView if possible() and not (a.steps or a.verbose) else None, verbose=a.verbose,
         unsafe_no_sandbox=a.unsafe_no_sandbox, assume_yes=a.yes, dry_run=a.dry_run,
     )
+    if a.cancel:
+        if opts.goal or a.resume is not None or a.dry_run:
+            ui.fail("`--cancel` puts this folder's plan away and starts nothing, so it goes alone")
+            return 2
+        return cancel_plan(Plan(opts.directory))
     if a.resume is not None and opts.goal:
-        ui.fail("`--resume` goes on with an older plan, so it takes no goal")
+        ui.fail("`--resume` goes on with a plan that is there, so it takes no goal")
         return 2
-    if a.resume == 0:
+    if a.resume is None and not opts.goal:
+        plain = vars(build_parser().parse_args(["task", "-d", a.dir]))
+        # `bonsai task -y` is meant to run something; _local_model has moved a local -m
+        if getattr(a, "local_model", "") or any(getattr(a, key) != value for key, value in plain.items()):
+            ui.fail("these options are for a run, but there is no goal")
+            ui.hint("go on with the plan here: add `--resume` · start a new one: "
+                    '`bonsai task "what to build and how to check it"`')
+            return 2
         return list_plans(Plan(opts.directory))
     if a.resume and a.dry_run:
         ui.fail("`--dry-run` changes nothing, so it can't switch to another plan")
@@ -548,8 +629,8 @@ def cmd_task(a, s: Settings) -> int:
     elif opts.goal.lower() in TASK_LOOKALIKES:
         # `bonsai task list` would otherwise start a plan whose whole goal is "list".
         ui.fail(f"`{opts.goal}` looks like a command, not a goal")
-        ui.hint("resume the plan here: `bonsai task` · its progress: `bonsai status` · follow it: `bonsai watch` · "
-                "list the plans here: `bonsai task --resume`")
+        ui.hint("go on with the plan here: `bonsai task --resume` · its progress: `bonsai status` · follow it: `bonsai watch` · "
+                "list the plans here: `bonsai task` · cancel the plan here: `bonsai task --cancel`")
         ui.hint('start one: `bonsai task "what to build and how to check it"`')
         return 2
     return run_task(opts, s)
@@ -734,8 +815,8 @@ def build_parser() -> argparse.ArgumentParser:
                     "OPENROUTER_API_KEY or BONSAI_CLOUD_KEY in the environment work too")
     sp.add_argument("--forget-key", action="store_true", help="delete the saved key")
     sp.add_argument("--url", help=f"the service's address (default {cfg.DEFAULT_CLOUD_URL})")
-    sp = add("status", cmd_status, "Show what is running and how far it is, what the server has loaded and how much "
-             "memory is left.")
+    sp = add("status", cmd_status, "Show what is running and how far it is, what the server has loaded, how much "
+             "memory is left and how busy the Mac is.")
     sp.add_argument("--live", action="store_true", help="stay on the screen and keep up to date, until Ctrl-C")
     sp.add_argument("--tree", action="store_true", help="show the tree of the task instead of bonsai's own, as large "
                     "as it fits: it grows with every session and blossoms when the plan is done")
@@ -788,14 +869,17 @@ def build_parser() -> argparse.ArgumentParser:
              epilog=[
                  ('bonsai task "Add JSON pointer support to parson; make test must pass"',
                   "a new job: what to build and how to check it"),
-                 ("bonsai task", "go on with the plan in this folder, in the session that was cut off if there is one"),
                  ("bonsai task @goal.md", "a long goal, from a file"),
-                 ("bonsai task --resume", "list the plans in this folder"),
+                 ("bonsai task", "list the plans in this folder"),
+                 ("bonsai task --resume",
+                  "go on with the current one, in the session that was cut off if there is one"),
                  ("bonsai task --resume 2", "switch to the second one and go on with it")])
     sp.set_defaults(local_model_ok=True)
-    sp.add_argument("goal", nargs="*", help="what to build and how to check it; without it, the plan in this folder goes on")
+    sp.add_argument("goal", nargs="*", help="what to build and how to check it; without it, list the plans in this folder")
     sp.add_argument("--resume", type=int, nargs="?", const=0, metavar="N",
-                    help="switch to plan N of this folder and go on with it; without a number, list the plans")
+                    help="go on with the plan in this folder, or switch to its plan N first")
+    sp.add_argument("--cancel", action="store_true", help="put the plan in this folder away, without starting anything. "
+                    "Your code stays, and --resume can bring the plan back")
     sp.add_argument("--fresh", action="store_true",
                     help="begin a new session, even if the last one was cut off and could go on")
     sp.add_argument("-p", "--profile", help=PROFILE_HELP.format(key="task_profile", default="fast"))

@@ -49,6 +49,34 @@ class MachineTests(unittest.TestCase):
         with mock.patch.object(machine, "is_mac", return_value=False):
             self.assertIsNone(machine.power())
 
+    def test_parse_gpu_load(self):
+        def entry(**stats):
+            return {"IOClass": "AGXAcceleratorG13X", "PerformanceStatistics": stats}
+        busy = entry(**{"Device Utilization %": 97, "Renderer Utilization %": 95})
+        self.assertEqual(machine.parse_gpu_load(plistlib.dumps([busy])), 97)
+        self.assertEqual(machine.parse_gpu_load(plistlib.dumps([entry(**{"Device Utilization %": 0}), busy, {}])), 97)
+        self.assertEqual(machine.parse_gpu_load(plistlib.dumps([entry(**{"Device Utilization %": 0})])), 0)
+        for unknown in (plistlib.dumps([entry(), {"IOClass": "x"}]), b"", b"not a plist"):
+            self.assertIsNone(machine.parse_gpu_load(unknown))
+        with mock.patch.object(machine, "is_mac", return_value=False):
+            self.assertIsNone(machine.gpu_load())
+
+    def test_the_cpu_load_is_the_share_since_the_last_look(self):
+        near = 2**32 - 10       # user time passes the end of its counter
+        readings = [(near, 0, 0, 0), (90, 50, 650, 200), (90, 50, 1650, 200), (90, 50, 1650, 200), None]
+        clock = mock.Mock(monotonic=mock.Mock(side_effect=range(100)))
+        with mock.patch.object(machine, "cpu_ticks", side_effect=readings), mock.patch.object(machine, "time", clock):
+            meter = machine.CpuMeter()
+            self.assertEqual([meter.percent() for _ in range(4)], [35, 0, None, None])
+        with mock.patch.object(machine, "cpu_ticks", return_value=None):
+            self.assertIsNone(machine.CpuMeter().percent())
+
+    @unittest.skipUnless(machine.is_mac(), "macOS's own counters")
+    def test_this_mac_says_its_load(self):
+        meter = machine.CpuMeter()
+        self.assertTrue(0 <= meter.percent() <= 100)
+        self.assertIn(machine.gpu_load(), [None, *range(101)])      # CI's virtual Macs may have no such entry
+
     def test_a_warning_only_when_wired_memory_nears_the_limit(self):
         gb = 2**30
         def level(wired, free, pressure="warn", total=16):

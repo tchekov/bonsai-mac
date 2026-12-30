@@ -347,7 +347,7 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
 
     # 1. Plan bookkeeping (cheap checks first, before touching the server).
     if not opts.goal and not opts.resume and not plan.exists():
-        return _no_plan()
+        return _no_plan(plan)
 
     owner = plan.lock_owner() if plan.dir.exists() else None
     if owner and owner != os.getpid():
@@ -405,14 +405,14 @@ def run_task(opts: TaskOptions, settings: Settings) -> int:
 
 
 def list_plans(plan: Plan) -> int:
-    """`bonsai task --resume`: the folder's plans, with the numbers for switch_plan."""
+    """`bonsai task`: the folder's plans, with the numbers for switch_plan."""
     try:
         plans = plan.every()
     except PlanError as exc:
         ui.fail(str(exc))
         return 1
     if not plans:
-        return _no_plan()
+        return _no_plan(plan)
     rows = []
     for number, p in enumerate(plans, 1):
         state = p.load()
@@ -422,15 +422,53 @@ def list_plans(plan: Plan) -> int:
     ui.title(f"Plans in {ui.home_path(plan.project)}")
     ui.table(["", "", "goal", "done", "last worked on"], rows, align="lrlrl", shrink=(2,), keep_start=20)
     ui.say("")
-    if any(p.dir == plan.dir for p in plans):
-        ui.hint("`bonsai task` goes on with ●")
-    ui.hint("`bonsai task --resume <number>` switches to another one and goes on with it")
+    current = next((p for p in plans if p.dir == plan.dir), None)
+    if current and Plan.overall_status(current.load()) != "done":
+        ui.hint("go on with ●: `bonsai task --resume` · cancel it: `bonsai task --cancel`")
+    if len(plans) > 1 or not current:
+        ui.hint(f"go on with {'another' if current else 'one of them'}: `bonsai task --resume <number>`")
+    ui.hint('start a new one: `bonsai task "what to build and how to check it"`')
     ui.say("")
     return 0
 
 
-def _no_plan() -> int:
-    ui.fail("no plan in this directory")
+def cancel_plan(plan: Plan) -> int:
+    """`bonsai task --cancel`: the folder's plan goes to the archive. Nothing is deleted, and the code stays."""
+    if not plan.exists():
+        return _no_plan(plan)
+    try:
+        state = plan.load()
+    except PlanError:           # it can go all the same, but no other command lists it then
+        state = {}
+    try:
+        plan.acquire_lock()
+        try:
+            kept = plan.archive()
+        finally:
+            plan.release_lock()
+    except PlanError as exc:
+        ui.fail(str(exc))
+        if plan.lock_owner():
+            ui.hint("end the run first, with Ctrl-C in its terminal")
+        return 1
+    ui.ok(f"cancelled: {_goal(state) or 'a plan that bonsai could not read'}")
+    ui.info("your code stays as it is")
+    if state and Plan.overall_status(state) != "done":
+        number = [p.dir for p in plan.every()].index(kept) + 1
+        ui.hint(f"bring the plan back and go on with it: `bonsai task --resume {number}`")
+    else:
+        ui.hint(f"the plan is kept in {ui.home_path(kept)}")
+    return 0
+
+
+def _no_plan(plan: Plan) -> int:
+    try:
+        older = plan.every()
+    except PlanError:
+        older = []
+    ui.fail("no plan is current in this directory" if older else "no plan in this directory")
+    if older:
+        ui.hint("list the older ones: `bonsai task`")
     ui.hint('start one: `bonsai task "what to build and how to check it"`')
     return 1
 
@@ -452,7 +490,7 @@ def switch_plan(plan: Plan, number: int, assume_yes: bool) -> bool:
     plans = plan.every()
     if not 1 <= number <= len(plans):
         ui.fail(f"there is no plan {number} in this directory")
-        ui.hint("`bonsai task --resume` lists them")
+        ui.hint("`bonsai task` lists them")
         return False
     old = plans[number - 1]
     if old.dir == plan.dir:
@@ -492,7 +530,7 @@ def leave_plan(plan: Plan, assume_yes: bool) -> bool:
         ui.warn(f"the plan in this folder isn't finished, {done} of {total} tasks are done: {_goal(state)}")
         ui.hint("Work on a new plan changes the code under it. When you go back to it, its notes may be out of "
                 "date, and what it lists as done may not work any more.")
-        ui.hint("`bonsai task` without a goal goes on with it")
+        ui.hint("`bonsai task --resume` goes on with it")
     return _confirm("Start a new plan anyway?", assume_yes)
 
 
@@ -588,7 +626,7 @@ def _run_plan(opts: TaskOptions, settings: Settings, plan: Plan, project: str, t
         if opts.goal:
             if plan.exists():
                 plan.archive()
-                ui.info("the plan that was here is kept: `bonsai task --resume` lists it")
+                ui.info("the plan that was here is kept: `bonsai task` lists it")
             plan.create(opts.goal)
     except PlanError as exc:
         plan.release_lock()
@@ -813,7 +851,7 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             if ui.Screen.active is not None:        # the suite's view: it says how to go on
                 return 130
             ui.warn(f"interrupted after {ui.duration(result.seconds)}; the task stays where it was")
-            ui.hint("go on in the same session: `bonsai task` · with a new one: `bonsai task --fresh`")
+            ui.hint("go on in the same session: `bonsai task --resume` · with a new one: `bonsai task --resume --fresh`")
             return 130
 
         took = summary.session_summary(result.seconds, result.stats.compactions, full.fired, ended=datetime.now())
@@ -868,7 +906,7 @@ def _moved(plan: Plan, view: taskview.TaskView | None) -> int:
     if view:
         view.close()
     ui.fail(f"{ui.home_path(plan.project)} was moved, replaced or deleted while the task ran")
-    ui.hint("run `bonsai task` again from the folder's new location to resume")
+    ui.hint("go on from the folder's new location: `bonsai task --resume`")
     return 1
 
 
@@ -916,6 +954,6 @@ def _final(plan: Plan, started: float, iterations: int, code: int, reason: str, 
     if code != 0:
         ui.say("")
         waits = any(t.waits_for_answer for t in Plan.tasks(state))
-        ui.hint("answer the agent: `bonsai task` in a terminal, without `-y`, asks you" if waits and
-                Plan.overall_status(state) == "blocked" else "go on with it: `bonsai task`")
+        ui.hint("answer the agent: `bonsai task --resume` in a terminal, without `-y`, asks you" if waits and
+                Plan.overall_status(state) == "blocked" else "go on with it: `bonsai task --resume`")
     ui.say("")

@@ -135,7 +135,7 @@ class RealPiTests(IsolatedTest):
         stop(run, int(started.read_text()))
         run.wait(timeout=30)
         before = len((self.served / "requests.jsonl").read_text().splitlines())
-        again = subprocess.run(command, cwd=self.project, env=self.env, stdin=subprocess.DEVNULL,
+        again = subprocess.run([*command, "--resume"], cwd=self.project, env=self.env, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=240)
         self.assertEqual(again.returncode, 0, again.stdout)
         requests = [json.loads(line) for line in (self.served / "requests.jsonl").read_text().splitlines()[before:]]

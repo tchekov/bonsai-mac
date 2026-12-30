@@ -126,7 +126,7 @@ class ShownTests(IsolatedTest):
                 self.assertNotEqual(out, status())
             lines = out.splitlines()
             self.assertLessEqual(max(map(len, lines)), cols)
-            for text in ("bonsai 0", "9.9 GB wired", "3 of 8 tasks done", "paused T3 title 3", "go on with it: `bonsai task`"):
+            for text in ("bonsai 0", "9.9 GB wired", "3 of 8 tasks done", "paused T3 title 3", "go on with it: `bonsai task --resume`"):
                 self.assertIn(text, flat(re.sub("[▘▝▀▖▌▞▛▗▚▐▜▄▙▟█]", " ", out)))
             tall = sum(blocks([line]) > 0 for line in lines)
             sizes.append(tall)
@@ -135,7 +135,7 @@ class ShownTests(IsolatedTest):
         self.assertGreater(sizes[-1], 25)
         plan.archive()
         with window(80, 24):
-            self.assertIn("none yet: it grows with `bonsai task`", status("--tree"))
+            self.assertIn("none yet: it grows with `bonsai task \"goal\"`", status("--tree"))
             self.assertNotIn("none yet", status())
 
     def test_status_shows_the_running_task_and_the_plan_here_otherwise(self):

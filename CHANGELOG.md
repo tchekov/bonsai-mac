@@ -51,10 +51,16 @@ when it is blocked, and the last check of a run goes through a list. The evals c
   It is off until you say yes in `bonsai setup` or run `bonsai garden --on`, because bonsai notes each task for it: the
   date, the folder's name, the model, the sessions and tasks, and whether it finished. The notes stay on your Mac.
   `bonsai eval garden` shows the recorded eval runs in the same way, without any notes.
-- **`bonsai task --resume` lists the plans in a folder,** and `bonsai task --resume 2` goes on with the second one.
+- **`bonsai task` lists the plans in a folder,** and `bonsai task --resume 2` goes on with the second one.
   Only the plan is switched, not your code. So bonsai asks first if there are commits since you last worked on
   that plan, or uncommitted files. If you go on, the first session is told to check the notes and finished tasks
   that its task needs.
+- **`bonsai task --cancel` puts the plan in this folder away,** for example after an interrupted run that you don't want to
+  go on with. `bonsai status` names the command and then no longer lists the plan. Your code stays as it is, and
+  `bonsai task --resume` with its number brings the plan back. While a run works on the plan, it refuses.
+- **`bonsai status` shows how busy the Mac is:** the load of the GPU, of all CPU cores together, and the power that the
+  whole Mac draws. macOS updates the power once a minute. For the running task it also shows the step, how full the
+  context is and the tokens per second, as it already did for a single session.
 - **A suite that tests what more memory is worth**, `16g-spare-memory`: Bonsai's faster PQ2_0 file on `fast`,
   80K with an f16 cache for `long`, and a larger file of Muse Glimmer (`bonsai setup --download glimmer-xs`,
   11.5 GB). No built-in profile changes.
@@ -80,7 +86,7 @@ when it is blocked, and the last check of a run goes through a list. The evals c
 - **`bonsai task` goes on in the same conversation** after Ctrl-C, a crash, a restart or the time limit, and so does the
   task loop in evals. Before, the task got a new session, which had to find its way back into the code. The model first
   reads the conversation again. It gets a new session if you switched the model, if the old one had
-  used 80% of its room, or if you want one: `bonsai task --fresh`. That one is now told that the last session was cut
+  used 80% of its room, or if you want one: `bonsai task --resume --fresh`. That one is now told that the last session was cut
   off. Tried with the real Pi and a made-up model, not on a Mac yet.
 - **bonsai warns about memory only when it matters.** `bonsai status` told you to close other apps as soon as
   macOS reported "warn", which a loaded model causes by itself: it came up in 623 of 917 recorded sessions, and
@@ -89,6 +95,11 @@ when it is blocked, and the last check of a run goes through a list. The evals c
   14.5 GB (1 of them). It suggests what helps: a still wallpaper, and no videos, games or other local models,
   because other apps' ordinary memory can be swapped out. Sessions, summaries and benchmarks use the same levels.
   The rule that ends a session at 15 GB is unchanged, and records still keep macOS's level.
+- **`bonsai status` uses the width of the window.** Beside the tree of a task, its text got 64 columns in any window.
+  A task's title now stays on one line and is cut where that ends, not after 60 characters. An eval run is called by
+  its id instead of its folder, so the problem, the model and the profile stay readable. If a run goes on elsewhere
+  and this folder has a plan too, that plan takes one line, which says so. The text after a state, such as running or
+  paused, starts in the same column as the one after a bar.
 - The README, the docs and `bonsai profile edit` no longer say that a 16 GB Mac stalls from 13.8 GB wired. A
   session at 14.35 GB ran at normal speed. 13.8 GB stays the most that a profile should wire.
 - **The check against your goal works through a list.** The last task of a plan first writes down everything the goal
@@ -165,6 +176,9 @@ when it is blocked, and the last check of a run goes through a list. The evals c
   packages are untested, and `xcodebuild` probably fails. `"sandbox": "normal"` in `config.json` brings the old one back.
 - **`bonsai watch` no longer prints every step by itself.** `-v` does that now, and `-vv` prints what `-v` did, as in
   `bonsai task`. In a script it still prints every step.
+- **`bonsai task` without a goal no longer goes on with the plan.** It lists the folder's plans, as `bonsai eval` and
+  `bonsai profile` list theirs, and `bonsai task --resume` goes on. With an option for a run, such as `-y`, but neither
+  a goal nor `--resume`, it stops with an error.
 - **`bonsai task --new` is gone.** `bonsai task "…"` starts a new plan without it and keeps the old one. If the old
   one isn't finished, it asks first. In a script, add `-y`.
 - **`bonsai eval run` no longer prints every step by itself** either. `-v` does that now, and `-vv` prints what `-v`

@@ -388,6 +388,6 @@ def show_last(project: Path, logs: list[Path], root: str, replay: int | None, st
     if not steps and plan.exists():
         ui.hint("every step: `bonsai watch -v`")
     if Plan(project).exists():
-        ui.hint("the plan and its progress: `bonsai status` · go on with it: `bonsai task`")
+        ui.hint("the plan and its progress: `bonsai status` · go on with it: `bonsai task --resume`")
     ui.say("")
     return 0

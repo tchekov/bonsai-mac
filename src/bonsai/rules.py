@@ -9,7 +9,7 @@ reading. What ends it, and what the loop (task._loop) then does:
   the Mac is about to run out of memory     pauses the model server, resumes          MemoryGuard
   one tool call ran past the limit          resumes, and names the call               session.tool_limit
   the run's time limit                      the run stops                             --max-minutes
-  Ctrl-C, kill, the window closed           the run stops; `bonsai task` goes on
+  Ctrl-C, kill, the window closed           the run stops; `bonsai task --resume` goes on
 
 Progress then counts the session:
 

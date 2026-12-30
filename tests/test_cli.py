@@ -219,15 +219,26 @@ class CliTests(IsolatedTest):
             rc, out = self.capture(cli.main, ["task", "list", "-d", str(self.tmp)])
         self.assertEqual(rc, 2)
         self.assertIn("looks like a command", out)
-        self.assertIn("`bonsai task --resume`", " ".join(out.split()))
+        self.assertIn("list the plans here: `bonsai task` ·", " ".join(out.split()))
         run.assert_not_called()
         self.assertFalse(Plan(self.tmp).exists())
-        with mock.patch("bonsai.task.run_task", return_value=0) as run:
-            for argv, code in ((["--resume"], 1), (["--resume", "2", "--dry-run"], 2), (["--resume", "2", "goal"], 2)):
-                self.assertEqual(self.capture(cli.main, ["task", *argv, "-d", str(self.tmp)])[0], code)
+        with mock.patch("bonsai.task.run_task") as run, mock.patch("bonsai.task.cancel_plan", return_value=0) as cancel:
+            for argv in (["goal"], ["--resume"], ["--resume", "2"], ["--dry-run"]):
+                self.assertEqual(self.capture(cli.main, ["task", "--cancel", *argv, "-d", str(self.tmp)])[0], 2)
+            cancel.assert_not_called()
+            self.assertEqual(self.capture(cli.main, ["task", "--cancel", "-d", str(self.tmp)])[0], 0)
+            cancel.assert_called_once()
             run.assert_not_called()
-            self.assertEqual(self.capture(cli.main, ["task", "--resume", "2", "-d", str(self.tmp)])[0], 0)
-        self.assertEqual(run.call_args[0][0].resume, 2)
+        with mock.patch("bonsai.task.run_task", return_value=0) as run:
+            for argv, code in (([], 1), (["-y"], 2), (["-p", "lite"], 2), (["-m", "qwen-35b"], 2), (["--fresh"], 2),
+                               (["--dry-run"], 2), (["--resume", "2", "--dry-run"], 2), (["--resume", "2", "goal"], 2)):
+                with mock.patch.dict(os.environ):       # -m sets BONSAI_MODEL
+                    rc, out = self.capture(cli.main, ["task", *argv, "-d", str(self.tmp)])
+                self.assertEqual(rc, code, (argv, out))
+            run.assert_not_called()
+            for argv, number in ((["2"], 2), ([], 0), (["-y"], 0), (["--fresh"], 0), (["--dry-run"], 0)):
+                self.assertEqual(self.capture(cli.main, ["task", "-d", str(self.tmp), "--resume", *argv])[0], 0)
+                self.assertEqual(run.call_args[0][0].resume, number)
         with mock.patch("bonsai.task.run_task", return_value=0) as run:
             rc, _ = self.capture(cli.main, ["task", "list", "the", "files", "-d", str(self.tmp)])
         self.assertEqual(rc, 0)
@@ -353,6 +364,81 @@ class CliTests(IsolatedTest):
                              "bonsai watch"):
                     self.assertIn(text, flat(out))              # nothing is cut off
 
+    def test_status_shortens_to_the_room_there_is(self):
+        """The title of a task and the name of an eval run take one line each and use all of it."""
+        from bonsai import runners, server
+        run = self.home / "bonsai/evals/runs/2026-12-30-2247-m1pro-16g-waterbook-multi-pi-glimmer-fast"
+        plan = Plan(run / "repo")
+        plan.create("goal")
+        state = plan.load()
+        state["tasks"][0]["title"] = "Implement the duties report with its effort, " + "and the rest of it " * 12
+        plan._save(state)
+        cut, seen = {}, {}
+        with mock.patch.object(server, "is_up", return_value=False), \
+                mock.patch.object(runners, "running_tasks", return_value=[{"project": str(plan.project), "pid": 1}]):
+            for eval_run in (False, True):
+                if eval_run:
+                    (run / "run.json").write_text("{}")
+                for cols, rows, flags in ((60, 24, []), (80, 24, []), (120, 24, []), (80, 50, ["--tree"]),
+                                          (120, 30, ["--tree"]), (180, 34, ["--tree"])):
+                    with mock.patch.dict(os.environ, {"COLUMNS": str(cols), "LINES": str(rows)}):
+                        rc, out = self.capture(cli.main, ["status", *flags])
+                    lines = out.splitlines()
+                    self.assertEqual((rc, too_wide(out, cols - 1)), (0, []), out)      # the live view cuts at the last
+                    title = next(line for line in lines if "T0 Implement" in line)
+                    self.assertTrue(title.endswith("…"), out)
+                    self.assertFalse(any("rest of it" in line for line in lines if line != title), out)
+                    cut[cols, bool(flags)] = len(title[title.index("T0"):])
+                    seen[eval_run, cols, bool(flags)] = next(x.split("task  ")[1].strip() for x in lines if "task  " in x)
+        self.assertGreater(cut[180, True], 60)
+        self.assertEqual(len(title), 179)
+        self.assertEqual(seen[True, 60, False], "2026-12-30-2247…waterbook-multi-pi-glimmer-fast")
+        self.assertEqual(seen[True, 80, False], run.name)
+        self.assertEqual(seen[True, 180, True], run.name)
+        self.assertRegex(seen[False, 60, False], r"^~/bonsai/evals/runs/2026.*…/repo$")
+
+    def test_status_of_a_running_session(self):
+        from bonsai import runners, server
+        plan = Plan(self.home / "proj")
+        plan.create("goal")
+        plan.logs.mkdir(exist_ok=True)
+        log = [{"type": "session_meta", "timestamp": 1000, "label": "T0 · plan", "context_limit": 49152},
+               {"type": "step_finish", "timestamp": 9000,
+                "part": {"tokens": {"total": 15300}, "metrics": {"generation": 19.4}}},
+               {"type": "session_end", "timestamp": 9900}]
+        with mock.patch.object(server, "is_up", return_value=False), \
+                mock.patch.object(Plan, "lock_owner", return_value=5123), \
+                mock.patch.object(runners, "running_tasks", return_value=[{"project": str(plan.project), "pid": 5123}]):
+            for events, shown in ((0, "a session is starting"), (2, "step 2 · ctx 15.3K/48K (31%) · 19.4 t/s"),
+                                  (3, "a session is starting")):
+                if events:
+                    (plan.logs / "iter-01.jsonl").write_text("".join(json.dumps(e) + "\n" for e in log[:events]))
+                for cols in (60, 120):
+                    with terminal(cols):
+                        rc, out = self.capture(cli.main, ["status"])
+                    self.assertEqual((rc, too_wide(out, cols - 1)), (0, []), out)
+                    self.assertIn(shown, out)
+                    texts = [re.search(r"(?:━|─|running|stopped)  +(?=\S)", line) for line in out.splitlines()]
+                    self.assertEqual(len({m.end() for m in texts if m}), 1, out)        # one column for all
+                    if cols == 120:
+                        below = next(line for line in out.splitlines() if shown in line)
+                        self.assertEqual(below.index(shown), next(m.end() for m in texts if m), out)
+                    self.assertEqual(("ctx" in out, "a session" in out), (events == 2, events != 2), out)
+
+    def test_status_says_how_busy_the_mac_is(self):
+        from bonsai import server
+        for gpu, cores, power, shown in (
+                (98, 12, machine.Power(31.4), "━━━━━━━━━─  98% GPU · 12% CPU · 31 W"), (0, 3, None, "──────────  0% GPU · 3% CPU"),
+                (None, 12, None, "load    12% CPU"), (None, None, None, "")):
+            with mock.patch.object(server, "is_up", return_value=False), \
+                    mock.patch.object(machine, "gpu_load", return_value=gpu), \
+                    mock.patch.object(machine.CpuMeter, "percent", return_value=cores), \
+                    mock.patch.object(machine, "power", return_value=power), terminal(60):
+                rc, out = self.capture(cli.main, ["status"])
+            self.assertEqual((rc, too_wide(out, 60)), (0, []), out)
+            self.assertIn(shown, out)
+            self.assertEqual("load " in out, bool(shown), out)
+
     def test_status_of_a_run_without_a_plan(self):
         """A single session or a benchmark goes on elsewhere, and a plan waits in this folder."""
         from bonsai import runners, server
@@ -377,21 +463,23 @@ class CliTests(IsolatedTest):
                 mock.patch.object(machine, "memory", return_value=mem), \
                 mock.patch.object(Path, "cwd", return_value=here.project), \
                 mock.patch.object(runners, "running_tasks", return_value=live):
-            self.assertIn("● running  single session\n", status())        # no log yet: the model is loading
+            self.assertIn("● running   single session\n", status())        # no log yet: the model is loading
             (run / "logs/iter-01.jsonl").write_text("".join(json.dumps(e) + "\n" for e in log))
             for cols in (120, 80, 60):
                 out = status(cols)
-                for text in ("● running single session · 8m1", "step 2 · ctx 15.3K/48K (31%)", "○ paused T0 ",
+                for text in ("● running single session · 8m1", "step 2 · ctx 15.3K/48K (31%)",
+                             "○ paused this folder's plan: 0 of 1 done",
                              "bonsai watch"):
                     self.assertIn(text, flat(out))
                 self.assertLess(out.index("● running"), out.index("○ paused"))
-                self.assertRegex(out, r"here +─")
+                self.assertRegex(out, r"here +○")
                 self.assertNotIn("go on with it", out)              # it would be refused while this runs
+                self.assertIn("cancel the plan in this folder: `bonsai task --cancel`", flat(out))
                 bars = [re.search("[━─]{10}", line) for line in out.splitlines()]
                 self.assertEqual(len({m.start() for m in bars if m}), 1, out)      # memory and plan, aligned
             live[0].update(project=str(self.home / "evals/benches/16g-probes"), kind="bench")
             out = status()
-            self.assertIn("● running  benchmark", out)
+            self.assertIn("● running   benchmark", out)
             self.assertNotIn("bonsai watch", out)
             live[0].update(project=str(here.project), kind="single")
             self.assertNotIn("paused", status())                    # it runs in this very folder
@@ -418,13 +506,14 @@ class CliTests(IsolatedTest):
         plan.create("goal")
         with mock.patch.object(server, "is_up", return_value=False), \
                 mock.patch.object(Path, "cwd", return_value=plan.project):
-            for status, expect in (("pending", ["paused", "`bonsai task`"]), ("done", ["complete"]),
-                                   ("blocked", ["only blocked tasks are left", "answer the agent's question and go on: `bonsai task`"])):
+            for status, expect in (("pending", ["paused", "go on with it: `bonsai task --resume`"]), ("done", ["complete"]),
+                                   ("blocked", ["only blocked tasks are left", "answer the agent's question and go on: `bonsai task --resume`"])):
                 state = plan.load()
                 state["tasks"][0]["status"] = status
                 plan._save(state)
                 rc, out = self.capture(cli.main, ["status"])
                 self.assertIn("not downloaded", out)
+                self.assertEqual("cancel it: `bonsai task --cancel`" in out, status != "done", out)
                 for text in expect:
                     self.assertIn(text, out, status)
 

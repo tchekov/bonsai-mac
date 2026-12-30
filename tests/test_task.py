@@ -595,7 +595,7 @@ class TaskLoopTests(IsolatedTest):
         with mock.patch.object(session, "_steer", press):
             rc, out = self.run_task(goal)
         self.assertEqual((rc, self.records()[-1]["interrupted"]), (130, True), out)
-        self.assertIn("with a new one: `bonsai task --fresh`", out)
+        self.assertIn("with a new one: `bonsai task --resume --fresh`", out)
 
     def test_a_run_is_noted_for_the_garden_only_if_it_is_on(self):
         self.settings.garden = True
@@ -811,6 +811,33 @@ class TaskLoopTests(IsolatedTest):
             self.assertRegex(out, r"(?m)^  ●  2  Add JSON Patch +1 of 2 ")
             self.assertNotIn("broken", out)
 
+    def test_cancel_puts_the_plan_away(self):
+        plan = Plan(self.project)
+        self.assertEqual(self.capture(task.cancel_plan, plan)[0], 1)        # nothing here
+        self.assertFalse(plan.dir.exists())
+        self.older_plan()
+        self.assertIn("go on with ●: `bonsai task --resume` · cancel it", flat(self.capture(task.list_plans, plan)[1]))
+        plan.lock_path.write_text(str(os.getppid()))        # a run that goes on
+        rc, out = self.capture(task.cancel_plan, plan)
+        self.assertEqual((rc, plan.exists(), plan.lock_path.exists()), (1, True, True), out)
+        self.assertIn("Ctrl-C", out)
+        plan.lock_path.unlink()
+        rc, out = self.capture(task.cancel_plan, plan)
+        self.assertEqual((rc, plan.exists(), plan.lock_owner()), (0, False, None), out)
+        self.assertIn("cancelled: Add JSON Patch", out)
+        self.assertIn("`bonsai task --resume 2`", out)
+        self.assertEqual([p.load()["goal"] for p in plan.every()], ["Add JSON Pointer", "Add JSON Patch"])
+        rc, out = self.run_task()
+        self.assertEqual((rc, "list the older ones: `bonsai task`" in out), (1, True), out)
+        rc, out = self.capture(task.list_plans, plan)
+        self.assertEqual((rc, "●" in out, "`bonsai task --resume <number>`" in flat(out)), (0, False, True), out)
+        self.assertTrue(self.capture(task.switch_plan, plan, 2, True)[0])
+        self.assertEqual(plan.load()["goal"], "Add JSON Patch")
+        plan.state_path.write_text("{")
+        rc, out = self.capture(task.cancel_plan, plan)
+        self.assertEqual((rc, plan.exists()), (0, False))
+        self.assertIn("could not read", out)
+
     def test_resume_without_plan(self):
         rc, out = self.run_task()
         self.assertEqual(rc, 1)
@@ -826,7 +853,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(self.runs(), [])
         ensure.assert_not_called()                  # so the model isn't loaded for nothing
         self.assertIn("only blocked tasks are left: T0 (need an API key)", flat(out))
-        self.assertIn("`bonsai task` in a terminal, without `-y`, asks you", flat(out))
+        self.assertIn("`bonsai task --resume` in a terminal, without `-y`, asks you", flat(out))
 
     def blocked(self):
         """T1 is done, T2 waits for an answer, T3 got stuck."""

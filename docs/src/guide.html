@@ -85,8 +85,8 @@ is no plan to show yet, because the first session makes it.</p>
 watching. <code>-v</code> prints every step of the run so far and then follows it, and <code>-vv</code> adds whole thoughts
 and every diff. Both show the text while the model writes it, as <code>bonsai task -v</code> does. <code>-n 30</code> starts with the last 30 lines. With nothing running,
 <code>bonsai watch</code> shows the tasks of the last run. In an eval suite, <code>-v</code> starts with the suite's
-earlier problems. <code>bonsai status</code> is about the server and the memory
-too, and <code>--live</code> keeps it on the screen.</p>
+earlier problems. <code>bonsai status</code> is about the server, the memory
+and the load of the GPU and CPU too, and <code>--live</code> keeps it on the screen.</p>
 <p>To tell the agent something while it works, use <code>bonsai steer "the tests are in tests/"</code>. It gets the message
 after its current tool call. Don't do this too often: the model then reads its whole session again, which takes several
 minutes when the session is long.</p>
@@ -94,11 +94,11 @@ minutes when the session is long.</p>
 <code>.bonsai/state.json</code>. Notes in <code>.bonsai/PLAN.md</code> are shown to every session.</p>
 
 <h3 id="stop">Stopping and resuming</h3>
-<p>Ctrl-C stops a run, and <code>bonsai task</code> without a goal goes on with it in the same folder. The agent keeps
+<p>Ctrl-C stops a run, and <code>bonsai task --resume</code> goes on with it in the same folder. The agent keeps
 its conversation, also after a crash, a restart or the time limit: it knows what it has read and tried, and only loses
 the answer or command it was in the middle of. First the model reads the conversation again. For 15K tokens that takes
 about a minute with Qwen 35B on <code>fast</code> and 4 to 5 with Bonsai, estimated from benchmarks.</p>
-<p>Say you stopped it because the agent was on the wrong track. Then <code>bonsai task --fresh</code> gives the task a new
+<p>Say you stopped it because the agent was on the wrong track. Then <code>bonsai task --resume --fresh</code> gives the task a new
 session, which starts from the plan and your files as they are now. bonsai does that by itself if you switch the model,
 if the old session had used 80% of its room, or if its conversation is gone.</p>
 <p>With <code>--commit</code>, bonsai commits after every session, so you can see later what each one did.</p>
@@ -106,9 +106,9 @@ if the old session had used 80% of its room, or if its conversation is gone.</p>
 <table><thead><tr><th>when</th><th>what to do</th></tr></thead><tbody>
 <tr><td>the plan is done</td><td>review the changes</td></tr>
 <tr><td>it has run for 12 hours or 30 sessions (<code>--max-minutes</code>, <code>--max-sessions</code>)</td>
-  <td><code>bonsai task</code> goes on</td></tr>
+  <td><code>bonsai task --resume</code> goes on</td></tr>
 <tr><td>only tasks it couldn't finish are left, or three in a row got stuck</td><td>read the reason and fix what blocks them,
-  then <code>bonsai task</code>. If the agent has a question, it asks you for the answer first and passes it on (not with
+  then <code>bonsai task --resume</code>. If the agent has a question, it asks you for the answer first and passes it on (not with
   <code>-y</code> or in a script)</td></tr>
 <tr><td>the Mac ran out of memory for the fourth time</td><td>close other apps, or use a smaller profile</td></tr>
 <tr><td>the agent changed the project's git settings</td><td>look at <code>.git/config</code> before you run git there</td></tr>
@@ -120,11 +120,11 @@ command that runs for more than 10 minutes ends its session, and the next sessio
 <h3 id="plans">Several plans in one folder</h3>
 <p>Say you stopped "Add JSON Pointer" after 3 of 6 tasks, and now you run <code>bonsai task "Add JSON Patch"</code> in the
 same folder. bonsai asks first, because the old plan isn't finished. If you say yes, it keeps the old plan and starts
-the new one. <code>bonsai task --resume</code> lists both:</p>
+the new one. <code>bonsai task</code> lists both:</p>
 <pre><code>      goal                done  last worked on
    1  Add JSON Pointer  3 of 6  22 Dec 09:16
 ●  2  Add JSON Patch    1 of 4  23 Dec 15:16</code></pre>
-<p><code>bonsai task</code> goes on with the plan marked ●. <code>bonsai task --resume 1</code> switches to the other one and goes
+<p><code>bonsai task --resume</code> goes on with the plan marked ●. <code>bonsai task --resume 1</code> switches to the other one and goes
 on with its fourth task. A plan keeps its number.</p>
 <p>Only the plan is switched, not your code. What the second plan changed is still there when the first one goes on, so its
 notes may be out of date: a function has moved, or something it lists as done is broken now. That is why bonsai asks
@@ -132,6 +132,9 @@ before it switches, if there are commits since then or uncommitted files. It can
 If you go on, it tells the agent in the first session that the code may have changed, and to check the notes and finished
 tasks that its task needs. If you know what changed, tell it with <code>bonsai steer "…"</code>.
 Finishing one plan before you start the next avoids all this.</p>
+<p>If you don't want to go on with a plan, <code>bonsai task --cancel</code> puts it away without starting another one.
+<code>bonsai status</code> then no longer shows it. Your code stays as it is, and <code>bonsai task --resume 1</code> brings
+the plan back.</p>
 
 <h3 id="overnight">Before a long run</h3>
 <ul>

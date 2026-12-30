@@ -12,7 +12,7 @@ goes through its files and says who writes what.</p>
     iter-01.jsonl     everything session 1 did
     iterations.jsonl  one line of numbers per session
   lock                the process working here now
-  archive/            older plans; bonsai task --resume lists them</code></pre>
+  archive/            older plans; bonsai task lists them</code></pre>
 <p>Commit the first four with your code if you want to keep how a change came about. bonsai puts the others into a
 <code>.gitignore</code>.</p>
 
@@ -69,8 +69,9 @@ blocked</code> the agent says that it can't go on and why, in <code>--result</co
 <code>JOURNAL.jsonl</code>, updates the task, and renews the task list in <code>PLAN.md</code>
 ([[plan.Plan.checkpoint]]).</p>
 <p>A blocked task gets a second try when the others are done. If it is still blocked at the end of the run, it depends on
-who blocked it. Tasks that bonsai set aside because they got stuck start afresh with the next <code>bonsai task</code>. A
-task that the agent blocked usually needs an answer from you. The next <code>bonsai task</code> asks for it before it loads
+who blocked it. Tasks that bonsai set aside because they got stuck start afresh with the next
+<code>bonsai task --resume</code>. A
+task that the agent blocked usually needs an answer from you. The next <code>bonsai task --resume</code> asks for it before it loads
 the model, and every later session on that task is told what you said ([[plan.Plan.answer]]).</p>
 
 <h2 id="checks">CHECKS.md</h2>

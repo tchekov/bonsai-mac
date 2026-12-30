@@ -1,4 +1,4 @@
-"""The Mac bonsai runs on: chip, macOS, memory and power, from the system's own tools."""
+"""The Mac bonsai runs on: chip, macOS, memory, load and power, from the system's own tools."""
 from __future__ import annotations
 
 import os
@@ -7,6 +7,7 @@ import plistlib
 import re
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 
 
@@ -90,20 +91,29 @@ CRITICAL_ROOM_GB = 1.5
 _libsystem = None
 
 
+def _system():
+    """macOS's own library, for what none of its programs says quickly."""
+    global _libsystem
+    if _libsystem is None:
+        import ctypes
+        lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
+        lib.mach_host_self.restype = ctypes.c_uint
+        lib.this_host = ctypes.c_uint(lib.mach_host_self())     # asked once: macOS counts every call
+        _libsystem = lib
+    return _libsystem
+
+
 def process_footprint(pid: int) -> int:
     """A process's physical footprint in bytes, as Activity Monitor's Memory column and
     `top`'s MEM show it: its own resident and compressed (or swapped) pages. RSS leaves the
     compressed ones out, so a process whose memory went to swap looks small there.
     0 if unknown (not macOS, another user's process, gone)."""
-    global _libsystem
     if not is_mac() or pid <= 0:
         return 0
     import ctypes
     try:
-        if _libsystem is None:
-            _libsystem = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
         buf = ctypes.create_string_buffer(512)   # struct rusage_info_v0 and later
-        if _libsystem.proc_pid_rusage(ctypes.c_int(pid), ctypes.c_int(0), buf) != 0:
+        if _system().proc_pid_rusage(ctypes.c_int(pid), ctypes.c_int(0), buf) != 0:
             return 0
     except (OSError, AttributeError):
         return 0
@@ -182,15 +192,20 @@ def power() -> Power | None:
     return parse_power(out)
 
 
+def _entries(plist: bytes) -> list[dict]:
+    """What `ioreg -a` printed, without what isn't an entry; [] if it can't be read."""
+    try:
+        found = plistlib.loads(plist) if plist.strip() else []
+    except Exception:   # plistlib raises several kinds (InvalidFileException, ExpatError, ValueError)
+        return []
+    return [e for e in (found if isinstance(found, list) else [found]) if isinstance(e, dict)]
+
+
 def parse_power(plist: bytes) -> Power | None:
     """`ioreg -a` output -> Power. Its PowerTelemetryData holds SystemLoad, the whole system's
     draw in mW whether it runs on the adapter (then equal to SystemPowerIn) or the battery."""
-    try:
-        entries = plistlib.loads(plist) if plist.strip() else []
-    except Exception:   # plistlib raises several kinds (InvalidFileException, ExpatError, ValueError)
-        return None
-    for entry in entries if isinstance(entries, list) else [entries]:
-        tele = entry.get("PowerTelemetryData") if isinstance(entry, dict) else None
+    for entry in _entries(plist):
+        tele = entry.get("PowerTelemetryData")
         if not isinstance(tele, dict):
             continue
         key = "SystemLoad" if tele.get("SystemLoad") else "SystemPowerIn"
@@ -200,6 +215,62 @@ def parse_power(plist: bytes) -> Power | None:
             return Power(watts=mw / 1000, source="adapter" if entry.get("ExternalConnected") else "battery",
                          accumulated=acc if isinstance(acc, int) else 0, count=n if isinstance(n, int) else 0)
     return None
+
+
+def gpu_load() -> int | None:
+    """How busy the GPU is now, in percent, from its entry in the I/O Registry (no sudo
+    needed). None if unknown."""
+    if not is_mac():
+        return None
+    try:
+        out = subprocess.run(["ioreg", "-a", "-r", "-d", "1", "-c", "IOAccelerator"], capture_output=True,
+                             timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return parse_gpu_load(out)
+
+
+def parse_gpu_load(plist: bytes) -> int | None:
+    """`ioreg -a` output -> percent: of the busiest one if there are several."""
+    stats = [entry.get("PerformanceStatistics") for entry in _entries(plist)]
+    found = [s.get("Device Utilization %") for s in stats if isinstance(s, dict)]
+    return max((min(n, 100) for n in found if isinstance(n, int)), default=None)
+
+
+def cpu_ticks() -> tuple[int, int, int, int] | None:
+    """The time all cores together have spent since boot on programs, on the system, idle and on programs
+    with a low priority (user, system, idle, nice). None if unknown."""
+    if not is_mac():
+        return None
+    import ctypes
+    try:
+        lib = _system()
+        ticks, count = (ctypes.c_uint * 4)(), ctypes.c_uint(4)
+        # 3: HOST_CPU_LOAD_INFO, a struct of these four counters
+        if lib.host_statistics(lib.this_host, ctypes.c_int(3), ticks, ctypes.byref(count)) != 0:
+            return None
+    except (OSError, AttributeError):
+        return None
+    return tuple(ticks)
+
+
+class CpuMeter:
+    """How busy all cores together were since the last look."""
+    SHORTEST = 0.3      # seconds: over less, a single program that starts decides the number
+
+    def __init__(self) -> None:
+        self._ticks, self._at = cpu_ticks(), time.monotonic()
+
+    def percent(self) -> int | None:
+        if self._ticks is None:
+            return None
+        time.sleep(max(0.0, self._at + self.SHORTEST - time.monotonic()))
+        before, now = self._ticks, cpu_ticks()
+        if now is None:
+            return None
+        self._ticks, self._at = now, time.monotonic()
+        spent = [(b - a) % 2**32 for a, b in zip(before, now)]      # the counters start again at 2^32
+        return round(100 * (1 - spent[2] / sum(spent))) if sum(spent) else None
 
 
 def memory_hogs(count: int = 4) -> list[tuple[str, float]]:
