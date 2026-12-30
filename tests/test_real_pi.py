@@ -115,7 +115,7 @@ class RealPiTests(IsolatedTest):
         self.addCleanup(neighbour.shutdown)
         secret, planted = self.home / "secret.txt", self.home / "planted.txt"
         secret.write_text("only yours\n")
-        program = self.tmp / "program"
+        program = self.project / "program"      # not in self.tmp, which the strict sandbox hides
         program.write_bytes(bytes(range(256)) * 36)
         (self.served / "replies.json").write_text(json.dumps({
             "T0": [["bash", {"command": f'"{sys.executable}" -c {shlex.quote(ADD_TASK)}'}],
