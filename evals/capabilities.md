@@ -16,7 +16,8 @@ numbers as examples, not as rates.
   `16g-hard` and `16g-repeats`.
 - Five of the prompts (parson, orderdesk-refactor, sqlite-reports) also said how to work,
   which may have helped both models. Newer versions don't, and most of these problems have
-  since been [replaced by harder ones](problems/CHANGELOG.md) that no local model has run yet.
+  since been [replaced by harder ones](problems/CHANGELOG.md): the results are
+  [further down](#harder-problems).
 
 ## The task loop (`bonsai task`)
 
@@ -41,6 +42,35 @@ numbers as examples, not as rates.
 | signup-a11y | 35/35, 29 min | 35/35, 22 min |
 | semver-tests | 24/50, context full after 53 min | 50/50, as its context filled |
 | sales-report | 25/25, 26 min | 14/25, 21 min |
+
+## Harder problems
+
+Version 2.0 of the problems, one run per cell, 24 to 29 December 2026, on bonsai 0.8.0 and
+`fast`. Muse Glimmer 1.5 30B (UD-IQ2_XXS) ran them too. The large jobs ran in the task loop for at most
+16 hours, and "finished" means that the model said so:
+
+| large job | milestones or levels | Bonsai | Qwen 35B | Glimmer |
+|---|---:|---|---|---|
+| waterbook: port eight reports to JavaScript | 8 | 3, time up | 7, finished after 12.8 h | 7, finished after 5.7 h |
+| airtime: a web server for a radio station | 8 | 1, time up | 3, finished after 9.3 h | 8, finished after 12.0 h |
+| uplink: a codec in C, as small as possible | 8 | 0, time up | no valid run | 5, finished after 8.3 h |
+| calendar-rules: eight features for calcurse | 8 | no valid run | 2, time up | 3, time up |
+
+The two runs without a result ended early because of mistakes in bonsai, which 0.9 fixes. In calendar-rules,
+a mistake in the checks took one milestone away from Glimmer.
+
+The small ones ran in one session each, with today's checks:
+
+| small job | checks | Bonsai | Qwen 35B | Glimmer |
+|---|---:|---|---|---|
+| kennel: find and fix a bug | 4 | 0, context full | 0, context full | 0, context full |
+| sightings: a request with a wrong assumption | 7 | 6, 32 min | 2, context full | 7, 60 min |
+| ledger-import: a vague request | 20 | 14, 29 min | 15, context full | 17, 55 min |
+| sales-report: data analysis | 25 | 25, 36 min | 17, context full | 25, 26 min |
+
+Glimmer got the furthest in three of the four large jobs and as far as Qwen in the fourth, although it writes only
+6.4 tokens per second, against 11 to 12 for Bonsai and 18 to 20 for Qwen 35B. Three of the large jobs start
+with the easy part done [since version 2.1](problems/CHANGELOG.md), so new runs don't compare with these.
 
 ## What it does well
 
@@ -103,6 +133,5 @@ numbers as examples, not as rates.
   2.5 is compressed from, did the three parson problems in one session each in
   the cloud (`cloud-qwen3.8-27b-kilo`, on Kilo, which bonsai used then): 15/15, 44/44 and 124/124 in 3,
   7 and 20 minutes. Bonsai 2 and DeepSeek V4.1 Flash haven't run yet.
-- **Muse Glimmer 1.5 30B** (a trial, `16g-glimmer`): 44/44 on json-pointer in 1.6 h
-  at 6.9 tokens per second, but 13.8 GB wired at the peak, at the edge of a 16 GB
-  Mac. One run.
+- **Bonsai on large jobs.** It got the least done in the three where it has a valid run. Whether that
+  is the model or how the loop splits the work for it, one run each can't say.

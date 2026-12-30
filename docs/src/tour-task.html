@@ -204,11 +204,13 @@ the plan, the last commit and the changed files from before and after each sessi
 ([[plan.Plan.fingerprint]]).</p>
 
 <h2 id="exit">7. The end</h2>
-<p>The last task of a plan compares the result with the goal, sentence by sentence, and adds a new task for everything that
-doesn't match. In older runs, like our example, the last task only ran the tests again. The model had written these
-tests with the same misunderstandings as the code, so they passed: 16 of 45 finished runs still failed a hidden
-test.</p>
-<div class="note"><p>No local model has run the new version yet, so whether it helps is open.</p></div>
+<p>The last task of a plan writes down everything the goal asks for, tries each point, and adds a new task for everything
+that doesn't match (<a href="plan-files.html#checks">CHECKS.md</a>). In older runs, like our example, the last task only
+ran the tests again. The model had written these tests with the same misunderstandings as the code, so they passed: 16 of
+45 finished runs still failed a hidden test.</p>
+<div class="note"><p>Version 0.8 compared the result with the goal too, but without a list. In the first large jobs, three
+of five such checks found nothing, and all three jobs failed hidden tests. Whether the list finds more hasn't been
+measured yet.</p></div>
 <p>[[task._final]] prints a table of all sessions and the reason the run ended. The exit code says the same to a
 script:</p>
 <table><thead><tr><th>code</th><th>meaning</th></tr></thead><tbody>

@@ -124,8 +124,9 @@ are a single run, so treat them as examples rather than success rates
 - **The compression costs time.** Qwen3.8 27B, which Bonsai 2.5 was made from, solved the three parson
   problems in the cloud in 3 to 20 minutes, with full scores. Bonsai needed hours for similar ones.
 
-Most of these problems have since been replaced by [harder ones](evals/problems/README.md), which no
-local model has run yet.
+Most of these problems have since been replaced by [harder ones](evals/problems/README.md). In the
+[first runs on them](evals/capabilities.md#harder-problems), up to 16 hours each, a third model, Muse Glimmer 1.5
+30B, got the furthest.
 
 ## Tips and tricks
 
