@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import config as cfg
-from . import cloud, gitsafe, harness, machine, preflight, proc, rules, runners
+from . import cloud, cutoff, gitsafe, harness, machine, preflight, proc, rules, runners
 from . import sandbox, server, session, steer, summary, taskview, ui
 from .brief import brief
 from .config import Settings
@@ -41,6 +41,7 @@ class TaskOptions:
     variant: str = "high"
     max_iter: int = 30
     max_minutes: float = cfg.TASK_MAX_MINUTES
+    fresh: bool = False     # a new session, even if the last one was cut off and could go on (cutoff.py)
     resumed: bool = False   # go on as if the run had never stopped (evals/interrupted.py): its sessions
     time_used: float = 0.0  # so far (earlier) and these seconds count for the limits
     commit: bool = False
@@ -97,7 +98,7 @@ def session_message(task: Task, resumed: str = "", call: str = "", limit: float 
     early, "context" (ContextGuard; `call` names a very long output that filled it), "memory"
     (MemoryGuard) or "tool" (a tool call ran past session.tool_limit: `call` names it, `limit` is the
     limit in seconds);
-    "interrupted": an eval run that goes on after an interruption; "aside": its second try
+    "interrupted": it was cut off (cutoff.py), and its conversation doesn't go on; "aside": its second try
     (Plan.retry); "plan": T0 again, whose session ended without a reason of its own. The loop
     adds the brief (brief.py)."""
     if task.id == "T0":
@@ -535,7 +536,7 @@ def _dry_run(opts: TaskOptions, settings: Settings, plan: Plan, target: prefligh
     if target.profile is not None and target.profile.experimental:
         preflight.warn_experimental(target.profile)
     print_banner(plan, state, target, opts)
-    following = "" if opts.goal else _what_next(plan, state, _can_ask(opts))
+    following = "" if opts.goal else _what_next(plan, state, _can_ask(opts), target, opts.fresh)
     ui.say("")
     if old:
         done, total = Plan.counts(old)
@@ -551,7 +552,7 @@ def _dry_run(opts: TaskOptions, settings: Settings, plan: Plan, target: prefligh
     return 0
 
 
-def _what_next(plan: Plan, state: dict, can_ask: bool) -> str:
+def _what_next(plan: Plan, state: dict, can_ask: bool, target: preflight.Target, fresh: bool) -> str:
     """The tasks as they are, and what a run would do with them (_loop and _next decide the same way)."""
     taskview.TaskView(plan, started=0, minutes=0, ends_at=0).print_tasks()
     waiting = [f"{t.id} ({ui.safe(t.question)})" if t.question else t.id for t in Plan.tasks(state) if t.waits_for_answer]
@@ -563,6 +564,9 @@ def _what_next(plan: Plan, state: dict, can_ask: bool) -> str:
     if task is None:
         return ("the plan is complete, so a run would do nothing" if Plan.overall_status(state) == "done" else
                 f"only blocked tasks are left, so a run would stop at once: {ui.safe(Plan.why_blocked(state))}")
+    last = None if fresh else cutoff.last_session(plan)
+    if cutoff.goes_on(plan, state, task, last, target.model, harness.context_limit(target.window)):
+        return f"a run would reopen the session on {task.id} that was cut off, {ui.safe(task.title)}"
     return (f"the first session would work on {task.id}, {ui.safe(task.title)}"
             + (", its second try" if again else ", which gets a fresh start" if task.id in reopened else ""))
 
@@ -682,11 +686,19 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
     # The agent can edit the project's .git/config. Remember how it was before it ran, and
     # check again after every session (see gitsafe).
     git_baseline = gitsafe.snapshot(plan.project)   # accepted by check_git_config in run_task
+    lost = cutoff.lost_record(plan.logs)
+    if lost:
+        record_iteration(plan, lost)
+    cut_off = cutoff.last_session(plan)
     if opts.resumed:
         for r in summary.read_records(plan.logs):
             progress.add(r)
     elif plan.reopen_stuck():
         ui.info("tasks that were set aside get a fresh start")
+    if cut_off:
+        progress.resume = (str(cut_off.get("task") or ""), "interrupted", "")
+        if opts.fresh:
+            cut_off = None
     max_sessions = opts.max_iter + progress.cut_off
 
     while True:
@@ -712,21 +724,33 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
         elif target.cloud is not None:
             preflight.ensure_target(settings, target)       # its gateway, should it have ended
 
-        replanning = progress.replan[0] == task.id
+        limit = harness.context_limit(target.window)
+        reopened = cut_off if cutoff.goes_on(plan, state, task, cut_off, target.model, limit) else {}
+        cut_off = None
+        replanning = progress.replan[0] == task.id or bool(reopened.get("replan"))
+        log_path = plan.logs / f"iter-{n:02d}.jsonl"
         changed = " " + CODE_CHANGED.format(task=task.id) if state.get("code_changed") else ""
-        message = _message(task, progress, settings) + changed + "\n\n" + brief(plan, state, task)
+        if reopened:
+            message = cutoff.NOTE + cutoff.PLAN_NOW
+            ui.info(f"{task.id} goes on in the session that was cut off. The model first reads its conversation "
+                    f"again, up to {ui.tokens(reopened['context'])} tokens")
+        else:
+            message = _message(task, progress, settings) + changed
+        message += "\n\n" + brief(plan, state, task)
         try:
             launch = harness.task_session(plan.project, settings, target, variant=opts.variant,
                                     title=f"{project} #{n:02d} {task.id}: {task.title}"[:100],
-                                    message=message, n=n, unsafe=opts.unsafe_no_sandbox,
+                                    message=message, n=n, reopen=str(reopened.get("session_id") or ""),
+                                    unsafe=opts.unsafe_no_sandbox,
                                     local_ports=opts.local_ports)
         except (harness.HarnessError, sandbox.SandboxError) as exc:
             ui.fail(str(exc))
             exit_code, reason = 1, "Pi could not start"
             break
+        if reopened:
+            cutoff.log_note(log_path, plan.project)
         before, points = plan.fingerprint(), plan.points()
-        log_path = plan.logs / f"iter-{n:02d}.jsonl"
-        full = rules.ContextGuard(harness.context_limit(target.window))
+        full = rules.ContextGuard(limit)
         nudge = rules.ContextNudge(full.limit, plan, task.id)
         memory = rules.MemoryGuard() if target.profile is not None else None
         result = session.run_session(
@@ -766,7 +790,7 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             "hung_tool": result.hung_tool, "filled_by": _long_output(full),
             "changed": plan.fingerprint() != before,
             "goal_check": _checked(points, plan.points()) if task.is_goal_check else None,
-            "replan": replanning, "retry": task.retried, "nudged": bool(nudge.note),
+            "replan": replanning, "reopened": bool(reopened), "fresh": opts.fresh, "retry": task.retried, "nudged": bool(nudge.note),
             "task_status": status, "plan_status": state.get("status"),
             "next": following.id if following else None, **result.stats.as_dict(),
         }
@@ -786,7 +810,7 @@ def _loop(opts: TaskOptions, settings: Settings, plan: Plan, project: str, targe
             if ui.Screen.active is not None:        # the suite's view: it says how to go on
                 return 130
             ui.warn(f"interrupted after {ui.duration(result.seconds)}; the task stays where it was")
-            ui.hint("go on with it: `bonsai task`")
+            ui.hint("go on in the same session: `bonsai task` · with a new one: `bonsai task --fresh`")
             return 130
 
         took = summary.session_summary(result.seconds, result.stats.compactions, full.fired, ended=datetime.now())
@@ -846,13 +870,15 @@ def _moved(plan: Plan, view: taskview.TaskView | None) -> int:
 
 
 def delete_old_sessions(plan: Plan) -> None:
-    """Delete Pi's copies of this project's task sessions but the newest: bonsai's own logs have
-    everything. One that can't be deleted stays for the next run's turn. Pi's settings folders of
-    projects that no longer exist go too."""
+    """Delete Pi's copies of this project's task sessions but the newest, or the one that can go
+    on (cutoff.py): bonsai's own logs have everything. One that can't be deleted stays for the next
+    run's turn. Pi's settings folders of projects that no longer exist go too."""
     harness.prune_config_roots()
     records = summary.read_records(plan.logs)
     kept = [r for r in records if r.get("session_id") and not r.get("session_deleted")]
-    deleted = {r["session_id"] for r in kept[:-1] if harness.delete_session(plan.project, r["session_id"])}
+    newest = (cutoff.last_session(plan) or (kept or [{}])[-1]).get("session_id")
+    deleted = {sid for sid in dict.fromkeys(r["session_id"] for r in kept)
+               if sid != newest and harness.delete_session(plan.project, sid)}
     if deleted:
         for r in records:
             if r.get("session_id") in deleted:

@@ -103,9 +103,9 @@ bonsai eval run 16g-small
   results, the lower half what the agent does. `-v` prints every step instead, and `-vv` prints them
   in full. `bonsai watch -v` in another terminal prints every step since the start of the pass, and
   with `--dir passes/<suite>/<pass>` those of an earlier one.
-- **An interrupted run goes on where it stopped,** and the pause doesn't count as time. It starts
-  over only if the prompt, the profile or bonsai's instructions changed in between. To end it early
-  and score what is there, use `bonsai eval check <run>`.
+- **An interrupted run goes on where it stopped,** in the same conversation with the agent, and the
+  pause doesn't count as time. It starts over only if the prompt, the profile or bonsai's instructions
+  changed in between. To end it early and score what is there, use `bonsai eval check <run>`.
 - **Git gets a run once it has ended.** Until then its log still holds your user name, so bonsai puts a
   `.gitignore` into its folder. An interrupted run counts as not ended while its suite can continue it.
 - **Every model has its own passes.** Add `-m qwen-35b` for Qwen 35B's, also with `eval list`.

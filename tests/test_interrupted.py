@@ -13,7 +13,7 @@ from unittest import mock
 
 from helpers import IsolatedTest, flat
 
-from bonsai import cli, harness, preflight, proc, task
+from bonsai import cli, cutoff, harness, preflight, proc, task
 from bonsai.config import Settings
 from bonsai_evals import clean, collection, interrupted, listing, recheck, report, suites
 from bonsai.plan import Plan
@@ -33,7 +33,8 @@ folder = args[args.index("--session-dir") + 1]
 with open(home + "/sessions", "a") as fh:
     fh.write(json.dumps([sid, json.loads(sys.stdin.readline())["message"]]) + "\\n")
 kept = [f for f in os.listdir(folder) if sid in f]
-open(os.path.join(folder, kept[0] if kept else "2026-12-23T06-00-00-000Z_" + sid + ".jsonl"), "a").close()
+with open(os.path.join(folder, kept[0] if kept else "2026-12-23T06-00-00-000Z_" + sid + ".jsonl"), "a") as fh:
+    fh.write(json.dumps({{"type": "session", "id": sid, "cwd": os.getcwd()}}) + "\\n")
 def emit(ev):
     print(json.dumps(ev), flush=True)
 emit({{"type": "message_end", "message": {{"role": "user", "content": []}}}})
@@ -41,7 +42,7 @@ for command in step.get("shell", []):
     subprocess.run(command, shell=True)
 emit({{"type": "message_start", "message": {{"role": "assistant"}}}})
 emit({{"type": "message_end", "message": {{"role": "assistant", "timestamp": int(time.time() * 1000),
-     "stopReason": "stop", "content": [{{"type": "text", "text": "ok"}}],
+     "stopReason": "toolUse" if step.get("cut") else "stop", "content": [{{"type": "text", "text": "ok"}}],
      "usage": {{"input": 100, "output": 50, "cacheRead": 0, "cacheWrite": 0, "totalTokens": 150}}}}}})
 if step.get("cut"):
     time.sleep(0.3)
@@ -158,9 +159,12 @@ class LoopTests(_Base):
         self.assertEqual(done["metrics"]["output_tokens"], 200)
         self.assertEqual([g["after"] for g in done["continued"]], [1000])
         self.assertIn("interrupted after 16m40s", (rdir / "report.md").read_text())
-        text = self.sessions()[-1][1]
-        self.assertIn("This session's task: T2", text)
-        self.assertIn("The previous session on T2 was cut off when the run was interrupted. Its file edits", text)
+        (_, planning), (_, first), (cut_off, _), (again, text) = self.sessions()
+        self.assertEqual(again, cut_off)                        # Pi reopens the conversation
+        self.assertTrue(text.startswith(cutoff.NOTE), text)
+        self.assertIn("- T2 pending: title T2 (this task)", text)
+        self.assertEqual([r.get("reopened") for r in report.session_records(rdir)], [False, False, False, True])
+        self.assertTrue(all(r["session_deleted"] for r in report.session_records(rdir)))
         self.assertEqual(suites.read_passes(self.root, "loop")[0].status, "complete")
 
     def test_a_crash_is_an_interruption_too(self):
@@ -189,6 +193,17 @@ class LoopTests(_Base):
         self.assertEqual(done["metrics"]["output_tokens"], 200)     # the lost session's are counted
         third = report.session_records(rdir)[2]
         self.assertEqual((third["n"], third["task"], third["interrupted"]), (3, "T2", True))
+
+    def test_without_the_conversation_the_task_gets_a_new_session(self):
+        rdir = self.interrupt_loop()
+        for path in harness.session_dir(rdir / "repo").glob("*.jsonl"):
+            path.unlink()
+        rc, out = self.finish_loop()
+        self.assertEqual(rc, 0, out)
+        (cut_off, _), (new, text) = self.sessions()[-2:]
+        self.assertNotEqual(new, cut_off)
+        self.assertIn("This session's task: T2", text)
+        self.assertIn("The previous session on T2 was cut off when the run was interrupted. Its file edits", text)
 
     def test_interrupted_before_there_was_a_plan_and_again_after(self):
         with mock.patch.object(task.preflight, "ensure_target", side_effect=KeyboardInterrupt):
@@ -313,7 +328,7 @@ class SingleTests(_Base):
         self.assertEqual(self.runs(), [rdir])
         (first, prompt), (second, note) = self.sessions()
         self.assertEqual(first, second)
-        self.assertEqual((prompt, note), ("Write hello.txt\n", interrupted.CONTINUE))
+        self.assertEqual((prompt, note), ("Write hello.txt\n", cutoff.NOTE))
         log = (rdir / "logs" / "iter-01.jsonl").read_text()
         self.assertEqual(log.count('"session_meta"'), 2)        # one conversation, one log
         self.assertIn("This session was interrupted", log)

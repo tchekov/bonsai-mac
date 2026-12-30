@@ -28,6 +28,11 @@ The reason for each default (model, window, cache, limits) is in
 - **The check against the goal has a list, and bonsai counts what is open.** The agent isn't asked if it needs another
   session: in the first round on the 2.0 problems it stopped with room left and missed parts of the goal. Not evaluated
   yet.
+- **A session that was cut off goes on in its conversation,** also in the task loop. Every task still gets a session of its
+  own, and the plan still carries everything. But a new session on a task that the one before hadn't finished took 10
+  to 12 steps to its first edit, 12 minutes for Qwen 35B and 19 to 20 for Glimmer and Bonsai (medians of 61 sessions,
+  most of them after a full context). Reading 15K tokens again takes 1 to 5 minutes, estimated from benchmarks. No run
+  has shown the gain yet.
 - **A task's tree follows from the plan and its logs.** Nothing about it is saved, so it is the same in `bonsai task`,
   `watch` and `status`. The three local models have one species each.
 

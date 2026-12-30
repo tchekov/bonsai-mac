@@ -6,10 +6,9 @@ the run is waiting: its working copy, plan and agent session stay as they are, i
 checks haven't run (they write into the working copy, where the agent could read them), and
 the suite's next start goes on with it instead of starting the problem again.
 
-- Task loop: the plan carries it. The task that was cut off gets a fresh session, told that
-  the last one was interrupted (task.RESUME_NOTE), and the loop's counts go on (rules.Progress).
-- Single session: Pi reopens the same conversation (harness.saved_session), less the answer
-  or command it was in.
+Pi reopens the conversation that was cut off, less the answer or command it was in (cutoff.py). A
+task loop's counts go on too (rules.Progress), and if the conversation isn't worth reopening, its plan
+carries the run: the task gets a new session, told that the last one was interrupted.
 
 The time limit counts the time the run was working, not the pause. A run whose setup changed
 in between starts over: its two halves would answer different questions.
@@ -18,25 +17,18 @@ from __future__ import annotations
 
 import hashlib
 import json
-import time
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
 from bonsai import config as cfg
-from bonsai import events, ui
+from bonsai import cutoff, ui
 from bonsai.harness import saved_session
 from bonsai.plan import Plan
-from bonsai.session import log_event
-from bonsai.task import record_iteration
 from .collection import _write_info, effective_info, read_info, release_to_git, run_path
 
 KEY = "continue"
 VERSIONS = ("bonsai", "pi", "llama_server", "macos")     # noted when they change in between
-
-CONTINUE = (f"{events.RUNNER_NOTE} This session was interrupted and goes on now. Your file edits are kept; "
-            "an answer or a command you were in the middle of was cut off. Look at the current files where "
-            "you aren't sure, then continue the task from where you stopped.")
 
 
 def setup(prompt: str, spec: dict, target) -> dict:
@@ -112,39 +104,12 @@ def reopen(rdir: Path, fresh: dict, used: float) -> dict:
 
 
 def _record_cut_off(rdir: Path, info: dict) -> None:
-    """A session that a crash cut off has a log but no record in iterations.jsonl: count it
-    from the log, or the run would lose its tokens and tool calls."""
-    logs = _live_logs(rdir, info)
-    paths = sorted(p for p in logs.glob("iter-*.jsonl") if not p.is_symlink())
-    if not paths:
-        return
-    n = int(paths[-1].stem.split("-")[1])
-    parts: list[list[dict]] = []        # the log of a reopened single session holds several
-    for ev in events.read_log(paths[-1])[0]:
-        if ev.get("type") == "session_meta":
-            parts.append([])
-        if parts:
-            parts[-1].append(ev)
-    try:
-        records = [json.loads(x) for x in (logs / "iterations.jsonl").read_text().splitlines() if x.strip()]
-    except (OSError, ValueError):
-        records = []
-    if len(parts) <= sum(1 for r in records if r.get("n") == n):
-        return
-    stats = events.Stats()
-    for ev in parts[-1]:
-        stats.add(ev)
-    stamps = [ev["timestamp"] for ev in parts[-1] if isinstance(ev.get("timestamp"), (int, float))]
-    task = "single" if info.get("mode") == "single" else stats.label.split(" ")[0]
-    record = {"n": n, "task": task, "model": info.get("model"), "profile": info.get("profile"),
-              "started": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(min(stamps, default=0) / 1000)),
-              "seconds": round((max(stamps, default=0) - min(stamps, default=0)) / 1000, 1),
-              "rc": None, "interrupted": True, **stats.as_dict()}
-    if info.get("mode") == "multi":
-        record_iteration(Plan(rdir / "repo"), record)
-        return
-    with open(logs / "iterations.jsonl", "a") as fh:
-        fh.write(json.dumps(record) + "\n")
+    """A single session that a crash cut off gets its record now (the task loop does it itself)."""
+    record = cutoff.lost_record(rdir / "logs") if info.get("mode") == "single" else None
+    if record:
+        record.update(task="single", model=info.get("model"), profile=info.get("profile"))
+        with open(rdir / "logs" / "iterations.jsonl", "a") as fh:
+            fh.write(json.dumps(record) + "\n")
 
 
 def goal(repo: Path, prompt: str) -> str:
@@ -158,9 +123,8 @@ def message(repo: Path, prompt: str, log: Path) -> str:
     has the prompt already."""
     if not saved_session(repo):
         return prompt
-    log_event(log, {"type": "status", "timestamp": int(time.time() * 1000),
-                    "text": "bonsai told the agent: " + CONTINUE})
-    return CONTINUE
+    cutoff.log_note(log)
+    return cutoff.NOTE
 
 
 def close(rdir: Path) -> None:

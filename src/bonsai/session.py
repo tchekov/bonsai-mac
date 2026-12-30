@@ -324,7 +324,7 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
             record({"type": "status", "timestamp": int(time.time() * 1000), "text": ui.strip_ansi(text)})
 
         record({"type": "session_meta", "timestamp": int(time.time() * 1000), "label": label,
-                "context_limit": context_limit})
+                "context_limit": context_limit, "model": launch.model, "profile": launch.profile or None})
         spinner = ui.Spinner(label)
         # in a script, whole events are enough
         agent = _Agent(launch, record, err, livetext.Writer(log_path), deltas=spinner.live)

@@ -88,8 +88,9 @@ when it is complete and a new pass begins.</p>
 the memory it takes. It takes minutes and repeats well, which makes it the better tool for questions about speed.</p>
 
 <h3 id="interrupted">After an interruption</h3>
-<p>The run that was cut off goes on too ([[evals.interrupted]]). The task loop resumes its plan, and a single session gets
-its whole conversation back. Two details matter for the result:</p>
+<p>The run that was cut off goes on too ([[evals.interrupted]]), and the agent gets its conversation back
+([[cutoff.goes_on]]). A task loop also has its plan: if the conversation isn't worth reopening, for example because it was
+nearly full, the task gets a new session. Two details matter for the result:</p>
 <ul>
   <li><strong>The hidden tests wait.</strong> They would leave files in the project, and the agent could read them when it
     continues.</li>

@@ -28,7 +28,7 @@ from pathlib import Path
 from . import config as cfg
 from . import cloud, gitsafe, sandbox, server, ui
 from .models import PROVIDER, Profile
-from .plan import TARGET_PCT, PlanError, check_dirs, ensure_dir, open_for_write
+from .plan import TARGET_PCT, PlanError, check_dirs, ensure_dir, open_for_write, read_text_safe
 
 CONTEXT_MARGIN = 2048         # tokens: end a session this far before its limit
 
@@ -76,6 +76,8 @@ class Launch:
     prompt: str = ""
     session_id: str = ""
     local_ports: tuple[int, ...] = ()
+    model: str = ""             # both as the session's record names them
+    profile: str = ""
 
 
 def executable() -> Path | None:
@@ -218,9 +220,10 @@ def _write(project: Path, path: Path, text: str) -> None:
         fh.write(text)
 
 
-def reset_agent_dir(project: Path, kind: str = "task") -> Path:
+def reset_agent_dir(project: Path, kind: str = "task", keep_scratch: bool = False) -> Path:
     """Empty Pi's agent directory except its sessions: whatever a session left there
-    (an extension, a SYSTEM.md, a link) is gone before the next one starts."""
+    (an extension, a SYSTEM.md, a link) is gone before the next one starts. `keep_scratch`: its
+    throwaway files stay too, for a conversation that goes on and knows them."""
     root = config_root(project)
     cfg.state_dir().mkdir(parents=True, exist_ok=True)
     ensure_dir(cfg.state_dir(), root)
@@ -230,8 +233,9 @@ def reset_agent_dir(project: Path, kind: str = "task") -> Path:
     if directory.is_symlink():
         directory.unlink()
     ensure_dir(root, directory)
+    kept = ("sessions", tmp_dir(project, kind).name) if keep_scratch else ("sessions",)
     for entry in os.scandir(directory):
-        if entry.name == "sessions" and entry.is_dir(follow_symlinks=False):
+        if entry.name in kept and entry.is_dir(follow_symlinks=False):
             continue
         path = Path(entry.path)
         if entry.is_dir(follow_symlinks=False):
@@ -245,7 +249,7 @@ def reset_agent_dir(project: Path, kind: str = "task") -> Path:
 
 
 def ensure_pi_config(project: Path, settings: cfg.Settings, target, worker_prompt: bool = True,
-                     kind: str = "task", compact: bool = True) -> Path:
+                     kind: str = "task", compact: bool = True, keep_scratch: bool = False) -> Path:
     """Rebuild Pi's agent directory for this project: one model, lean settings and, for tasks,
     the worker prompt."""
     window = target.window
@@ -276,7 +280,7 @@ def ensure_pi_config(project: Path, settings: cfg.Settings, target, worker_promp
         elif provider == PROVIDER:
             # Pi sees a localhost address, not which service is behind it: the plainest dialect
             model["compat"] = {"supportsStore": False, "maxTokensField": "max_tokens"}
-    reset_agent_dir(project, kind)
+    reset_agent_dir(project, kind, keep_scratch)
     models = {
         "$schema": "https://pi.dev/schemas/models.schema.json",
         "providers": {
@@ -450,18 +454,20 @@ def check_sandbox(project: Path, settings: cfg.Settings, unsafe: bool = False,
 
 
 def task_session(project: Path, settings: cfg.Settings, target, *, variant: str, title: str, message: str,
-                 n: int, unsafe: bool = False, local_ports: tuple[int, ...] = ()) -> Launch:
-    """Session `n` of a task loop: the worker prompt, and no compaction."""
-    return _session(project, settings, target, session_id(n), title, message, variant, unsafe, local_ports,
-                    worker_prompt=True, compact=False)
+                 n: int, reopen: str = "", unsafe: bool = False, local_ports: tuple[int, ...] = ()) -> Launch:
+    """Session `n` of a task loop: the worker prompt, and no compaction. `reopen`: the id of a session
+    whose conversation goes on (cutoff.py)."""
+    return _session(project, settings, target, reopen or session_id(n), title, message, variant, unsafe, local_ports,
+                    worker_prompt=True, compact=False, keep_scratch=bool(reopen))
 
 
 def single_session(project: Path, settings: cfg.Settings, target, *, variant: str, title: str, prompt: str,
                    unsafe: bool = False, compact: bool = True, local_ports: tuple[int, ...] = ()) -> Launch:
     """One eval session. `compact=False`: Pi doesn't compact, so the caller can end the session at
     a full context instead. An interrupted run's conversation goes on: Pi reopens it."""
-    return _session(project, settings, target, saved_session(project) or session_id(1), title, prompt, variant,
-                    unsafe, local_ports, worker_prompt=False, compact=compact)
+    saved = saved_session(project)
+    return _session(project, settings, target, saved or session_id(1), title, prompt, variant,
+                    unsafe, local_ports, worker_prompt=False, compact=compact, keep_scratch=bool(saved))
 
 
 def _session(project: Path, settings: cfg.Settings, target, sid: str, title: str, prompt: str, variant: str,
@@ -504,7 +510,8 @@ def _launch(project: Path, settings: cfg.Settings, target, kind: str, args: list
         if fence is None:
             raise HarnessError("no Pi sandbox available; run with --unsafe-no-sandbox in a VM or throwaway account")
         argv = fence.wrap(argv)
-    return Launch(argv, project, env, local_ports=tuple(local_ports))
+    return Launch(argv, project, env, local_ports=tuple(local_ports), model=target.model,
+                  profile=target.profile.name if target.profile else "")
 
 
 def saved_session(project: Path) -> str:
@@ -517,6 +524,21 @@ def saved_session(project: Path) -> str:
         return ""
     sid = files[-1].stem.partition("_")[2] if files else ""
     return sid if SESSION_ID.fullmatch(sid) and ".." not in sid else ""
+
+
+def can_reopen(project: Path, sid: str) -> bool:
+    """Does Pi still have session `sid` of this folder? Without it (deleted, or the folder was moved),
+    `--session-id` starts an empty session under that id. The id comes from logs the agent can write."""
+    if not SESSION_ID.fullmatch(sid) or ".." in sid:
+        return False
+    try:
+        for path in session_dir(project).rglob(f"*_{sid}.jsonl"):
+            header = json.loads(read_text_safe(path, project).partition("\n")[0])
+            if header.get("id") == sid and os.path.realpath(header["cwd"]) == os.path.realpath(project):
+                return True
+    except (OSError, PlanError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return False
 
 
 def delete_session(project: Path, sid: str) -> bool:

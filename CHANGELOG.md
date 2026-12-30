@@ -72,6 +72,11 @@ when it is blocked, and the last check of a run goes through a list. The evals c
   tokens a second and writes 27 to 29, against 84 to 147 and 16 to 20. It wires about 1 GB more (12.7 GB), so keep other apps
   closed. The v2.1 round is its first task run, so the default changed before one had finished. Runs before that used
   the old settings.
+- **`bonsai task` goes on in the same conversation** after Ctrl-C, a crash, a restart or the time limit, and so does the
+  task loop in evals. Before, the task got a new session, which had to find its way back into the code. The model first
+  reads the conversation again. It gets a new session if you switched the model, if the old one had
+  used 80% of its room, or if you want one: `bonsai task --fresh`. That one is now told that the last session was cut
+  off. Tried with the real Pi and a made-up model, not on a Mac yet.
 - **bonsai warns about memory only when it matters.** `bonsai status` told you to close other apps as soon as
   macOS reported "warn", which a loaded model causes by itself: it came up in 623 of 917 recorded sessions, and
   they ran at a similar speed to the others. Now bonsai goes by wired memory, the part that can't be swapped out.

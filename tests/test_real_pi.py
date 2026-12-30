@@ -15,6 +15,7 @@ import socketserver
 import subprocess
 import sys
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -107,6 +108,64 @@ class RealPiTests(IsolatedTest):
             os.kill(json.loads(server.pid_file().read_text())["pid"], signal.SIGTERM)
         except (OSError, ValueError):       # it never started, or has ended
             pass
+
+    def cut_off(self, stop) -> tuple[str, list]:
+        """A task run whose T1 is cut off in its first command by `stop(bonsai, pid of Pi)`, and the run after
+        it. Returns the second run's output and the messages of its first request."""
+        started, program = self.project / "started", '"%s" -c %s' % (sys.executable, shlex.quote(ADD_TASK))
+        (self.served / "replies.json").write_text(json.dumps({
+            "T0": [["bash", {"command": program}],
+                   ["bash", {"command": "bonsai checkpoint --task T0 --status done --result 'two tasks'"}]],
+            "T1": [["bash", {"command": 'echo half > "$TMPDIR/note.txt"; echo $PPID > started; sleep 60'}],
+                   ["bash", {"command": 'cat "$TMPDIR/note.txt"'}],
+                   ["write", {"path": "hello.txt", "content": "hello\n"}],
+                   ["bash", {"command": "bonsai checkpoint --task T1 --status done --result ok"}]],
+            "T2": [["write", {"path": ".bonsai/CHECKS.md", "content": "- [x] hello => `cat hello.txt`: hello\n"}],
+                   ["bash", {"command": "bonsai checkpoint --task T2 --status done --result ok"}]]}))
+        command = [sys.executable, str(self.driver), "task", *([] if MAC else ["--unsafe-no-sandbox"])]
+        run = subprocess.Popen([*command, "Say hello in hello.txt"], cwd=self.project, env=self.env,
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                               preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
+        self.addCleanup(run.stdout.close)
+        self.addCleanup(run.kill)
+        end = time.monotonic() + 120
+        while not (started.exists() and started.read_text().strip()) and run.poll() is None and time.monotonic() < end:
+            time.sleep(0.05)
+        self.assertTrue(started.exists(), run.stdout.read() if run.poll() is not None else "T1 never began")
+        stop(run, int(started.read_text()))
+        run.wait(timeout=30)
+        before = len((self.served / "requests.jsonl").read_text().splitlines())
+        again = subprocess.run(command, cwd=self.project, env=self.env, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=240)
+        self.assertEqual(again.returncode, 0, again.stdout)
+        requests = [json.loads(line) for line in (self.served / "requests.jsonl").read_text().splitlines()[before:]]
+        chats = [r["body"]["messages"] for r in requests if r["path"] == "/v1/chat/completions" and r["body"].get("stream")]
+        return again.stdout, chats[0]
+
+    def check_it_went_on(self, said: str, messages: list) -> None:
+        text = [json.dumps(m, ensure_ascii=False) for m in messages]
+        self.assertEqual([m["role"] for m in messages if m["role"] != "system"],
+                         ["user", "assistant", "tool", "user"], "\n".join(text))
+        self.assertIn("This session's task: T1", text[-4])
+        self.assertIn("sleep 60", text[-3])
+        self.assertIn("This session was interrupted and goes on now", text[-1])
+        self.assertIn("goes on in the session that was cut off", said)
+        records = [json.loads(line) for line in (self.project / ".bonsai/logs/iterations.jsonl").read_text().splitlines()]
+        self.assertEqual([(r["task"], r["interrupted"], r.get("reopened", False)) for r in records],
+                         [("T0", False, False), ("T1", True, False), ("T1", False, True), ("T2", False, False)], said)
+        self.assertEqual(records[1]["session_id"], records[2]["session_id"])
+        log = (self.project / ".bonsai/logs/iter-03.jsonl").read_text()
+        self.assertIn("half", log)                  # the scratch folder is as the conversation knows it
+        self.assertEqual((self.project / "hello.txt").read_text(), "hello\n")
+
+    def test_ctrl_c_and_then_on_in_the_same_conversation(self):
+        self.check_it_went_on(*self.cut_off(lambda run, pi: run.send_signal(signal.SIGINT)))
+
+    def test_a_crash_and_then_on_in_the_same_conversation(self):
+        def crash(run, pi):         # as when the Mac restarts: nobody gets to write anything down
+            run.kill()
+            os.kill(pi, signal.SIGKILL)
+        self.check_it_went_on(*self.cut_off(crash))
 
     def test_a_task_from_the_goal_to_the_end(self):
         neighbour = socketserver.TCPServer(("127.0.0.1", 0), Neighbour)

@@ -80,8 +80,14 @@ minutes when the session is long.</p>
 <code>.bonsai/state.json</code>. Notes in <code>.bonsai/PLAN.md</code> are shown to every session.</p>
 
 <h3 id="stop">Stopping and resuming</h3>
-<p>Ctrl-C stops a run, and <code>bonsai task</code> without a goal resumes it in the same folder. With
-<code>--commit</code>, bonsai commits after every session, so you can see later what each one did.</p>
+<p>Ctrl-C stops a run, and <code>bonsai task</code> without a goal goes on with it in the same folder. The agent keeps
+its conversation, also after a crash, a restart or the time limit: it knows what it has read and tried, and only loses
+the answer or command it was in the middle of. First the model reads the conversation again. For 15K tokens that takes
+about a minute with Qwen 35B on <code>fast</code> and 4 to 5 with Bonsai, estimated from benchmarks.</p>
+<p>Say you stopped it because the agent was on the wrong track. Then <code>bonsai task --fresh</code> gives the task a new
+session, which starts from the plan and your files as they are now. bonsai does that by itself if you switch the model,
+if the old session had used 80% of its room, or if its conversation is gone.</p>
+<p>With <code>--commit</code>, bonsai commits after every session, so you can see later what each one did.</p>
 <p>A run also stops by itself:</p>
 <table><thead><tr><th>when</th><th>what to do</th></tr></thead><tbody>
 <tr><td>the plan is done</td><td>review the changes</td></tr>

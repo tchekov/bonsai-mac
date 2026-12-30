@@ -170,7 +170,7 @@ has the details.
 |---|---|
 | `bonsai setup` | install the runtime, the model and Pi |
 | `bonsai code [dir]` | open the agent (`-p fast`, `-m qwen-35b`) |
-| `bonsai task ["goal"]` | plan a big job and work through it; with no goal, resume; `--resume` lists the folder's plans; `-v` prints every step |
+| `bonsai task ["goal"]` | plan a big job and work through it; with no goal, go on where it stopped; `--resume` lists the folder's plans; `-v` prints every step |
 | `bonsai steer "…"` | tell the working agent something without stopping it |
 | `bonsai watch` · `status` | follow the running task · show the server, memory and the task in this folder |
 | `bonsai model [name]` | list the models or pick the one bonsai uses; `-m` for a single command |

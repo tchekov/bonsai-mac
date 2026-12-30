@@ -520,7 +520,7 @@ def cmd_task(a, s: Settings) -> int:
     from .task import TaskOptions, list_plans, run_task
     from .taskview import TaskView, possible
     opts = TaskOptions(
-        directory=Path(a.dir).expanduser(), goal=" ".join(a.goal).strip(), resume=a.resume or 0,
+        directory=Path(a.dir).expanduser(), goal=" ".join(a.goal).strip(), resume=a.resume or 0, fresh=a.fresh,
         profile=a.profile or "", model=a.model or "",
         variant=a.variant, max_iter=a.max_iter,
         max_minutes=a.max_minutes,
@@ -774,7 +774,7 @@ def build_parser() -> argparse.ArgumentParser:
              epilog=[
                  ('bonsai task "Add JSON pointer support to parson; make test must pass"',
                   "a new job: what to build and how to check it"),
-                 ("bonsai task", "go on with the plan in this folder"),
+                 ("bonsai task", "go on with the plan in this folder, in the session that was cut off if there is one"),
                  ("bonsai task @goal.md", "a long goal, from a file"),
                  ("bonsai task --resume", "list the plans in this folder"),
                  ("bonsai task --resume 2", "switch to the second one and go on with it")])
@@ -782,6 +782,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("goal", nargs="*", help="what to build and how to check it; without it, the plan in this folder goes on")
     sp.add_argument("--resume", type=int, nargs="?", const=0, metavar="N",
                     help="switch to plan N of this folder and go on with it; without a number, list the plans")
+    sp.add_argument("--fresh", action="store_true",
+                    help="begin a new session, even if the last one was cut off and could go on")
     sp.add_argument("-p", "--profile", help=PROFILE_HELP.format(key="task_profile", default="fast"))
     sp.add_argument("-m", "--model", help=MODEL_HELP)
     sp.add_argument("-d", "--dir", default=".", help="the project's folder (default: this one)")

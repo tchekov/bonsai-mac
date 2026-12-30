@@ -84,7 +84,8 @@ sid = args[args.index("--session-id") + 1] if "--session-id" in args else f"s{n}
 if "--session-dir" in args:      # Pi keeps every session in a file
     folder = args[args.index("--session-dir") + 1]
     os.makedirs(folder, exist_ok=True)
-    open(os.path.join(folder, f"2026-12-07_{sid}.jsonl"), "w").close()
+    with open(os.path.join(folder, f"2026-12-07_{sid}.jsonl"), "a") as fh:
+        fh.write(json.dumps({"type": "session", "id": sid, "cwd": os.getcwd()}) + "\n")
 now = int(time.time() * 1000)
 
 

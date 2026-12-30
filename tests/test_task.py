@@ -10,7 +10,7 @@ from unittest import mock
 
 from helpers import FAKE_PI, IsolatedTest, flat, terminal, too_wide
 
-from bonsai import cloud, events, harness, machine, models, preflight, proc, rules, runners, session, summary, task, ui
+from bonsai import cloud, cutoff, events, harness, machine, models, preflight, proc, rules, runners, session, summary, task, ui
 from bonsai.config import Settings
 from bonsai.plan import Plan
 
@@ -583,6 +583,83 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn("reached --max-minutes 0.02 during T0", out)
         self.assertIn("limit    1s, until", out)  # announced in the banner
         self.assertTrue(self.records()[-1]["timed_out"])
+
+    def ctrl_c(self, *steps, goal=""):
+        """A run with these sessions and one more, in which Ctrl-C comes after its first step."""
+        self.script(*steps, step(sleep=60))
+        last = self.project / f".bonsai/logs/iter-{len(self.runs()) + len(steps) + 1:02d}.jsonl"
+
+        def press(agent, *_):
+            if last.exists() and '"step_finish"' in last.read_text() and agent.events.empty():
+                raise KeyboardInterrupt
+        with mock.patch.object(session, "_steer", press):
+            rc, out = self.run_task(goal)
+        self.assertEqual((rc, self.records()[-1]["interrupted"]), (130, True), out)
+        self.assertIn("with a new one: `bonsai task --fresh`", out)
+
+    def cut_off(self):
+        self.ctrl_c(step("add T1 T2", "bonsai checkpoint --task T0 --status done"), goal="Build it")
+
+    def ids(self):
+        return [c[c.index("--session-id") + 1] for c in self.runs()]
+
+    def finish(self, **kw):
+        self.script(step("bonsai checkpoint --task T1 --status done"), step("bonsai checkpoint --task T2 --status done"))
+        rc, out = self.run_task(**kw)
+        self.assertEqual(rc, 0, out)
+        return out
+
+    def test_a_session_that_was_cut_off_goes_on(self):
+        self.cut_off()
+        self.assertIn("a run would reopen the session on T1 that was cut off, task T1", self.dry_run()[1])
+        scratch = harness.tmp_dir(self.project) / "note.txt"
+        scratch.write_text("half")
+        out = self.finish()
+        self.assertIn("T1 goes on in the session that was cut off", out)
+        _, cut, again, then = self.ids()
+        self.assertEqual(again, cut)
+        self.assertNotEqual(then, cut)
+        prompt = self.prompts()[2]
+        self.assertTrue(prompt.startswith(cutoff.NOTE + cutoff.PLAN_NOW), prompt)
+        self.assertIn("## This task", prompt)
+        self.assertNotIn("This session's task", prompt)         # the conversation has that already
+        self.assertIn("This session's task: T2", self.prompts()[3])
+        self.assertEqual([r["reopened"] for r in self.records()], [False, False, True, False])
+        self.assertIn(cutoff.NOTE, (self.project / ".bonsai/logs/iter-03.jsonl").read_text())
+
+    def test_fresh_begins_a_new_session_that_knows_of_the_last_one(self):
+        self.cut_off()
+        self.assertIn("the first session would work on T1", self.dry_run(fresh=True)[1])
+        out = self.finish(fresh=True)
+        self.assertNotIn("goes on in the session", out)
+        self.assertEqual(len(set(self.ids())), 4)
+        self.assertIn("The previous session on T1 was cut off", self.prompts()[2])
+        self.assertNotIn("The previous session", self.prompts()[3])
+
+    def test_a_session_that_pi_cannot_reopen_is_followed_by_a_new_one(self):
+        self.cut_off()
+        self.script(step(error="broken session"), step("bonsai checkpoint --task T1 --status done"),
+                    step("bonsai checkpoint --task T2 --status done"))
+        rc, out = self.run_task()
+        self.assertEqual(rc, 0, out)
+        _, cut, again, new, _ = self.ids()
+        self.assertEqual((again, new == cut), (cut, False))
+        self.assertIn("The previous session on T1 was cut off", self.prompts()[3])
+
+    def test_cut_off_twice_the_session_stays_until_it_is_done(self):
+        self.cut_off()
+        self.ctrl_c()
+        self.finish()
+        self.assertEqual(len(set(self.ids()[1:4])), 1)
+
+    def test_ctrl_c_before_the_first_step_does_not_lose_the_conversation(self):
+        self.cut_off()
+        for _ in range(2):
+            with mock.patch.object(session, "_steer", side_effect=KeyboardInterrupt):
+                self.assertEqual(self.run_task()[0], 130)
+        self.assertEqual([r["steps"] for r in self.records()], [1, 1, 0, 0])
+        self.finish()
+        self.assertEqual(len({r["session_id"] for r in self.records()[1:5]}), 1)
 
     def answer(self, yes: bool):
         """Someone at the terminal, who answers a yes/no question."""
