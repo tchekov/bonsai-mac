@@ -33,6 +33,8 @@ def step(*shell, exit=0, turns=None, **more):
     return {"shell": list(shell), "exit": exit, **({"turns": turns} if turns else {}), **more}
 
 
+# A whole plan in one session
+ALL_DONE = ("add T1", "bonsai checkpoint --task T1 --status done", "bonsai checkpoint --task T0 --status done")
 FULL = [{"total": 90000}]        # one step that ends past what the default profile holds
 
 
@@ -491,6 +493,19 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual(rc, 1)
         self.assertEqual(explain.call_count, 2)
 
+    def test_a_plan_without_tasks_is_not_done(self):
+        """Neither for `bonsai checkpoint` nor when the agent writes it into state.json."""
+        by_hand = "sed -i.bak 's/\"status\": \"in_progress\"/\"status\": \"done\"/' .bonsai/state.json"
+        self.script(step("bonsai checkpoint --task T0 --status done --result '2 tasks' || echo refused > said",
+                         "bonsai checkpoint --task T0 --next 'write the tasks'", cli=True),
+                    step(by_hand), step(*ALL_DONE))
+        rc, out = self.run_task("Build it")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual((self.project / "said").read_text(), "refused\n")
+        self.assertEqual([(r["task"], r["task_status"]) for r in self.records()],
+                         [("T0", "in_progress"), ("T0", "pending"), ("T0", "done")])
+        self.assertIn("An earlier session on T0 ended before it was done", self.prompts()[1])
+
     def test_stall_detection(self):
         self.script(step(), step(), step())
         rc, out = self.run_task("Build it")
@@ -526,7 +541,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertNotIn("invalid state.json", out)
 
     def test_refuses_to_auto_approve_without_the_sandbox(self):
-        self.script(step("bonsai checkpoint --task T0 --status done"))
+        self.script(step(*ALL_DONE))
         with mock.patch.object(harness, "sandbox_for", return_value=None):
             rc, out = self.run_task("Build it", unsafe_no_sandbox=False)
             self.assertEqual(rc, 1)
@@ -543,7 +558,7 @@ class TaskLoopTests(IsolatedTest):
         data["profiles"] = {"bonsai": {"fast36": {"context": 36864, "kv": "f16", "wired_gb": 12.5}}}
         path.write_text(json.dumps(data))
         self.settings = Settings.load()
-        self.script(step("bonsai checkpoint --task T0 --status done"))
+        self.script(step(*ALL_DONE))
         rc, out = self.run_task("Build it", profile="fast36")
         self.assertEqual(rc, 0, out)
         run = self.runs()[0]
@@ -552,7 +567,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertIn(36864 + harness.PI_WINDOW_MARGIN, [m["contextWindow"] for m in models["providers"]["bonsai"]["models"]])
 
     def test_local_model_id_maps_back_to_its_profile(self):
-        self.script(step("bonsai checkpoint --task T0 --status done"))
+        self.script(step(*ALL_DONE))
         rc, out = self.run_task("Build it", model="bonsai/bonsai-lite")
         self.assertEqual(rc, 0, out)
         preflight.ensure_server.assert_called()
@@ -576,7 +591,7 @@ class TaskLoopTests(IsolatedTest):
     def test_a_new_goal_asks_before_it_replaces_an_unfinished_plan(self):
         Plan(self.project).create("old goal")
         for kw in ({}, {"assume_yes": True}):
-            self.script(step("bonsai checkpoint --task T0 --status done"))
+            self.script(step(*ALL_DONE))
             rc, out = self.run_task("new goal", **kw)
             self.assertIn("isn't finished, 0 of 1 tasks are done: old goal", flat(out))
             if not kw:                              # nobody is there to answer
@@ -587,7 +602,7 @@ class TaskLoopTests(IsolatedTest):
         self.assertEqual({p.load()["goal"] for p in Plan(self.project).every()}, {"old goal", "new goal"})
         self.assertEqual(Plan(self.project).load()["goal"], "new goal")
 
-        self.script(step("bonsai checkpoint --task T0 --status done"))     # "new goal" is finished by now
+        self.script(step(*ALL_DONE))     # "new goal" is finished by now
         rc, out = self.run_task("third goal")
         self.assertEqual(rc, 0, out)
         self.assertNotIn("isn't finished", out)
@@ -782,7 +797,7 @@ class TaskLoopTests(IsolatedTest):
     def test_commit_after_each_session(self):
         self._git_init()
         subprocess.run(["git", "-C", str(self.project), "config", "core.hooksPath", ".husky"], check=True)
-        self.script(step("echo hi > a.txt", "bonsai checkpoint --task T0 --status done"))
+        self.script(step("echo hi > a.txt", *ALL_DONE))
         rc, out = self.run_task("Build it", commit=True)
         self.assertEqual(rc, 0, out)                    # settings the user made before are fine
         log = subprocess.run(["git", "-C", str(self.project), "log", "--format=%s"], capture_output=True,
@@ -798,7 +813,7 @@ class TaskLoopTests(IsolatedTest):
         marker = self.home / "hook-ran"
         hook = (f"printf '#!/bin/sh\\ntouch {marker}\\n' > .git/hooks/pre-commit && "
                 "chmod +x .git/hooks/pre-commit")
-        self.script(step("echo hi > a.txt", hook, "bonsai checkpoint --task T0 --status done"))
+        self.script(step("echo hi > a.txt", hook, *ALL_DONE))
         rc, out = self.run_task("Build it", commit=True)
         self.assertEqual(rc, 0, out)
         self.assertFalse(marker.exists(), "a hook from .git/hooks ran outside the sandbox")
@@ -950,7 +965,7 @@ class TaskLoopTests(IsolatedTest):
         return mock.patch.object(machine, "memory", side_effect=lambda: next(readings))
 
     def test_status_lines_and_session_stats(self):
-        self.script(step("bonsai checkpoint --task T0 --status done", sleep=0.8, turns=[
+        self.script(step(*ALL_DONE, sleep=0.8, turns=[
             {"total": 30000, "input": 29000, "output": 900}, {"total": 41000, "input": 40000, "output": 1000}]))
         with self.fake_memory(), mock.patch.object(session, "MEMORY_SAMPLE_SECS", 0.1), \
                 mock.patch.object(session, "status_interval", return_value=0.3), \

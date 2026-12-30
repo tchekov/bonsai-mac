@@ -80,6 +80,8 @@ class OneTaskGuard:
         except PlanError:
             return ""
         t = next((t for t in Plan.tasks(state) if t.id == self.task_id), None)
+        if t and t.status == "done" and Plan.only_t0(state):    # by hand; Plan.normalize opens it again
+            return "in_progress"
         return t.status if t else "split"
 
     def __call__(self, ev: dict) -> str:

@@ -105,7 +105,13 @@ class GuardTests(IsolatedTest):
         guard = OneTaskGuard(p, "T0", grace_steps=2)
         finish = {"type": "step_finish", "part": {}}
         self.assertEqual(guard(finish), "")          # still working
-        p.checkpoint(task_id="T0", status="done")
+        state = p.load()
+        state["tasks"][0]["status"] = "done"
+        p.state_path.write_text(json.dumps(state))
+        for _ in range(4):
+            self.assertEqual(guard(finish), "")      # not done: it has to write the tasks first
+        state["tasks"].append({"id": "T1", "title": "a", "status": "pending"})
+        p.state_path.write_text(json.dumps(state))
         self.assertEqual(guard(finish), "")          # done noticed
         self.assertEqual(guard(finish), "")          # summary step
         self.assertIn("fresh session", guard(finish))

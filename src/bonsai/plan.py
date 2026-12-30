@@ -501,8 +501,17 @@ class Plan:
         tasks = cls.tasks(state)
         return sum(t.status == "done" for t in tasks), len(tasks)
 
+    @classmethod
+    def only_t0(cls, state: dict) -> bool:
+        """No task but the planning itself: T0 can't be done yet, or the run would end without any work.
+        Qwen worked out ten tasks, came to its thinking limit and marked T0 done without having written them
+        (waterbook 2026-12-30-1350)."""
+        return [t.id for t in cls.tasks(state)] == [T0["id"]]
+
     def normalize(self) -> dict:
         """Fix `status` and `next_task_id` from the task list. Returns the state.
+
+        T0 marked done in state.json itself is opened again while it is the only task.
 
         A goal check that was marked done in state.json itself, past the rule in `checkpoint`, is
         opened again if its list has open points. Without a list it stays done, as in plans
@@ -511,6 +520,8 @@ class Plan:
         checks = [t for t in self.tasks(state) if t.is_goal_check]
         if checks and all(t.status == "done" for t in checks) and self.points().open:
             checks[-1].raw["status"], state["status"] = "in_progress", ""       # "": written below
+        if self.only_t0(state) and self.overall_status(state) == "done":
+            self.tasks(state)[0].raw["status"], state["status"] = "pending", ""
         nxt = self.next_task(state)
         want_status = self.overall_status(state)
         want_next = nxt.id if nxt else None
@@ -592,6 +603,10 @@ class Plan:
             raise PlanError("--next is required while a task is in progress")
         if status == "done" and next(t for t in self.tasks(state) if t.raw is task).is_goal_check:
             self._refuse_open_points(task_id)
+        if status == "done" and self.only_t0(state):
+            raise PlanError(f"{task_id} is not done: .bonsai/state.json has no other task yet. Add the tasks of your "
+                            "plan to its list now, a few per call, each with id, title, status \"pending\", files and "
+                            f"verify. Then mark {task_id} done.")
 
         event = {
             "event": {"done": "task_done", "blocked": "task_blocked"}.get(status, "progress"),

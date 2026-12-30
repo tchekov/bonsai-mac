@@ -80,6 +80,8 @@ when it is blocked, and the last check of a run goes through a list. The evals c
   Apple's source, they could at most have damaged a file that the agent may read, not written anything into it.
 - **`bonsai task` ended after planning.** The agent had written numbers where each task's status belongs, so no
   task counted as open. An unknown status now means that the task is still to do.
+- **A run that ended without any work.** The agent had only thought about its plan and then marked the planning done, so
+  the plan was complete with no tasks in it. `bonsai checkpoint` refuses that now and says what is missing.
 - **Edits lost at the end of a session.** Pi kept 4K tokens of the context free, on top of what bonsai keeps free
   for the last step, so a long edit there was cut off. bonsai now tells Pi about its own reserve.
 - **Plans lost to one long call.** An agent that runs out of context while planning is told to write a few tasks at a

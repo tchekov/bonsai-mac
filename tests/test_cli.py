@@ -281,9 +281,16 @@ class CliTests(IsolatedTest):
 
     def test_checkpoint_command(self):
         proj = self.tmp / "p"
-        Plan(proj).create("goal")
-        rc, out = self.capture(cli.main, ["checkpoint", "-d", str(proj), "--task", "T0", "--status", "done",
-                                          "--result", "3 tasks"])
+        plan = Plan(proj)
+        plan.create("goal")
+        done = ["checkpoint", "-d", str(proj), "--task", "T0", "--status", "done", "--result", "1 task"]
+        rc, out = self.capture(cli.main, done)
+        self.assertEqual(rc, 1)
+        self.assertIn("T0 is not done", out)        # no tasks yet
+        state = plan.load()
+        state["tasks"].append({"id": "T1", "title": "a", "status": "pending"})
+        plan.state_path.write_text(json.dumps(state))
+        rc, out = self.capture(cli.main, done)
         self.assertEqual(rc, 0, out)
         self.assertIn("T0 is done", out)
         rc, out = self.capture(cli.main, ["checkpoint", "-d", str(proj), "--task", "T7", "--next", "x"])

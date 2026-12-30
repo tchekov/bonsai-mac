@@ -153,12 +153,23 @@ class PlanTests(IsolatedTest):
         self.assertEqual(Plan.overall_status(state), "blocked")
 
     def test_last_checkpoint_completes_plan_and_updates_plan_md(self):
-        self.plan.checkpoint(task_id="T0", status="done", result="0 tasks")
+        add_tasks(self.plan, ("T1", "done"), t0_status="in_progress")
+        self.plan.checkpoint(task_id="T0", status="done", result="1 task")
         state = self.plan.load()
         self.assertEqual(state["status"], "done")
         text = self.plan.plan_path.read_text()
         self.assertIn("Status: done", text)
         self.assertIn("- [x] T0", text)
+
+    def test_planning_is_not_done_without_a_task(self):
+        with self.assertRaisesRegex(PlanError, "T0 is not done: .bonsai/state.json has no other task yet"):
+            self.plan.checkpoint(task_id="T0", status="done", result="planned 10 tasks T1..T10")
+        self.assertEqual(self.plan.load()["tasks"][0]["status"], "pending")
+        self.assertEqual(self.plan.journal_path.read_text(), "")
+        add_tasks(self.plan)                    # done in state.json itself
+        state = self.plan.normalize()
+        self.assertEqual((state["status"], state["next_task_id"]), ("pending", "T0"))
+        self.assertEqual(self.plan.load(), state)
 
     def test_a_blocked_task_blocks_the_plan_only_when_nothing_else_is_left(self):
         add_tasks(self.plan, ("T1", "pending"), ("T2", "pending"))
