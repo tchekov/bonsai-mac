@@ -58,7 +58,8 @@ below, so you can read from the bottom up.</p>
   [[install.py]] (setup and uninstall), [[doctor.py]] and [[profileedit.py]] are the others that need more than a few lines.</td>
   <td>[[task.run_task]]</td></tr>
 <tr><td><strong>one session</strong></td><td>[[session.py]] runs a session, [[rules.py]] decides when it ends and what
-  follows, and [[events.py]] understands its events. [[taskview.py]] is the live view of <code>bonsai task</code>, which <code>bonsai eval run</code> uses too.
+  follows, and [[events.py]] understands its events. [[livetext.py]] passes on what the model is writing to
+  <code>bonsai watch -v</code>. [[taskview.py]] is the live view of <code>bonsai task</code>, which <code>bonsai eval run</code> uses too.
   [[tasktree.py]] knows which tree a task has, and [[treeart.py]] draws it.
   [[preflight.py]] gets everything ready before it, and [[summary.py]] counts what
   happened.</td><td>[[session.run_session]]</td></tr>

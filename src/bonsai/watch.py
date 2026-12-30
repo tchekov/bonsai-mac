@@ -1,4 +1,5 @@
-"""`bonsai watch`: follow the running task from any terminal, from bonsai's own logs.
+"""`bonsai watch`: follow the running task from any terminal, from bonsai's own logs and, with
+`-v`, from the answer that the model is still writing (livetext.py).
 
 What it follows: a `bonsai task` loop, or a single-session eval run (its log is in the run
 folder, next to repo/). In a terminal it shows the live view of `bonsai task` (LiveView), with
@@ -14,7 +15,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import events, machine, runners, taskview, ui
+from . import events, livetext, machine, runners, taskview, ui
 from .config import Settings
 from .plan import Plan, PlanError, Task
 from .session import MEMORY_SAMPLE_SECS
@@ -135,22 +136,6 @@ def history(logs: list[Path], project: Path, root: str, running: bool, verbose: 
     return now
 
 
-def new_events(path: Path, pos: int) -> tuple[list[dict], int]:
-    """The events after byte `pos` of a log that is still being written (complete lines only), and
-    where the next call goes on."""
-    try:
-        if path.stat().st_size <= pos:
-            return [], pos
-        with open(path, "rb") as fh:
-            fh.seek(pos)
-            chunk = fh.read()
-    except OSError:
-        return [], pos
-    cut = chunk.rfind(b"\n") + 1
-    lines = chunk[:cut].decode("utf-8", errors="replace").splitlines()
-    return [ev for ev in map(events.parse, lines) if ev], pos + cut
-
-
 def _monotonic(epoch: float) -> float:
     """A time another process wrote down, on this process's clock (taskview counts on it)."""
     return time.monotonic() - max(0.0, time.time() - epoch)
@@ -180,7 +165,7 @@ class LiveView(taskview.TaskView):
         newest = (session_logs(self.project) or [None])[-1]
         if newest != self._log:
             self._log, self._pos = newest, 0
-        new, self._pos = new_events(newest, self._pos) if newest else ([], 0)
+        new, self._pos = events.new_events(newest, self._pos) if newest else ([], 0)
         for ev in new:
             self._add(ev, str(run.get("replan") or ""))
         if not self._current:           # the last session's record comes a moment after the end of its log
@@ -277,14 +262,21 @@ def watch(directory: Path, settings: Settings, replay: int | None = None, follow
                        ui.muted("Ctrl-C to stop")))
     current = logs[-1]
     view, stats, pos = history(logs, project, root, True, verbose, replay)
+    writing = livetext.Reader(current)
+
+    def show(lines: list[str]) -> None:
+        """Print `lines`, above what the model is writing now."""
+        if sp.live:
+            sp.above = view.live()
+        if lines:
+            ui.say("\n".join(lines))
 
     def pump(path: Path, pos: int, st: events.Stats) -> int:
         """Render complete new lines from `path` into the terminal, updating `st`."""
-        new, pos = new_events(path, pos)
+        new, pos = events.new_events(path, pos)
         for ev in new:
             st.add(ev)
-            for text in view.lines(ev):
-                ui.say(text)
+            show(view.lines(ev))
         return pos
 
     sp = ui.Spinner(stats.label or current.stem).begin()
@@ -296,12 +288,19 @@ def watch(directory: Path, settings: Settings, replay: int | None = None, follow
             newest = (session_logs(project) or [current])[-1]
             if newest != current:
                 pos = pump(current, pos, stats)   # the session summary is the last line of the old log
+                show(view.unfinished())
                 current, pos, stats = newest, 0, events.Stats()
-                view = events.View(root, verbose)
+                view, writing = events.View(root, verbose), livetext.Reader(current)
                 _header(current, project, True)
+            run = runner_of(project)
             pos = pump(current, pos, stats)
-            if runner_of(project) is None:
+            if run and sp.live:         # in a script, whole events are enough
+                for piece in writing.new(run["pid"], pos):
+                    view.stream(piece)
+                show(view.settled())
+            if run is None:
                 sp.stop()
+                show(view.unfinished())
                 return _ended(project, settings, follow, replay=replay, steps=True, verbose=verbose, suite=suite)
             if stats.started_ms:
                 sp.set_elapsed(max(0.0, time.time() - stats.started_ms / 1000))

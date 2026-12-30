@@ -337,8 +337,11 @@ class LiveAnswerTests(unittest.TestCase):
         self.assertEqual(len(view.live()), 1)           # only the path so far: it isn't shown twice
         view.lines({"type": "step_finish", "part": {}})
         self.assertEqual(view.live(), [])
-        running = {"tool": "bash", "state": {"status": "running", "input": {"command": "make test"}}}
-        self.assertIn("make test", view.live([running])[0])
+        running = {"tool": "bash", "callID": "a", "state": {"status": "running", "input": {"command": "make test"}}}
+        view.lines({"type": "tool_start", "part": running})
+        self.assertIn("make test", view.live()[0])
+        view.lines({"type": "tool_use", "part": running})
+        self.assertEqual(view.live(), [])
 
     def test_an_answer_that_was_cut_off_is_kept(self):
         view = events.View(verbose=True)

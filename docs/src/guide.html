@@ -69,7 +69,7 @@ is no plan to show yet, because the first session makes it.</p>
 <h3 id="steer">Following and steering</h3>
 <p><code>bonsai watch</code> shows the live view of a running task from any terminal and any folder. Ctrl-C only ends the
 watching. <code>-v</code> prints every step of the run so far and then follows it, and <code>-vv</code> adds whole thoughts
-and every diff, as in <code>bonsai task</code>, but only once a thought or text is complete. <code>-n 30</code> starts with the last 30 lines. With nothing running,
+and every diff. Both show the text while the model writes it, as <code>bonsai task -v</code> does. <code>-n 30</code> starts with the last 30 lines. With nothing running,
 <code>bonsai watch</code> shows the tasks of the last run. In an eval suite, <code>-v</code> starts with the suite's
 earlier problems. <code>bonsai status</code> is about the server and the memory
 too, and <code>--live</code> keeps it on the screen.</p>

@@ -10,8 +10,8 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from . import ui
 from .server import REASONING_BUDGET_MESSAGE
@@ -604,14 +604,26 @@ class View:
         self.root, self.verbose = root, verbose
         self._after_tool = False      # the last shown agent event was a tool call
         self._answer: list[_Block] = []
+        self._running: dict = {}      # the tool calls that run: id -> their tool_start part
 
     def lines(self, ev: dict) -> list[str]:
-        kind = ev.get("type")
+        kind, part = ev.get("type"), ev.get("part") or {}
+        if kind == "status":            # it can come in the middle of an answer
+            return render(ev, self.root, self.verbose)
+        if kind == "tool_start":
+            self._running[part.get("callID")] = part
+        elif kind == "tool_use":
+            self._running.pop(part.get("callID"), None)
+        elif kind == "session_meta":    # an interrupted eval run goes on in the same log
+            self._running = {}
+        elif kind == "session_end":
+            self._running = {}
+            return self.unfinished() + render(ev, self.root, self.verbose)
         if kind in ("reasoning", "text") and not is_compaction(ev):
             i = next((i for i, b in enumerate(self._answer) if b.kind == kind), None)
             printed = 0 if i is None else self._answer[i].printed
             self._answer = self._answer[0 if i is None else i + 1:]
-            out = self._rows(kind, _lines((ev.get("part") or {}).get("text")), printed)
+            out = self._rows(kind, _lines(part.get("text")), printed)
         else:
             self._answer = []
             out = render(ev, self.root, self.verbose)
@@ -651,9 +663,9 @@ class View:
             block.printed = len(lines)
         return out
 
-    def live(self, running: Sequence[dict] = (), limit: int = 6) -> list[str]:
+    def live(self, limit: int = 6) -> list[str]:
         """The last `limit` rows of what settled() left out: what the model is writing, or the tool
-        calls that are `running` (their tool_start parts)."""
+        calls that are running."""
         out = []
         for block in self._answer:
             if block.kind == "tool":
@@ -662,7 +674,7 @@ class View:
                 out += _message(block.lines(), block.printed)
             else:       # wrapped, never shortened: its newest words have to be in sight
                 out += _thinking(block.lines()[max(block.printed, len(block.done) - limit):], True)
-        for part in running if not self._answer else ():
+        for part in self._running.values() if not self._answer else ():
             out += self._call_rows(part, 0)
         return out[-limit:]
 
@@ -729,3 +741,19 @@ def render_log(path: str | os.PathLike, view: View, growing: bool = False) -> tu
             stats.add(ev)
             shown.append(view.lines(ev))
     return shown, stats, pos
+
+
+def new_events(path: Path, pos: int) -> tuple[list[dict], int]:
+    """The events after byte `pos` of a log that is still being written (complete lines only), and
+    where the next call goes on."""
+    try:
+        if path.stat().st_size <= pos:
+            return [], pos
+        with open(path, "rb") as fh:
+            fh.seek(pos)
+            chunk = fh.read()
+    except OSError:
+        return [], pos
+    cut = chunk.rfind(b"\n") + 1
+    lines = chunk[:cut].decode("utf-8", errors="replace").splitlines()
+    return [ev for ev in map(parse, lines) if ev], pos + cut

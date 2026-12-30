@@ -62,12 +62,25 @@ def note(**facts) -> None:
             pass
 
 
+def text_file(pid: int = 0) -> Path | None:
+    """Where the run of process `pid` keeps the answer that the model is writing (livetext.py); by
+    default this process's, None if it has no run."""
+    if not pid and not _mine:
+        return None
+    return runners_dir() / f"{pid or os.getpid()}.text"
+
+
+def _drop(pid: int) -> None:
+    for path in (runners_dir() / f"{pid}.json", text_file(pid)):
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
 def unregister() -> None:
     _mine.clear()
-    try:
-        (runners_dir() / f"{os.getpid()}.json").unlink()
-    except OSError:
-        pass
+    _drop(os.getpid())
 
 
 def _live(include_self: bool) -> list[dict]:
@@ -86,10 +99,7 @@ def _live(include_self: bool) -> list[dict]:
         if alive:
             found.append(info)
             continue
-        try:
-            path.unlink()               # its process is gone
-        except OSError:
-            pass
+        _drop(pid)          # its process is gone
     return found
 
 

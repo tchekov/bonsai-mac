@@ -22,7 +22,7 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import events, harness, machine, runners, server, steer, summary, ui
+from . import events, harness, livetext, machine, runners, server, steer, summary, ui
 from .config import Settings
 from .plan import PlanError, ensure_dir, open_for_write, read_text_safe, whole_characters
 from .proc import stop_listeners
@@ -92,12 +92,12 @@ class RunResult:
 class _Agent:
     """Pi, running one session. Its events, in the shape events.py reads, are also written to the
     log with `record` before they reach the queue. With `deltas`, the queue also gets the pieces of an
-    answer (harness.PiAdapter), which aren't logged."""
+    answer (harness.PiAdapter), which aren't logged. `text` gets them for `bonsai watch`."""
 
-    def __init__(self, launch: harness.Launch, record, err, deltas: bool = False):
+    def __init__(self, launch: harness.Launch, record, err, text: livetext.Writer, deltas: bool = False):
         self.events: queue.Queue = queue.Queue()        # None: there will be no more
         self._record, self._adapter = record, harness.PiAdapter(session_id=launch.session_id, deltas=deltas)
-        self._stdin = threading.Lock()
+        self._text, self._stdin = text, threading.Lock()
         self._proc = subprocess.Popen(launch.argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err,
                                       text=True, encoding="utf-8", errors="replace", bufsize=1, env=launch.env,
                                       cwd=str(launch.cwd), start_new_session=True)
@@ -113,12 +113,15 @@ class _Agent:
                     continue
                 if ev.get("type") == "agent_settled":
                     self.close()        # nothing more to send, so Pi exits
-                for out in self._adapter.feed(whole_characters(ev)):
+                ev = whole_characters(ev)
+                for out in self._adapter.feed(ev):
                     if out["type"] != "delta":
                         self._record(out)
                     self.events.put(out)
+                self._text.feed(ev)
         finally:
             self.events.put(None)       # or run_session would wait for ever
+            self._text.clear()
 
     @property
     def now(self) -> tuple[str, float, int]:
@@ -323,7 +326,8 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
         record({"type": "session_meta", "timestamp": int(time.time() * 1000), "label": label,
                 "context_limit": context_limit})
         spinner = ui.Spinner(label)
-        agent = _Agent(launch, record, err, deltas=spinner.live)    # in a script, whole events are enough
+        # in a script, whole events are enough
+        agent = _Agent(launch, record, err, livetext.Writer(log_path), deltas=spinner.live)
         spinner.begin()
         printed = events.View(str(launch.cwd), verbose)
         calls: dict = {}            # the tool calls that run: id -> (when it started, its tool_start part)
@@ -331,7 +335,7 @@ def run_session(launch: harness.Launch, log_path: Path, *, context_limit: int = 
         def show(lines: Sequence[str]) -> None:
             """Print `lines`, above what the model is writing now."""
             if spinner.live:
-                spinner.above = printed.live([part for _, part in calls.values()])
+                spinner.above = printed.live()
             if lines:
                 ui.say("\n".join(lines))
 

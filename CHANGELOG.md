@@ -25,8 +25,8 @@ when it is blocked, and the last check of a run goes through a list. The evals c
   colour of their own instead of backticks. Without colour, for example in a file, the text stays as it is.
 - **`bonsai task -v` and `-vv` show the model's text while it writes.** Before, a thought, a message or a tool call
   appeared when it was complete, which can take minutes. The newest lines now stand above the status line, for a
-  file or a long command too. Once complete, everything looks as before. `bonsai eval run -v` does the same.
-  `bonsai watch -v` still shows complete steps only, because it reads the log.
+  file or a long command too. Once complete, everything looks as before. `bonsai eval run -v` does the same,
+  and so does `bonsai watch -v` in another terminal, also when it joins in the middle of a thought.
 - **`bonsai setup --remove MODEL` deletes a downloaded model.** It lists the files and asks first. It refuses for
   the model you use now, and while a run is going on. Files in a folder of your own (`--model-dir`) are only named.
 - **An eval report says which checks scored the run,** if they changed since the run started. It keeps the score

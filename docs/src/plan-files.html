@@ -86,8 +86,8 @@ itself when it had checked enough, and it stopped early. ([[plan.Plan.points]])<
 writes the list.</p>
 
 <h2 id="logs">The logs</h2>
-<p><code>iter-NN.jsonl</code> has everything that happened in a session, one JSON object per line. <code>bonsai watch -v</code>
-shows it, the eval reports count from it, and it is where to look when you want to know why a run went wrong. The events
+<p><code>iter-NN.jsonl</code> has everything that happened in a session, one JSON object per line. An answer of the model
+is added when it is complete. <code>bonsai watch -v</code> shows it, the eval reports count from it, and it is where to look when you want to know why a run went wrong. The events
 have these types ([[events.py]]):</p>
 <table><thead><tr><th>type</th><th>what it holds</th></tr></thead><tbody>
 <tr><td><code>step_finish</code></td><td>one request to the model: tokens read, cached and written, speed, cost</td></tr>
