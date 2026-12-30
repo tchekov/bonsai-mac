@@ -11,7 +11,7 @@
   unless you write one.
 - **`bonsai doctor` looks for what is wrong.** It checks this Mac, the programs, the model file, your settings,
   the model server and the agent's sandbox, changes nothing, and names the command that fixes each problem.
-  `bonsai doctor --sandbox` tries 19 ways out of the sandbox one by one, which is worth it after a macOS
+  `bonsai doctor --sandbox` tries 20 ways out of the sandbox one by one, which is worth it after a macOS
   update. It replaces `tools/check_sandbox.py`.
 - **`bonsai task --dry-run` checks that a run could start, and starts nothing.** It shows the goal, the model and
   the limits. If the folder has a plan, it also shows the tasks and which one is next. It can't show a plan for
@@ -66,6 +66,9 @@
 
 ### Fixed
 
+- **The agent could reach the internet through a service of macOS.** The service that downloads files for apps in
+  the background runs outside the sandbox. A program that the agent compiled could use it to load any address, and
+  so to send data. The sandbox closes the service now. None of the recorded runs used it.
 - **`bonsai task` ended after planning.** The agent had written numbers where each task's status belongs, so no
   task counted as open. An unknown status now means that the task is still to do.
 - **Edits lost at the end of a session.** Pi kept 4K tokens of the context free, on top of what bonsai keeps free

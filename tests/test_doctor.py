@@ -48,7 +48,7 @@ class DoctorTests(IsolatedTest):
         self.assertEqual(rc, 0, out)
         for text in ("Apple M1 Pro · 16 GB · macOS 26.7.3", "of disk space free", "PrismML's llama-server", "llama-swap v286",
                      f"Pi {harness.PI_VERSION}", "checksum matches", "none yet", "not running", "held in a quick test",
-                     "to try all 19 ways out", "nothing to fix"):
+                     "to try all 20 ways out", "nothing to fix"):
             self.assertIn(text, out)
         self.assertNotIn("llama-server build", out)     # Homebrew's: this model doesn't need it
 

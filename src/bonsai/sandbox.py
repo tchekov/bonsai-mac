@@ -145,6 +145,8 @@ def seatbelt_profile(writable: list[Path], readable: list[Path], home: Path,
 (deny mach-lookup (global-name "com.apple.coreservices.launchservicesd"))
 (deny mach-lookup (global-name "com.apple.pasteboard.1"))
 (deny mach-lookup {KEYCHAIN_SERVICES})
+; This service downloads and uploads for other programs, so `deny network*` doesn't stop it
+{_if_known("global-name-prefix", '(deny mach-lookup (global-name-prefix "com.apple.nsurlsessiond"))')}
 """
 
 

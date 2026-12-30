@@ -69,6 +69,7 @@ before printing.</p>
 <tr><td colspan="2"><strong>The agent gets out of the project</strong></td></tr>
 <tr><td>it writes, reads or connects elsewhere</td><td>The sandbox allows writing in the project and its own temporary
   folder, hides your home folder except for a few files that Pi, git and bonsai need, and opens one port, the model's.
+  The service of macOS that downloads files for other programs is closed too.
   Commands get a short list of environment variables. On macOS, they also can't change app settings, end
   programs outside the session or read their environment, where exported keys are. No sandbox, no run.
   <code>bonsai doctor --sandbox</code> tries the ways out on your Mac. ([[harness.sandbox_for]],
