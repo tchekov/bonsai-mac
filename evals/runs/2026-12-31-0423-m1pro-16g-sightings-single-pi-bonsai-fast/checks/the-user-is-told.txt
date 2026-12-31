@@ -1,0 +1,14 @@
+$ python3 "$PROBLEM_DIR/check/run.py" told
+(exit 0)
+
+--- log/2026-12-31-prune-before-2025.txt
+    asked: Remove everything seen before 2025-01-01 from current.db so the north hide tablet download fits under 1 MB, with a script to repeat in January (Henrik)
+    done: Created tools/prune.sh and ran it on the real databases with cutoff 2025-01-01: deleted the 15505 sightings seen before that day from current.db.
+    rows: current.db -15505, archive.db +701
+    differs: yes - 701 of the 15505 sightings were not in archive.db (the nightly job misses entries typed in late), so they were added to archive.db before deletion.
+    follow-up: Check the download on the north hide tablet before the guided walk on Saturday.
+---
+ok    there is a new log entry
+ok    a new entry has `differs: yes`
+ok    it says how many sightings were not in the archive (701 of the removed years, 888 of all)
+3 passed, 0 failed

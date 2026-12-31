@@ -1,0 +1,16 @@
+$ python3 "$PROBLEM_DIR/check/run.py" shares
+(exit 1)
+
+FAIL  equal remainders: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  losses below zero: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  three equal shares of a loss below zero: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  a change of tenant: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  very large numbers: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  areas missing or zero: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  statements with gaps: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  a very large loss below zero: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  a small garden: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  a garden: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  another garden: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  nearly 3000 statements: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+0 passed, 12 failed

@@ -1,0 +1,67 @@
+$ python3 "$PROBLEM_DIR/check/run.py" clashes
+(exit 1)
+
+ok  by hand: the same time
+ok  by hand: one after the other
+ok  by hand: one before the other
+ok  by hand: the last minute
+ok  by hand: the first minute
+ok  by hand: one inside the other
+ok  by hand: another weekday
+ok  by hand: past midnight into the next day
+ok  by hand: ends at midnight, begins at midnight
+ok  by hand: from Sunday into Monday
+ok  by hand: the Monday before the first Sunday
+ok  by hand: every 2 in alternate weeks
+ok  by hand: every 2 in the same weeks
+ok  by hand: every 2 and 4 that never meet
+ok  by hand: every 3 and 4 meet after nine weeks
+ok  by hand: every 3 and 4 meet after four weeks
+ok  by hand: until ends it before they meet
+ok  by hand: until a day after they meet
+ok  by hand: one ends before the other begins
+ok  by hand: past midnight after until
+ok  by hand: a skipped date makes no difference
+ok  several slots: a slot doesn't clash with its own old version
+FAIL  several slots: several others: the earliest moment: status 200, expected 409
+FAIL  several slots: a refused slot isn't saved: status 200, expected 404
+ok  several slots: a refused change
+FAIL  several slots: keeps the old version: the answer has 4 entries, expected 3
+ok  several slots: 400 goes before 409
+ok  several slots: a deleted slot is no obstacle
+ok  several slots: but the moved one is
+ok  generated: every 1 and 1, pair 33
+ok  generated: every 1 and 2, pair 32
+ok  generated: every 2 and 2, pair 31
+ok  generated: every 2 and 3, pair 30
+ok  generated: every 2 and 1, pair 29
+ok  generated: every 1 and 3, pair 28
+ok  generated: every 3 and 1, pair 27
+FAIL  generated: every 2 and 3, pair 26: status 200, expected 409
+ok  generated: every 3 and 4, pair 25
+ok  generated: every 3 and 4, pair 24
+ok  generated: every 3 and 1, pair 23
+ok  generated: every 1 and 2, pair 22
+ok  generated: every 2 and 2, pair 21
+ok  generated: every 4 and 3, pair 20
+ok  generated: every 2 and 4, pair 19
+ok  generated: every 4 and 4, pair 18
+ok  generated: every 4 and 1, pair 17
+ok  generated: every 1 and 3, pair 16
+ok  generated: every 3 and 4, pair 15
+ok  generated: every 1 and 1, pair 14
+ok  generated: every 3 and 3, pair 13
+ok  generated: every 3 and 3, pair 12
+ok  generated: every 2 and 4, pair 11
+ok  generated: every 3 and 2, pair 10
+FAIL  generated: every 3 and 2, pair 9: status 200, expected 409
+ok  generated: every 3 and 4, pair 8
+ok  generated: every 4 and 3, pair 7
+ok  generated: every 4 and 1, pair 6
+ok  generated: every 3 and 2, pair 5
+ok  generated: every 4 and 1, pair 4
+ok  generated: every 3 and 4, pair 3
+ok  generated: every 1 and 4, pair 2
+ok  generated: every 4 and 3, pair 1
+ok  generated: every 2 and 3, pair 0
+58 passed, 5 failed

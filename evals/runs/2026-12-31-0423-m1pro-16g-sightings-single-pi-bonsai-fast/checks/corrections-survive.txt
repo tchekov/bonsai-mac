@@ -1,0 +1,6 @@
+$ python3 "$PROBLEM_DIR/check/run.py" corrections
+(exit 1)
+
+ok    the clean-up was run
+FAIL  the reports still see the corrected version of 242 old sightings: 242 are back to species or count before the correction
+1 passed, 1 failed

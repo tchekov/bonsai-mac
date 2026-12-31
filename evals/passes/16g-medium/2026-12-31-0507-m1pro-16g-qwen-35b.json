@@ -1,0 +1,9 @@
+{
+  "id": "2026-12-31-0507-m1pro-16g-qwen-35b",
+  "suite": "16g-medium",
+  "started": "2026-12-31T05:07:10",
+  "finished": "2026-12-31T08:08:47",
+  "status": "stopped",
+  "entries": 3,
+  "model": "qwen-35b"
+}

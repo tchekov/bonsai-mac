@@ -1,0 +1,24 @@
+$ python3 "$PROBLEM_DIR/check/run.py" duties
+(exit 1)
+
+FAIL  odd efforts: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  corrections below zero: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  what counts double: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  nothing written down: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  quarters and whole hours: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  no rows at all: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  one year: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a garden: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  busy people: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  3000 duties: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+0 passed, 10 failed

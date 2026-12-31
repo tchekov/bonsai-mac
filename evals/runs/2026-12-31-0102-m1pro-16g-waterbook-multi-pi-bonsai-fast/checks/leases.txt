@@ -1,0 +1,22 @@
+$ python3 "$PROBLEM_DIR/check/run.py" leases
+(exit 1)
+
+FAIL  nobody leases anything: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  open leases only: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  leases that end before they begin: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  the same plot again: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  leases of unknown people: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a small garden: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a garden: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a garden with many leases: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  3000 leases: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+0 passed, 9 failed

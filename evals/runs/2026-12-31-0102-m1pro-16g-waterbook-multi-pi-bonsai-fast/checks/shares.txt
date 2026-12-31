@@ -1,0 +1,28 @@
+$ python3 "$PROBLEM_DIR/check/run.py" shares
+(exit 1)
+
+FAIL  equal remainders: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  losses below zero: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  three equal shares of a loss below zero: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a change of tenant: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  very large numbers: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  areas missing or zero: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  statements with gaps: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a very large loss below zero: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a small garden: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a garden: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  another garden: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  nearly 3000 statements: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+0 passed, 12 failed

@@ -1,0 +1,70 @@
+$ python3 "$PROBLEM_DIR/check/run.py" specials
+(exit 1)
+
+ok  items: save with the default
+ok  items: the longest, with a rank
+ok  items: all specials
+ok  items: refused: an unknown show
+ok  items: refused: a start without a time
+ok  items: refused: a space instead of T
+ok  items: refused: 24:00
+ok  items: refused: 9 minutes
+ok  items: refused: 1441 minutes
+ok  items: refused: rank 0
+ok  items: refused: rank 10
+ok  items: refused: rank 1.5
+ok  items: a show in use can't be deleted
+ok  items: delete
+ok  items: and it's gone
+ok  items: then the show can be deleted
+ok  items: skip is empty by default
+ok  items: save skip
+ok  items: refused: skip is a date of another form
+ok  items: refused: skip is a text
+ok  items: refused: skip is null
+ok  items: refused values of skip weren't saved
+ok  skipped dates: no broadcast on a skipped date
+ok  skipped dates: nor its rest on the next day
+ok  skipped dates: skipping doesn't move the others
+ok  skipped dates: the rest of a broadcast isn't a start
+FAIL  interruptions: in the middle: it continues afterwards: entry 1.end is "2027-06-09T16:00", expected "2027-06-09T14:30"
+ok  interruptions: a week later nothing is interrupted
+FAIL  interruptions: covered completely: entry 1.show is "moth", expected "pike"
+FAIL  interruptions: 9 minutes before it are Music: entry 0.end is "2027-06-23T14:00", expected "2027-06-23T14:09"
+FAIL  interruptions: 10 minutes are enough: entry 1.end is "2027-06-23T16:00", expected "2027-06-23T14:10"
+FAIL  interruptions: 9 minutes after it are Music: entry 1.end is "2027-06-23T16:00", expected "2027-06-23T14:20"
+FAIL  interruptions: 5 minutes between two specials are Music: entry 1.end is "2027-06-23T16:00", expected "2027-06-23T14:20"
+FAIL  interruptions: a deleted special is gone: entry 1.end is "2027-06-23T16:00", expected "2027-06-23T14:20"
+FAIL  specials among themselves: the same rank: the later start: entry 1.end is "2027-06-05T12:00", expected "2027-06-05T11:00"
+ok  specials among themselves: the higher rank
+ok  specials among themselves: the same rank and start: the key
+ok  specials among themselves: three of them
+FAIL  specials among themselves: short pieces are Music, not the next in line: entry 0.end is "2027-06-05T10:00", expected "2027-06-05T10:05"
+FAIL  specials among themselves: a slot under two specials: entry 1.end is "2027-06-09T16:00", expected "2027-06-09T14:30"
+ok  specials among themselves: 24 hours cover the slots
+ok  specials among themselves: until noon of the next day
+FAIL  around midnight: 5 minutes before midnight belong to a longer piece: entry 3.end is "2027-06-10T00:00", expected "2027-06-09T23:00"
+ok  around midnight: and go on after it
+FAIL  around midnight: 4 minutes more after midnight: 9 are too few: entry 3.end is "2027-06-10T00:00", expected "2027-06-09T23:00"
+FAIL  around midnight: on neither side of it: entry 0.end is "2027-06-10T02:00", expected "2027-06-10T00:04"
+FAIL  around midnight: 10 minutes across midnight are enough: entry 3.end is "2027-06-10T00:00", expected "2027-06-09T23:00"
+FAIL  around midnight: on both sides of it: entry 0.end is "2027-06-10T02:00", expected "2027-06-10T00:05"
+ok  around midnight: a short special before midnight
+ok  around midnight: and its 2 minutes after it
+FAIL  generated: 4 specials on 2027-07-07: entry 1.end is "2027-07-07T16:00", expected "2027-07-07T14:16"
+ok  generated: the day after 2027-07-07
+FAIL  generated: 3 specials on 2027-07-14: entry 1.end is "2027-07-14T16:00", expected "2027-07-14T14:38"
+FAIL  generated: 4 specials on 2027-07-21: entry 1.end is "2027-07-21T16:00", expected "2027-07-21T14:41"
+FAIL  generated: 4 specials on 2027-07-28: entry 1.end is "2027-07-28T16:04", expected "2027-07-28T13:47"
+FAIL  generated: the day after 2027-07-28: entry 0.end is "2027-07-29T02:00", expected "2027-07-29T02:10"
+FAIL  generated: 3 specials on 2027-08-04: entry 1.end is "2027-08-04T16:00", expected "2027-08-04T15:07"
+FAIL  generated: 2 specials on 2027-08-11: entry 1.end is "2027-08-11T16:00", expected "2027-08-11T14:48"
+FAIL  generated: 4 specials on 2027-08-18: entry 1.end is "2027-08-18T16:00", expected "2027-08-18T15:10"
+FAIL  generated: the day after 2027-08-18: entry 0.end is "2027-08-19T02:00", expected "2027-08-19T00:36"
+FAIL  generated: 3 specials on 2027-08-25: entry 1.end is "2027-08-25T16:00", expected "2027-08-25T15:33"
+FAIL  generated: 3 specials on 2027-09-01: entry 1.end is "2027-09-01T16:00", expected "2027-09-01T14:33"
+FAIL  generated: 3 specials on 2027-09-08: entry 5.end is "2027-09-09T00:00", expected "2027-09-08T22:56"
+ok  generated: the day after 2027-09-08
+FAIL  generated: 2 specials on 2027-09-15: entry 1.end is "2027-09-15T16:00", expected "2027-09-15T15:37"
+FAIL  generated: 4 specials on 2027-09-22: entry 2.end is "2027-09-22T16:00", expected "2027-09-22T15:12"
+37 passed, 29 failed

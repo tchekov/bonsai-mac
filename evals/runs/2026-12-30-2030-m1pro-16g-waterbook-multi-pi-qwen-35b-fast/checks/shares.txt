@@ -1,0 +1,16 @@
+$ python3 "$PROBLEM_DIR/check/run.py" shares
+(exit 1)
+
+FAIL  equal remainders: exit 1: not implemented: shares
+FAIL  losses below zero: exit 1: not implemented: shares
+FAIL  three equal shares of a loss below zero: exit 1: not implemented: shares
+FAIL  a change of tenant: exit 1: not implemented: shares
+FAIL  very large numbers: exit 1: not implemented: shares
+FAIL  areas missing or zero: exit 1: not implemented: shares
+FAIL  statements with gaps: exit 1: not implemented: shares
+FAIL  a very large loss below zero: exit 1: not implemented: shares
+FAIL  a small garden: exit 1: not implemented: shares
+FAIL  a garden: exit 1: not implemented: shares
+FAIL  another garden: exit 1: not implemented: shares
+FAIL  nearly 3000 statements: exit 1: not implemented: shares
+0 passed, 12 failed

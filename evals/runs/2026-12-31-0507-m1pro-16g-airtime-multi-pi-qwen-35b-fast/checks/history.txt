@@ -1,0 +1,75 @@
+$ python3 "$PROBLEM_DIR/check/run.py" history
+(exit 1)
+
+FAIL  old plans: the empty plan has revision 0: X-Rev is None, expected 0
+FAIL  old plans: the first change: X-Rev is None, expected 1
+FAIL  old plans: the third change: X-Rev is None, expected 3
+FAIL  old plans: saving the same values is a change: X-Rev is None, expected 5
+ok  old plans: refused: an empty title
+ok  old plans: refused: no such show
+FAIL  old plans: refused requests are no change: X-Rev is None, expected 5
+FAIL  old plans: deleting is a change: X-Rev is None, expected 6
+FAIL  old plans: all shows at revision 0: the answer has 2 entries, expected 0
+FAIL  old plans: a show at revision 1: title is "Grey Heron", expected "Heron"
+FAIL  old plans: a show at revision 3: X-Rev is None, expected 7
+FAIL  old plans: a slot at revision 2: status 404, expected 200
+FAIL  old plans: all slots at revision 5: the answer has 0 entries, expected 1
+FAIL  old plans: all slots at revision 6: X-Rev is None, expected 7
+FAIL  old plans: the present revision: X-Rev is None, expected 7
+FAIL  old plans: a day before the slot: X-Rev is None, expected 7
+FAIL  old plans: a day with its first time and title: entry 0.end is "2027-05-05T00:00", expected "2027-05-04T09:00"
+FAIL  old plans: a day with the new title: entry 0.end is "2027-05-05T00:00", expected "2027-05-04T09:00"
+FAIL  old plans: a day with the new time: entry 0.end is "2027-05-05T00:00", expected "2027-05-04T11:00"
+FAIL  old plans: a day after the slot: X-Rev is None, expected 7
+ok  old plans: an item before it existed
+ok  old plans: an item after it was deleted
+FAIL  old plans: no revision 8: status 200, expected 400
+FAIL  old plans: no revision 1000: status 200, expected 400
+FAIL  old plans: no revision -1: status 200, expected 400
+FAIL  old plans: no revision x: status 200, expected 400
+FAIL  old plans: looking back changes nothing: X-Rev is None, expected 7
+FAIL  old plans: a show at revision 1, after a restart: title is "Grey Heron", expected "Heron"
+FAIL  old plans: a slot at revision 2, after a restart: status 404, expected 200
+FAIL  old plans: all slots at revision 6, after a restart: X-Rev is None, expected 7
+FAIL  old plans: a day before the slot, after a restart: X-Rev is None, expected 7
+FAIL  old plans: a day with the new title, after a restart: entry 0.end is "2027-05-05T00:00", expected "2027-05-04T09:00"
+FAIL  old plans: a day after the slot, after a restart: X-Rev is None, expected 7
+FAIL  old plans: the count goes on after a restart: X-Rev is None, expected 8
+FAIL  old plans: and the plan before stays: entry 1.key is "ibis", expected "stork"
+FAIL  old plans: preparing: PUT /api/slots/s1: X-Rev is None, expected 2
+FAIL  undo: undo a replacement: status 404, expected 200
+FAIL  undo: the old values are back, the rest is untouched: entry 0.title is "Grey Heron", expected "Heron"
+FAIL  undo: later changes stay: X-Rev is None, expected 5
+FAIL  undo: undo the undo: status 404, expected 200
+FAIL  undo: the new values are back: X-Rev is None, expected 6
+FAIL  undo: undo a creation: status 404, expected 200
+FAIL  undo: the slot is gone: status 200, expected 404
+FAIL  undo: undo that: status 404, expected 200
+FAIL  undo: the slot is on air again: X-Rev is None, expected 8
+FAIL  undo: delete it: X-Rev is None, expected 9
+FAIL  undo: undo a deletion, after a restart: status 404, expected 200
+FAIL  undo: the deleted slot is back: the answer has 0 entries, expected 1
+FAIL  undo: revision 9 stays as it was: X-Rev is None, expected 10
+ok  undo: no change 0
+ok  undo: no change 11
+ok  undo: no change 500
+FAIL  undo: that was no change: X-Rev is None, expected 10
+FAIL  undo: preparing: PUT /api/shows/heron: X-Rev is None, expected 1
+FAIL  refused undo: the item was replaced since: status 404, expected 409
+FAIL  refused undo: and stays as it is: X-Rev is None, expected 3
+FAIL  refused undo: changed and changed back: undo works: status 404, expected 200
+FAIL  refused undo: with the values before: title is "Two", expected "One"
+FAIL  refused undo: not a second time: status 404, expected 409
+FAIL  refused undo: a creation, with the same values now, but in use: status 404, expected 409
+FAIL  refused undo: the item was deleted since: status 404, expected 409
+FAIL  refused undo: the show of the slot is gone: status 404, expected 409
+FAIL  refused undo: refused undos are no change: X-Rev is None, expected 8
+FAIL  refused undo: first the show: status 404, expected 200
+FAIL  refused undo: then the slot: status 404, expected 200
+FAIL  refused undo: both are on air again: entry 0.end is "2027-05-05T00:00", expected "2027-05-04T09:00"
+FAIL  refused undo: a deletion, but the item is there again: status 404, expected 409
+FAIL  refused undo: refused after a restart too: status 404, expected 409
+FAIL  refused undo: the last change can be undone: status 404, expected 200
+FAIL  refused undo: the slots at the end: the answer has 0 entries, expected 1
+FAIL  refused undo: preparing: PUT /api/shows/heron: X-Rev is None, expected 1
+7 passed, 64 failed

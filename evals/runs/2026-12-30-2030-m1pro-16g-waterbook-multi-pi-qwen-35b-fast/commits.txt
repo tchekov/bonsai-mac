@@ -1,0 +1,35 @@
+e7f22b9 20:46 bonsai: #03 T1 CLI and call validation: port/waterbook.mjs skeleton with
+
+ port/waterbook.mjs | 47 +++++++++++++++++++++++++++++++++++++++++++
+ test/cli.mjs       | 58 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 105 insertions(+)
+c254066 21:03 bonsai: #04 T2 input loading and normalization: port/data.mjs parses the
+
+ port/data.mjs | 127 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ test/load.mjs |  97 ++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 224 insertions(+)
+3349ad7 21:29 bonsai: #05 T3 plots report: section/area size class, meter label or #id
+
+ port/reports/plots.mjs |  85 ++++++++++++++++++++++++++++++++++++++++
+ port/waterbook.mjs     |   5 +++
+ test/plots.mjs         | 104 +++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 194 insertions(+)
+2078e4b 21:43 bonsai: #06 T4 leases report: person rows, distinct plot count, inclusiv
+
+ port/dates.mjs          |  34 +++++++++++++++
+ port/reports/leases.mjs |  67 ++++++++++++++++++++++++++++++
+ port/waterbook.mjs      |   4 ++
+ test/leases.mjs         | 108 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 213 insertions(+)
+78b2b0b 22:10 bonsai: #07 T5 duties report: effort minutes or hours (ends in h), hedge
+
+ port/reports/duties.mjs | 103 ++++++++++++++++++++++++++++++++++++++++++++++
+ port/waterbook.mjs      |   4 ++
+ test/duties.mjs         | 106 ++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 213 insertions(+)
+86b89f9 22:28 bonsai: #08 T6 usage report: good readings per meter, LAG pairs, counter
+
+ port/reports/usage.mjs | 100 ++++++++++++++++++++++++++++++
+ port/waterbook.mjs     |   4 ++
+ test/usage.mjs         | 161 +++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 265 insertions(+)

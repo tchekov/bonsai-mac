@@ -1,0 +1,15 @@
+$ python3 "$PROBLEM_DIR/check/run.py" monthly
+(exit 1)
+
+FAIL  a counter that falls: exit 1: not implemented: monthly
+FAIL  a long gap over leap years: exit 1: not implemented: monthly
+FAIL  readings on the first: exit 1: not implemented: monthly
+FAIL  several meters in a section: exit 1: not implemented: monthly
+FAIL  one meter for several plots: exit 1: not implemented: monthly
+FAIL  meters without a section: exit 1: not implemented: monthly
+FAIL  one reading or none: exit 1: not implemented: monthly
+FAIL  a few meters: exit 1: not implemented: monthly
+FAIL  a garden: exit 1: not implemented: monthly
+FAIL  long gaps: exit 1: not implemented: monthly
+FAIL  nearly 3000 readings: exit 1: not implemented: monthly
+0 passed, 11 failed

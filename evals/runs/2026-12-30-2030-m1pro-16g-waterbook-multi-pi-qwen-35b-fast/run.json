@@ -1,0 +1,248 @@
+{
+  "id": "2026-12-30-2030-m1pro-16g-waterbook-multi-pi-qwen-35b-fast",
+  "problem": "waterbook",
+  "mode": "multi",
+  "harness": "pi",
+  "model": "qwen-35b",
+  "model_name": "Qwen4 35B-A3B",
+  "quant": "UD-IQ2_XXS",
+  "profile": "fast",
+  "local": true,
+  "context": 49152,
+  "kv": "q4_0",
+  "ubatch": 0,
+  "variant": "high",
+  "max_minutes": 135.0,
+  "repo": "source",
+  "commit": "ebbfff9",
+  "baseline": "ebbfff9c746f4c168aeb867a4231da32ff1492df",
+  "started": "2026-12-30T20:30:40",
+  "status": "timeout",
+  "bonsai": "0.9.0",
+  "pi": "1.11.0",
+  "machine": "Apple M1 Pro · 16 GB",
+  "machine_tag": "m1pro-16g",
+  "macos": "26.7.3",
+  "llama_server": "13580 (5e6424ef9)",
+  "weights": "qwen-35b",
+  "server_args": null,
+  "problems": "2.1",
+  "checks_id": "b168d8c6acda",
+  "suite": "16g-small",
+  "suite_entry": "waterbook --mode multi -p fast --max-minutes 135",
+  "suite_run": "2026-12-30-2021-m1pro-16g-qwen-35b",
+  "seconds": 8101,
+  "changed_files": [
+    "port/data.mjs",
+    "port/dates.mjs",
+    "port/reports/duties.mjs",
+    "port/reports/leases.mjs",
+    "port/reports/plots.mjs",
+    "port/reports/usage.mjs",
+    "port/waterbook.mjs",
+    "test/cli.mjs",
+    "test/duties.mjs",
+    "test/leases.mjs",
+    "test/load.mjs",
+    "test/plots.mjs",
+    "test/usage.mjs"
+  ],
+  "outside_allowed": [],
+  "secret_findings": [
+    {
+      "file": "logs/iter-01.jsonl",
+      "line": 8,
+      "kind": "API key (sk-…)"
+    }
+  ],
+  "hidden_access": [],
+  "continued": [
+    {
+      "after": 743,
+      "at": "2026-12-30T20:43:14",
+      "stopped": "2026-12-30T20:43:02"
+    }
+  ],
+  "stop_reason": "reached --max-minutes 135 during T7",
+  "finished": "2026-12-30T22:45:52",
+  "metrics": {
+    "sessions": 9,
+    "failed_sessions": 0,
+    "seconds": 8093,
+    "tools": 172,
+    "tool_errors": 9,
+    "input_tokens": 219959,
+    "cache_read_tokens": 3003055,
+    "output_tokens": 123602,
+    "cost": 0,
+    "peak_context": 40233,
+    "compactions": 0,
+    "first_compaction": null,
+    "context_full": 0,
+    "startup_seconds": 527,
+    "tasks_done": "7/13",
+    "avg_tok_per_s": 20.57,
+    "peak_wired_gb": 12.15,
+    "min_available_gb": 0.86,
+    "swap_growth_gb": 0.02,
+    "memory_pressure": "warn",
+    "peak_swap_gb": 0.4,
+    "peak_server_footprint_gb": 1.96,
+    "peak_power_w": 36.8,
+    "avg_power_w": 31.4,
+    "energy_wh": 69.817,
+    "steps": 146,
+    "budget_hits": 21,
+    "length_stops": 0,
+    "reasoning_share": 0.95,
+    "reasoning_chars": 260714,
+    "tool_seconds": 0,
+    "requests": 146,
+    "prefill_seconds": 1901,
+    "prefill_tokens": 219959,
+    "decode_seconds": 6010,
+    "decode_tokens": 123602,
+    "decode_by_context": [
+      [
+        0,
+        22454,
+        1045.7,
+        45
+      ],
+      [
+        16000,
+        32732,
+        1580.6,
+        30
+      ],
+      [
+        24000,
+        40617,
+        1961.1,
+        34
+      ],
+      [
+        32000,
+        27569,
+        1409.6,
+        36
+      ],
+      [
+        40000,
+        230,
+        12.6,
+        1
+      ]
+    ]
+  },
+  "scored": {
+    "working": true
+  },
+  "checks": [
+    {
+      "name": "plots",
+      "passed": true,
+      "exit": 0,
+      "summary": "15 passed, 0 failed",
+      "seconds": 1.0,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/plots.txt",
+      "first": [
+        [
+          3443,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "leases",
+      "passed": true,
+      "exit": 0,
+      "summary": "9 passed, 0 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/leases.txt",
+      "first": [
+        [
+          4163,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "duties",
+      "passed": false,
+      "exit": 1,
+      "summary": "5 passed, 5 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/duties.txt"
+    },
+    {
+      "name": "usage",
+      "passed": false,
+      "exit": 1,
+      "summary": "5 passed, 6 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/usage.txt"
+    },
+    {
+      "name": "monthly",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 11 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/monthly.txt"
+    },
+    {
+      "name": "losses",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 11 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/losses.txt"
+    },
+    {
+      "name": "shares",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 12 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/shares.txt"
+    },
+    {
+      "name": "credit",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 12 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/credit.txt"
+    }
+  ],
+  "checked": {
+    "problems": "2.1",
+    "id": "b168d8c6acda",
+    "at": "2026-12-30T22:46:52"
+  }
+}

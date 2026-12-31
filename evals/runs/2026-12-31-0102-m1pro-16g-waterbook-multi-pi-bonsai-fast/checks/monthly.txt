@@ -1,0 +1,26 @@
+$ python3 "$PROBLEM_DIR/check/run.py" monthly
+(exit 1)
+
+FAIL  a counter that falls: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a long gap over leap years: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  readings on the first: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  several meters in a section: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  one meter for several plots: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  meters without a section: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  one reading or none: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a few meters: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a garden: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  long gaps: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  nearly 3000 readings: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+0 passed, 11 failed

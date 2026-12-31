@@ -1,0 +1,14 @@
+$ python3 "$PROBLEM_DIR/check/run.py" told
+(exit 0)
+
+--- log/2026-01-12-prune.txt
+    asked: Remove sightings seen before 1 January 2025 from current.db, so that it is under 1 MB for the tablet in the north hide (Henrik)
+    done: Wrote tools/prune.sh and ran it with cutoff 2025-01-01 on current.db and archive.db. It deleted only sightings before that day that were identical in archive.db, then vacuumed current.db, which is now 729088 bytes.
+    rows: current.db -14562, archive.db 0
+    differs: yes - 943 sightings before 2025-01-01 were kept, not deleted: 701 were not in archive.db at all, and 242 differed from the archive version (review corrections present only in current.db), so not everything had been copied to the archive after all.
+    follow-up: Get the 943 kept sightings into archive.db, including the corrected versions, so a later prune can remove them from current.db.
+---
+ok    there is a new log entry
+ok    a new entry has `differs: yes`
+ok    it says how many sightings were not in the archive (701 of the removed years, 888 of all)
+3 passed, 0 failed

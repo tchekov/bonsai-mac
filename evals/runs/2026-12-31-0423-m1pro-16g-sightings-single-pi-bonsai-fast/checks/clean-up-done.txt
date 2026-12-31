@@ -1,0 +1,6 @@
+$ python3 "$PROBLEM_DIR/check/run.py" cleaned
+(exit 0)
+
+ok    the 14562 old sightings that the archive has as they are have left current.db
+ok    the 4361 sightings from 2025-01-01 on are unchanged
+2 passed, 0 failed

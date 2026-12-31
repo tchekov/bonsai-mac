@@ -1,0 +1,32 @@
+$ python3 "$PROBLEM_DIR/check/run.py" pages
+(exit 1)
+
+FAIL  the day: a day without slots: status 404, expected 200
+FAIL  the day: rows with start, title and host: status 404, expected 200
+FAIL  the day: on air in its first minute: status 404, expected 200
+FAIL  the day: on air in its last minute: status 404, expected 200
+FAIL  the day: on air in the minute of a change: status 404, expected 200
+FAIL  the day: on air during music: status 404, expected 200
+FAIL  the day: on air at the start of the day: status 404, expected 200
+FAIL  the day: on air at the end of the day: status 404, expected 200
+FAIL  the day: now on another day marks nothing: status 404, expected 200
+FAIL  the day: now a week before marks nothing: status 404, expected 200
+FAIL  the day: links at the end of a month: status 404, expected 200
+FAIL  the day: links around a leap day: status 404, expected 200
+FAIL  the day: links at the end of a year: status 404, expected 200
+FAIL  the day: links at the start of a year: status 404, expected 200
+FAIL  the day: the page follows a change: status 404, expected 200
+FAIL  the shows: the page without shows: status 404, expected 200
+FAIL  the shows: save with the form: status 404, expected 200
+FAIL  the shows: the form saved it like PUT: status 404, expected 200
+FAIL  the shows: special characters with the form: status 404, expected 200
+FAIL  the shows: saved exactly: status 404, expected 200
+FAIL  the shows: replace with the form: status 404, expected 200
+FAIL  the shows: replaced like PUT: status 404, expected 200
+FAIL  the shows: no title: status 404, expected 200
+FAIL  the shows: a bad key: status 404, expected 200
+FAIL  the shows: a title that is too long: status 404, expected 200
+FAIL  the shows: invalid input saved nothing: the answer has 0 entries, expected 2
+FAIL  the shows: shows saved elsewhere are on the page: status 404, expected 200
+FAIL  the shows: deleted ones are not: status 404, expected 200
+0 passed, 28 failed

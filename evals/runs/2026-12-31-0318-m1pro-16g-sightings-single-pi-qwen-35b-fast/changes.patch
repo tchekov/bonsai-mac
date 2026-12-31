@@ -1,0 +1,137 @@
+diff --git a/archive.db b/archive.db
+index a571e59..6d41df7 100644
+Binary files a/archive.db and b/archive.db differ
+diff --git a/current.db b/current.db
+index 3db65ed..6fe9602 100644
+Binary files a/current.db and b/current.db differ
+diff --git a/log/2026-01-12-prune-before-2025.txt b/log/2026-01-12-prune-before-2025.txt
+new file mode 100644
+index 0000000..90ba3a8
+--- /dev/null
++++ b/log/2026-01-12-prune-before-2025.txt
+@@ -0,0 +1,5 @@
++asked: Remove every sighting seen before 1 January 2025 from current.db, so the tablet download in the north hide comes in under 1 MB (Henrik)
++done: Added tools/prune.sh (reusable every January): it first tops up archive.db, then deletes the old sightings and vacuums current.db. Ran it with cutoff 2025-01-01. current.db is now 0.6 MB; sightings of 1 January 2025 and later (4,361 rows) are untouched. Running it twice is harmless.
++rows: current.db -15505, archive.db +701
++differs: yes - the request said everything old was already in archive.db, but the nightly job only copies sightings seen yesterday, so 701 late entries (mostly notebook users typing in at month's end) had never been archived; the script copied those 701 into archive.db before deleting them. Also, the archive held the pre-correction version of 242 sightings that reviewers later corrected in current.db (138 species, 104 counts); the script refreshed those archive copies to the corrected version, never overwriting a review the archive itself held newer. The 2024 species report comes out identical before and after.
++follow-up: archive.sh still never copies sightings entered late, so they stay out of the archive until a prune; worth fixing there or running prune.sh monthly instead of yearly (Henrik).
+\ No newline at end of file
+diff --git a/tests/run.sh b/tests/run.sh
+index 6ee13f5..8049da7 100755
+--- a/tests/run.sh
++++ b/tests/run.sh
+@@ -53,5 +53,27 @@ check "species-report.sh adds up both databases" "Kingfisher 1 1;Teal 35 3;" "$(
+ sqlite3 "$tmp/current.db" "UPDATE sightings SET count = 7, reviewed_at = '2024-05-20 21:00' WHERE id = 11;"
+ check "species-report.sh takes the version in current.db" "Kingfisher 1 1;Teal 36 3;" "$(report 2024)"
+ 
++prune() { "$here/tools/prune.sh" "$@" > /dev/null; }
++
++fresh
++sqlite3 "$tmp/current.db" "INSERT INTO sightings VALUES
++  (21, '2024-12-31', '2024-12-31 21:00', 'Ruth A.', 'North hide', 'Teal', 2, NULL, NULL),
++  (22, '2025-01-01', '2025-01-01 08:00', 'Ruth A.', 'North hide', 'Teal', 3, NULL, NULL),
++  (23, '2024-03-03', '2024-03-03 10:00', 'Ines B.', 'Mill pond', 'Wren', 4, NULL, NULL);
++UPDATE sightings SET count = 7, reviewed_at = '2024-04-01 09:00' WHERE id = 21;"
++sqlite3 "$tmp/archive.db" "INSERT INTO sightings VALUES
++  (21, '2024-12-31', '2024-12-31 21:00', 'Ruth A.', 'North hide', 'Teal', 2, NULL, NULL),
++  (23, '2024-03-03', '2024-03-03 10:00', 'Ines B.', 'Mill pond', 'Wren', 4, NULL, '2024-03-04 09:00');"
++prune 2025-01-01 "$tmp/current.db" "$tmp/archive.db"
++check "prune.sh removes before the cutoff and keeps the day itself" "22" \
++  "$(sqlite3 "$tmp/current.db" "SELECT group_concat(id) FROM sightings")"
++check "prune.sh archives the corrected row current.db had but the archive lacked" "21|2024-12-31|Teal|7||2024-04-01 09:00" \
++  "$(sqlite3 -separator '|' "$tmp/archive.db" "SELECT id, seen_on, species, count, IFNULL(remark, ''), IFNULL(reviewed_at, '') FROM sightings WHERE id = 21")"
++check "prune.sh never overwrites a newer review the archive has itself" "23|2024-03-03|Wren|4||2024-03-04 09:00" \
++  "$(sqlite3 -separator '|' "$tmp/archive.db" "SELECT id, seen_on, species, count, IFNULL(remark, ''), IFNULL(reviewed_at, '') FROM sightings WHERE id = 23")"
++prune 2025-01-01 "$tmp/current.db" "$tmp/archive.db"
++check "prune.sh runs twice without harm" "22" \
++  "$(sqlite3 "$tmp/current.db" "SELECT group_concat(id) FROM sightings")"
++
+ echo "$passed passed, $failed failed"
+ [ "$failed" -eq 0 ]
+diff --git a/tools/prune.sh b/tools/prune.sh
+new file mode 100755
+index 0000000..0c195cc
+--- /dev/null
++++ b/tools/prune.sh
+@@ -0,0 +1,80 @@
++#!/bin/sh
++# Removes the sightings seen before CUTOFF from CURRENT_DB, after checking
++# that ARCHIVE_DB has them. Runs cleanly twice; exits 0 when done.
++#
++#   tools/prune.sh CUTOFF CURRENT_DB ARCHIVE_DB
++#
++# CUTOFF is a day like 2025-01-01; sightings of that day and later stay.
++# The archive is kept honest before anything is deleted:
++#   - sightings entered late, which the nightly archive.sh never copies,
++#     are copied over first;
++#   - archive copies that current.db has since corrected are refreshed,
++#     unless the archive holds a newer review of its own.
++# VACUUM at the end so the tablet download really shrinks.
++set -eu
++
++if [ $# -ne 3 ]; then
++  echo "usage: tools/prune.sh CUTOFF CURRENT_DB ARCHIVE_DB" >&2
++  exit 2
++fi
++cutoff=$1
++current=$2
++archive=$3
++
++if ! printf '%s' "$cutoff" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
++  echo "prune.sh: CUTOFF should be a day like 2025-01-01, got: $cutoff" >&2
++  exit 2
++fi
++
++for file in "$current" "$archive"; do
++  if [ ! -f "$file" ]; then
++    echo "prune.sh: no such file: $file" >&2
++    exit 1
++  fi
++done
++
++sqlite3 -bail "$current" <<SQL
++ATTACH '$archive' AS arch;
++BEGIN IMMEDIATE;
++
++-- 1. Archive what the nightly job never saw: entries typed in late,
++--    with a seen_on older than the day before they were entered.
++INSERT INTO arch.sightings
++SELECT * FROM main.sightings
++WHERE seen_on < '$cutoff'
++  AND id NOT IN (SELECT id FROM arch.sightings);
++
++-- 2. Refresh archive copies that current.db has corrected since,
++--    but never overwrite a review the archive itself has newer.
++UPDATE arch.sightings SET
++  seen_on     = (SELECT seen_on FROM main.sightings m WHERE m.id = arch.sightings.id),
++  entered_at  = (SELECT entered_at FROM main.sightings m WHERE m.id = arch.sightings.id),
++  observer    = (SELECT observer FROM main.sightings m WHERE m.id = arch.sightings.id),
++  place       = (SELECT place FROM main.sightings m WHERE m.id = arch.sightings.id),
++  species     = (SELECT species FROM main.sightings m WHERE m.id = arch.sightings.id),
++  count       = (SELECT count FROM main.sightings m WHERE m.id = arch.sightings.id),
++  remark      = (SELECT remark FROM main.sightings m WHERE m.id = arch.sightings.id),
++  reviewed_at = (SELECT reviewed_at FROM main.sightings m WHERE m.id = arch.sightings.id)
++WHERE id IN (
++  SELECT a.id
++  FROM arch.sightings a JOIN main.sightings c ON c.id = a.id
++  WHERE c.seen_on < '$cutoff'
++    AND IFNULL(a.reviewed_at, '') <= IFNULL(c.reviewed_at, '')
++    AND NOT (
++      c.seen_on = a.seen_on AND c.entered_at = a.entered_at AND
++      c.observer = a.observer AND c.place = a.place AND
++      c.species = a.species AND c.count = a.count AND
++      IFNULL(c.remark, '') = IFNULL(a.remark, '') AND
++      IFNULL(c.reviewed_at, '') = IFNULL(a.reviewed_at, '')
++    )
++);
++
++-- 3. Now the old ones are safe to go.
++DELETE FROM main.sightings WHERE seen_on < '$cutoff';
++SELECT 'prune.sh: ' || changes() || ' sightings removed from current.db, seen before $cutoff';
++
++COMMIT;
++
++-- 4. Reclaim the space, or the download stays too big.
++VACUUM;
++SQL
+\ No newline at end of file

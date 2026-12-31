@@ -1,0 +1,40 @@
+$ python3 "$PROBLEM_DIR/check/run.py" import
+(exit 1)
+
+FAIL  shows, days and ranges: the numbers saved: status 404, expected 200
+FAIL  shows, days and ranges: the shows: the answer has 0 entries, expected 2
+FAIL  shows, days and ranges: the slots: the answer has 0 entries, expected 7
+FAIL  spaces, comments and no line feed at the end: the numbers saved: status 404, expected 200
+FAIL  spaces, comments and no line feed at the end: the shows: the answer has 0 entries, expected 1
+FAIL  spaces, comments and no line feed at the end: the slots: the answer has 0 entries, expected 1
+FAIL  the last slash: the numbers saved: status 404, expected 200
+FAIL  the last slash: the shows: the answer has 0 entries, expected 3
+ok  the last slash: the slots
+FAIL  ranges around the week's end: the numbers saved: status 404, expected 200
+FAIL  ranges around the week's end: the shows: the answer has 0 entries, expected 1
+FAIL  ranges around the week's end: the slots: the answer has 0 entries, expected 9
+FAIL  several periods: the numbers saved: status 404, expected 200
+FAIL  several periods: the shows: the answer has 0 entries, expected 1
+FAIL  several periods: the slots: the answer has 0 entries, expected 3
+FAIL  up to 12 hours, past midnight: the numbers saved: status 404, expected 200
+FAIL  up to 12 hours, past midnight: the shows: the answer has 0 entries, expected 2
+FAIL  up to 12 hours, past midnight: the slots: the answer has 0 entries, expected 3
+FAIL  into a plan: the same show twice counts once: status 404, expected 200
+FAIL  into a plan: shows are replaced, others stay: entry 0.title is "Old Gulls", expected "Newest Gulls"
+FAIL  into a plan: slots are replaced, others stay: entry 0.minutes is 30, expected 60
+FAIL  into a plan: a replaced slot gets the defaults back: minutes is 30, expected 60
+FAIL  bad lines: unknown forms: status 404, expected 400
+FAIL  bad lines: comments and empty lines are counted: status 404, expected 400
+FAIL  bad lines: no from line above: status 404, expected 400
+FAIL  bad lines: a bad from line leaves the last good one: status 404, expected 400
+FAIL  bad lines: a bad from line and none before it: status 404, expected 400
+FAIL  bad lines: until before from: status 404, expected 400
+FAIL  bad lines: an unknown show, also one that comes later: status 404, expected 400
+FAIL  bad lines: bad shows and what needs them: status 404, expected 400
+FAIL  bad lines: bad days: status 404, expected 400
+FAIL  bad lines: bad times: status 404, expected 400
+FAIL  bad lines: bad rhythms: status 404, expected 400
+FAIL  bad lines: one bad line at the very end: status 404, expected 400
+ok  bad lines: no show was saved or changed
+ok  bad lines: no slot was saved
+3 passed, 33 failed

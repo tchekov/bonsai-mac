@@ -1,0 +1,26 @@
+$ python3 "$PROBLEM_DIR/check/run.py" losses
+(exit 1)
+
+FAIL  years with gaps: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  meters without a label: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  labels with umlauts: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  meters nobody can reach: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  nothing used: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  losses below zero: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a deep tree: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  equal labels, in the order of code points: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a small garden: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a garden: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  nearly 3000 statements: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+0 passed, 11 failed

@@ -1,0 +1,234 @@
+{
+  "id": "2026-12-30-2247-m1pro-16g-waterbook-multi-pi-glimmer-fast",
+  "problem": "waterbook",
+  "mode": "multi",
+  "harness": "pi",
+  "model": "glimmer",
+  "model_name": "Muse Glimmer 1.5 30B",
+  "quant": "UD-IQ2_XXS",
+  "profile": "fast",
+  "local": true,
+  "context": 49152,
+  "kv": "f16",
+  "ubatch": 256,
+  "variant": "high",
+  "max_minutes": 135.0,
+  "repo": "source",
+  "commit": "ebbfff9",
+  "baseline": "ebbfff9c746f4c168aeb867a4231da32ff1492df",
+  "started": "2026-12-30T22:47:00",
+  "status": "timeout",
+  "bonsai": "0.9.0",
+  "pi": "1.11.0",
+  "machine": "Apple M1 Pro · 16 GB",
+  "machine_tag": "m1pro-16g",
+  "macos": "26.7.3",
+  "llama_server": "13580 (5e6424ef9)",
+  "weights": "glimmer",
+  "server_args": null,
+  "problems": "2.1",
+  "checks_id": "b168d8c6acda",
+  "suite": "16g-small",
+  "suite_entry": "waterbook --mode multi -p fast --max-minutes 135",
+  "suite_run": "2026-12-30-1850-m1pro-16g-glimmer",
+  "stop_reason": "reached --max-minutes 135 during T5",
+  "finished": "2026-12-31T01:02:11",
+  "seconds": 8111,
+  "changed_files": [
+    "port/lib/io.mjs",
+    "port/lib/load.mjs",
+    "port/lib/sql.mjs",
+    "port/lib/views.mjs",
+    "port/reports/duties.mjs",
+    "port/reports/index.mjs",
+    "port/reports/leases.mjs",
+    "port/reports/monthly.mjs",
+    "port/reports/plots.mjs",
+    "port/reports/usage.mjs",
+    "port/waterbook.mjs",
+    "tests/compare.mjs"
+  ],
+  "metrics": {
+    "sessions": 6,
+    "failed_sessions": 0,
+    "seconds": 8099,
+    "tools": 94,
+    "tool_errors": 1,
+    "input_tokens": 101563,
+    "cache_read_tokens": 963482,
+    "output_tokens": 39070,
+    "cost": 0,
+    "peak_context": 27692,
+    "compactions": 0,
+    "first_compaction": null,
+    "context_full": 0,
+    "startup_seconds": 912,
+    "tasks_done": "5/11",
+    "avg_tok_per_s": 6.49,
+    "peak_wired_gb": 12.49,
+    "min_available_gb": 0.73,
+    "swap_growth_gb": 0,
+    "memory_pressure": "warn",
+    "peak_swap_gb": 0.34,
+    "peak_server_footprint_gb": 1.4,
+    "peak_power_w": 42.3,
+    "avg_power_w": 40.3,
+    "energy_wh": 90.343,
+    "steps": 69,
+    "budget_hits": 4,
+    "length_stops": 0,
+    "reasoning_share": 0.964,
+    "reasoning_chars": 80379,
+    "tool_seconds": 0,
+    "requests": 69,
+    "prefill_seconds": 1881,
+    "prefill_tokens": 101563,
+    "decode_seconds": 6195,
+    "decode_tokens": 39070,
+    "decode_by_context": [
+      [
+        0,
+        13888,
+        2177.5,
+        37
+      ],
+      [
+        16000,
+        19735,
+        3143.8,
+        26
+      ],
+      [
+        24000,
+        5447,
+        873.3,
+        6
+      ]
+    ]
+  },
+  "scored": {
+    "working": true
+  },
+  "checks": [
+    {
+      "name": "plots",
+      "passed": true,
+      "exit": 0,
+      "summary": "15 passed, 0 failed",
+      "seconds": 1.0,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/plots.txt",
+      "first": [
+        [
+          3240,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "leases",
+      "passed": true,
+      "exit": 0,
+      "summary": "9 passed, 0 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/leases.txt",
+      "first": [
+        [
+          4140,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "duties",
+      "passed": true,
+      "exit": 0,
+      "summary": "10 passed, 0 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/duties.txt",
+      "first": [
+        [
+          5760,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "usage",
+      "passed": true,
+      "exit": 0,
+      "summary": "11 passed, 0 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/usage.txt",
+      "first": [
+        [
+          6660,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "monthly",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 11 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/monthly.txt"
+    },
+    {
+      "name": "losses",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 11 failed",
+      "seconds": 0.7,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/losses.txt"
+    },
+    {
+      "name": "shares",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 12 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/shares.txt"
+    },
+    {
+      "name": "credit",
+      "passed": false,
+      "exit": 1,
+      "summary": "0 passed, 12 failed",
+      "seconds": 0.8,
+      "sandboxed": true,
+      "kind": "milestone",
+      "free": 0,
+      "output": "checks/credit.txt"
+    }
+  ],
+  "checked": {
+    "problems": "2.1",
+    "id": "b168d8c6acda",
+    "at": "2026-12-31T01:02:47"
+  },
+  "outside_allowed": [],
+  "secret_findings": [],
+  "hidden_access": []
+}

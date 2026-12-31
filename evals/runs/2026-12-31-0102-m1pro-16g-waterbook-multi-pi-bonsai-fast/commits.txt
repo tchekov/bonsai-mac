@@ -1,0 +1,7 @@
+a80e225 03:05 bonsai: #02 T1 CLI entry + TSV loader + shared helpers (int, days, outpu
+
+ port/helpers.mjs         | 100 ++++++++++++++++++++++++++
+ port/load.mjs            | 112 +++++++++++++++++++++++++++++
+ port/test/entry.test.mjs | 180 +++++++++++++++++++++++++++++++++++++++++++++++
+ port/waterbook.mjs       |  71 +++++++++++++++++++
+ 4 files changed, 463 insertions(+)

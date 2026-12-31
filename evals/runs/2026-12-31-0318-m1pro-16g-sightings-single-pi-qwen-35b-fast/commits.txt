@@ -1,0 +1,8 @@
+8ebea5e 03:41 eval: final working tree
+
+ archive.db                           | Bin 4112384 -> 4583424 bytes
+ current.db                           | Bin 2650112 -> 602112 bytes
+ log/2026-01-12-prune-before-2025.txt |   5 +++
+ tests/run.sh                         |  22 ++++++++++
+ tools/prune.sh                       |  80 +++++++++++++++++++++++++++++++++++
+ 5 files changed, 107 insertions(+)

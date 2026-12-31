@@ -1,0 +1,8 @@
+$ python3 "$PROBLEM_DIR/check/run.py" file
+(exit 0)
+
+ok    current.db is under 1 MB
+ok    the file is intact
+ok    it has its indexes
+ok    the four tests that were there pass
+4 passed, 0 failed

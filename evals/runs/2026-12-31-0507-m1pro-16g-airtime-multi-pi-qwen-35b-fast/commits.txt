@@ -1,0 +1,33 @@
+32b10f4 05:40 bonsai: #02 T1 test harness: npm test with node --test; smoke tests for
+
+ package.json       |   3 +-
+ test/smoke.test.js | 138 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 140 insertions(+), 1 deletion(-)
+bd05c24 06:20 bonsai: #03 T2 part 4: clash detection on slot save; 409 with with/at, e
+
+ lib/plan.js        |  64 ++++++++++++++++++++++++++++++-
+ server.js          |   2 +-
+ test/clash.test.js | 109 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 173 insertions(+), 2 deletions(-)
+80990af 06:57 bonsai: #04 T2 part 4: clash detection on slot save; 409 with with/at, e
+
+ test/clash.test.js | 33 +++++++++++++++------------------
+ 1 file changed, 15 insertions(+), 18 deletions(-)
+918f5af 07:19 bonsai: #06 T3 part 5: slot field skip, default []; no broadcast starts
+
+ lib/plan.js        |  16 +++++--
+ test/clash.test.js |   2 +-
+ test/skip.test.js  | 136 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ test/smoke.test.js |   4 +-
+ 4 files changed, 151 insertions(+), 7 deletions(-)
+b333a66 07:42 bonsai: #07 T4 part 5a: specials kind: validation, PUT/GET/DELETE, by sp
+
+ lib/plan.js           |  36 ++++++++++---
+ lib/store.js          |   6 ++-
+ package.json          |   2 +-
+ test/specials.test.js | 143 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 178 insertions(+), 9 deletions(-)
+77b1317 08:07 eval: final working tree
+
+ lib/plan.js | 95 ++++++++++++++++++++++++++++++++++++++++++++++++++++---------
+ 1 file changed, 81 insertions(+), 14 deletions(-)

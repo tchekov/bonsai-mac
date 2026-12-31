@@ -1,0 +1,318 @@
+{
+  "goal": "# Port Waterbook to JavaScript\n\nAn allotment garden association keeps its water meters, leases and work hours in text files. `original/` holds the program that turns them into eight reports. It is written in SQL and run by the `sqlite3` command line. The association wants to use the reports on machines without a database, so the program has to be rewritten in JavaScript for Node 22.13 or newer, with identical behaviour.\n\n## Running it\n\nThe original:\n\n```\nsh original/waterbook.sh REPORT DIR\n```\n\nThe port:\n\n```\nnode port/waterbook.mjs REPORT DIR\n```\n\n`REPORT` is one of the eight names below. `DIR` is a directory with the eight input files. `samples/a`, `samples/b` and `samples/c` are examples of such directories. The port may consist of as many files under `port/` as you like.\n\n## Reports\n\n| Report | Content |\n|---|---|\n| `plots` | plots with size class and meter |\n| `leases` | people and the plots they lease |\n| `duties` | work hours per person and year |\n| `usage` | water used between readings |\n| `monthly` | estimated use per month |\n| `losses` | water lost between main, branch and plot meters |\n| `shares` | losses divided over the leaseholders |\n| `credit` | water credit accounts and their journal |\n\nThe work ends when you say it is finished, or when the time is up. The files in the directory then count, committed or not; if they no longer print the report `plots` for `samples/a`, the last state that did counts. Each report counts on its own, and fully only when it works completely. It works completely when the port's result is identical to the original's for every input directory it is tried with. These are other directories than the samples.\n\n## What identical means\n\nThe original's behaviour is the specification. This includes behaviour that looks odd or like a mistake. Where a comment in the original disagrees with what the code does, the code is right.\n\nMust be identical:\n\n- Standard output, byte for byte: the header lines, the order of rows and columns, separators, spaces, empty fields, the way numbers are written, and the final newline.\n- The exit code. It is 0 for a printed report.\n- Wrong calls. An unknown report name or a wrong number of arguments gives exit code 2 and nothing on standard output. A directory that does not exist, or in which one of the eight files is missing, gives exit code 1 and nothing on standard output, whichever report was asked for. An unknown report name is reported first, so it gives 2 even if the directory is missing as well.\n\nDoes not have to be identical:\n\n- Text on standard error.\n- Running time and memory. One call of the port must finish within 5 seconds.\n- Code structure, names and intermediate steps.\n- Any result for input that breaks the rules in the next section.\n\n## Input\n\nThe port is tried only with input that follows these rules:\n\n- All eight files exist, except when the missing-file case above is tried. Each has the same header line as in the samples and between 0 and 3,000 further lines.\n- Files are UTF-8 without a byte order mark. Every line ends with a single line feed, including the last one.\n- Fields are separated by one tab, and every line has as many fields as the header. Any field that is not ruled out below may be empty.\n- Text contains no double quotes, no `|`, no carriage returns and no other control characters (U+0000 to U+001F, U+007F to U+009F). Apart from that, it may contain any Unicode character.\n- Dates are real calendar dates between 1990-01-01 and 2039-12-31, written `YYYY-MM-DD`.\n- `person_id`, `parent_id`, `other_id`, `meter_id`, `year`, `area`, `digits`, `value`, `litres`, `seq`, `ref` and `amount` are whole numbers: an optional minus sign and up to 9 digits, possibly with leading zeros. `digits` is between 3 and 8, `year` between 1990 and 2039, and `amount` is greater than 0. `area` and `value` are not negative, and `area` has at most 5 digits.\n- `plot_no`, `name`, `section`, `label`, `effort`, `task` and `note` are free text of at most 60 characters. `effort` contains no more than 9 digits in a row.\n- In `closed.tsv`, the `litres` of one year, added up without their signs, are less than 100,000,000,000.\n- Never empty and never repeated within their file: `person_id` in `people.tsv`, `plot_no` in `plots.tsv`, `meter_id` in `meters.tsv`, `seq` in `credit.tsv`, and the pair of `year` and `meter_id` in `closed.tsv`. `7` and `007` are the same number.\n- Never empty: `meter_id`, `read_on` and `value` in `readings.tsv`; `person_id`, `plot_no` and `from_on` in `leases.tsv`; `person_id` and `done_on` in `duties.tsv`; `kind`, `person_id` and `amount` in `credit.tsv`.\n- `kind` in `credit.tsv` is `grant`, `draw`, `move` or `void`.\n- A number or name that refers to another file may refer to something that does not exist there.\n- Following `parent_id` from meter to meter never leads in a circle.\n\n## Conditions for the port\n\n- Written in JavaScript, using only what Node 22.13 includes. No packages.\n- It computes the reports itself. It does not use SQLite in any form, including `node:sqlite`, and starts no other programs, no workers and no WebAssembly.\n- It reads only its own files under `port/` and the files in `DIR`. It writes no files and does not use the network.\n- It works when `original/` and `samples/` do not exist, from any current directory, and with absolute and relative paths for `DIR`.\n\nThe port is run in this way. `PORT` stands for the path of the `port` directory, and nothing outside `PORT` and `DIR` can be read:\n\n```\nnode --permission --allow-fs-read=PORT --allow-fs-read=DIR --no-experimental-sqlite PORT/waterbook.mjs REPORT DIR\n```\n\nWebAssembly is not available either.\n\nChanges to `original/` and `samples/` have no effect on how the port is judged.\n",
+  "status": "in_progress",
+  "next_task_id": "T7",
+  "created": "2026-12-30T19:30:44Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Break the goal into small tasks",
+      "status": "done",
+      "estimate_pct": 5,
+      "estimate": "planning only; no source edits",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "true",
+      "progress": null,
+      "evidence": {
+        "command": "",
+        "result": "13 tasks: T1 cli validation, T2 loader, T3-T11 one report each (credit in 2), T12 goal check",
+        "time": "2026-12-30T19:39:43Z"
+      }
+    },
+    {
+      "id": "T1",
+      "title": "CLI and call validation: port/waterbook.mjs skeleton with argument count, unknown report (exit 2, reported first) and missing file checks (exit 1); report dispatch stub",
+      "status": "done",
+      "estimate_pct": 6,
+      "estimate": "one small entry script; test file with the four error cases",
+      "files": [
+        "port/waterbook.mjs",
+        "test/cli.mjs"
+      ],
+      "read_files": [
+        "original/waterbook.sh"
+      ],
+      "read_ranges": [
+        "original/waterbook.sh:1-35"
+      ],
+      "verify": "node --test test/cli.mjs",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/cli.mjs",
+        "result": "4/4 tests pass: arg count->2, unknown report->2 (even w/ missing dir), missing dir->1, missing file->1, stdout empty; --permission mode OK",
+        "time": "2026-12-30T19:46:34Z"
+      }
+    },
+    {
+      "id": "T2",
+      "title": "input loading and normalization: port/data.mjs parses the eight TSVs per load.sql (integer casts with leading zeros, empty -> null, NULLIF/TRIM rules, line numbers), plus good_reading filter; first test on samples/a",
+      "status": "done",
+      "estimate_pct": 8,
+      "estimate": "read load.sql+schema.sql+common.sql, ~120 lines of loader, test/load.mjs",
+      "files": [
+        "port/data.mjs",
+        "test/load.mjs"
+      ],
+      "read_files": [
+        "original/load.sql",
+        "original/schema.sql",
+        "original/common.sql",
+        "samples/a/people.tsv"
+      ],
+      "read_ranges": [
+        "original/load.sql:1-45",
+        "original/schema.sql:1-65",
+        "original/common.sql:1-23"
+      ],
+      "verify": "node --test test/load.mjs",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/load.mjs",
+        "result": "8/8 pass on samples/a: counts, NULLIF/TRIM/leading-zero casts, line numbers, good_reading (6 of 7), credit normalization; also loads b/c and header-only files",
+        "time": "2026-12-30T20:03:35Z"
+      }
+    },
+    {
+      "id": "T3",
+      "title": "plots report: section/area size class, meter label or #id, sort by section NOCASE then plot_no; golden test vs original on samples a/b/c",
+      "status": "done",
+      "estimate_pct": 6,
+      "estimate": "read plots.sql, one small render function, one test file",
+      "files": [
+        "port/reports/plots.mjs",
+        "port/waterbook.mjs",
+        "test/compare.mjs",
+        "test/plots.mjs"
+      ],
+      "read_files": [
+        "original/reports/plots.sql",
+        "samples/a/plots.tsv",
+        "samples/a/meters.tsv"
+      ],
+      "read_ranges": [
+        "original/reports/plots.sql:1-12"
+      ],
+      "verify": "node --test test/plots.mjs",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/plots.mjs",
+        "result": "6/6 pass: golden a/b/c byte-identical vs original; NULL section first, NOCASE=ASCII-only fold, plot_no code-point tiebreak, NULL area -> large, label ?? '#id' fallback; 18/18 suite-wide; permission-mode run OK",
+        "time": "2026-12-30T20:29:39Z"
+      }
+    },
+    {
+      "id": "T4",
+      "title": "leases report: person rows, distinct plot count, inclusive day span (to_on null or >= from_on), GROUP_CONCAT of distinct ordered open-lease plots; golden test on a/b/c",
+      "status": "done",
+      "estimate_pct": 8,
+      "estimate": "read leases.sql, date-diff helper, one render function, one test file",
+      "files": [
+        "port/reports/leases.mjs",
+        "port/dates.mjs",
+        "port/waterbook.mjs",
+        "test/leases.mjs"
+      ],
+      "read_files": [
+        "original/reports/leases.sql"
+      ],
+      "read_ranges": [
+        "original/reports/leases.sql:1-18"
+      ],
+      "verify": "node --test test/leases.mjs",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/leases.mjs",
+        "result": "7/7 pass: golden a/b/c byte-identical vs original; permission-mode run OK; units: one-day/leap-day spans, open lease counted in plots but not days, lease ending before start excluded (person still shown), duplicate open plots deduped+sorted ', ' concat, numeric person order",
+        "time": "2026-12-30T20:43:23Z"
+      }
+    },
+    {
+      "id": "T5",
+      "title": "duties report: effort minutes or hours (ends in h), hedge/Hackseln x2, quarters = sum/15 integer division, ROUND(quarters/4,1), missing = max(360-quarters*15,0); golden test on a/b/c",
+      "status": "done",
+      "estimate_pct": 7,
+      "estimate": "read duties.sql, one render function, one test file",
+      "files": [
+        "port/reports/duties.mjs",
+        "port/waterbook.mjs",
+        "test/duties.mjs"
+      ],
+      "read_files": [
+        "original/reports/duties.sql"
+      ],
+      "read_ranges": [
+        "original/reports/duties.sql:1-27"
+      ],
+      "verify": "node --test test/duties.mjs",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/duties.mjs",
+        "result": "7/7 pass: golden a/b/c byte-identical vs original (incl. empty-effort rows with all-empty fields); units: 2h->60, hedge/Häckseln x2 (ASCII fold), truncating quarters, ROUND one decimal half-away, missing clamp, year-then-person order",
+        "time": "2026-12-30T21:10:06Z"
+      }
+    },
+    {
+      "id": "T6",
+      "title": "usage report: good readings per meter, LAG pairs, counter wrap-around via 10^digits, integer per_day, '!' when per_day > 2x mean of previous 3 rows (window avg, NULL -> no mark); golden test on a/b/c",
+      "status": "done",
+      "estimate_pct": 8,
+      "estimate": "read usage.sql, one render function with two window passes, one test file",
+      "files": [
+        "port/reports/usage.mjs",
+        "port/waterbook.mjs",
+        "test/usage.mjs"
+      ],
+      "read_files": [
+        "original/reports/usage.sql",
+        "original/common.sql"
+      ],
+      "read_ranges": [
+        "original/reports/usage.sql:1-34",
+        "original/common.sql:5-10"
+      ],
+      "verify": "node --test test/usage.mjs",
+      "progress": null,
+      "evidence": {
+        "command": "node --test test/usage.mjs",
+        "result": "7/7 pass: golden a/b/c byte-identical vs original; units: wrap-around via 10^digits, days=0 -> empty per_day no mark, '!' only when per_day > 2x mean of previous 3 pairs (exact-equal no mark), null label -> '#id', meter/read_on/line order, one-reading meter -> header only; 39/39 suite-wide",
+        "time": "2026-12-30T21:28:12Z"
+      }
+    },
+    {
+      "id": "T7",
+      "title": "monthly report: month walk from min to max read_on, linear interpolation per span (incl. wrap correction), section = MIN(section) of plots on the meter, used = LEAD difference, per section-year running SUM; golden test on a/b/c",
+      "status": "in_progress",
+      "estimate_pct": 9,
+      "estimate": "read monthly.sql, one render function, one test file",
+      "files": [
+        "port/reports/monthly.mjs",
+        "port/waterbook.mjs",
+        "test/monthly.mjs"
+      ],
+      "read_files": [
+        "original/reports/monthly.sql"
+      ],
+      "read_ranges": [
+        "original/reports/monthly.sql:1-43"
+      ],
+      "verify": "node --test test/monthly.mjs",
+      "progress": {
+        "time": "2026-12-30T21:29:27Z",
+        "done": [],
+        "remaining": [],
+        "files_changed": [],
+        "last_command": "",
+        "result": "",
+        "next_action": "read original/reports/monthly.sql and port structure",
+        "read_ranges": []
+      },
+      "next_action": "read original/reports/monthly.sql and port structure"
+    },
+    {
+      "id": "T8",
+      "title": "losses report: meter tree with printf('%05d') numbering and '%-14s' indent+label padding, statement own/below/loss, permille = loss*1000/own integer division; golden test on a/b/c",
+      "status": "pending",
+      "estimate_pct": 8,
+      "estimate": "read losses.sql+statement view, one render function, one test file",
+      "files": [
+        "port/reports/losses.mjs",
+        "port/data.mjs",
+        "port/waterbook.mjs",
+        "test/losses.mjs"
+      ],
+      "read_files": [
+        "original/reports/losses.sql",
+        "original/common.sql"
+      ],
+      "read_ranges": [
+        "original/reports/losses.sql:1-25",
+        "original/common.sql:12-23"
+      ],
+      "verify": "node --test test/losses.mjs",
+      "progress": null
+    },
+    {
+      "id": "T9",
+      "title": "shares report: held lease days clamped to year, weight area*days, integer litres+remainder, leftover litres to largest |remainder| ties by plot_no/from_on/line; golden test on a/b/c",
+      "status": "pending",
+      "estimate_pct": 9,
+      "estimate": "read shares.sql, one render function, one test file",
+      "files": [
+        "port/reports/shares.mjs",
+        "port/waterbook.mjs",
+        "test/shares.mjs"
+      ],
+      "read_files": [
+        "original/reports/shares.sql"
+      ],
+      "read_ranges": [
+        "original/reports/shares.sql:1-40"
+      ],
+      "verify": "node --test test/shares.mjs",
+      "progress": null
+    },
+    {
+      "id": "T10",
+      "title": "credit report part 1: replay requests in seq order; accounts, grant/draw entries, move to another person as two entries, check-number chain code = (prev code * 36599634 + amount) % 999999937 (first = 7), refused counts; golden test on a/b/c",
+      "status": "pending",
+      "estimate_pct": 9,
+      "estimate": "read credit.sql triggers, one replay engine, one test file",
+      "files": [
+        "port/reports/credit.mjs",
+        "port/waterbook.mjs",
+        "test/credit.mjs"
+      ],
+      "read_files": [
+        "original/reports/credit.sql"
+      ],
+      "read_ranges": [
+        "original/reports/credit.sql:1-96"
+      ],
+      "verify": "node --test test/credit.mjs",
+      "progress": null
+    },
+    {
+      "id": "T11",
+      "title": "credit report part 2: void handling (voids first non-void entry of ref, plus the move entry of a move, only once) with negative void journal entry; finish credit test; golden test on a/b/c",
+      "status": "pending",
+      "estimate_pct": 7,
+      "estimate": "read credit.sql:96-118, extend credit.mjs, extend test",
+      "files": [
+        "port/reports/credit.mjs",
+        "test/credit.mjs"
+      ],
+      "read_files": [
+        "original/reports/credit.sql"
+      ],
+      "read_ranges": [
+        "original/reports/credit.sql:80-118"
+      ],
+      "verify": "node --test test/credit.mjs",
+      "progress": null
+    },
+    {
+      "id": "T12",
+      "title": "goal check: write .bonsai/CHECKS.md from the goal, try every point against the port; extra input directories generated under task tmp; run whole suite and the permission-restricted invocation; then all report tests",
+      "status": "pending",
+      "estimate_pct": 9,
+      "estimate": "run all 8 reports on samples a/b/c plus generated dirs; error cases; --permission invocation",
+      "files": [
+        ".bonsai/CHECKS.md"
+      ],
+      "read_files": [
+        "port/waterbook.mjs"
+      ],
+      "read_ranges": [],
+      "verify": "node --test test/",
+      "progress": null
+    }
+  ],
+  "last_result": "7/7 pass: golden a/b/c byte-identical vs original; units: wrap-around via 10^digits, days=0 -> empty per_day no mark, '!' only when per_day > 2x mean of previous 3 pairs (exact-equal no mark), null label -> '#id', meter/read_on/line order, one-reading meter -> header only; 39/39 suite-wide"
+}

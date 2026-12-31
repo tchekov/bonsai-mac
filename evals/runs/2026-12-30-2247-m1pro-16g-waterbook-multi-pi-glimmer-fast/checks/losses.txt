@@ -1,0 +1,15 @@
+$ python3 "$PROBLEM_DIR/check/run.py" losses
+(exit 1)
+
+FAIL  years with gaps: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  meters without a label: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  labels with umlauts: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  meters nobody can reach: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  nothing used: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  losses below zero: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  a deep tree: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  equal labels, in the order of code points: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  a small garden: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  a garden: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+FAIL  nearly 3000 statements: exit 1: if (!handler) throw new Error('report not implemented: ' + report);
+0 passed, 11 failed

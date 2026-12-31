@@ -1,0 +1,6 @@
+$ python3 "$PROBLEM_DIR/check/run.py" corrections
+(exit 0)
+
+ok    the clean-up was run
+ok    the reports still see the corrected version of 242 old sightings
+2 passed, 0 failed

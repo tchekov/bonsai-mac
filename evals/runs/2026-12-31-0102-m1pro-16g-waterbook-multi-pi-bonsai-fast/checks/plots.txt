@@ -1,0 +1,27 @@
+$ python3 "$PROBLEM_DIR/check/run.py" plots
+(exit 1)
+
+FAIL  no rows at all: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  areas at the limits and missing: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  sections in other cases and with umlauts: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  blanks around sections: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  meters without a label and unknown ones: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a small garden: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  a garden: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+FAIL  3000 plots: exit 2: usage: waterbook.mjs REPORT DIR
+reports: plots leases duties usage monthly losses shares credit
+ok  no report of that name
+FAIL  no directory given: exit 1, expected 2
+ok  a third argument
+FAIL  a directory that doesn't exist: exit 2, expected 1
+ok  an unknown report before a missing directory
+FAIL  credit.tsv is missing, for plots: exit 2, expected 1
+FAIL  people.tsv is missing, for usage: exit 2, expected 1
+3 passed, 12 failed

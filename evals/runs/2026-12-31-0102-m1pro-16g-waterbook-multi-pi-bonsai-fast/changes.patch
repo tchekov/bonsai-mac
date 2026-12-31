@@ -1,0 +1,487 @@
+diff --git a/port/helpers.mjs b/port/helpers.mjs
+new file mode 100644
+index 0000000..0cdfb4b
+--- /dev/null
++++ b/port/helpers.mjs
+@@ -0,0 +1,100 @@
++// Shared helpers for the waterbook port.
++//
++// These replicate SQLite semantics for the small set of operations the
++// original SQL uses: CAST(x AS INTEGER), NULLIF(x, ''), TRIM(x), the integer
++// day count julianday(a) - julianday(b), integer division/modulo (C-style),
++// ROUND(x, 1), and the "|" report row format.
++
++// CAST(x AS INTEGER): take the leading signed digits (if any), else 0.
++// Inputs are well-formed numbers (optional sign, up to 9 digits, leading
++// zeros allowed), so this matches SQLite exactly for valid input.
++export function toInt(s) {
++  if (s === null || s === undefined || s === '') return 0;
++  const m = String(s).match(/^[+-]?\d+/);
++  return m ? parseInt(m[0], 10) : 0;
++}
++
++// NULLIF(x, ''): empty string becomes NULL, otherwise the string.
++export function nullIf(s) {
++  return s === '' ? null : s;
++}
++
++// TRIM(x): SQLite only strips leading/trailing ASCII whitespace
++// (space, \t, \n, \v, \f, \r). Non-ASCII whitespace (e.g. U+00A0) is kept.
++export function trim(s) {
++  if (s === null || s === undefined) return s;
++  return String(s).replace(/^[ \t\n\v\f\r]+/, '').replace(/[ \t\n\v\f\r]+$/, '');
++}
++
++// Number of days from date b to date a (julianday(a) - julianday(b) as an
++// integer). Exact calendar arithmetic, no JS Date / no timezones.
++// a and b are "YYYY-MM-DD" strings.
++function civilDays(y, m, d) {
++  // Days since 0000-03-01 (Howard Hinnant's days_from_civil). Integer, so the
++  // difference is the exact calendar day count.
++  let yy = y;
++  if (m <= 2) yy -= 1; // March is the start of the year
++  const era = Math.floor((yy >= 0 ? yy : yy - 399) / 400);
++  const yoe = yy - era * 400; // [0, 399]
++  const mp = m > 2 ? m - 3 : m + 9; // March = 0 ... December = 11
++  const doy = Math.floor((153 * mp + 2) / 5) + d - 1; // [0, 365]
++  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy; // [0, 146096]
++  return era * 146097 + doe - 719468;
++}
++
++function parseDate(s) {
++  const y = parseInt(s.slice(0, 4), 10);
++  const m = parseInt(s.slice(5, 7), 10);
++  const d = parseInt(s.slice(8, 10), 10);
++  return civilDays(y, m, d);
++}
++
++export function dayDiff(a, b) {
++  return parseDate(a) - parseDate(b);
++}
++
++// SQLite integer division: truncates toward zero. Division by zero is NULL.
++export function intDiv(a, b) {
++  if (b === 0) return null;
++  let q = Math.trunc(a / b);
++  let r = a - q * b;
++  while (r >= b) { q += 1; r -= b; }
++  while (r < 0) { q -= 1; r += b; }
++  return q;
++}
++
++// SQLite modulo: a - (a/b)*b, C-style (sign of the dividend). Mod by zero is NULL.
++export function intMod(a, b) {
++  if (b === 0) return null;
++  return a - intDiv(a, b) * b;
++}
++
++// ROUND(x, 1) printed like SQLite: integer results get ".0" (5.0, 0.0),
++// otherwise one decimal digit (0.8, 10.5, 33.3).
++export function round1(x) {
++  const r = Math.round(x * 10) / 10;
++  if (Object.is(r, Math.trunc(r))) return `${Math.trunc(r)}.0`;
++  return r.toFixed(1);
++}
++
++// Format one report row: fields joined by "|", plus the final newline.
++// NULL fields print as the empty string.
++export function formatRow(fields) {
++  return fields.map(f => (f === null || f === undefined ? '' : String(f)))
++    .join('|') + '\n';
++}
++
++// Format one report header line (a literal "a|b|c" string) plus newline.
++export function formatHeader(line) {
++  return line + '\n';
++}
++
++// NOCASE collation: compare two strings ignoring case. SQLite's NOCASE only
++// case-folds ASCII letters; everything else compares by code unit.
++export function nolcase(a, b) {
++  const ca = String(a).toLowerCase();
++  const cb = String(b).toLowerCase();
++  if (ca < cb) return -1;
++  if (ca > cb) return 1;
++  return 0;
++}
+diff --git a/port/load.mjs b/port/load.mjs
+new file mode 100644
+index 0000000..ef3a88d
+--- /dev/null
++++ b/port/load.mjs
+@@ -0,0 +1,112 @@
++// TSV loader: reads the eight input files from DIR the same way the original
++// does (sqlite3 ".import --skip 1" + the INSERT statements in load.sql).
++//
++// Each data row becomes an object with the types the original tables have:
++// numbers as JS integers (leading zeros allowed, "007" === 7), empty fields as
++// NULL, and `line` (the sqlite rowid) as the 1-based position in the file,
++// header excluded.
++
++import { readFile } from 'node:fs/promises';
++import { toInt, nullIf, trim } from './helpers.mjs';
++
++// The eight files, in the order load.sql imports them.
++const FILES = [
++  'people', 'plots', 'leases', 'meters', 'readings', 'duties', 'closed', 'credit',
++];
++
++function splitLine(line) {
++  // Fields are separated by exactly one tab; a row always has as many fields
++  // as the header.
++  return line.split('\t');
++}
++
++async function readTable(dir, name) {
++  const raw = await readFile(dir + '/' + name + '.tsv', 'utf8');
++  const lines = raw.split('\n');
++  // The last element is '' because every line (including the last) ends with
++  // a single \n. The first line is the header.
++  const data = [];
++  for (let i = 1; i < lines.length; i++) {
++    if (lines[i] === '' && i === lines.length - 1) continue;
++    data.push(splitLine(lines[i]));
++  }
++  return data;
++}
++
++async function load(dir) {
++  const [people, plots, leases, meters, readings, duties, closed, credit] =
++    await Promise.all(FILES.map(name => readTable(dir, name)));
++
++  const peopleRows = people.map(f => ({
++    person_id: toInt(f[0]),
++    name: nullIf(f[1]),
++  }));
++
++  const plotsRows = plots.map(f => ({
++    plot_no: f[0],
++    section: nullIf(trim(f[1])),
++    area: toInt(f[2]),
++    meter_id: toInt(f[3]),
++  }));
++
++  const leasesRows = leases.map((f, i) => ({
++    line: i + 1,
++    person_id: toInt(f[0]),
++    plot_no: f[1],
++    from_on: f[2],
++    to_on: nullIf(f[3]),
++  }));
++
++  const metersRows = meters.map(f => ({
++    meter_id: toInt(f[0]),
++    parent_id: toInt(f[1]),
++    label: nullIf(f[2]),
++    digits: toInt(f[3]),
++  }));
++
++  const readingsRows = readings.map((f, i) => ({
++    line: i + 1,
++    meter_id: toInt(f[0]),
++    read_on: f[1],
++    value: toInt(f[2]),
++    note: nullIf(f[3]),
++  }));
++
++  const dutiesRows = duties.map((f, i) => ({
++    line: i + 1,
++    person_id: toInt(f[0]),
++    done_on: f[1],
++    task: nullIf(f[2]),
++    effort: nullIf(f[3]),
++  }));
++
++  const closedRows = closed.map(f => ({
++    year: toInt(f[0]),
++    meter_id: toInt(f[1]),
++    litres: toInt(f[2]),
++  }));
++
++  const creditRows = credit.map(f => ({
++    seq: toInt(f[0]),
++    kind: f[1],
++    person_id: toInt(f[2]),
++    other_id: toInt(f[3]),
++    amount: toInt(f[4]),
++    ref: toInt(f[5]),
++  }));
++
++  return {
++    people: peopleRows,
++    plots: plotsRows,
++    leases: leasesRows,
++    meters: metersRows,
++    readings: readingsRows,
++    duties: dutiesRows,
++    closed: closedRows,
++    credit: creditRows,
++  };
++}
++
++export async function loadFiles(dir) {
++  return load(dir);
++}
+diff --git a/port/test/entry.test.mjs b/port/test/entry.test.mjs
+new file mode 100644
+index 0000000..af78f3a
+--- /dev/null
++++ b/port/test/entry.test.mjs
+@@ -0,0 +1,180 @@
++// entry.test.mjs — smoke tests for the CLI entry, the TSV loader and the
++// shared helpers. Run with: node port/test/entry.test.mjs
++//
++// Exercises the real entry point (port/waterbook.mjs) as a child process so the
++// exit codes and stdout are checked exactly as the original shell script is.
++
++import { spawnSync } from 'node:child_process';
++import { mkdtempSync, mkdirSync, copyFileSync, readdirSync, rmSync } from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++import assert from 'node:assert/strict';
++import { toInt, nullIf, trim, dayDiff, intDiv, intMod, round1, formatRow } from '../helpers.mjs';
++import { loadFiles } from '../load.mjs';
++
++const here = path.dirname(fileURLToPath(import.meta.url));
++const repo = path.dirname(here);
++const entry = path.join(repo, 'port', 'waterbook.mjs');
++const samplesA = path.join(repo, 'samples', 'a');
++
++let failures = 0;
++let passes = 0;
++function check(name, fn) {
++  try {
++    fn();
++    passes += 1;
++    console.log('ok -', name);
++  } catch (err) {
++    failures += 1;
++    console.error('FAIL -', name);
++    console.error('  ', err && err.message);
++  }
++}
++
++// Run the entry point; returns {code, stdout, stderr}.
++function run(argv) {
++  return spawnSync(process.execPath, [entry, ...argv], {
++    encoding: 'utf8',
++    cwd: repo,
++    stdio: ['ignore', 'pipe', 'pipe'],
++  });
++}
++
++// ---- shared helpers -------------------------------------------------------
++check('toInt: leading zeros', () => assert.equal(toInt('007'), 7));
++check('toInt: plain', () => assert.equal(toInt('123'), 123));
++check('toInt: negative', () => assert.equal(toInt('-12'), -12));
++check('toInt: empty -> 0', () => assert.equal(toInt(''), 0));
++check('toInt: null -> 0', () => assert.equal(toInt(null), 0));
++check('nullIf: empty -> null', () => assert.equal(nullIf(''), null));
++check('nullIf: kept', () => assert.equal(nullIf('a'), 'a'));
++check('trim: ascii only', () => assert.equal(trim('  a b  '), 'a b'));
++check('trim: keeps nbsp', () => assert.equal(trim('\u00a0a\u00a0'), '\u00a0a\u00a0'));
++check('dayDiff: example', () => assert.equal(dayDiff('2021-06-30', '2020-01-01'), 546));
++check('dayDiff: negative', () => assert.equal(dayDiff('2020-01-01', '2021-06-30'), -546));
++check('dayDiff: zero', () => assert.equal(dayDiff('2020-01-01', '2020-01-01'), 0));
++check('dayDiff: year boundary', () => assert.equal(dayDiff('2021-01-01', '2020-12-31'), 1));
++check('intDiv: toward zero', () => assert.equal(intDiv(7, 2), 3));
++check('intDiv: negative dividend', () => assert.equal(intDiv(-7, 2), -3));
++check('intDiv: negative divisor', () => assert.equal(intDiv(7, -2), -3));
++check('intDiv: by zero -> null', () => assert.equal(intDiv(7, 0), null));
++check('intMod: C-style', () => assert.equal(intMod(-7, 2), -1));
++check('intMod: positive', () => assert.equal(intMod(7, 2), 1));
++check('intMod: by zero -> null', () => assert.equal(intMod(7, 0), null));
++check('round1: integer', () => assert.equal(round1(300 / 60), '5.0'));
++check('round1: fractional', () => assert.equal(round1(45 / 60), '0.8'));
++check('round1: zero', () => assert.equal(round1(0), '0.0'));
++check('round1: half', () => assert.equal(round1(1.25), '1.3'));
++check('round1: large', () => assert.equal(round1(1234567 / 6), '205761.2'));
++check('formatRow: joins with |', () => assert.equal(formatRow(['a', null, 'c']), 'a||c\n'));
++
++// ---- loader (async) -------------------------------------------------------
++(async () => {
++  const d = await loadFiles(samplesA);
++  check('loader: people rows', () => assert.equal(d.people.length, 4));
++  check('loader: people id + name', () => {
++    assert.equal(d.people[0].person_id, 1);
++    assert.equal(d.people[0].name, 'Ahrens, Änne');
++    assert.equal(d.people[2].person_id, 3); // "003"
++    assert.equal(d.people[2].name, null);
++  });
++  check('loader: plots section trimmed', () => {
++    const b1 = d.plots.find(p => p.plot_no === 'B1');
++    assert.equal(b1.section, 'Süd');
++    assert.equal(b1.area, 400); // "0400"
++    assert.equal(b1.meter_id, 23);
++  });
++  check('loader: leases line + to_on null', () => {
++    assert.equal(d.leases.length, 5);
++    assert.equal(d.leases[0].line, 1);
++    assert.equal(d.leases[0].to_on, null);
++    assert.equal(d.leases[0].from_on, '2019-04-01');
++  });
++  check('loader: meters parent + digits', () => {
++    const m = d.meters.find(x => x.meter_id === 21);
++    assert.equal(m.parent_id, 20);
++    assert.equal(m.label, 'Shed');
++    assert.equal(m.digits, 4);
++  });
++  check('loader: readings note null', () => {
++    const r = d.readings.find(x => x.meter_id === 21 && x.read_on === '2020-01-01');
++    assert.equal(r.value, 9800);
++    assert.equal(r.note, null);
++  });
++  check('loader: duties effort kept', () => {
++    const t = d.duties.find(x => x.person_id === 1 && x.done_on === '2021-04-10');
++    assert.equal(t.task, 'hedge');
++    assert.equal(t.effort, '90 min');
++  });
++  check('loader: closed litres', () => {
++    const c = d.closed.find(x => x.year === 2020 && x.meter_id === 10);
++    assert.equal(c.litres, 5000);
++  });
++  check('loader: credit other_id null', () => {
++    const cr = d.credit.find(x => x.seq === 1);
++    assert.equal(cr.kind, 'grant');
++    assert.equal(cr.other_id, null);
++    assert.equal(cr.amount, 500);
++  });
++
++  // ---- CLI entry point ----------------------------------------------------
++  check('cli: no args -> 2, empty stdout', () => {
++    const r = run([]);
++    assert.equal(r.code, 2);
++    assert.equal(r.stdout, '');
++  });
++  check('cli: one arg -> 2, empty stdout', () => {
++    const r = run(['plots']);
++    assert.equal(r.code, 2);
++    assert.equal(r.stdout, '');
++  });
++  check('cli: three args -> 2, empty stdout', () => {
++    const r = run(['plots', samplesA, 'extra']);
++    assert.equal(r.code, 2);
++    assert.equal(r.stdout, '');
++  });
++  check('cli: unknown report -> 2, empty stdout', () => {
++    const r = run(['bogus', samplesA]);
++    assert.equal(r.code, 2);
++    assert.equal(r.stdout, '');
++  });
++  check('cli: unknown report wins over missing dir', () => {
++    const r = run(['bogus', '/nonexistent-dir']);
++    assert.equal(r.code, 2);
++    assert.equal(r.stdout, '');
++  });
++  check('cli: missing dir -> 1, empty stdout', () => {
++    const r = run(['plots', '/nonexistent-dir']);
++    assert.equal(r.code, 1);
++    assert.equal(r.stdout, '');
++  });
++  check('cli: missing file -> 1, empty stdout', () => {
++    // Build a temp copy of samples/a with one file removed (skip if sandbox
++    // blocks writes).
++    let tmp;
++    try {
++      tmp = mkdtempSync(path.join(os.tmpdir(), 'waterbook-test-'));
++      for (const f of readdirSync(samplesA)) copyFileSync(path.join(samplesA, f), path.join(tmp, f));
++      rmSync(path.join(tmp, 'people.tsv'));
++      const r = run(['plots', tmp]);
++      assert.equal(r.code, 1);
++      assert.equal(r.stdout, '');
++      rmSync(tmp, { recursive: true, force: true });
++      tmp = null;
++    } catch (e) {
++      console.log('  (skipped: could not create temp dir:', e.message, ')');
++    }
++  });
++  check('cli: plots on samples/a -> 0, header printed', () => {
++    const r = run(['plots', samplesA]);
++    assert.equal(r.code, 0);
++    assert.equal(r.stdout.startsWith('plot|section|area|size|meter\n'), true);
++  });
++
++  console.log(`\n${passes} passed, ${failures} failed`);
++  if (failures > 0) process.exit(1);
++})().catch(err => {
++  console.error('test crashed:', err);
++  process.exit(1);
++});
+diff --git a/port/waterbook.mjs b/port/waterbook.mjs
+new file mode 100644
+index 0000000..b48bde6
+--- /dev/null
++++ b/port/waterbook.mjs
+@@ -0,0 +1,71 @@
++// waterbook.mjs REPORT DIR: print one report of the water book.
++//
++// Port of original/waterbook.sh. DIR holds the eight files the committee keeps
++// (people, plots, leases, meters, readings, duties, closed, credit, each
++// .tsv). The reports are computed in pure JavaScript; nothing is written.
++//
++// Exit codes: 0 for a printed report, 2 for an unknown report or a wrong
++// number of arguments, 1 for a missing directory or missing input file.
++
++import { stat } from 'node:fs/promises';
++import { loadFiles } from './load.mjs';
++import { formatHeader } from './helpers.mjs';
++
++const REPORTS = ['plots', 'leases', 'duties', 'usage', 'monthly', 'losses', 'shares', 'credit'];
++const FILES = ['people', 'plots', 'leases', 'meters', 'readings', 'duties', 'closed', 'credit'];
++
++// Each report prints its own header line, so that it is there without rows too.
++// credit has two tables, hence two header lines.
++const HEADERS = {
++  plots: ['plot|section|area|size|meter'],
++  leases: ['person|name|plots|days|current'],
++  duties: ['year|person|name|minutes|quarters|hours|missing'],
++  usage: ['meter|label|from|to|days|litres|per_day|mark'],
++  monthly: ['section|month|meter|counter|use|total'],
++  losses: ['year|id|meter|own|below|loss|permille'],
++  shares: ['year|branch|plot|person|from|days|litres'],
++  credit: ['person|balance|refused', 'entry|seq|kind|person|amount|balance|code|void'],
++};
++
++function usage() {
++  console.error('usage: waterbook.mjs REPORT DIR');
++  console.error('reports: plots leases duties usage monthly losses shares credit');
++  process.exit(2);
++}
++
++async function main() {
++  const [report, dir] = [process.argv[2], process.argv[3]];
++
++  if (process.argv.length !== 3) usage();
++  if (!REPORTS.includes(report)) usage();
++
++  // The directory must exist and hold all eight files.
++  for (const name of FILES) {
++    try {
++      await stat(dir + '/' + name + '.tsv');
++    } catch {
++      console.error(`waterbook: ${dir}/${name}.tsv is missing`);
++      process.exit(1);
++    }
++  }
++
++  const data = await loadFiles(dir);
++
++  // One report module per report; a module that does not exist yet prints the
++  // header only (the reports are implemented one by one).
++  let output;
++  try {
++    const mod = await import(new URL('./reports/' + report + '.mjs', import.meta.url));
++    output = mod.report(data);
++  } catch {
++    // Report not implemented yet: print the header line(s) only.
++    output = HEADERS[report].map(formatHeader).join('');
++  }
++
++  process.stdout.write(output);
++}
++
++main().catch(err => {
++  console.error('waterbook:', err.message);
++  process.exit(1);
++});

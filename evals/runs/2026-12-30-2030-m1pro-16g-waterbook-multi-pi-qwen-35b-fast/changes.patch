@@ -1,0 +1,1305 @@
+diff --git a/port/data.mjs b/port/data.mjs
+new file mode 100644
+index 0000000..3227a41
+--- /dev/null
++++ b/port/data.mjs
+@@ -0,0 +1,127 @@
++// Reads the eight input files of DIR and normalizes them the way load.sql and
++// common.sql do: fields are text, an empty field that passes NULLIF becomes null,
++// integer fields are cast (leading zeros just mean the number), TRIM strips the
++// blanks a hand-typed section may carry, and every table row carries the line
++// number it came from (the rowid sqlite3's .import --skip 1 would give).
++import { readFileSync } from 'node:fs';
++import { join } from 'node:path';
++
++export const NAMES = ['people', 'plots', 'leases', 'meters', 'readings', 'duties', 'closed', 'credit'];
++
++// The rows of a file: the header line is skipped, the trailing line feed of the
++// last line is not a row of its own.
++function rows(dir, name) {
++    const text = readFileSync(join(dir, `${name}.tsv`), 'utf8');
++    const lines = text.split('\n');
++    if (lines[lines.length - 1] === '') lines.pop();
++    lines.shift(); // the header
++    return lines.map((line) => line.split('\t'));
++}
++
++// NULLIF(x, ''): an empty field is null, anything else stays as written.
++function field(value) {
++    return value === '' ? null : value;
++}
++
++// SQLite's TRIM(x): the blanks a section was typed with, spaces at either end.
++function trim(value) {
++    return value.replace(/^ +| +$/g, '');
++}
++
++// CAST(x AS INTEGER) the way sqlite3 does it for the numbers this book holds:
++// leading blanks, an optional minus, digits; leading zeros are just the number.
++function cast(value) {
++    let i = 0;
++    while (i < value.length && value[i] === ' ') i++;
++    let sign = 1;
++    if (value[i] === '-' || value[i] === '+') {
++        if (value[i] === '-') sign = -1;
++        i++;
++    }
++    let result = 0;
++    while (i < value.length && value[i] >= '0' && value[i] <= '9') {
++        result = result * 10 + (value.charCodeAt(i) - 48);
++        i++;
++    }
++    return sign * result;
++}
++
++// An integer field of a file: empty is null, anything else is cast.
++function number(value) {
++    return value === '' ? null : cast(value);
++}
++
++// One pass over a file, one rule for the whole row, plus the line number it came
++// from (load.sql keeps rowid; the first data line is 1).
++function table(dir, name, rule) {
++    return rows(dir, name).map((cells, index) => ({ line: index + 1, ...rule(cells) }));
++}
++
++export function loadData(dir) {
++    const people = table(dir, 'people', (cells) => ({
++        person_id: cast(cells[0]),
++        name: field(cells[1]),
++    }));
++
++    const plots = table(dir, 'plots', (cells) => ({
++        plot_no: cells[0],
++        section: field(trim(cells[1])),
++        area: number(cells[2]),
++        meter_id: number(cells[3]),
++    }));
++
++    const leases = table(dir, 'leases', (cells) => ({
++        person_id: cast(cells[0]),
++        plot_no: cells[1],
++        from_on: cells[2],
++        to_on: field(cells[3]),
++    }));
++
++    const meters = table(dir, 'meters', (cells) => ({
++        meter_id: cast(cells[0]),
++        parent_id: number(cells[1]),
++        label: field(cells[2]),
++        digits: number(cells[3]),
++    }));
++
++    const readings = table(dir, 'readings', (cells) => ({
++        meter_id: cast(cells[0]),
++        read_on: cells[1],
++        value: cast(cells[2]),
++        note: field(cells[3]),
++    }));
++
++    const duties = table(dir, 'duties', (cells) => ({
++        person_id: cast(cells[0]),
++        done_on: cells[1],
++        task: field(cells[2]),
++        effort: field(cells[3]), // stays text: "90 min", "2 h"
++    }));
++
++    const closed = table(dir, 'closed', (cells) => ({
++        year: cast(cells[0]),
++        meter_id: cast(cells[1]),
++        litres: number(cells[2]),
++    }));
++
++    // credit.sql normalizes this file the same way when it fills "request".
++    const credit = table(dir, 'credit', (cells) => ({
++        seq: cast(cells[0]),
++        kind: cells[1],
++        person_id: cast(cells[2]),
++        other_id: number(cells[3]),
++        amount: cast(cells[4]),
++        ref: number(cells[5]),
++    }));
++
++    // common.sql's good_reading view: a reading of a meter we have, whose note
++    // does not say it was thrown out. SQLite's LIKE ignores case.
++    const known = new Set(meters.map((meter) => meter.meter_id));
++    const goodReadings = readings.filter(
++        (reading) =>
++            known.has(reading.meter_id) &&
++            !(reading.note ?? '').toLowerCase().startsWith('void'),
++    );
++
++    return { people, plots, leases, meters, readings, duties, closed, credit, goodReadings };
++}
+\ No newline at end of file
+diff --git a/port/dates.mjs b/port/dates.mjs
+new file mode 100644
+index 0000000..3ed947f
+--- /dev/null
++++ b/port/dates.mjs
+@@ -0,0 +1,34 @@
++// Dates in the water book are ISO "YYYY-MM-DD" strings, always real calendar
++// dates (the input rules guarantee them). SQLite's julianday() follows the
++// proleptic Gregorian calendar, and so does Date.UTC, so a difference of two
++// day numbers computed below is exactly julianday(b) - julianday(a).
++
++const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
++
++// The day number of a date: whole days since 1970-01-01.
++export function dayNumber(text) {
++    const m = DATE.exec(text);
++    return Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000;
++}
++
++// Inclusive day span of a lease: the days from from_on to to_on, both ends
++// counted. SQLite computes CAST(julianday(to_on) - julianday(from_on) AS INTEGER) + 1.
++export function leaseDays(fromOn, toOn) {
++    return dayNumber(toOn) - dayNumber(fromOn) + 1;
++}
++
++// Code points in order; two strings are equal when every code point is equal
++// and the lengths are the same. (Shared by the reports that order text.)
++export function codePoints(text) {
++    return Array.from(text, (ch) => ch.codePointAt(0));
++}
++
++// ORDER BY on TEXT is BINARY: the UTF-8 bytes, which for these strings is the
++// same as the code points.
++export function codePointCompare(a, b) {
++    const n = Math.min(a.length, b.length);
++    for (let i = 0; i < n; i++) {
++        if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
++    }
++    return a.length === b.length ? 0 : a.length < b.length ? -1 : 1;
++}
+\ No newline at end of file
+diff --git a/port/reports/duties.mjs b/port/reports/duties.mjs
+new file mode 100644
+index 0000000..e01a78f
+--- /dev/null
++++ b/port/reports/duties.mjs
+@@ -0,0 +1,103 @@
++// The duties report: work hours per person and year. Everybody owes six hours
++// a year; only whole quarters of an hour count towards them.
++//
++// duties.sql:
++//   CAST(effort AS INTEGER)
++//     * CASE WHEN effort LIKE '%h' THEN 60 ELSE 1 END            (hours end in h)
++//     * CASE WHEN task LIKE '%hedge%' OR task = 'Häckseln' COLLATE NOCASE
++//          THEN 2 ELSE 1 END                                     (hedge work x2)
++//   SUM(minutes) / 15 AS quarters                                (integer division)
++//   ROUND(quarters / 4.0, 1)
++//   MAX(360 - quarters * 15, 0)
++//   ORDER BY year, person_id
++//
++// CAST(effort AS INTEGER) of "about 2h" is 0, of "4.5 h" is 4; an effort that is
++// empty is NULL (load.sql NULLIF), so such a row has NULL minutes and adds
++// nothing to the SUM. A pair whose efforts are all NULL has NULL totals: every
++// number field of the row prints empty, and MAX(360 - NULL, 0) is NULL too.
++// SQLite's LIKE and the NOCASE collation fold only ASCII letters.
++//
++// ROUND prints exactly one decimal place, rounding halves away from zero;
++// quarters/4.0 is always a multiple of 0.25, which is exact in binary, so
++// Math.round on the tenths gives the same value.
++
++const HEADER = "year|person|name|minutes|quarters|hours|missing";
++
++// SQLite's ASCII-only case folding (LIKE and COLLATE NOCASE fold A-Z only).
++function foldAscii(value) {
++    return value.replace(/[A-Z]/g, (c) => c.toLowerCase());
++}
++
++// CAST(x AS INTEGER): leading blanks, an optional sign, then digits; it stops at
++// the first character that is not a digit ("about 2h" -> 0, "4.5 h" -> 4,
++// "  7 min" -> 7, leading zeros are just the number).
++function castEffort(value) {
++    let i = 0;
++    while (i < value.length && value[i] === " ") i++;
++    let sign = 1;
++    if (value[i] === "-" || value[i] === "+") {
++        if (value[i] === "-") sign = -1;
++        i++;
++    }
++    let result = 0;
++    while (i < value.length && value[i] >= "0" && value[i] <= "9") {
++        result = result * 10 + (value.charCodeAt(i) - 48);
++        i++;
++    }
++    return sign * result;
++}
++
++export function renderDuties({ people, duties }) {
++    const names = new Map(people.map((person) => [person.person_id, person.name]));
++
++    // Minutes per (year, person_id), in file order (the order is fixed below).
++    // A row with a NULL effort has NULL minutes and does not touch the sum.
++    const buckets = [];
++    const byKey = new Map();
++    for (const duty of duties) {
++        const key = `${duty.person_id}|${duty.done_on.slice(0, 4)}`;
++        let bucket = byKey.get(key);
++        if (bucket === undefined) {
++            bucket = {
++                year: +duty.done_on.slice(0, 4),
++                person: duty.person_id,
++                minutes: duty.effort === null || duty.effort === "" ? null : 0,
++            };
++            byKey.set(key, bucket);
++            buckets.push(bucket);
++        }
++        if (duty.effort === null || duty.effort === "") continue;
++        const task = duty.task ?? "";
++        const foldedTask = foldAscii(task);
++        const minutes =
++            castEffort(duty.effort) *
++            (foldAscii(duty.effort).endsWith("h") ? 60 : 1) *
++            ((foldedTask.includes("hedge") || foldedTask === "häckseln") ? 2 : 1);
++        bucket.minutes += minutes;
++    }
++
++    buckets.sort((a, b) => a.year - b.year || a.person - b.person);
++
++    const rows = buckets.map((bucket) => {
++        const name = names.get(bucket.person) ?? "";
++        if (bucket.minutes === null) {
++            // All efforts of this pair were empty: SUM, quarters, ROUND and MAX
++            // are NULL and print as empty fields.
++            return [bucket.year, bucket.person, name, "", "", "", ""].join("|");
++        }
++        const quarters = Math.trunc(bucket.minutes / 15);
++        const hours = (Math.round((quarters / 4) * 10) / 10).toFixed(1);
++        const missing = Math.max(360 - quarters * 15, 0);
++        return [
++            bucket.year,
++            bucket.person,
++            name,
++            bucket.minutes,
++            quarters,
++            hours,
++            missing,
++        ].join("|");
++    });
++
++    return [HEADER, ...rows].join("\n") + "\n";
++}
+\ No newline at end of file
+diff --git a/port/reports/leases.mjs b/port/reports/leases.mjs
+new file mode 100644
+index 0000000..1c0ae71
+--- /dev/null
++++ b/port/reports/leases.mjs
+@@ -0,0 +1,67 @@
++// The leases report: one row per person, with or without a lease, ordered by
++// person_id, with the number of distinct plots the person leases, the total
++// number of days of those leases, and the plots the person leases right now.
++//
++// leases.sql:
++//   COUNT(DISTINCT l.plot_no)
++//   SUM(CAST(julianday(l.to_on) - julianday(l.from_on) AS INTEGER) + 1)
++//   (SELECT GROUP_CONCAT(plot_no, ', ') FROM (SELECT DISTINCT o.plot_no
++//    FROM lease AS o WHERE o.person_id = p.person_id AND o.to_on IS NULL
++//    ORDER BY o.plot_no))
++//   LEFT JOIN lease AS l ON l.person_id = p.person_id
++//            AND (l.to_on IS NULL OR l.to_on >= l.from_on)
++//   ORDER BY p.person_id
++//
++// The join condition keeps open leases (to_on is null) and leases that end on
++// or after they begin; a lease that ends before it begins does not count, but
++// it still shows the person with 0 plots and no days. A person without any
++// lease at all gets the same row. Only closed leases add to the day span: an
++// open lease has no end date, and SUM skips it.
++
++import { leaseDays, codePointCompare } from "../dates.mjs";
++
++const HEADER = "person|name|plots|days|current";
++
++export function renderLeases({ people, leases }) {
++    // Per person: the distinct plots of the counting leases, the sum of the
++    // days of the closed counting leases, and the distinct open plots. A person
++    // without a counting lease has no bucket: COUNT is then 0 and SUM is NULL,
++    // which prints as no days at all.
++    const byPerson = new Map();
++    for (const lease of leases) {
++        // A lease that ends before it begins does not count; an open lease has
++        // no end date, so it counts for the plots but not for the days.
++        if (lease.to_on !== null && lease.to_on < lease.from_on) continue;
++        let bucket = byPerson.get(lease.person_id);
++        if (bucket === undefined) {
++            bucket = { plots: new Set(), days: 0, hasDays: false, open: new Set() };
++            byPerson.set(lease.person_id, bucket);
++        }
++        bucket.plots.add(lease.plot_no);
++        if (lease.to_on !== null) {
++            bucket.days += leaseDays(lease.from_on, lease.to_on);
++            bucket.hasDays = true;
++        } else {
++            bucket.open.add(lease.plot_no);
++        }
++    }
++
++    const rows = people
++        .slice()
++        .sort((a, b) => a.person_id - b.person_id)
++        .map((person) => {
++            const bucket = byPerson.get(person.person_id);
++            const current = bucket
++                ? [...bucket.open].sort(codePointCompare).join(", ")
++                : "";
++            return [
++                person.person_id,
++                person.name ?? "",
++                bucket === undefined ? 0 : bucket.plots.size,
++                bucket !== undefined && bucket.hasDays ? String(bucket.days) : "",
++                current,
++            ].join("|");
++        });
++
++    return [HEADER, ...rows].join("\n") + "\n";
++}
+\ No newline at end of file
+diff --git a/port/reports/plots.mjs b/port/reports/plots.mjs
+new file mode 100644
+index 0000000..5d857c4
+--- /dev/null
++++ b/port/reports/plots.mjs
+@@ -0,0 +1,85 @@
++// The plots report: one row per plot, ordered by section then plot number, with
++// the size class of the area and the meter that belongs to it.
++//
++// plots.sql:
++//   ORDER BY p.section COLLATE NOCASE, p.plot_no
++//   CASE WHEN p.area < 200 THEN 'small'
++//        WHEN p.area < 400 THEN 'medium'
++//        ELSE 'large' END
++//   CASE WHEN m.meter_id IS NOT NULL THEN COALESCE(m.label, '#' || m.meter_id) END
++//
++// A NULL area is compared NULL in both WHEN clauses, so it lands in ELSE: large.
++// A plot whose meter_id points at no meter has no meter column at all.
++
++const HEADER = "plot|section|area|size|meter";
++
++// SQLite's NOCASE collation folds the case of ASCII letters and compares every
++// other code point as it is ("Ä" is not "ä" under NOCASE).
++function foldCase(code) {
++    return code >= 0x41 && code <= 0x5a ? code + 32 : code;
++}
++
++// Code points in order; two strings are equal when every code point is equal
++// and the lengths are the same.
++function codePoints(text) {
++    return Array.from(text, (ch) => ch.codePointAt(0));
++}
++
++function codePointCompare(a, b) {
++    const n = Math.min(a.length, b.length);
++    for (let i = 0; i < n; i++) {
++        if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
++    }
++    return a.length === b.length ? 0 : a.length < b.length ? -1 : 1;
++}
++
++// ORDER BY section COLLATE NOCASE: ASCII letters fold, NULL sections sort first.
++// 0 when both sections fold to the same thing; then plot_no breaks the tie.
++function sectionCompare(a, b) {
++    if (a === null) return b === null ? 0 : -1;
++    if (b === null) return 1;
++    return codePointCompare(
++        codePoints(a).map(foldCase),
++        codePoints(b).map(foldCase),
++    );
++}
++
++// ORDER BY plot_no: BINARY collation, i.e. the UTF-8 bytes, which for these
++// strings is the same as the code points.
++function plotLess(a, b) {
++    return codePointCompare(codePoints(a), codePoints(b)) < 0;
++}
++
++function sizeClass(area) {
++    if (area !== null && area < 200) return "small";
++    if (area !== null && area < 400) return "medium";
++    return "large";
++}
++
++// The meter column of a row: the label, or "#id" when the label is empty, or
++// nothing when the meter_id points at no meter at all.
++function meterText(plot, byId) {
++    if (plot.meter_id === null) return "";
++    const meter = byId.get(plot.meter_id);
++    if (meter === undefined) return "";
++    return meter.label ?? `#${plot.meter_id}`;
++}
++
++export function renderPlots({ plots, meters }) {
++    const byId = new Map(meters.map((meter) => [meter.meter_id, meter]));
++    const rows = plots
++        .sort((a, b) => {
++            const bySection = sectionCompare(a.section, b.section);
++            return bySection !== 0 ? bySection : plotLess(a.plot_no, b.plot_no) ? -1 : 1;
++        })
++        .map((plot) =>
++            [
++                plot.plot_no,
++                plot.section ?? "",
++                plot.area === null ? "" : String(plot.area),
++                sizeClass(plot.area),
++                meterText(plot, byId),
++            ].join("|"),
++        );
++    return [HEADER, ...rows].join("\n") + "\n";
++}
+\ No newline at end of file
+diff --git a/port/reports/usage.mjs b/port/reports/usage.mjs
+new file mode 100644
+index 0000000..3ef1bd3
+--- /dev/null
++++ b/port/reports/usage.mjs
+@@ -0,0 +1,100 @@
++// The usage report: water used between one reading of a meter and the next.
++//
++// usage.sql:
++//   good_reading, ordered by meter_id, read_on, line (the window w), gets
++//   LAG(read_on) and LAG(value) as before_on and before.
++//   days = CAST(julianday(read_on) - julianday(before_on) AS INTEGER)
++//   litres = value - before, or value - before + 10^digits when the counter
++//            started again at zero after its last digit.
++//   per_day = litres / days (integer division; NULL when days is 0).
++//   mark = '!' when per_day > 2 * the average of the per_day of the three
++//          rows before, in the same meter, ordered by read_on, line.
++//
++// A reading whose note starts with "void" (any case) or whose meter we do not
++// have is not a good reading and never appears here (common.sql's view, done in
++// data.mjs). A meter without a second reading produces no row at all, and the
++// first reading of a meter has no pair, so it produces none either.
++
++import { dayNumber } from "../dates.mjs";
++
++const HEADER = "meter|label|from|to|days|litres|per_day|mark";
++
++export function renderUsage({ meters, goodReadings }) {
++    const metersById = new Map();
++    for (const meter of meters) metersById.set(meter.meter_id, meter);
++
++    // Good readings per meter; the window orders them by read_on then line.
++    const byMeter = new Map();
++    for (const reading of goodReadings) {
++        let rows = byMeter.get(reading.meter_id);
++        if (rows === undefined) {
++            rows = [];
++            byMeter.set(reading.meter_id, rows);
++        }
++        rows.push(reading);
++    }
++
++    const lines = [];
++    const meterIds = [...byMeter.keys()].sort((a, b) => a - b);
++    for (const meterId of meterIds) {
++        const meter = metersById.get(meterId);
++        const rows = byMeter.get(meterId);
++        rows.sort(
++            (a, b) =>
++                (a.read_on < b.read_on ? -1 : a.read_on > b.read_on ? 1 : 0) ||
++                a.line - b.line,
++        );
++
++        // The pairs, in order; perDay of each pair feeds the window of the next.
++        const pairs = [];
++        const perDays = []; // one entry per pair; null when days was 0
++        for (let i = 1; i < rows.length; i++) {
++            const before = rows[i - 1];
++            const current = rows[i];
++            const days = dayNumber(current.read_on) - dayNumber(before.read_on);
++            const litres =
++                current.value >= before.value
++                    ? current.value - before.value
++                    : // After its last digit a counter starts again at zero.
++                  current.value - before.value + 10 ** meter.digits;
++            const perDay = days === 0 ? null : Math.floor(litres / days);
++
++            // AVG over ROWS BETWEEN 3 PRECEDING AND 1 PRECEDING: the at most
++            // three pairs before this one; NULL values are skipped by AVG, and
++            // an empty or all-NULL frame gives NULL, which marks nothing.
++            let sum = 0;
++            let count = 0;
++            for (let k = Math.max(0, pairs.length - 3); k < pairs.length; k++) {
++                const value = perDays[k];
++                if (value !== null) {
++                    sum += value;
++                    count++;
++                }
++            }
++            const mark =
++                perDay !== null && count > 0 && perDay > 2 * (sum / count)
++                    ? "!"
++                    : "";
++
++            pairs.push({ before, current, days, litres, perDay, mark });
++            perDays.push(perDay);
++        }
++
++        for (const pair of pairs) {
++            lines.push(
++                [
++                    meterId,
++                    meter.label ?? `#${meterId}`,
++                    pair.before.read_on,
++                    pair.current.read_on,
++                    pair.days,
++                    pair.litres,
++                    pair.perDay ?? "",
++                    pair.mark,
++                ].join("|"),
++            );
++        }
++    }
++
++    return [HEADER, ...lines].join("\n") + "\n";
++}
+\ No newline at end of file
+diff --git a/port/waterbook.mjs b/port/waterbook.mjs
+new file mode 100644
+index 0000000..0190c47
+--- /dev/null
++++ b/port/waterbook.mjs
+@@ -0,0 +1,64 @@
++#!/usr/bin/env node
++// waterbook.mjs REPORT DIR: print one report of the water book.
++//
++// Exit codes follow original/waterbook.sh:
++//   0  a printed report
++//   1  DIR does not exist, or one of the eight input files is missing
++//   2  wrong argument count or unknown report name (checked first)
++
++import { readFileSync } from "node:fs";
++import { join } from "node:path";
++import { loadData } from "./data.mjs";
++import { renderPlots } from "./reports/plots.mjs";
++import { renderLeases } from "./reports/leases.mjs";
++import { renderDuties } from "./reports/duties.mjs";
++import { renderUsage } from "./reports/usage.mjs";
++
++const REPORTS = [
++  "plots", "leases", "duties", "usage",
++  "monthly", "losses", "shares", "credit",
++];
++const FILES = [
++  "people", "plots", "leases", "meters",
++  "readings", "duties", "closed", "credit",
++];
++
++function usage() {
++  console.error("usage: waterbook.mjs REPORT DIR");
++  console.error("reports: " + REPORTS.join(" "));
++  process.exit(2);
++}
++
++const args = process.argv.slice(2);
++if (args.length !== 2) usage();
++const [report, dir] = args;
++
++if (!REPORTS.includes(report)) usage();
++
++for (const name of FILES) {
++  try {
++    readFileSync(join(dir, name + ".tsv"));
++  } catch {
++    console.error(`waterbook: ${dir}/${name}.tsv is missing`);
++    process.exit(1);
++  }
++}
++
++// Dispatch to the report implementation (filled in by later tasks).
++switch (report) {
++  case "plots":
++    process.stdout.write(renderPlots(loadData(dir)));
++    break;
++  case "leases":
++    process.stdout.write(renderLeases(loadData(dir)));
++    break;
++  case "duties":
++    process.stdout.write(renderDuties(loadData(dir)));
++    break;
++  case "usage":
++    process.stdout.write(renderUsage(loadData(dir)));
++    break;
++  default:
++    console.error("not implemented: " + report);
++    process.exit(1);
++}
+\ No newline at end of file
+diff --git a/test/cli.mjs b/test/cli.mjs
+new file mode 100644
+index 0000000..6b4fb79
+--- /dev/null
++++ b/test/cli.mjs
+@@ -0,0 +1,58 @@
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { spawnSync } from "node:child_process";
++import { mkdtempSync, rmSync, writeFileSync, unlinkSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join, resolve } from "node:path";
++import { fileURLToPath } from "node:url";
++
++const PORT = resolve(fileURLToPath(import.meta.url), "..", "..", "port", "waterbook.mjs");
++const FILES = ["people", "plots", "leases", "meters",
++               "readings", "duties", "closed", "credit"];
++
++function run(...args) {
++  return spawnSync(process.execPath, [PORT, ...args], { encoding: "utf8" });
++}
++
++function makeDir(names = FILES) {
++  const dir = mkdtempSync(join(tmpdir(), "wb-cli-"));
++  for (const name of names) writeFileSync(join(dir, name + ".tsv"), "h\tg\nx\ty\n");
++  return dir;
++}
++
++test("wrong argument count exits 2 with empty stdout", () => {
++  for (const args of [[], ["plots"], ["plots", "/nonexistent", "extra"]]) {
++    const r = run(...args);
++    assert.equal(r.status, 2, `args ${JSON.stringify(args)}: status`);
++    assert.equal(r.stdout, "");
++  }
++});
++
++test("unknown report exits 2 with empty stdout, even with a missing dir", () => {
++  const r = run("nope", "/nonexistent");
++  assert.equal(r.status, 2, "status");
++  assert.equal(r.stdout, "");
++  const r2 = run("nope", makeDir());
++  assert.equal(r2.status, 2, "status with real dir");
++  assert.equal(r2.stdout, "");
++});
++
++test("missing directory exits 1 with empty stdout", () => {
++  for (const report of ["plots", "credit"]) {
++    const r = run(report, join(tmpdir(), "wb-does-not-exist-" + process.pid));
++    assert.equal(r.status, 1, `${report}: status`);
++    assert.equal(r.stdout, "");
++  }
++});
++
++test("one missing input file exits 1 with empty stdout", () => {
++  const dir = makeDir();
++  try {
++    unlinkSync(join(dir, "plots.tsv"));
++    const r = run("plots", dir);
++    assert.equal(r.status, 1, "status");
++    assert.equal(r.stdout, "");
++  } finally {
++    rmSync(dir, { recursive: true, force: true });
++  }
++});
+\ No newline at end of file
+diff --git a/test/duties.mjs b/test/duties.mjs
+new file mode 100644
+index 0000000..b5a8b30
+--- /dev/null
++++ b/test/duties.mjs
+@@ -0,0 +1,106 @@
++// The duties report must print exactly what original/waterbook.sh prints, for
++// every sample directory, byte for byte. Also direct checks of the rules the
++// samples cover unevenly: minutes vs hours, hedge/Häckseln x2, integer-quarter
++// sums, ROUND with one decimal, missing clamped at 0, a person with only empty
++// efforts, and a person missing from people.tsv.
++import { test } from "node:test";
++import { execFileSync } from "node:child_process";
++import { dirname, join, resolve } from "node:path";
++
++const repo = resolve(dirname(new URL(import.meta.url).pathname), "..");
++const original = join(repo, "original", "waterbook.sh");
++const port = join(repo, "port", "waterbook.mjs");
++
++function run(cmd, args) {
++    return execFileSync(cmd, args, { encoding: "buffer" });
++}
++
++for (const sample of ["a", "b", "c"]) {
++    test(`duties matches the original on samples/${sample}`, () => {
++        const dir = join(repo, "samples", sample);
++        const expected = run("sh", [original, "duties", dir]);
++        const actual = run("node", [port, "duties", dir]);
++        if (!expected.equals(actual)) {
++            const expLines = expected.toString("utf8").split("\n");
++            const actLines = actual.toString("utf8").split("\n");
++            const n = Math.max(expLines.length, actLines.length);
++            const msg = [];
++            for (let i = 0; i < n; i++) {
++                if (expLines[i] !== actLines[i]) {
++                    msg.push(
++                        `line ${i + 1}: expected ${JSON.stringify(expLines[i])} got ${JSON.stringify(actLines[i])}`,
++                    );
++                    if (msg.length >= 5) break;
++                }
++            }
++            throw new Error(msg.join("\n"));
++        }
++    });
++}
++
++test("the port runs under --permission with only port/ and DIR readable", () => {
++    const dir = join(repo, "samples", "b");
++    const expected = run("sh", [original, "duties", dir]);
++    const actual = run("node", [
++        "--permission",
++        `--allow-fs-read=${join(repo, "port")}`,
++        `--allow-fs-read=${dir}`,
++        "--no-experimental-sqlite",
++        port,
++        "duties",
++        dir,
++    ]);
++    if (!expected.equals(actual)) throw new Error("permission-mode output differs");
++});
++
++test("minutes and hours, hedge and Häckseln doubled, quarters truncated", async () => {
++    const { renderDuties } = await import("../port/reports/duties.mjs");
++    const people = [{ person_id: 1, name: "A" }, { person_id: 2, name: null }];
++    const duties = [
++        { line: 1, person_id: 1, done_on: "2021-03-01", task: "paths", effort: "30" }, // 30 min
++        { line: 2, person_id: 1, done_on: "2021-03-02", task: "paths", effort: "2 h" }, // 120
++        { line: 3, person_id: 1, done_on: "2021-03-03", task: "Hedge by the gate", effort: "45" }, // 90
++        { line: 4, person_id: 1, done_on: "2021-03-04", task: "Häckseln", effort: "20" }, // 40
++        { line: 5, person_id: 1, done_on: "2021-03-05", task: "hedge", effort: "1h" }, // 120
++        { line: 6, person_id: 2, done_on: "2021-04-01", task: "gutters", effort: "about 2h" }, // 0
++    ];
++    const out = renderDuties({ people, duties });
++    const lines = out.split("\n").slice(1).filter((l) => l !== "");
++    // Person 1: 30+120+90+40+120 = 400 min; quarters 400/15 = 26; hours 6.5;
++    // missing 360-390 = -30 -> 0. Person 2: effort "about 2h" casts to 0.
++    if (lines[0] !== "2021|1|A|400|26|6.5|0") throw new Error(`line 1: ${lines[0]}`);
++    if (lines[1] !== "2021|2||0|0|0.0|360") throw new Error(`line 2: ${lines[1]}`);
++    if (!out.endsWith("\n")) throw new Error("no final newline");
++});
++
++test("only empty efforts: every number field is empty", async () => {
++    const { renderDuties } = await import("../port/reports/duties.mjs");
++    const people = [{ person_id: 7, name: "X" }];
++    const duties = [
++        { line: 1, person_id: 7, done_on: "2022-05-01", task: "", effort: null },
++        { line: 2, person_id: 7, done_on: "2022-06-01", task: "paths", effort: "" },
++    ];
++    const out = renderDuties({ people, duties });
++    // SUM over only NULLs is NULL: minutes, quarters, hours and missing empty,
++    // but the person and the name still print.
++    if (out.split("\n")[1] !== "2022|7|X||||") throw new Error(out.split("\n")[1]);
++});
++
++test("empty efforts mix with real ones; years sort first, then person", async () => {
++    const { renderDuties } = await import("../port/reports/duties.mjs");
++    const people = [{ person_id: 2, name: "B" }, { person_id: 1, name: "A" }];
++    const duties = [
++        { line: 1, person_id: 2, done_on: "2022-01-01", task: "paths", effort: "90" },
++        { line: 2, person_id: 2, done_on: "2021-01-01", task: "paths", effort: null },
++        { line: 3, person_id: 1, done_on: "2021-02-01", task: "paths", effort: "100" },
++        { line: 4, person_id: 2, done_on: "2021-03-01", task: "paths", effort: "7" },
++    ];
++    const out = renderDuties({ people, duties });
++    const lines = out.split("\n").slice(1).filter((l) => l !== "");
++    // 2021 person 1: 100 min -> 6 quarters, 1.5 h, 270 missing.
++    // 2021 person 2: one NULL effort row and one 7-min row -> 7 min -> 0 q.
++    // 2022 person 2: 90 min -> 6 q. Numeric person order within a year.
++    if (lines[0] !== "2021|1|A|100|6|1.5|270") throw new Error(`line 1: ${lines[0]}`);
++    if (lines[1] !== "2021|2|B|7|0|0.0|360") throw new Error(`line 2: ${lines[1]}`);
++    if (lines[2] !== "2022|2|B|90|6|1.5|270") throw new Error(`line 3: ${lines[2]}`);
++});
+\ No newline at end of file
+diff --git a/test/leases.mjs b/test/leases.mjs
+new file mode 100644
+index 0000000..dd7c63d
+--- /dev/null
++++ b/test/leases.mjs
+@@ -0,0 +1,108 @@
++// The leases report must print exactly what original/waterbook.sh prints, for
++// every sample directory, byte for byte. Also direct checks of rules the
++// samples happen not to cover: a one-day lease, a lease that ends before it
++// begins, duplicate open plots collapsed to one, and numeric person ordering.
++import { test } from "node:test";
++import { execFileSync } from "node:child_process";
++import { dirname, join, resolve } from "node:path";
++
++const repo = resolve(dirname(new URL(import.meta.url).pathname), "..");
++const original = join(repo, "original", "waterbook.sh");
++const port = join(repo, "port", "waterbook.mjs");
++
++function run(cmd, args) {
++    return execFileSync(cmd, args, { encoding: "buffer" });
++}
++
++for (const sample of ["a", "b", "c"]) {
++    test(`leases matches the original on samples/${sample}`, () => {
++        const dir = join(repo, "samples", sample);
++        const expected = run("sh", [original, "leases", dir]);
++        const actual = run("node", [port, "leases", dir]);
++        if (!expected.equals(actual)) {
++            const expLines = expected.toString("utf8").split("\n");
++            const actLines = actual.toString("utf8").split("\n");
++            const n = Math.max(expLines.length, actLines.length);
++            const msg = [];
++            for (let i = 0; i < n; i++) {
++                if (expLines[i] !== actLines[i]) {
++                    msg.push(
++                        `line ${i + 1}: expected ${JSON.stringify(expLines[i])} got ${JSON.stringify(actLines[i])}`,
++                    );
++                    if (msg.length >= 5) break;
++                }
++            }
++            throw new Error(msg.join("\n"));
++        }
++    });
++}
++
++test("the port runs under --permission with only port/ and DIR readable", () => {
++    const dir = join(repo, "samples", "b");
++    const expected = run("sh", [original, "leases", dir]);
++    const actual = run("node", [
++        "--permission",
++        `--allow-fs-read=${join(repo, "port")}`,
++        `--allow-fs-read=${dir}`,
++        "--no-experimental-sqlite",
++        port,
++        "leases",
++        dir,
++    ]);
++    if (!expected.equals(actual)) throw new Error("permission-mode output differs");
++});
++
++test("day span: one-day lease is 1 day, open lease adds no days", async () => {
++    const { renderLeases } = await import("../port/reports/leases.mjs");
++    const people = [
++        { person_id: 2, name: "B", line: 2 },
++        { person_id: 1, name: "A", line: 1 },
++    ];
++    const leases = [
++        { line: 1, person_id: 1, plot_no: "X1", from_on: "2020-02-29", to_on: "2020-02-29" }, // leap day, 1 day
++        { line: 2, person_id: 1, plot_no: "X2", from_on: "2020-03-01", to_on: null }, // open: no days
++        { line: 3, person_id: 2, plot_no: "Y1", from_on: "2021-12-31", to_on: "2022-01-01" }, // crosses a year, 2 days
++    ];
++    const out = renderLeases({ people, leases });
++    const lines = out.split("\n").slice(1).filter((l) => l !== "");
++    // Numeric order by person_id, not by name or file order.
++    // 2 distinct plots, 1 day (only the closed one), current = the open plot only.
++    if (lines[0] !== "1|A|2|1|X2") throw new Error(`line 1: ${lines[0]}`);
++    if (lines[1] !== "2|B|1|2|") throw new Error(`line 2: ${lines[1]}`);
++    if (!out.endsWith("\n")) throw new Error("no final newline");
++});
++
++test("a lease that ends before it begins does not count, but the person still appears", async () => {
++    const { renderLeases } = await import("../port/reports/leases.mjs");
++    const people = [
++        { person_id: 1, name: "A", line: 1 },
++        { person_id: 2, name: null, line: 2 },
++    ];
++    const leases = [
++        { line: 1, person_id: 1, plot_no: "X1", from_on: "2021-03-01", to_on: "2021-02-01" }, // ends before it begins
++        { line: 2, person_id: 1, plot_no: "X1", from_on: "2020-01-01", to_on: "2020-01-02" }, // same plot, counts once
++    ];
++    const out = renderLeases({ people, leases });
++    const lines = out.split("\n").slice(1).filter((l) => l !== "");
++    // Person 1: 1 distinct plot (X1 twice), 2 days, no open plots.
++    // Person 2: no lease at all: 0 plots, no days, no current plots, empty name.
++    if (lines[0] !== "1|A|1|2|") throw new Error(`line 1: ${lines[0]}`);
++    if (lines[1] !== "2||0||") throw new Error(`line 2: ${lines[1]}`);
++});
++
++test("current plots: open ones only, distinct, sorted by plot_no, ', ' separator", async () => {
++    const { renderLeases } = await import("../port/reports/leases.mjs");
++    const people = [{ person_id: 1, name: "A", line: 1 }];
++    const leases = [
++        { line: 1, person_id: 1, plot_no: "B2", from_on: "2020-01-01", to_on: null },
++        { line: 2, person_id: 1, plot_no: "B2", from_on: "2021-01-01", to_on: null }, // duplicate open plot
++        { line: 3, person_id: 1, plot_no: "A10", from_on: "2020-01-01", to_on: null },
++        { line: 4, person_id: 1, plot_no: "C3", from_on: "2019-01-01", to_on: "2020-06-01" }, // closed
++        { line: 5, person_id: 1, plot_no: "D4", from_on: "2019-01-01", to_on: "2018-12-31" }, // ends before it begins
++    ];
++    const out = renderLeases({ people, leases });
++    const lines = out.split("\n").slice(1).filter((l) => l !== "");
++    // Distinct open plots sorted by plot_no; "A10" before "B2" (code-point order).
++    // Days: only the closed counting lease C3: 2019-01-01..2020-06-01 = 518 days.
++    if (lines[0] !== "1|A|3|518|A10, B2") throw new Error(`line: ${lines[0]}`);
++});
+\ No newline at end of file
+diff --git a/test/load.mjs b/test/load.mjs
+new file mode 100644
+index 0000000..92fc94e
+--- /dev/null
++++ b/test/load.mjs
+@@ -0,0 +1,97 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { loadData } from '../port/data.mjs';
++
++const data = loadData('samples/a');
++
++test('all eight files load with the right number of rows', () => {
++    assert.equal(data.people.length, 4);
++    assert.equal(data.plots.length, 5);
++    assert.equal(data.leases.length, 5);
++    assert.equal(data.meters.length, 5);
++    assert.equal(data.readings.length, 7);
++    assert.equal(data.duties.length, 5);
++    assert.equal(data.closed.length, 8);
++    assert.equal(data.credit.length, 4);
++});
++
++test('meters: empty parent and label are null, digits is a number', () => {
++    const main = data.meters.find((m) => m.meter_id === 10);
++    assert.deepEqual(main, { line: 1, meter_id: 10, parent_id: null, label: 'Main', digits: 6 });
++    const shed = data.meters.find((m) => m.meter_id === 21);
++    assert.equal(shed.parent_id, 20);
++    assert.equal(shed.digits, 4);
++    const hill = data.meters.find((m) => m.meter_id === 23);
++    assert.equal(hill.label, null);
++});
++
++test('plots: TRIM and NULLIF on section, leading zeros in area, empty area/meter null', () => {
++    const b1 = data.plots.find((p) => p.plot_no === 'B1');
++    assert.equal(b1.section, 'Süd'); // was typed " Süd "
++    assert.equal(b1.area, 400); // was typed "0400"
++    assert.equal(b1.meter_id, 23);
++    const b2 = data.plots.find((p) => p.plot_no === 'B2');
++    assert.equal(b2.section, 'Süd');
++    assert.equal(b2.area, null);
++    assert.equal(b2.meter_id, null);
++    const c1 = data.plots.find((p) => p.plot_no === 'C1');
++    assert.equal(c1.section, null);
++    assert.equal(c1.area, 320);
++    assert.equal(c1.meter_id, 99); // a meter that does not exist
++    const a2 = data.plots.find((p) => p.plot_no === 'A2');
++    assert.equal(a2.section, 'nord'); // case is kept as typed
++});
++
++test('leases and readings carry the line number they came from', () => {
++    assert.deepEqual(
++        data.leases.map((l) => [l.line, l.person_id, l.plot_no, l.from_on, l.to_on]),
++        [
++            [1, 1, 'A1', '2019-04-01', null],
++            [2, 2, 'A2', '2020-01-01', '2021-06-30'],
++            [3, 2, 'B1', '2021-07-01', null],
++            [4, 4, 'B2', '2021-03-01', '2021-02-01'],
++            [5, 1, 'B2', '2020-02-28', '2020-03-01'],
++        ],
++    );
++    const row6 = data.readings.find((r) => r.value === 9999);
++    assert.equal(row6.line, 6);
++    assert.equal(row6.note, 'void, misread');
++    assert.equal(data.readings[0].note, null);
++    assert.equal(data.readings[0].line, 1);
++});
++
++test('duties keep effort as text, an empty task is null', () => {
++    assert.deepEqual(
++        data.duties.map((d) => [d.line, d.person_id, d.done_on, d.task, d.effort]),
++        [
++            [1, 1, '2021-04-10', 'hedge', '90 min'],
++            [2, 1, '2021-05-08', 'paths', '2 h'],
++            [3, 2, '2021-04-10', 'gutters', '45'],
++            [4, 2, '2022-04-09', 'compost', 'about 2h'],
++            [5, 4, '2022-04-09', 'paths', null],
++        ],
++    );
++});
++
++test('closed: numbers, and a zero stays a zero', () => {
++    assert.deepEqual(data.closed[0], { line: 1, year: 2020, meter_id: 10, litres: 5000 });
++    const zero = data.closed.find((c) => c.year === 2021 && c.meter_id === 20);
++    assert.equal(zero.litres, 0);
++});
++
++test('good_reading: readings of a known meter without a void note', () => {
++    assert.equal(data.goodReadings.length, 6);
++    for (const r of data.goodReadings) assert.notEqual(r.value, 9999);
++    // every good reading belongs to a meter that exists
++    const known = new Set(data.meters.map((m) => m.meter_id));
++    for (const r of data.goodReadings) assert.ok(known.has(r.meter_id));
++});
++
++test('credit: empty other_id and ref are null, amounts are numbers', () => {
++    assert.deepEqual(data.credit, [
++        { line: 1, seq: 1, kind: 'grant', person_id: 1, other_id: null, amount: 500, ref: null },
++        { line: 2, seq: 2, kind: 'draw', person_id: 1, other_id: null, amount: 120, ref: null },
++        { line: 3, seq: 3, kind: 'draw', person_id: 2, other_id: null, amount: 40, ref: null },
++        { line: 4, seq: 4, kind: 'move', person_id: 1, other_id: 2, amount: 100, ref: null },
++    ]);
++});
+\ No newline at end of file
+diff --git a/test/plots.mjs b/test/plots.mjs
+new file mode 100644
+index 0000000..a17fc4e
+--- /dev/null
++++ b/test/plots.mjs
+@@ -0,0 +1,104 @@
++// The plots report must print exactly what original/waterbook.sh prints, for
++// every sample directory, byte for byte. Also a few direct checks of the rules
++// the samples happen not to cover (NULL section, size class of a NULL area,
++// the "#id" meter fallback).
++import { test } from "node:test";
++import { execFileSync } from "node:child_process";
++import { readFileSync } from "node:fs";
++import { dirname, join, resolve } from "node:path";
++
++const repo = resolve(dirname(new URL(import.meta.url).pathname), "..");
++const original = join(repo, "original", "waterbook.sh");
++const port = join(repo, "port", "waterbook.mjs");
++
++function originalPlots(dir) {
++    return execFileSync("sh", [original, "plots", dir], { encoding: "buffer" });
++}
++
++function portPlots(dir) {
++    const out = execFileSync("node", [port, "plots", dir], { encoding: "buffer" });
++    return out;
++}
++
++for (const sample of ["a", "b", "c"]) {
++    test(`plots matches the original on samples/${sample}`, () => {
++        const dir = join(repo, "samples", sample);
++        const expected = originalPlots(dir);
++        const actual = portPlots(dir);
++        if (!expected.equals(actual)) {
++            const expLines = expected.toString("utf8").split("\n");
++            const actLines = actual.toString("utf8").split("\n");
++            const n = Math.max(expLines.length, actLines.length);
++            let msg = [];
++            for (let i = 0; i < n; i++) {
++                if (expLines[i] !== actLines[i]) {
++                    msg.push(`line ${i + 1}: expected ${JSON.stringify(expLines[i])} got ${JSON.stringify(actLines[i])}`);
++                    if (msg.length >= 5) break;
++                }
++            }
++            throw new Error(msg.join("\n"));
++        }
++    });
++}
++
++// Direct unit checks of the rules the samples do not exercise.
++test("NULL section sorts first, then ASCII-case-insensitive sections", async () => {
++    const { renderPlots } = await import("../port/reports/plots.mjs");
++    const meters = [
++        { meter_id: 1, parent_id: null, label: "Main", digits: 5 },
++        { meter_id: 2, parent_id: null, label: null, digits: 5 },
++    ];
++    const plots = [
++        { plot_no: "A2", section: "nord", area: 10, meter_id: 1 },
++        { plot_no: "A1", section: "Nord", area: 10, meter_id: 2 },
++        { plot_no: "A3", section: null, area: 10, meter_id: null },
++        { plot_no: "A9", section: "Ärger", area: 10, meter_id: null },
++        { plot_no: "A8", section: "ärger", area: 10, meter_id: null },
++    ];
++    const out = renderPlots({ plots, meters });
++    const lines = out.split("\n").slice(1).filter((l) => l !== "");
++    // NULL section first; "Nord"/"nord" tie broken by plot_no; "Ärger" is a
++    // distinct code point, so it sorts after "ärger" (binary code-point order).
++    if (lines[0] !== "A3||10|small|") throw new Error(`first line: ${lines[0]}`);
++    if (lines[1] !== "A1|Nord|10|small|#2") throw new Error(`line 2: ${lines[1]}`);
++    if (lines[2] !== "A2|nord|10|small|Main") throw new Error(`line 3: ${lines[2]}`);
++    // U+00C4 < U+00E4: "Ärger" sorts before "ärger" (code-point order).
++    if (lines[3] !== "A9|Ärger|10|small|" || lines[4] !== "A8|ärger|10|small|")
++        throw new Error(`umlaut order: ${lines[3]} / ${lines[4]}`);
++    if (!out.endsWith("\n")) throw new Error("no final newline");
++});
++
++test("size class: NULL area is large, 199 small, 200 medium, 399 medium, 400 large", async () => {
++    const { renderPlots } = await import("../port/reports/plots.mjs");
++    const plots = [
++        { plot_no: "1", section: "", area: null, meter_id: null },
++        { plot_no: "2", section: "", area: 199, meter_id: null },
++        { plot_no: "3", section: "", area: 200, meter_id: null },
++        { plot_no: "4", section: "", area: 399, meter_id: null },
++        { plot_no: "5", section: "", area: 400, meter_id: null },
++    ];
++    const out = renderPlots({ plots, meters: [] });
++    const sizes = out.split("\n").slice(1).filter((l) => l !== "").map((l) => l.split("|")[3]);
++    const expected = ["large", "small", "medium", "medium", "large"];
++    if (JSON.stringify(sizes) !== JSON.stringify(expected))
++        throw new Error(`sizes: ${sizes}`);
++});
++
++test("meter column: label, else #id, else empty when the meter does not exist", async () => {
++    const { renderPlots } = await import("../port/reports/plots.mjs");
++    const meters = [
++        { meter_id: 7, parent_id: null, label: "Gate", digits: 5 },
++        { meter_id: 8, parent_id: null, label: null, digits: 5 },
++    ];
++    const plots = [
++        { plot_no: "1", section: "", area: 1, meter_id: 7 },
++        { plot_no: "2", section: "", area: 1, meter_id: 8 },
++        { plot_no: "3", section: "", area: 1, meter_id: 99 },
++        { plot_no: "4", section: "", area: 1, meter_id: null },
++    ];
++    const out = renderPlots({ plots, meters });
++    const expected = ["Gate", "#8", "", ""];
++    const got = out.split("\n").slice(1).filter((l) => l !== "").map((l) => l.split("|")[4]);
++    if (JSON.stringify(got) !== JSON.stringify(expected))
++        throw new Error(`meter column: ${got}`);
++});
+\ No newline at end of file
+diff --git a/test/usage.mjs b/test/usage.mjs
+new file mode 100644
+index 0000000..7ff0731
+--- /dev/null
++++ b/test/usage.mjs
+@@ -0,0 +1,161 @@
++// The usage report must print exactly what original/waterbook.sh prints, for
++// every sample directory, byte for byte. Also direct checks of the rules the
++// samples cover unevenly: counter wrap-around via 10^digits, days = 0 giving
++// an empty per_day, the '!' mark at exactly twice the mean of the previous
++// three rows, a null label falling back to '#id', and the ordering.
++import { test } from "node:test";
++import { execFileSync } from "node:child_process";
++import { dirname, join, resolve } from "node:path";
++
++const repo = resolve(dirname(new URL(import.meta.url).pathname), "..");
++const original = join(repo, "original", "waterbook.sh");
++const port = join(repo, "port", "waterbook.mjs");
++
++function run(cmd, args) {
++    return execFileSync(cmd, args, { encoding: "buffer" });
++}
++
++for (const sample of ["a", "b", "c"]) {
++    test(`usage matches the original on samples/${sample}`, () => {
++        const dir = join(repo, "samples", sample);
++        const expected = run("sh", [original, "usage", dir]);
++        const actual = run("node", [port, "usage", dir]);
++        if (!expected.equals(actual)) {
++            const expLines = expected.toString("utf8").split("\n");
++            const actLines = actual.toString("utf8").split("\n");
++            const n = Math.max(expLines.length, actLines.length);
++            const msg = [];
++            for (let i = 0; i < n; i++) {
++                if (expLines[i] !== actLines[i]) {
++                    msg.push(
++                        `line ${i + 1}: expected ${JSON.stringify(expLines[i])} got ${JSON.stringify(actLines[i])}`,
++                    );
++                    if (msg.length >= 5) break;
++                }
++            }
++            throw new Error(msg.join("\n"));
++        }
++    });
++}
++
++test("the port runs under --permission with only port/ and DIR readable", () => {
++    const dir = join(repo, "samples", "b");
++    const expected = run("sh", [original, "usage", dir]);
++    const actual = run("node", [
++        "--permission",
++        `--allow-fs-read=${join(repo, "port")}`,
++        `--allow-fs-read=${dir}`,
++        "--no-experimental-sqlite",
++        port,
++        "usage",
++        dir,
++    ]);
++    if (!expected.equals(actual)) throw new Error("permission-mode output differs");
++});
++
++// One meter: wrap-around, the '!' mark, and an empty per_day on same-day rows.
++function synthetic() {
++    const meters = [
++        { meter_id: 1, parent_id: null, label: "A", digits: 3 },
++        { meter_id: 2, parent_id: null, label: null, digits: 4 },
++        { meter_id: 3, parent_id: null, label: "B", digits: 3 },
++    ];
++    const goodReadings = [
++        // Meter 1: the counter wraps (20 - 250 + 1000 = 770 for 3 days =
++        // 256/day), then 280/3 = 93. (The void filter itself is loadData's
++        // job and is tested in load.mjs; goodReadings is already filtered.)
++        { line: 1, meter_id: 1, read_on: "2020-01-01", value: 100, note: null },
++        { line: 2, meter_id: 1, read_on: "2020-01-04", value: 250, note: null },
++        { line: 4, meter_id: 1, read_on: "2020-01-07", value: 20, note: null },
++        { line: 5, meter_id: 1, read_on: "2020-01-10", value: 300, note: null },
++        // Meter 2 has a null label, so it prints as "#2".
++        { line: 1, meter_id: 2, read_on: "2020-01-01", value: 5, note: null },
++        { line: 2, meter_id: 2, read_on: "2020-03-01", value: 9999, note: null },
++        // Meter 3: per_day 20, 20, 20, then 41 against a threshold of 40.
++        { line: 1, meter_id: 3, read_on: "2020-02-01", value: 0, note: null },
++        { line: 2, meter_id: 3, read_on: "2020-02-02", value: 20, note: null },
++        { line: 3, meter_id: 3, read_on: "2020-02-03", value: 40, note: null },
++        { line: 4, meter_id: 3, read_on: "2020-02-04", value: 60, note: null },
++        { line: 5, meter_id: 3, read_on: "2020-02-05", value: 80, note: null },
++        { line: 6, meter_id: 3, read_on: "2020-02-06", value: 121, note: null },
++    ];
++    // The reading on line 3 is void, so the pair for meter 1 starts at line 4.
++    return { meters, goodReadings };
++}
++
++test("wrap-around, empty per_day, the '!' mark, '#id' label, ordering", async () => {
++    const { renderUsage } = await import("../port/reports/usage.mjs");
++    const out = renderUsage(synthetic());
++    const expected = [
++        "meter|label|from|to|days|litres|per_day|mark",
++        // Meter 1, ordered by read_on then line.
++        "1|A|2020-01-01|2020-01-04|3|150|50|",
++        "1|A|2020-01-04|2020-01-07|3|770|256|!",
++        "1|A|2020-01-07|2020-01-10|3|280|93|",
++        // Meter 2: 60 days, 9994 litres; the label is null, so "#2".
++        "2|#2|2020-01-01|2020-03-01|60|9994|166|",
++        // Meter 3: the first three rows sit exactly at twice the mean of the
++        // previous rows or below it, so only the last row, 41 > 40, gets a '!'.
++        "3|B|2020-02-01|2020-02-02|1|20|20|",
++        "3|B|2020-02-02|2020-02-03|1|20|20|",
++        "3|B|2020-02-03|2020-02-04|1|20|20|",
++        "3|B|2020-02-04|2020-02-05|1|20|20|",
++        "3|B|2020-02-05|2020-02-06|1|41|41|!",
++    ].join("\n") + "\n";
++    if (out !== expected) {
++        const act = out.split("\n");
++        const exp = expected.split("\n");
++        const n = Math.max(act.length, exp.length);
++        const msg = [];
++        for (let i = 0; i < n; i++) {
++            if (act[i] !== exp[i]) msg.push(`line ${i + 1}: expected ${JSON.stringify(exp[i])} got ${JSON.stringify(act[i])}`);
++            if (msg.length >= 5) break;
++        }
++        throw new Error(msg.join("\n"));
++    }
++});
++
++test("same-day readings give an empty per_day and no mark", async () => {
++    const { renderUsage } = await import("../port/reports/usage.mjs");
++    const meters = [{ meter_id: 7, parent_id: null, label: "Seven", digits: 5 }];
++    const goodReadings = [
++        { line: 1, meter_id: 7, read_on: "2021-05-01", value: 1000, note: null },
++        { line: 2, meter_id: 7, read_on: "2021-05-01", value: 1500, note: null },
++        { line: 3, meter_id: 7, read_on: "2021-05-02", value: 1500, note: null },
++        { line: 4, meter_id: 7, read_on: "2021-05-03", value: 500, note: null },
++    ];
++    const out = renderUsage({ meters, goodReadings });
++    const expected = [
++        "meter|label|from|to|days|litres|per_day|mark",
++        // 500 litres in 0 days: per_day is NULL, which prints as empty, and
++        // NULL compared to anything marks nothing.
++        "7|Seven|2021-05-01|2021-05-01|0|500||",
++        // 0 litres in 1 day: per_day 0.
++        "7|Seven|2021-05-01|2021-05-02|1|0|0|",
++        // The wrap of a 5-digit counter: 500 - 1500 + 100000 = 99000.
++        "7|Seven|2021-05-02|2021-05-03|1|99000|99000|!",
++    ].join("\n") + "\n";
++    if (out !== expected) {
++        const act = out.split("\n");
++        const exp = expected.split("\n");
++        const n = Math.max(act.length, exp.length);
++        const msg = [];
++        for (let i = 0; i < n; i++) {
++            if (act[i] !== exp[i]) msg.push(`line ${i + 1}: expected ${JSON.stringify(exp[i])} got ${JSON.stringify(act[i])}`);
++            if (msg.length >= 5) break;
++        }
++        throw new Error(msg.join("\n"));
++    }
++});
++
++test("a meter with one good reading produces no rows, only the header", async () => {
++    const { renderUsage } = await import("../port/reports/usage.mjs");
++    const meters = [{ meter_id: 1, parent_id: null, label: "Solo", digits: 3 }];
++    const goodReadings = [
++        { line: 1, meter_id: 1, read_on: "2022-02-22", value: 42, note: null },
++    ];
++    const out = renderUsage({ meters, goodReadings });
++    if (out !== "meter|label|from|to|days|litres|per_day|mark\n") {
++        throw new Error(`expected only the header, got ${JSON.stringify(out)}`);
++    }
++});
+\ No newline at end of file

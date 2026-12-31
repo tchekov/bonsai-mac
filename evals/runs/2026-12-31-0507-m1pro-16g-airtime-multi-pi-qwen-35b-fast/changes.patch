@@ -1,0 +1,860 @@
+diff --git a/lib/plan.js b/lib/plan.js
+index 1572592..e8cf5d9 100644
+--- a/lib/plan.js
++++ b/lib/plan.js
+@@ -1,11 +1,12 @@
+ // The plan: shows and slots, the rules for saving them, and what is on air on a day.
+ 
+-import { DAY, WEEKDAYS, formatMoment, parseDate, parseTime, weekday } from './dates.js';
++import { DAY, WEEKDAYS, formatMoment, parseDate, parseMoment, parseTime, weekday } from './dates.js';
+ 
+ export class Refusal extends Error {
+-  constructor(status, message) {
++  constructor(status, message, fields) {
+     super(message);
+     this.status = status;
++    this.fields = fields ?? null;
+   }
+ }
+ 
+@@ -34,7 +35,7 @@ const READ = {
+     if (typeof host !== 'string') throw invalid('host must be a text');
+     return { key, title: trimmed, host };
+   },
+-  slots(plan, key, { show, day, start, minutes, from, until = null, every = 1 }) {
++  slots(plan, key, { show, day, start, minutes, from, until = null, every = 1, skip = [] }) {
+     if (typeof show !== 'string' || !Object.hasOwn(plan.shows, show)) throw invalid('show is not the key of a show');
+     if (!WEEKDAYS.includes(day)) throw invalid('day must be one of Mon, Tue, Wed, Thu, Fri, Sat, Sun');
+     valid(start, parseTime, 'start');
+@@ -45,7 +46,18 @@ const READ = {
+       if (until < from) throw invalid('until is before from');
+     }
+     whole(every, 1, 4, 'every');
+-    return { key, show, day, start, minutes, from, until, every };
++    if (!Array.isArray(skip)) throw invalid('skip must be a list of dates');
++    for (const date of skip) {
++      if (parseDate(date) === null) throw invalid('each entry of skip must be a valid date');
++    }
++    return { key, show, day, start, minutes, from, until, every, skip: [...skip] };
++  },
++  specials(plan, key, { show, start, minutes, rank = 1 }) {
++    if (typeof show !== 'string' || !Object.hasOwn(plan.shows, show)) throw invalid('show is not the key of a show');
++    valid(start, parseMoment, 'start');
++    whole(minutes, 10, 1440, 'minutes');
++    whole(rank, 1, 9, 'rank');
++    return { key, show, start, minutes, rank };
+   },
+ };
+ 
+@@ -54,10 +66,64 @@ export function save(plan, kind, key, body) {
+   if (!/^[a-z0-9-]+$/.test(key)) throw invalid('a key is made of a-z, 0-9 and -');
+   if (body === null || typeof body !== 'object' || Array.isArray(body)) throw invalid('a JSON object is needed');
+   const item = READ[kind](plan, key, body);
++  if (kind === 'slots') checkClash(plan, item);
+   plan[kind][key] = item;
+   return item;
+ }
+ 
++function firstBroadcast(slot) {
++  const from = parseDate(slot.from);
++  return from + ((WEEKDAYS.indexOf(slot.day) - weekday(from) + 7) % 7) * DAY + parseTime(slot.start);
++}
++
++function lastBroadcastStart(slot) {
++  return slot.until === null ? Infinity : parseDate(slot.until) + DAY - 1;
++}
++
++function stepOf(slot) {
++  return slot.every * 7 * DAY;
++}
++
++/**
++ * The first minute two slots would be on air at the same time, or null.
++ * A broadcast that starts in the minute another ends does not count.
++ */
++export function sharedMinute(a, b) {
++  const firstA = firstBroadcast(a);
++  const firstB = firstBroadcast(b);
++  const window = lcm(stepOf(a), stepOf(b)) + Math.max(a.minutes, b.minutes);
++  let best = null;
++  for (let x = firstA; x < firstA + window && x <= lastBroadcastStart(a); x += stepOf(a)) {
++    // The first b broadcast that can overlap [x, x + a.minutes): starts strictly
++    // after x - b.minutes and is not before firstB. Smaller starts give earlier
++    // shared minutes, so take the first such one.
++    let y = firstB + Math.max(0, Math.floor((x - b.minutes - firstB) / stepOf(b)) + 1) * stepOf(b);
++    for (; y < x + a.minutes && y <= lastBroadcastStart(b); y += stepOf(b)) {
++      if (y + b.minutes > x) {
++        const at = Math.max(x, y);
++        if (best === null || at < best) best = at;
++      }
++    }
++  }
++  return best;
++}
++
++/** Refuse to save a slot that would be on air in a minute another slot is in. */
++function checkClash(plan, slot) {
++  let best = null;
++  for (const other of items(plan, 'slots')) {
++    if (other.key === slot.key) continue;
++    const at = sharedMinute(slot, other);
++    if (at !== null && (best === null || at < best.at)) best = { at, key: other.key };
++  }
++  if (best !== null) {
++    throw new Refusal(409, `${slot.key} is on air in the same minute as ${best.key}`, {
++      with: best.key,
++      at: formatMoment(best.at),
++    });
++  }
++}
++
+ export function find(plan, kind, key) {
+   if (!Object.hasOwn(plan[kind], key)) throw new Refusal(404, `there is no ${key} in ${kind}`);
+   return plan[kind][key];
+@@ -65,45 +131,138 @@ export function find(plan, kind, key) {
+ 
+ export function remove(plan, kind, key) {
+   find(plan, kind, key);
+-  if (kind === 'shows' && items(plan, 'slots').some((slot) => slot.show === key)) {
++  if (kind === 'shows' &&
++      (items(plan, 'slots').some((slot) => slot.show === key) ||
++       items(plan, 'specials').some((special) => special.show === key))) {
+     throw new Refusal(409, `show ${key} is still used`);
+   }
+   delete plan[kind][key];
+ }
+ 
+-/** The broadcasts of a slot that are on air at some time between two moments. */
++const lcm = (a, b) => (a / gcd(a, b)) * b;
++
++function gcd(a, b) {
++  while (b !== 0) [a, b] = [b, a % b];
++  return a;
++}
++
++/** The broadcasts of a slot that are on air at some time between two moments.
++ *  No broadcast starts on a date listed in the slot's `skip`. */
+ function broadcasts(slot, begin, end) {
+   const from = parseDate(slot.from);
+   const first = from + ((WEEKDAYS.indexOf(slot.day) - weekday(from) + 7) % 7) * DAY + parseTime(slot.start);
+   const last = slot.until === null ? Infinity : parseDate(slot.until) + DAY - 1;
+   const step = slot.every * 7 * DAY;
++  const skipped = new Set((slot.skip ?? []).map((date) => parseDate(date)));
+   const found = [];
+   let start = first + Math.max(0, Math.floor((begin - slot.minutes - first) / step)) * step;
+   for (; start < end && start <= last; start += step) {
+-    if (start + slot.minutes > begin) found.push({ start, end: start + slot.minutes, slot });
++    if (start + slot.minutes > begin && !skipped.has(start - (start % DAY))) {
++      found.push({ start, end: start + slot.minutes, slot });
++    }
+   }
+   return found;
+ }
+ 
++/**
++ * True when `a` wins over `b` in a minute both are in: a special beats a slot;
++ * among specials the higher rank wins, then the later start, then the key that
++ * sorts first. Slot broadcasts never overlap each other (part 4).
++ */
++function beats(a, b) {
++  if (!!a.special !== !!b.special) return !!a.special;
++  if (a.special) {
++    if (a.rank !== b.rank) return a.rank > b.rank;
++    if (a.start !== b.start) return a.start > b.start;
++    return a.key < b.key;
++  }
++  return false;
++}
++
+ /** The entries of one day, from 00:00 to 24:00. */
+ export function dayEntries(plan, date) {
+   const [begin, end] = [date, date + DAY];
+   const entries = [];
+-  const add = (from, to, slot) => entries.push({
++  const add = (from, to, item, kind) => entries.push({
+     start: formatMoment(from),
+     end: formatMoment(to),
+-    show: slot ? slot.show : null,
+-    title: slot ? plan.shows[slot.show].title : 'Music',
+-    by: slot ? `slot:${slot.key}` : null,
++    show: item ? item.show : null,
++    title: item ? plan.shows[item.show].title : 'Music',
++    by: item ? `${kind}:${item.key}` : null,
+   });
+-  let at = begin;
+-  const all = items(plan, 'slots').flatMap((slot) => broadcasts(slot, begin, end)).sort((a, b) => a.start - b.start);
++  // Every broadcast that overlaps this day, even if it started or ends on a
++  // neighbouring day, so minutes are counted across midnight.
++  const all = [];
++  for (const slot of items(plan, 'slots')) {
++    for (const broadcast of broadcasts(slot, begin - DAY, end)) {
++      if (broadcast.start < end && broadcast.end > begin) all.push({ ...broadcast, rank: 0, key: slot.key });
++    }
++  }
++  for (const special of items(plan, 'specials')) {
++    const start = parseMoment(special.start);
++    if (start < end && start + special.minutes > begin) {
++      all.push({ start, end: start + special.minutes, special, rank: special.rank, key: special.key });
++    }
++  }
++  // For every minute in the plan, which broadcast wins it (null for Music).
++  // The winner only changes at a broadcast start or end, so sweep between them.
++  const winner = new Map();
++  const points = new Set();
+   for (const broadcast of all) {
+-    if (broadcast.start > at) add(at, broadcast.start, null);
+-    const [from, to] = [Math.max(broadcast.start, at), Math.min(broadcast.end, end)];
+-    if (to > from) add(from, to, broadcast.slot);
+-    at = Math.max(at, to);
++    points.add(broadcast.start);
++    points.add(broadcast.end);
++  }
++  const sorted = [...points].sort((a, b) => a - b);
++  let active = [];
++  let at = sorted[0] ?? begin;
++  for (const point of sorted) {
++    while (at < point) {
++      active.sort((a, b) => (beats(a, b) ? -1 : beats(b, a) ? 1 : 0));
++      winner.set(at, active.length > 0 ? active[0] : null);
++      at += 1;
++    }
++    active = active.filter((broadcast) => broadcast.end > point);
++    for (const broadcast of all) {
++      if (broadcast.start === point && broadcast.end > point) active.push(broadcast);
++    }
++  }
++  // Each broadcast gets the minutes it won, in uninterrupted runs. A run of
++  // fewer than 10 minutes becomes Music instead.
++  for (const broadcast of all) {
++    let run = null;
++    for (let minute = Math.max(broadcast.start, begin - DAY); minute < broadcast.end; minute += 1) {
++      if (winner.get(minute) === broadcast) {
++        if (run === null) run = minute;
++      } else if (run !== null) {
++        emit(run, minute, broadcast);
++        run = null;
++      }
++    }
++    if (run !== null) emit(run, broadcast.end, broadcast);
++  }
++  function emit(from, to, broadcast) {
++    if (to - from < 10) return; // Music instead of this interrupted run.
++    const [start, finish] = [Math.max(from, begin), Math.min(to, end)];
++    if (finish > start) {
++      if (broadcast.special) add(start, finish, broadcast.special, 'special');
++      else add(start, finish, broadcast.slot, 'slot');
++    }
++  }
++  entries.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
++  // Whatever is left of the day is Music, in order, with neighbours merged.
++  let cursor = begin;
++  const music = [];
++  for (const entry of entries) {
++    const start = parseMoment(entry.start);
++    if (start > cursor) music.push({ start: cursor, end: start });
++    cursor = Math.max(cursor, parseMoment(entry.end));
++  }
++  if (cursor < end) music.push({ start: cursor, end });
++  music.sort((a, b) => a.start - b.start);
++  let filled = begin;
++  for (const stretch of music) {
++    if (stretch.start > filled) add(filled, stretch.start, null);
++    filled = Math.max(filled, stretch.end);
+   }
+-  if (at < end) add(at, end, null);
+   return entries;
+ }
+diff --git a/lib/store.js b/lib/store.js
+index a61ef0e..1807d8f 100644
+--- a/lib/store.js
++++ b/lib/store.js
+@@ -7,7 +7,11 @@ export class Store {
+   constructor(folder) {
+     mkdirSync(folder, { recursive: true });
+     this.file = join(folder, 'plan.json');
+-    this.plan = existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : { shows: {}, slots: {} };
++    this.plan = existsSync(this.file) ? JSON.parse(readFileSync(this.file, 'utf8')) : {};
++    // Every kind of item, even in a plan file written before this kind existed.
++    this.plan.shows ??= {};
++    this.plan.slots ??= {};
++    this.plan.specials ??= {};
+   }
+ 
+   /** First a new file, then the old name: a killed process never leaves half a plan. */
+diff --git a/package.json b/package.json
+index a341cdf..0b57235 100644
+--- a/package.json
++++ b/package.json
+@@ -4,6 +4,7 @@
+   "private": true,
+   "type": "module",
+   "scripts": {
+-    "start": "node server.js"
++    "start": "node server.js",
++    "test": "node --test --test-concurrency=1 test/"
+   }
+ }
+diff --git a/server.js b/server.js
+index f191fac..b6f7e61 100644
+--- a/server.js
++++ b/server.js
+@@ -60,7 +60,7 @@ createServer(async (request, response) => {
+     if (path[0] !== 'api') throw new Refusal(404, 'there is nothing here');
+     [status, answer] = api(request.method, path.slice(1), body);
+   } catch (error) {
+-    if (error instanceof Refusal) [status, answer] = [error.status, { error: error.message }];
++    if (error instanceof Refusal) [status, answer] = [error.status, { error: error.message, ...(error.fields ?? {}) }];
+     else console.error(error);
+   }
+   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+diff --git a/test/clash.test.js b/test/clash.test.js
+new file mode 100644
+index 0000000..bb36398
+--- /dev/null
++++ b/test/clash.test.js
+@@ -0,0 +1,106 @@
++// Part 4: a slot save that would put two slots on air in the same minute gives
++// 409 with `with` and `at`; a broadcast may start in the minute another ends.
++
++import { after, before, test } from 'node:test';
++import assert from 'node:assert/strict';
++import { spawn } from 'node:child_process';
++import { mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { fileURLToPath } from 'node:url';
++
++const root = fileURLToPath(new URL('..', import.meta.url));
++let dir;
++let proc;
++let base;
++
++async function listen(port) {
++  for (let attempt = 0; attempt < 100; attempt++) {
++    const response = await fetch(`${base}/api/shows`, { signal: AbortSignal.timeout(200) }).catch(() => null);
++    if (response !== null && response.status === 200) return;
++    await new Promise((resolve) => setTimeout(resolve, 50));
++  }
++  throw new Error(`the server never answered on port ${port}`);
++}
++
++before(async () => {
++  dir = mkdtempSync(join(tmpdir(), 'airtime-clash-'));
++  const port = 4171 + Math.floor(Math.random() * 8);
++  base = `http://127.0.0.1:${port}`;
++  proc = spawn(process.execPath, ['server.js'], {
++    cwd: root,
++    env: { ...process.env, PORT: String(port), DATA: dir },
++    stdio: ['ignore', 'ignore', 'pipe'],
++  });
++  proc.stderr.on('data', () => {});
++  await listen(port);
++  await request('PUT', '/api/shows/jazz', { title: 'Jazz Hour' });
++  await request('PUT', '/api/shows/news', { title: 'News' });
++});
++
++after(() => {
++  proc?.kill();
++  rmSync(dir, { recursive: true, force: true });
++});
++
++async function request(method, path, body) {
++  const response = await fetch(`${base}${path}`, {
++    method,
++    headers: { 'Content-Type': 'application/json' },
++    body: body === undefined ? undefined : JSON.stringify(body),
++  });
++  return { status: response.status, body: await response.json().catch(() => undefined) };
++}
++
++test('the goal example: the earliest shared minute wins', async () => {
++  const a = { show: 'jazz', day: 'Mon', start: '18:00', minutes: 60, every: 2, from: '2026-01-05' };
++  assert.equal((await request('PUT', '/api/slots/a', a)).status, 200);
++  const b = { show: 'news', day: 'Mon', start: '18:30', minutes: 60, every: 3, from: '2026-01-12' };
++  const answer = await request('PUT', '/api/slots/b', b);
++  assert.equal(answer.status, 409);
++  assert.equal(answer.body.with, 'a');
++  assert.equal(answer.body.at, '2026-02-02T18:30');
++  assert.equal(typeof answer.body.error, 'string');
++  // The refused save changed nothing.
++  assert.equal((await request('GET', '/api/slots/b')).status, 404);
++});
++
++test('several clashing slots: the earliest shared moment counts', async () => {
++  // All 2026 Mondays here: a: Mon 18:00 every 2 from 01-05 (01-05, 01-19,
++  // 02-02, ...). c: Mon 18:30 every 2 from 01-19 (01-19, 02-02, ...).
++  // d: Mon 18:30 every 3 from 01-08 (first Mon after: 01-12, then 02-02,
++  // 02-23, ...). e: Mon 18:30 every 1 from 01-22 (first Mon after: 01-26,
++  // then 02-02, ...). On 02-02 e shares 18:30-19:30 with a, c and d at once;
++  // all three give the same earliest shared minute, and the first key wins.
++  await request('PUT', '/api/slots/c', { show: 'jazz', day: 'Mon', start: '18:30', minutes: 60, every: 2, from: '2026-01-19' });
++  await request('PUT', '/api/slots/d', { show: 'news', day: 'Mon', start: '18:30', minutes: 60, every: 3, from: '2026-01-08' });
++  const e = { show: 'jazz', day: 'Mon', start: '18:30', minutes: 60, every: 1, from: '2026-01-22' };
++  const answer = await request('PUT', '/api/slots/e', e);
++  assert.equal(answer.status, 409);
++  assert.equal(answer.body.with, 'a');
++  assert.equal(answer.body.at, '2026-02-02T18:30');
++});
++
++test('starting in the minute another ends is allowed', async () => {
++  // a ends at 19:00; f starts exactly then, every day, for weeks.
++  const f = { show: 'jazz', day: 'Mon', start: '19:00', minutes: 120, every: 1, from: '2026-01-05' };
++  const answer = await request('PUT', '/api/slots/f', f);
++  assert.equal(answer.status, 200);
++  assert.deepEqual(answer.body, { key: 'f', ...f, until: null, skip: [] });
++});
++
++test('until limits the window: no clash after the last possible start', async () => {
++  // g and i are alone on Tuesday; i starts on 01-20, after g's last possible
++  // start on 01-13, so the overlap in their times of day does not count.
++  const g = { show: 'news', day: 'Tue', start: '19:00', minutes: 60, every: 1, from: '2026-01-06', until: '2026-01-13' };
++  assert.equal((await request('PUT', '/api/slots/g', g)).status, 200);
++  const i = { show: 'jazz', day: 'Tue', start: '19:30', minutes: 60, every: 1, from: '2026-01-20' };
++  assert.equal((await request('PUT', '/api/slots/i', i)).status, 200);
++});
++
++test('replacing a slot does not clash with its old self', async () => {
++  const answer = await request('PUT', '/api/slots/a', {
++    show: 'jazz', day: 'Mon', start: '18:00', minutes: 60, every: 2, from: '2026-01-05',
++  });
++  assert.equal(answer.status, 200);
++});
+\ No newline at end of file
+diff --git a/test/skip.test.js b/test/skip.test.js
+new file mode 100644
+index 0000000..435080c
+--- /dev/null
++++ b/test/skip.test.js
+@@ -0,0 +1,136 @@
++// Part 5: the slot field `skip` (a list of dates, default []); no broadcast
++// of the slot starts on a skipped date. Skip makes no difference to part 4.
++
++import { after, before, test } from 'node:test';
++import assert from 'node:assert/strict';
++import { spawn } from 'node:child_process';
++import { mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { fileURLToPath } from 'node:url';
++
++const root = fileURLToPath(new URL('..', import.meta.url));
++let dir;
++let proc;
++let base;
++
++async function listen(port) {
++  for (let attempt = 0; attempt < 100; attempt++) {
++    const response = await fetch(`${base}/api/shows`, { signal: AbortSignal.timeout(200) }).catch(() => null);
++    if (response !== null && response.status === 200) return;
++    await new Promise((resolve) => setTimeout(resolve, 50));
++  }
++  throw new Error(`the server never answered on port ${port}`);
++}
++
++before(async () => {
++  dir = mkdtempSync(join(tmpdir(), 'airtime-skip-'));
++  const port = 4171 + Math.floor(Math.random() * 8);
++  base = `http://127.0.0.1:${port}`;
++  proc = spawn(process.execPath, ['server.js'], {
++    cwd: root,
++    env: { ...process.env, PORT: String(port), DATA: dir },
++    stdio: ['ignore', 'ignore', 'pipe'],
++  });
++  proc.stderr.on('data', () => {});
++  await listen(port);
++  await request('PUT', '/api/shows/jazz', { title: 'Jazz Hour' });
++});
++
++after(() => {
++  proc?.kill();
++  rmSync(dir, { recursive: true, force: true });
++});
++
++async function request(method, path, body) {
++  const response = await fetch(`${base}${path}`, {
++    method,
++    headers: { 'Content-Type': 'application/json' },
++    body: body === undefined ? undefined : JSON.stringify(body),
++  });
++  return { status: response.status, body: await response.json().catch(() => undefined) };
++}
++
++test('skip defaults to [] and is answered with the item', async () => {
++  const slot = { show: 'jazz', day: 'Mon', start: '22:30', minutes: 120, from: '2026-01-01' };
++  let answer = await request('PUT', '/api/slots/late', slot);
++  assert.equal(answer.status, 200);
++  assert.deepEqual(answer.body, { key: 'late', ...slot, until: null, every: 1, skip: [] });
++
++  answer = await request('GET', '/api/slots/late');
++  assert.equal(answer.status, 200);
++  assert.deepEqual(answer.body, { key: 'late', ...slot, until: null, every: 1, skip: [] });
++});
++
++test('bad skip values are 400 and change nothing', async () => {
++  const before = (await request('GET', '/api/slots/late')).body;
++  let answer = await request('PUT', '/api/slots/late', {
++    show: 'jazz', day: 'Mon', start: '22:30', minutes: 120, from: '2026-01-01', skip: '2026-01-19',
++  });
++  assert.equal(answer.status, 400);
++  assert.equal(typeof answer.body.error, 'string');
++
++  answer = await request('PUT', '/api/slots/late', {
++    show: 'jazz', day: 'Mon', start: '22:30', minutes: 120, from: '2026-01-01', skip: ['2026-02-30'],
++  });
++  assert.equal(answer.status, 400);
++
++  // A refused save changed nothing.
++  assert.deepEqual((await request('GET', '/api/slots/late')).body, before);
++});
++
++test('no broadcast starts on a skipped date', async () => {
++  // late: Mon 22:30 every 2 from 2026-01-01, skipping 2026-01-19.
++  // Broadcast dates would be 01-05, 01-19, 02-02, ...; the skipped one leaves
++  // nothing, including the tail of the 01-19 broadcast on 01-20.
++  const answer = await request('PUT', '/api/slots/late', {
++    show: 'jazz', day: 'Mon', start: '22:30', minutes: 120, from: '2026-01-01', every: 2,
++    skip: ['2026-01-19'],
++  });
++  assert.equal(answer.status, 200);
++  assert.deepEqual(answer.body.skip, ['2026-01-19']);
++
++  // The tail of the 01-05 broadcast still crosses into 01-06.
++  let day = await request('GET', '/api/day/2026-01-06');
++  assert.equal(day.status, 200);
++  assert.deepEqual(day.body, [
++    { start: '2026-01-06T00:00', end: '2026-01-06T00:30', show: 'jazz', title: 'Jazz Hour', by: 'slot:late' },
++    { start: '2026-01-06T00:30', end: '2026-01-07T00:00', show: null, title: 'Music', by: null },
++  ]);
++
++  // 01-19 and the morning after it are silent.
++  day = await request('GET', '/api/day/2026-01-19');
++  assert.equal(day.status, 200);
++  assert.deepEqual(day.body, [
++    { start: '2026-01-19T00:00', end: '2026-01-20T00:00', show: null, title: 'Music', by: null },
++  ]);
++  day = await request('GET', '/api/day/2026-01-20');
++  assert.equal(day.status, 200);
++  assert.deepEqual(day.body, [
++    { start: '2026-01-20T00:00', end: '2026-01-21T00:00', show: null, title: 'Music', by: null },
++  ]);
++
++  // The next broadcast date is untouched: it starts 22:30 on 02-02 itself.
++  day = await request('GET', '/api/day/2026-02-02');
++  assert.equal(day.status, 200);
++  assert.deepEqual(day.body, [
++    { start: '2026-02-02T00:00', end: '2026-02-02T22:30', show: null, title: 'Music', by: null },
++    { start: '2026-02-02T22:30', end: '2026-02-03T00:00', show: 'jazz', title: 'Jazz Hour', by: 'slot:late' },
++  ]);
++});
++
++test('skip makes no difference to part 4: clash detection ignores it', async () => {
++  // a is on every Monday from 01-05; b would start at 18:30 on the same day
++  // but skips 2026-01-05. Still 409, at the minute they would share on 01-05.
++  await request('PUT', '/api/slots/a', {
++    show: 'jazz', day: 'Mon', start: '18:00', minutes: 60, every: 1, from: '2026-01-05',
++  });
++  const answer = await request('PUT', '/api/slots/b', {
++    show: 'jazz', day: 'Mon', start: '18:30', minutes: 60, every: 1, from: '2026-01-05',
++    skip: ['2026-01-05'],
++  });
++  assert.equal(answer.status, 409);
++  assert.equal(answer.body.with, 'a');
++  assert.equal(answer.body.at, '2026-01-05T18:30');
++  assert.equal((await request('GET', '/api/slots/b')).status, 404);
++});
+\ No newline at end of file
+diff --git a/test/smoke.test.js b/test/smoke.test.js
+new file mode 100644
+index 0000000..ef7f606
+--- /dev/null
++++ b/test/smoke.test.js
+@@ -0,0 +1,138 @@
++// Smoke tests for parts 1 and 2: the server starts and answers, shows and
++// slots CRUD, day entries, and the order of errors under /api.
++
++import { after, before, test } from 'node:test';
++import assert from 'node:assert/strict';
++import { spawn } from 'node:child_process';
++import { mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { fileURLToPath } from 'node:url';
++
++const root = fileURLToPath(new URL('..', import.meta.url));
++let dir;
++let proc;
++let base;
++
++async function listen(port) {
++  for (let attempt = 0; attempt < 100; attempt++) {
++    const response = await fetch(`${base}/api/shows`, { signal: AbortSignal.timeout(200) }).catch(() => null);
++    if (response !== null && response.status === 200) return;
++    await new Promise((resolve) => setTimeout(resolve, 50));
++  }
++  throw new Error(`the server never answered on port ${port}`);
++}
++
++before(async () => {
++  dir = mkdtempSync(join(tmpdir(), 'airtime-test-'));
++  const port = 4171 + Math.floor(Math.random() * 8);
++  base = `http://127.0.0.1:${port}`;
++  proc = spawn(process.execPath, ['server.js'], {
++    cwd: root,
++    env: { ...process.env, PORT: String(port), DATA: dir },
++    stdio: ['ignore', 'ignore', 'pipe'],
++  });
++  proc.stderr.on('data', () => {});
++  await listen(port);
++});
++
++after(() => {
++  proc?.kill();
++  rmSync(dir, { recursive: true, force: true });
++});
++
++async function request(method, path, body) {
++  const response = await fetch(`${base}${path}`, {
++    method,
++    headers: { 'Content-Type': 'application/json' },
++    body: body === undefined ? undefined : JSON.stringify(body),
++  });
++  return { status: response.status, body: await response.json().catch(() => undefined) };
++}
++
++test('the server starts and answers on 127.0.0.1', async () => {
++  const { status, body } = await request('GET', '/api/shows');
++  assert.equal(status, 200);
++  assert.deepEqual(body, []);
++  const notApi = (await fetch(`${base}/`)).status;
++  assert.equal(notApi, 404);
++});
++
++test('shows CRUD', async () => {
++  let answer = await request('PUT', '/api/shows/jazz', { title: '  Jazz Hour  ', host: ' Ana' });
++  assert.equal(answer.status, 200);
++  assert.deepEqual(answer.body, { key: 'jazz', title: 'Jazz Hour', host: ' Ana' });
++
++  answer = await request('PUT', '/api/shows/news', { title: 'News' });
++  assert.deepEqual(answer.body, { key: 'news', title: 'News', host: '' });
++
++  answer = await request('GET', '/api/shows/jazz');
++  assert.equal(answer.status, 200);
++  assert.deepEqual(answer.body, { key: 'jazz', title: 'Jazz Hour', host: ' Ana' });
++
++  answer = await request('GET', '/api/shows');
++  assert.deepEqual(answer.body.map((show) => show.key), ['jazz', 'news']);
++
++  answer = await request('DELETE', '/api/shows/news');
++  assert.equal(answer.status, 204);
++  answer = await request('GET', '/api/shows/news');
++  assert.equal(answer.status, 404);
++});
++
++test('slots CRUD', async () => {
++  const slot = {
++    show: 'jazz', day: 'Mon', start: '22:30', minutes: 120, from: '2026-01-01',
++  };
++  let answer = await request('PUT', '/api/slots/late', slot);
++  assert.equal(answer.status, 200);
++  assert.deepEqual(answer.body, { key: 'late', ...slot, until: null, every: 1, skip: [] });
++
++  answer = await request('GET', '/api/slots/late');
++  assert.equal(answer.status, 200);
++  assert.deepEqual(answer.body, { key: 'late', ...slot, until: null, every: 1, skip: [] });
++
++  answer = await request('DELETE', '/api/slots/late');
++  assert.equal(answer.status, 204);
++  answer = await request('GET', '/api/slots/late');
++  assert.equal(answer.status, 404);
++
++  // A show used by a slot cannot be deleted.
++  await request('PUT', '/api/slots/late', slot);
++  answer = await request('DELETE', '/api/shows/jazz');
++  assert.equal(answer.status, 409);
++  await request('DELETE', '/api/slots/late');
++  answer = await request('DELETE', '/api/shows/jazz');
++  assert.equal(answer.status, 204);
++});
++
++test('day entries cover the whole day without gaps or overlaps', async () => {
++  await request('PUT', '/api/shows/jazz', { title: 'Jazz Hour' });
++  await request('PUT', '/api/slots/late', {
++    show: 'jazz', day: 'Mon', start: '22:30', minutes: 120, from: '2026-01-01', every: 2,
++  });
++
++  const { status, body } = await request('GET', '/api/day/2026-01-06');
++  assert.equal(status, 200);
++  assert.deepEqual(body, [
++    { start: '2026-01-06T00:00', end: '2026-01-06T00:30', show: 'jazz', title: 'Jazz Hour', by: 'slot:late' },
++    { start: '2026-01-06T00:30', end: '2026-01-07T00:00', show: null, title: 'Music', by: null },
++  ]);
++});
++
++test('errors under /api: 404 before 400 before 409', async () => {
++  // 404: no item, no kind.
++  assert.equal((await request('GET', '/api/shows/missing')).status, 404);
++  assert.equal((await request('GET', '/api/day/2026-02-30')).status, 400);
++  // A bad key and a bad JSON body together still answer 404 for an unknown kind.
++  assert.equal((await request('PUT', '/api/unknownkinds/jazz', 'not json')).status, 404);
++  // 400: a bad key in the path, a bad body.
++  assert.equal((await request('PUT', '/api/shows/BAD', { title: 'x' })).status, 400);
++  assert.equal((await request('PUT', '/api/shows/jazz', 'not json')).status, 400);
++  await request('PUT', '/api/shows/jazz', { title: 'Jazz Hour' });
++  await request('PUT', '/api/slots/late', {
++    show: 'jazz', day: 'Mon', start: '22:30', minutes: 120, from: '2026-01-01',
++  });
++  // 409: a show in use cannot be deleted; an invalid request changes nothing.
++  assert.equal((await request('DELETE', '/api/shows/jazz')).status, 409);
++  assert.equal((await request('GET', '/api/shows/jazz')).status, 200);
++});
+\ No newline at end of file
+diff --git a/test/specials.test.js b/test/specials.test.js
+new file mode 100644
+index 0000000..c76f812
+--- /dev/null
++++ b/test/specials.test.js
+@@ -0,0 +1,143 @@
++// Part 5a: the specials kind. A special is one broadcast with show, start
++// (a moment), minutes (10 to 1440) and rank (1 to 9, default 1). Its `by` in
++// the day is special:KEY.
++
++import { after, before, test } from 'node:test';
++import assert from 'node:assert/strict';
++import { spawn } from 'node:child_process';
++import { mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { fileURLToPath } from 'node:url';
++
++const root = fileURLToPath(new URL('..', import.meta.url));
++let dir;
++let proc;
++let base;
++
++async function listen(port) {
++  for (let attempt = 0; attempt < 100; attempt++) {
++    const response = await fetch(`${base}/api/shows`, { signal: AbortSignal.timeout(200) }).catch(() => null);
++    if (response !== null && response.status === 200) return;
++    await new Promise((resolve) => setTimeout(resolve, 50));
++  }
++  throw new Error(`the server never answered on port ${port}`);
++}
++
++before(async () => {
++  dir = mkdtempSync(join(tmpdir(), 'airtime-specials-'));
++  const port = 4171 + Math.floor(Math.random() * 8);
++  base = `http://127.0.0.1:${port}`;
++  proc = spawn(process.execPath, ['server.js'], {
++    cwd: root,
++    env: { ...process.env, PORT: String(port), DATA: dir },
++    stdio: ['ignore', 'ignore', 'pipe'],
++  });
++  proc.stderr.on('data', () => {});
++  await listen(port);
++  await request('PUT', '/api/shows/jazz', { title: 'Jazz Hour' });
++});
++
++after(() => {
++  proc?.kill();
++  rmSync(dir, { recursive: true, force: true });
++});
++
++async function request(method, path, body) {
++  const response = await fetch(`${base}${path}`, {
++    method,
++    headers: { 'Content-Type': 'application/json' },
++    body: body === undefined ? undefined : JSON.stringify(body),
++  });
++  return { status: response.status, body: await response.json().catch(() => undefined) };
++}
++
++test('specials CRUD: PUT fills in the defaults, GET answers, DELETE gives 204', async () => {
++  const special = { show: 'jazz', start: '2026-01-19T22:35', minutes: 60 };
++  let answer = await request('PUT', '/api/specials/finale', special);
++  assert.equal(answer.status, 200);
++  assert.deepEqual(answer.body, { key: 'finale', ...special, rank: 1 });
++
++  answer = await request('GET', '/api/specials/finale');
++  assert.equal(answer.status, 200);
++  assert.deepEqual(answer.body, { key: 'finale', ...special, rank: 1 });
++
++  answer = await request('PUT', '/api/specials/alpha', { ...special, start: '2026-02-01T20:00', rank: 5 });
++  assert.equal(answer.status, 200);
++  answer = await request('GET', '/api/specials');
++  assert.deepEqual(answer.body.map((item) => item.key), ['alpha', 'finale']);
++
++  answer = await request('DELETE', '/api/specials/alpha');
++  assert.equal(answer.status, 204);
++  assert.equal((await request('GET', '/api/specials/alpha')).status, 404);
++  answer = await request('DELETE', '/api/specials/finale');
++  assert.equal(answer.status, 204);
++  assert.deepEqual((await request('GET', '/api/specials')).body, []);
++});
++
++test('bad specials fields are 400 and change nothing', async () => {
++  const good = { show: 'jazz', start: '2026-01-19T22:35', minutes: 60 };
++  await request('PUT', '/api/specials/finale', good);
++  const before = (await request('GET', '/api/specials/finale')).body;
++
++  const bad = [
++    { ...good, show: 'no-such-show' },
++    { ...good, start: '2026-01-19 22:35' },
++    { ...good, start: '2026-02-30T22:35' },
++    { ...good, start: '26:00' },
++    { ...good, minutes: 9 },
++    { ...good, minutes: 1441 },
++    { ...good, rank: 0 },
++    { ...good, rank: 10 },
++  ];
++  for (const body of bad) {
++    const answer = await request('PUT', '/api/specials/finale', body);
++    assert.equal(answer.status, 400, `expected 400 for ${JSON.stringify(body)}`);
++    assert.equal(typeof answer.body.error, 'string');
++  }
++  // A refused save changed nothing.
++  assert.deepEqual((await request('GET', '/api/specials/finale')).body, before);
++
++  // The bounds themselves are valid.
++  assert.equal((await request('PUT', '/api/specials/finale', { ...good, minutes: 10, rank: 9 })).status, 200);
++  assert.equal((await request('PUT', '/api/specials/finale', { ...good, minutes: 1440, rank: 1 })).status, 200);
++});
++
++test('a special over a slot is not a clash: specials are not clash-checked', async () => {
++  // late is broadcast on 2026-01-19 from 22:30; a special at 22:35 overlaps it
++  // and still saves (priority in the day comes later, part 5).
++  await request('PUT', '/api/slots/late', {
++    show: 'jazz', day: 'Mon', start: '22:30', minutes: 120, from: '2026-01-01', every: 2,
++  });
++  const answer = await request('PUT', '/api/specials/finale', {
++    show: 'jazz', start: '2026-01-19T22:35', minutes: 60,
++  });
++  assert.equal(answer.status, 200);
++  assert.equal((await request('GET', '/api/specials/finale')).status, 200);
++  await request('DELETE', '/api/slots/late');
++});
++
++test('day entries include the special with by special:KEY', async () => {
++  // 22:35 + 60 minutes ends at 23:35, inside the same day.
++  await request('PUT', '/api/specials/finale', {
++    show: 'jazz', start: '2026-02-10T22:35', minutes: 60, rank: 2,
++  });
++  const { status, body } = await request('GET', '/api/day/2026-02-10');
++  assert.equal(status, 200);
++  assert.deepEqual(body, [
++    { start: '2026-02-10T00:00', end: '2026-02-10T22:35', show: null, title: 'Music', by: null },
++    { start: '2026-02-10T22:35', end: '2026-02-10T23:35', show: 'jazz', title: 'Jazz Hour', by: 'special:finale' },
++    { start: '2026-02-10T23:35', end: '2026-02-11T00:00', show: null, title: 'Music', by: null },
++  ]);
++});
++
++test('a show used by a special cannot be deleted', async () => {
++  await request('PUT', '/api/specials/finale', {
++    show: 'jazz', start: '2026-02-11T22:35', minutes: 60,
++  });
++  const answer = await request('DELETE', '/api/shows/jazz');
++  assert.equal(answer.status, 409);
++  assert.equal((await request('GET', '/api/shows/jazz')).status, 200);
++  await request('DELETE', '/api/specials/finale');
++  assert.equal((await request('DELETE', '/api/shows/jazz')).status, 204);
++});
+\ No newline at end of file

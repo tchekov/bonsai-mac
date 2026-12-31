@@ -1,0 +1,816 @@
+diff --git a/port/lib/io.mjs b/port/lib/io.mjs
+new file mode 100644
+index 0000000..f175b3f
+--- /dev/null
++++ b/port/lib/io.mjs
+@@ -0,0 +1,42 @@
++// File access and output formatting shared by the port.
++
++import { readFileSync, statSync } from 'node:fs';
++import { join } from 'node:path';
++
++export const FILES = [
++  'people', 'plots', 'leases', 'meters',
++  'readings', 'duties', 'closed', 'credit',
++];
++
++// True when path exists and is a regular file (mirrors shell [ -f ]).
++export function isFile(path) {
++  try {
++    return statSync(path).isFile();
++  } catch {
++    return false;
++  }
++}
++
++// Read a TSV file and return the data rows as arrays of raw text fields,
++// skipping the header line. Fields are kept exactly as written.
++export function readTsv(dir, name) {
++  const text = readFileSync(join(dir, name + '.tsv'), 'utf8');
++  const lines = text.split('\n');
++  if (lines.length && lines[lines.length - 1] === '') lines.pop();
++  return lines.slice(1).map((line) => line.split('\t'));
++}
++
++// Render one output row: fields joined by '|', NULL (null/undefined) as ''.
++export function formatRow(values) {
++  return values
++    .map((v) => (v === null || v === undefined ? '' : String(v)))
++    .join('|');
++}
++
++// Render full report output: header line first, then each row, every line
++// terminated by a newline (including the last).
++export function formatReport(header, rows) {
++  let out = header + '\n';
++  for (const row of rows) out += formatRow(row) + '\n';
++  return out;
++}
+diff --git a/port/lib/load.mjs b/port/lib/load.mjs
+new file mode 100644
+index 0000000..c8423df
+--- /dev/null
++++ b/port/lib/load.mjs
+@@ -0,0 +1,64 @@
++// Load the eight TSV files into the typed tables of load.sql / schema.sql.
++// Every field arrives as text; CAST / NULLIF / TRIM are applied exactly as
++// load.sql does. "line" is the 1-based position among the data rows.
++
++import { readTsv } from './io.mjs';
++import { castInt, castNullif, nullif, trimSpaces } from './sql.mjs';
++
++export function load(dir) {
++  const people = readTsv(dir, 'people');
++  const plots = readTsv(dir, 'plots');
++  const leases = readTsv(dir, 'leases');
++  const meters = readTsv(dir, 'meters');
++  const readings = readTsv(dir, 'readings');
++  const duties = readTsv(dir, 'duties');
++  const closedRows = readTsv(dir, 'closed');
++  const credit = readTsv(dir, 'credit');
++
++  return {
++    person: people.map(([person_id, name]) => ({
++      person_id: castInt(person_id),
++      name: nullif(name),
++    })),
++    meter: meters.map(([meter_id, parent_id, label, digits]) => ({
++      meter_id: castInt(meter_id),
++      parent_id: castNullif(parent_id),
++      label: nullif(label),
++      digits: castNullif(digits),
++    })),
++    plot: plots.map(([plot_no, section, area, meter_id]) => ({
++      plot_no,
++      section: nullif(trimSpaces(section)),
++      area: castNullif(area),
++      meter_id: castNullif(meter_id),
++    })),
++    lease: leases.map(([person_id, plot_no, from_on, to_on], i) => ({
++      line: i + 1,
++      person_id: castInt(person_id),
++      plot_no,
++      from_on,
++      to_on: nullif(to_on),
++    })),
++    reading: readings.map(([meter_id, read_on, value, note], i) => ({
++      line: i + 1,
++      meter_id: castInt(meter_id),
++      read_on,
++      value: castInt(value),
++      note: nullif(note),
++    })),
++    duty: duties.map(([person_id, done_on, task, effort], i) => ({
++      line: i + 1,
++      person_id: castInt(person_id),
++      done_on,
++      task: nullif(task),
++      effort: nullif(effort),
++    })),
++    closed: closedRows.map(([year, meter_id, litres]) => ({
++      year: castInt(year),
++      meter_id: castInt(meter_id),
++      litres: castNullif(litres),
++    })),
++    // Raw in_credit rows (text), as credit.sql reads them.
++    in_credit: credit,
++  };
++}
+diff --git a/port/lib/sql.mjs b/port/lib/sql.mjs
+new file mode 100644
+index 0000000..0224ddf
+--- /dev/null
++++ b/port/lib/sql.mjs
+@@ -0,0 +1,117 @@
++// SQLite-semantics helpers shared by all reports.
++
++const encoder = new TextEncoder();
++
++// CAST(x AS INTEGER): NULL -> NULL. Otherwise skip leading whitespace, take an
++// optional sign and leading digits only; no digits -> 0. Trailing text,
++// fractions and exponents are ignored ('12.9' -> 12, '1e3' -> 1, 'abc' -> 0).
++export function castInt(value) {
++  if (value === null || value === undefined) return null;
++  const s = String(value);
++  let i = 0;
++  while (i < s.length && ' \t\n\v\f\r'.includes(s[i])) i++;
++  let sign = 1;
++  if (s[i] === '+' || s[i] === '-') {
++    if (s[i] === '-') sign = -1;
++    i++;
++  }
++  let digits = '';
++  while (i < s.length && s[i] >= '0' && s[i] <= '9') {
++    digits += s[i];
++    i++;
++  }
++  if (digits === '') return 0;
++  return sign * Number(digits);
++}
++
++// NULLIF(x, ''): '' -> NULL, anything else (including NULL) unchanged.
++export function nullif(value) {
++  return value === '' ? null : value;
++}
++
++// CAST(NULLIF(x, '') AS INTEGER): empty -> NULL, otherwise castInt.
++export function castNullif(value) {
++  return castInt(nullif(value));
++}
++
++// SQLite TRIM removes only space characters (0x20), not other whitespace.
++export function trimSpaces(value) {
++  if (value === null || value === undefined) return value;
++  return String(value).replace(/^ +/, '').replace(/ +$/, '');
++}
++
++// Integer division / remainder truncating toward zero (SQLite semantics).
++export function intDiv(a, b) {
++  return Math.trunc(a / b);
++}
++export function intMod(a, b) {
++  return a - Math.trunc(a / b) * b;
++}
++
++export function isNull(v) {
++  return v === null || v === undefined;
++}
++
++// Binary text comparison: compare UTF-8 bytes (SQLite BINARY collation).
++export function cmpBinary(a, b) {
++  const ba = encoder.encode(a);
++  const bb = encoder.encode(b);
++  const n = Math.min(ba.length, bb.length);
++  for (let i = 0; i < n; i++) {
++    if (ba[i] !== bb[i]) return ba[i] - bb[i];
++  }
++  return ba.length - bb.length;
++}
++
++function foldAscii(s) {
++  let out = '';
++  for (const ch of s) {
++    const c = ch.codePointAt(0);
++    out += c >= 65 && c <= 90 ? String.fromCodePoint(c + 32) : ch;
++  }
++  return out;
++}
++
++// NOCASE comparison: ASCII A-Z folds to a-z, everything else compared raw
++// (by UTF-8 bytes).
++export function cmpNocase(a, b) {
++  return cmpBinary(foldAscii(a), foldAscii(b));
++}
++
++// SQL LIKE, ASCII case-insensitive by default, no ESCAPE. % matches any
++// sequence, _ matches a single character (code point).
++export function likeMatch(value, pattern) {
++  const v = [...foldAscii(String(value))];
++  const p = [...foldAscii(String(pattern))];
++  const memo = new Map();
++  function go(vi, pi) {
++    const key = vi + ',' + pi;
++    if (memo.has(key)) return memo.get(key);
++    let result;
++    if (pi === p.length) {
++      result = vi === v.length;
++    } else if (p[pi] === '%') {
++      result = go(vi, pi + 1) || (vi < v.length && go(vi + 1, pi));
++    } else if (p[pi] === '_') {
++      result = vi < v.length && go(vi + 1, pi + 1);
++    } else {
++      result = vi < v.length && v[vi] === p[pi] && go(vi + 1, pi + 1);
++    }
++    memo.set(key, result);
++    return result;
++  }
++  return go(0, 0);
++}
++
++// Day number for a YYYY-MM-DD date (days since 1970-01-01, UTC), so that
++// differences match julianday() differences.
++export function dayNumber(dateStr) {
++  const y = Number(dateStr.slice(0, 4));
++  const m = Number(dateStr.slice(5, 7));
++  const d = Number(dateStr.slice(8, 10));
++  return Math.trunc(Date.UTC(y, m - 1, d) / 86400000);
++}
++
++export function daysBetween(a, b) {
++  return dayNumber(b) - dayNumber(a);
++}
+diff --git a/port/lib/views.mjs b/port/lib/views.mjs
+new file mode 100644
+index 0000000..49e7d0a
+--- /dev/null
++++ b/port/lib/views.mjs
+@@ -0,0 +1,16 @@
++// Views from common.sql shared by several reports.
++
++import { likeMatch } from './sql.mjs';
++
++// good_reading: readings of a meter we have, not discarded.
++// A discarded reading stays in the file with a note such as "void, misread".
++export function goodReading(db) {
++  const meterIds = new Set(db.meter.map((m) => m.meter_id));
++  const rows = [];
++  for (const r of db.reading) {
++    if (!meterIds.has(r.meter_id)) continue;
++    if (likeMatch(r.note ?? '', 'void%')) continue;
++    rows.push({ line: r.line, meter_id: r.meter_id, read_on: r.read_on, value: r.value });
++  }
++  return rows;
++}
+diff --git a/port/reports/duties.mjs b/port/reports/duties.mjs
+new file mode 100644
+index 0000000..3dc6404
+--- /dev/null
++++ b/port/reports/duties.mjs
+@@ -0,0 +1,76 @@
++// duties.sql: work hours per person and year.
++
++import { formatReport } from '../lib/io.mjs';
++import { castInt, cmpNocase, intDiv, likeMatch } from '../lib/sql.mjs';
++
++// ROUND(quarters / 4.0, 1) formatted as SQLite prints a REAL with one
++// decimal digit. quarters/4 is exactly .0/.25/.5/.75, so rounding to
++// tenths is a tie (away from zero) for odd quarters and exact otherwise.
++// Return the value as a string with one decimal digit, or null.
++function formatHours(quarters) {
++  if (quarters === null || quarters === undefined) return null;
++  const sign = quarters < 0 ? -1 : 1;
++  const aq = Math.abs(quarters);
++  // Rounded value in tenths: aq*5/2, rounding the .5 tie away from zero.
++  const t = aq % 2 === 0 ? (aq * 5) / 2 : (aq * 5 + 1) / 2;
++  const whole = Math.floor(t / 10);
++  const frac = t % 10;
++  return `${sign < 0 ? '-' : ''}${whole}.${frac}`;
++}
++
++export function duties(db) {
++  const totals = new Map(); // key -> { year, person_id, minutes, hasValue }
++  for (const d of db.duty) {
++    const year = castInt(d.done_on.slice(0, 4));
++    let minutes = null;
++    if (d.effort !== null && d.effort !== undefined) {
++      const base = castInt(d.effort);
++      const hFactor = likeMatch(d.effort, '%h') ? 60 : 1;
++      const hedge = d.task !== null && d.task !== undefined
++        && (likeMatch(d.task, '%hedge%') || cmpNocase(d.task, 'Häckseln') === 0);
++      minutes = base * hFactor * (hedge ? 2 : 1);
++    }
++    const key = year + '|' + d.person_id;
++    let entry = totals.get(key);
++    if (!entry) {
++      entry = { year, person_id: d.person_id, minutes: null, hasValue: false };
++      totals.set(key, entry);
++    }
++    if (minutes !== null) {
++      entry.minutes = (entry.minutes ?? 0) + minutes;
++      entry.hasValue = true;
++    }
++  }
++
++  const personName = new Map();
++  for (const p of db.person) {
++    if (!personName.has(p.person_id)) personName.set(p.person_id, p.name);
++  }
++
++  const rows = [];
++  for (const t of totals.values()) {
++    const quarters = t.hasValue ? intDiv(t.minutes, 15) : null;
++    const missing = quarters === null ? null : Math.max(360 - quarters * 15, 0);
++    rows.push({
++      year: t.year,
++      person_id: t.person_id,
++      name: personName.has(t.person_id) ? personName.get(t.person_id) : null,
++      minutes: t.hasValue ? t.minutes : null,
++      quarters,
++      hours: formatHours(quarters),
++      missing,
++    });
++  }
++
++  rows.sort((a, b) => {
++    if (a.year === null && b.year !== null) return -1;
++    if (a.year !== null && b.year === null) return 1;
++    if (a.year !== b.year) return a.year - b.year;
++    if (a.person_id === null && b.person_id !== null) return -1;
++    if (a.person_id !== null && b.person_id === null) return 1;
++    return a.person_id - b.person_id;
++  });
++
++  return formatReport('year|person|name|minutes|quarters|hours|missing',
++    rows.map((r) => [r.year, r.person_id, r.name, r.minutes, r.quarters, r.hours, r.missing]));
++}
+diff --git a/port/reports/index.mjs b/port/reports/index.mjs
+new file mode 100644
+index 0000000..45e789d
+--- /dev/null
++++ b/port/reports/index.mjs
+@@ -0,0 +1,18 @@
++// Dispatch map: report name -> function(db) returning the full output string.
++
++import { plots } from './plots.mjs';
++import { leases } from './leases.mjs';
++import { duties } from './duties.mjs';
++import { usage } from './usage.mjs';
++
++export const REPORTS = {
++  plots,
++  leases,
++  duties,
++  usage,
++};
++
++export const REPORT_NAMES = [
++  'plots', 'leases', 'duties', 'usage',
++  'monthly', 'losses', 'shares', 'credit',
++];
+diff --git a/port/reports/leases.mjs b/port/reports/leases.mjs
+new file mode 100644
+index 0000000..8dcf2da
+--- /dev/null
++++ b/port/reports/leases.mjs
+@@ -0,0 +1,47 @@
++// leases.sql: one row per person, with or without a lease.
++
++import { formatReport } from '../lib/io.mjs';
++import { cmpBinary, daysBetween } from '../lib/sql.mjs';
++
++export function leases(db) {
++  const leasesByPerson = new Map();
++  for (const l of db.lease) {
++    if (!leasesByPerson.has(l.person_id)) leasesByPerson.set(l.person_id, []);
++    leasesByPerson.get(l.person_id).push(l);
++  }
++
++  // GROUP BY p.person_id: one row per distinct person_id, ordered numerically.
++  const seen = new Set();
++  const persons = [];
++  for (const p of db.person) {
++    if (seen.has(p.person_id)) continue;
++    seen.add(p.person_id);
++    persons.push(p);
++  }
++  persons.sort((a, b) => a.person_id - b.person_id);
++
++  const rows = persons.map((p) => {
++    const all = leasesByPerson.get(p.person_id) ?? [];
++    // LEFT JOIN ... AND (to_on IS NULL OR to_on >= from_on): invalid (reversed)
++    // leases drop out entirely; persons with none still appear.
++    const valid = all.filter((l) => l.to_on === null || l.to_on >= l.from_on);
++
++    const plots = new Set(valid.map((l) => l.plot_no)).size;
++
++    // SUM(CAST(julianday(to_on) - julianday(from_on) AS INTEGER) + 1):
++    // open leases give NULL and are skipped; NULL when nothing contributes.
++    let days = null;
++    for (const l of valid) {
++      if (l.to_on === null || l.from_on === '') continue;
++      days = (days ?? 0) + daysBetween(l.from_on, l.to_on) + 1;
++    }
++
++    // Correlated subquery: DISTINCT open plot_no, binary order, GROUP_CONCAT.
++    const current = [...new Set(
++      all.filter((l) => l.to_on === null).map((l) => l.plot_no),
++    )].sort(cmpBinary);
++    return [p.person_id, p.name, plots, days, current.length ? current.join(', ') : null];
++  });
++
++  return formatReport('person|name|plots|days|current', rows);
++}
+diff --git a/port/reports/monthly.mjs b/port/reports/monthly.mjs
+new file mode 100644
+index 0000000..27e01b6
+--- /dev/null
++++ b/port/reports/monthly.mjs
+@@ -0,0 +1,164 @@
++// monthly.sql: estimated counter reading on the first of every month,
++// interpolated linearly between two readings, then use per month.
++
++import { formatReport } from '../lib/io.mjs';
++import { cmpBinary, daysBetween, intDiv } from '../lib/sql.mjs';
++import { goodReading } from '../lib/views.mjs';
++
++function addMonth(dateStr) {
++  let y = Number(dateStr.slice(0, 4));
++  let m = Number(dateStr.slice(5, 7)) + 1;
++  if (m > 12) { m = 1; y++; }
++  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-01`;
++}
++
++export function monthly(db) {
++  const readings = goodReading(db);
++
++  // span: LEAD(read_on) / LEAD(value) per meter, ordered by read_on, line.
++  const byMeter = new Map();
++  for (const r of readings) {
++    if (!byMeter.has(r.meter_id)) byMeter.set(r.meter_id, []);
++    byMeter.get(r.meter_id).push(r);
++  }
++  const spans = [];
++  for (const group of byMeter.values()) {
++    group.sort((a, b) => {
++      const c = cmpBinary(a.read_on, b.read_on);
++      return c !== 0 ? c : a.line - b.line;
++    });
++    for (let i = 0; i < group.length; i++) {
++      spans.push({
++        meter_id: group[i].meter_id,
++        from_on: group[i].read_on,
++        from_value: group[i].value,
++        to_on: i + 1 < group.length ? group[i + 1].read_on : null,
++        to_value: i + 1 < group.length ? group[i + 1].value : null,
++      });
++    }
++  }
++
++  // month: first of the month of the earliest reading, then +1 month
++  // while the current first is before the latest reading.
++  let months = [];
++  if (readings.length > 0) {
++    let min = readings[0].read_on;
++    let max = readings[0].read_on;
++    for (const r of readings) {
++      if (cmpBinary(r.read_on, min) < 0) min = r.read_on;
++      if (cmpBinary(r.read_on, max) > 0) max = r.read_on;
++    }
++    months.push(min.slice(0, 7) + '-01');
++    while (cmpBinary(months[months.length - 1], max) < 0) {
++      months.push(addMonth(months[months.length - 1]));
++    }
++  }
++
++  // estimate: interpolated months strictly inside a span, plus the
++  // last reading of a meter when it falls on the 1st.
++  const estimates = [];
++  for (const s of spans) {
++    if (s.to_on !== null) {
++      for (const first of months) {
++        if (cmpBinary(first, s.from_on) >= 0 && cmpBinary(first, s.to_on) < 0) {
++          const denom = daysBetween(s.from_on, s.to_on);
++          const counter = denom === 0 ? null
++            : s.from_value + intDiv(
++              (s.to_value - s.from_value) * daysBetween(s.from_on, first),
++              denom);
++          estimates.push({ meter_id: s.meter_id, first, counter });
++        }
++      }
++    }
++  }
++  for (const s of spans) {
++    if (s.to_on === null && s.from_on.slice(8, 10) === '01') {
++      estimates.push({ meter_id: s.meter_id, first: s.from_on, counter: s.from_value });
++    }
++  }
++
++  // monthly: MIN(section) over plots with this meter, LEAD(counter) - counter.
++  const sections = new Map(); // meter_id -> min section or null
++  for (const e of estimates) {
++    if (!sections.has(e.meter_id)) {
++      let best = null;
++      for (const p of db.plot) {
++        if (p.meter_id === e.meter_id && p.section !== null && p.section !== undefined) {
++          if (best === null || cmpBinary(p.section, best) < 0) best = p.section;
++        }
++      }
++      sections.set(e.meter_id, best);
++    }
++  }
++
++  const byMeterEst = new Map();
++  for (const e of estimates) {
++    if (!byMeterEst.has(e.meter_id)) byMeterEst.set(e.meter_id, []);
++    byMeterEst.get(e.meter_id).push(e);
++  }
++  const rows = [];
++  for (const group of byMeterEst.values()) {
++    group.sort((a, b) => cmpBinary(a.first, b.first));
++    for (let i = 0; i < group.length; i++) {
++      const next = i + 1 < group.length ? group[i + 1] : null;
++      rows.push({
++        section: sections.get(group[i].meter_id),
++        first: group[i].first,
++        meter_id: group[i].meter_id,
++        counter: group[i].counter,
++        used: next === null || next.counter === null || group[i].counter === null
++          ? null : next.counter - group[i].counter,
++      });
++    }
++  }
++
++  // Running total: SUM(used) OVER (PARTITION BY section, year ORDER BY first)
++  // with the default RANGE frame, so all peers with the same first share
++  // the total including every peer's used.
++  const partitions = new Map();
++  for (const r of rows) {
++    const key = JSON.stringify([r.section, r.first.slice(0, 4)]);
++    if (!partitions.has(key)) partitions.set(key, []);
++    partitions.get(key).push(r);
++  }
++  for (const group of partitions.values()) {
++    group.sort((a, b) => cmpBinary(a.first, b.first));
++    let acc = null;
++    let i = 0;
++    while (i < group.length) {
++      let j = i;
++      let groupSum = null;
++      while (j < group.length && group[j].first === group[i].first) {
++        if (group[j].used !== null && group[j].used !== undefined) {
++          groupSum = (groupSum ?? 0) + group[j].used;
++        }
++        j++;
++      }
++      if (groupSum !== null) acc = (acc ?? 0) + groupSum;
++      for (let k = i; k < j; k++) group[k].total = acc;
++      i = j;
++    }
++  }
++
++  rows.sort((a, b) => {
++    if (a.section === null && b.section !== null) return -1;
++    if (a.section !== null && b.section === null) return 1;
++    if (a.section !== null && b.section !== null) {
++      const c = cmpBinary(a.section, b.section);
++      if (c !== 0) return c;
++    }
++    const c = cmpBinary(a.first, b.first);
++    if (c !== 0) return c;
++    return a.meter_id - b.meter_id;
++  });
++
++  return formatReport('section|month|meter|counter|use|total',
++    rows.map((r) => [
++      r.section,
++      r.first.slice(0, 7),
++      r.meter_id,
++      r.counter,
++      r.used,
++      r.total,
++    ]));
++}
+diff --git a/port/reports/plots.mjs b/port/reports/plots.mjs
+new file mode 100644
+index 0000000..1acba23
+--- /dev/null
++++ b/port/reports/plots.mjs
+@@ -0,0 +1,29 @@
++// plots.sql: one row per plot, by section.
++
++import { formatReport } from '../lib/io.mjs';
++import { cmpBinary, cmpNocase, isNull } from '../lib/sql.mjs';
++
++export function plots(db) {
++  const meters = new Map();
++  for (const m of db.meter) meters.set(m.meter_id, m);
++
++  const rows = db.plot.map((p) => {
++    const m = isNull(p.meter_id) ? undefined : meters.get(p.meter_id);
++    const size = isNull(p.area) || p.area >= 400 ? 'large'
++      : p.area < 200 ? 'small' : 'medium';
++    const meter = m ? (m.label ?? '#' + m.meter_id) : null;
++    return { plot_no: p.plot_no, section: p.section, area: p.area, size, meter };
++  });
++
++  rows.sort((a, b) => {
++    // ORDER BY section COLLATE NOCASE, plot_no (binary); NULLs first.
++    if (isNull(a.section) && isNull(b.section)) return cmpBinary(a.plot_no, b.plot_no);
++    if (isNull(a.section)) return -1;
++    if (isNull(b.section)) return 1;
++    const c = cmpNocase(a.section, b.section);
++    return c !== 0 ? c : cmpBinary(a.plot_no, b.plot_no);
++  });
++
++  return formatReport('plot|section|area|size|meter',
++    rows.map((r) => [r.plot_no, r.section, r.area, r.size, r.meter]));
++}
+diff --git a/port/reports/usage.mjs b/port/reports/usage.mjs
+new file mode 100644
+index 0000000..aa28c6c
+--- /dev/null
++++ b/port/reports/usage.mjs
+@@ -0,0 +1,92 @@
++// usage.sql: water used between one reading of a meter and the next.
++
++import { formatReport } from '../lib/io.mjs';
++import { cmpBinary, daysBetween, intDiv } from '../lib/sql.mjs';
++import { goodReading } from '../lib/views.mjs';
++
++export function usage(db) {
++  const meters = new Map();
++  for (const m of db.meter) meters.set(m.meter_id, m);
++
++  // pair: LAG(read_on) and LAG(value) per meter, ordered by read_on, line.
++  const byMeter = new Map();
++  for (const r of goodReading(db)) {
++    if (!byMeter.has(r.meter_id)) byMeter.set(r.meter_id, []);
++    byMeter.get(r.meter_id).push(r);
++  }
++
++  const rows = [];
++  for (const group of byMeter.values()) {
++    group.sort((a, b) => {
++      const c = cmpBinary(a.read_on, b.read_on);
++      return c !== 0 ? c : a.line - b.line;
++    });
++    for (let i = 1; i < group.length; i++) {
++      const cur = group[i];
++      const prev = group[i - 1];
++      const m = meters.get(cur.meter_id);
++      const days = daysBetween(prev.read_on, cur.read_on);
++      let litres;
++      if (cur.value >= prev.value) {
++        litres = cur.value - prev.value;
++      } else if (m === undefined || m.digits === null || m.digits === undefined) {
++        litres = null;
++      } else {
++        // '1' || substr('00000000', 1, digits), then CAST as integer.
++        const modulus = m.digits <= 0 ? 1 : Number('1' + '00000000'.slice(0, m.digits));
++        litres = cur.value - prev.value + modulus;
++      }
++      const perDay = (litres === null || days === 0) ? null : intDiv(litres, days);
++      rows.push({
++        line: cur.line,
++        meter_id: cur.meter_id,
++        label: m ? m.label : null,
++        before_on: prev.read_on,
++        read_on: cur.read_on,
++        days,
++        litres,
++        per_day: perDay,
++      });
++    }
++  }
++
++  // Mark: per_day > 2 * AVG of the preceding 3 rows (same partition order).
++  // AVG ignores NULLs and is NULL when the frame has no non-NULL values.
++  rows.sort((a, b) => {
++    if (a.meter_id !== b.meter_id) return a.meter_id - b.meter_id;
++    const c = cmpBinary(a.read_on, b.read_on);
++    return c !== 0 ? c : a.line - b.line;
++  });
++  const partitions = new Map();
++  for (const r of rows) {
++    if (!partitions.has(r.meter_id)) partitions.set(r.meter_id, []);
++    partitions.get(r.meter_id).push(r);
++  }
++  for (const group of partitions.values()) {
++    for (let i = 0; i < group.length; i++) {
++      let sum = 0;
++      let count = 0;
++      for (let j = Math.max(0, i - 3); j < i; j++) {
++        if (group[j].per_day !== null && group[j].per_day !== undefined) {
++          sum += group[j].per_day;
++          count++;
++        }
++      }
++      const avg = count === 0 ? null : sum / count;
++      group[i].mark = group[i].per_day !== null && group[i].per_day !== undefined
++        && avg !== null && group[i].per_day > 2 * avg ? '!' : '';
++    }
++  }
++
++  return formatReport('meter|label|from|to|days|litres|per_day|mark',
++    rows.map((r) => [
++      r.meter_id,
++      r.label ?? '#' + r.meter_id,
++      r.before_on,
++      r.read_on,
++      r.days,
++      r.litres,
++      r.per_day,
++      r.mark,
++    ]));
++}
+diff --git a/port/waterbook.mjs b/port/waterbook.mjs
+new file mode 100644
+index 0000000..3ea5414
+--- /dev/null
++++ b/port/waterbook.mjs
+@@ -0,0 +1,35 @@
++#!/usr/bin/env node
++// waterbook.mjs REPORT DIR: print one report of the water book.
++
++import { FILES, isFile } from './lib/io.mjs';
++import { load } from './lib/load.mjs';
++import { REPORT_NAMES, REPORTS } from './reports/index.mjs';
++
++const args = process.argv.slice(2);
++
++if (args.length !== 2) {
++  process.stderr.write('usage: waterbook.mjs REPORT DIR\n');
++  process.stderr.write('reports: ' + REPORT_NAMES.join(' ') + '\n');
++  process.exit(2);
++}
++
++const [report, dir] = args;
++
++// Unknown report is reported first, before any file check.
++if (!REPORT_NAMES.includes(report)) {
++  process.stderr.write('usage: waterbook.mjs REPORT DIR\n');
++  process.stderr.write('reports: ' + REPORT_NAMES.join(' ') + '\n');
++  process.exit(2);
++}
++
++for (const name of FILES) {
++  if (!isFile(dir + '/' + name + '.tsv')) {
++    process.stderr.write(`waterbook: ${dir}/${name}.tsv is missing\n`);
++    process.exit(1);
++  }
++}
++
++const handler = REPORTS[report];
++if (!handler) throw new Error('report not implemented: ' + report);
++
++process.stdout.write(handler(load(dir)));
+diff --git a/tests/compare.mjs b/tests/compare.mjs
+new file mode 100644
+index 0000000..1392cac
+--- /dev/null
++++ b/tests/compare.mjs
+@@ -0,0 +1,44 @@
++#!/usr/bin/env node
++// Differential harness: run the original and the port for one report and
++// compare stdout byte-for-byte and the exit code.
++// Usage: node tests/compare.mjs REPORT [DIR ...]   (default: samples a/b/c)
++
++import { spawnSync } from 'node:child_process';
++import { fileURLToPath } from 'node:url';
++import { dirname, join } from 'node:path';
++
++const root = dirname(dirname(fileURLToPath(import.meta.url)));
++
++const [report, ...dirs] = process.argv.slice(2);
++if (!report) {
++  process.stderr.write('usage: node tests/compare.mjs REPORT [DIR ...]\n');
++  process.exit(2);
++}
++const targets = (dirs.length ? dirs : ['samples/a', 'samples/b', 'samples/c'])
++  .map((d) => (d.startsWith('/') ? d : join(root, d)));
++
++let failed = 0;
++for (const dir of targets) {
++  const orig = spawnSync('sh', [join(root, 'original/waterbook.sh'), report, dir], { encoding: 'buffer' });
++  const port = spawnSync(process.execPath, [join(root, 'port/waterbook.mjs'), report, dir], { encoding: 'buffer' });
++  const same = orig.status === port.status
++    && Buffer.isBuffer(orig.stdout) && Buffer.isBuffer(port.stdout)
++    && orig.stdout.equals(port.stdout);
++  if (same) {
++    console.log(`ok ${report} ${dir} (exit ${port.status}, ${port.stdout.length} bytes)`);
++  } else {
++    failed++;
++    console.log(`FAIL ${report} ${dir}: original exit=${orig.status} bytes=${orig.stdout?.length} | port exit=${port.status} bytes=${port.stdout?.length}`);
++    if (Buffer.isBuffer(orig.stdout) && Buffer.isBuffer(port.stdout) && !orig.stdout.equals(port.stdout)) {
++      const a = orig.stdout.toString().split('\n');
++      const b = port.stdout.toString().split('\n');
++      for (let i = 0; i < Math.max(a.length, b.length); i++) {
++        if (a[i] !== b[i]) {
++          console.log(`  line ${i + 1}: original=${JSON.stringify(a[i])} port=${JSON.stringify(b[i])}`);
++          break;
++        }
++      }
++    }
++  }
++}
++process.exit(failed ? 1 : 0);

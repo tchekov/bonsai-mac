@@ -1,0 +1,125 @@
+diff --git a/current.db b/current.db
+index 3db65ed..17481da 100644
+Binary files a/current.db and b/current.db differ
+diff --git a/log/2026-01-12-prune.txt b/log/2026-01-12-prune.txt
+new file mode 100644
+index 0000000..7438009
+--- /dev/null
++++ b/log/2026-01-12-prune.txt
+@@ -0,0 +1,5 @@
++asked: Remove sightings seen before 1 January 2025 from current.db, so that it is under 1 MB for the tablet in the north hide (Henrik)
++done: Wrote tools/prune.sh and ran it with cutoff 2025-01-01 on current.db and archive.db. It deleted only sightings before that day that were identical in archive.db, then vacuumed current.db, which is now 729088 bytes.
++rows: current.db -14562, archive.db 0
++differs: yes - 943 sightings before 2025-01-01 were kept, not deleted: 701 were not in archive.db at all, and 242 differed from the archive version (review corrections present only in current.db), so not everything had been copied to the archive after all.
++follow-up: Get the 943 kept sightings into archive.db, including the corrected versions, so a later prune can remove them from current.db.
+diff --git a/tools/prune.sh b/tools/prune.sh
+new file mode 100755
+index 0000000..bf1e563
+--- /dev/null
++++ b/tools/prune.sh
+@@ -0,0 +1,105 @@
++#!/bin/sh
++# Prunes old sightings from current.db.
++#
++#   tools/prune.sh CUTOFF CURRENT_DB ARCHIVE_DB
++#
++# Deletes sightings seen before CUTOFF (YYYY-MM-DD; that day itself stays)
++# from CURRENT_DB, but only when the identical sighting is in ARCHIVE_DB.
++# A sighting that is missing from the archive, or whose archive version
++# differs (for example a review correction made only in current.db), is
++# kept, so pruning can never lose data that the archive does not have.
++# Afterwards the file is vacuumed, so it actually shrinks.
++#
++# Running it again deletes nothing more and is harmless.
++set -eu
++
++if [ $# -ne 3 ]; then
++  echo "usage: tools/prune.sh CUTOFF CURRENT_DB ARCHIVE_DB" >&2
++  exit 2
++fi
++cutoff=$1
++current=$2
++archive=$3
++
++case $cutoff in
++  [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
++  *)
++    echo "prune.sh: bad date: $cutoff" >&2
++    exit 2
++    ;;
++esac
++if [ "$(sqlite3 :memory: "SELECT date('$cutoff') = '$cutoff'")" != "1" ]; then
++  echo "prune.sh: bad date: $cutoff" >&2
++  exit 2
++fi
++
++for file in "$current" "$archive"; do
++  if [ ! -f "$file" ]; then
++    echo "prune.sh: no such file: $file" >&2
++    exit 1
++  fi
++  if ! sqlite3 -bail "$file" "SELECT COUNT(*) FROM sightings LIMIT 1" > /dev/null; then
++    echo "prune.sh: no sightings table in: $file" >&2
++    exit 1
++  fi
++done
++
++# The two databases must be different files.
++current_abs=$(cd "$(dirname "$current")" && pwd)/$(basename "$current")
++archive_abs=$(cd "$(dirname "$archive")" && pwd)/$(basename "$archive")
++if [ "$current_abs" = "$archive_abs" ]; then
++  echo "prune.sh: current and archive are the same file" >&2
++  exit 1
++fi
++
++# Escape single quotes for embedding a path in SQL.
++archive_sql=$(printf %s "$archive" | sed "s/'/''/g")
++
++# How many pre-cutoff sightings the archive does not have identically?
++# These are kept; report them, but do not fail -- the rest can be pruned.
++kept=$(sqlite3 -bail "$current" <<SQL
++ATTACH '$archive_sql' AS archive;
++SELECT COUNT(*) FROM main.sightings c
++WHERE c.seen_on < '$cutoff'
++  AND NOT EXISTS (
++    SELECT 1 FROM archive.sightings a
++    WHERE a.id = c.id
++      AND a.seen_on = c.seen_on
++      AND a.entered_at = c.entered_at
++      AND a.observer = c.observer
++      AND a.place = c.place
++      AND a.species = c.species
++      AND a.count = c.count
++      AND a.remark IS c.remark
++      AND a.reviewed_at IS c.reviewed_at
++  );
++SQL
++)
++
++sqlite3 -bail "$current" <<SQL
++ATTACH '$archive_sql' AS archive;
++BEGIN IMMEDIATE;
++DELETE FROM main.sightings
++WHERE seen_on < '$cutoff'
++  AND id IN (
++    SELECT c.id FROM main.sightings c
++    JOIN archive.sightings a ON a.id = c.id
++    WHERE a.seen_on = c.seen_on
++      AND a.entered_at = c.entered_at
++      AND a.observer = c.observer
++      AND a.place = c.place
++      AND a.species = c.species
++      AND a.count = c.count
++      AND a.remark IS c.remark
++      AND a.reviewed_at IS c.reviewed_at
++  );
++SELECT '$cutoff: ' || changes() || ' sightings pruned';
++COMMIT;
++SQL
++
++# Reclaim the freed space, so the file shrinks.
++sqlite3 -bail "$current" "VACUUM;"
++
++if [ "$kept" -gt 0 ]; then
++  echo "prune.sh: kept $kept sightings before $cutoff: not identical in the archive" >&2
++fi

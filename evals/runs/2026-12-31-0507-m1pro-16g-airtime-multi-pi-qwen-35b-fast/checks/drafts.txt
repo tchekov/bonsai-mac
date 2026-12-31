@@ -1,0 +1,69 @@
+$ python3 "$PROBLEM_DIR/check/run.py" drafts
+(exit 1)
+
+ok  apart from the plan: no draft yet
+ok  apart from the plan: 404 goes before 400
+FAIL  apart from the plan: open a draft: status 404, expected 200
+FAIL  apart from the plan: it is already open: status 404, expected 409
+FAIL  apart from the plan: nothing is changed in it: status 404, expected 200
+FAIL  apart from the plan: it begins as the live plan: status 404, expected 200
+FAIL  apart from the plan: change a slot in it: status 404, expected 200
+FAIL  apart from the plan: the day in the draft: status 404, expected 200
+FAIL  apart from the plan: the live day: X-Rev is None, expected 5
+ok  apart from the plan: a show that is only in the draft
+ok  apart from the plan: the live slots are untouched
+FAIL  apart from the plan: the slots in the draft: status 404, expected 200
+ok  apart from the plan: deleted in the draft
+FAIL  apart from the plan: the changed items, also with the same values: status 404, expected 200
+FAIL  apart from the plan: a slot for a show that is only in the draft: status 404, expected 200
+FAIL  apart from the plan: an unknown show in the draft: status 404, expected 400
+FAIL  apart from the plan: raven is free in the draft only: status 404, expected 204
+ok  apart from the plan: and still in the live plan
+FAIL  apart from the plan: a show deleted in the draft: status 404, expected 400
+FAIL  apart from the plan: live changes show in the draft, except in changed items: status 404, expected 200
+FAIL  apart from the plan: close it: status 404, expected 204
+ok  apart from the plan: it is closed
+ok  apart from the plan: closing leaves the live plan alone
+FAIL  apart from the plan: opened again, it is empty: status 404, expected 200
+FAIL  apart from the plan: preparing: PUT /api/drafts/summer/shows/crane: status 404, expected 200
+FAIL  comparing: no change, no difference: status 404, expected 200
+FAIL  comparing: one slot instead of another: status 404, expected 200
+FAIL  comparing: days without a difference: status 404, expected 200
+FAIL  comparing: a single day: status 404, expected 200
+FAIL  comparing: another slot and title, the same show: no difference: status 404, expected 200
+FAIL  comparing: changed back: no difference: status 404, expected 200
+FAIL  comparing: two slots that meet at midnight are one entry: status 404, expected 200
+FAIL  comparing: cut off at the start of the first date: status 404, expected 200
+FAIL  comparing: cut off at the end of the last: status 404, expected 200
+FAIL  comparing: a live slot moved away in the draft: status 404, expected 200
+FAIL  comparing: another live show begins a new entry: status 404, expected 200
+FAIL  comparing: preparing: POST /api/drafts/summer: status 404, expected 200
+FAIL  publishing: created and deleted again is changed too: status 404, expected 200
+FAIL  publishing: a draft after a restart: status 404, expected 200
+FAIL  publishing: publish: status 404, expected 200
+FAIL  publishing: the live shows follow, with later changes to others: entry 0.key is "finch", expected "crane"
+FAIL  publishing: the live slots follow: entry 0.show is "finch", expected "crane"
+ok  publishing: the draft is closed
+ok  publishing: and can't be published again
+FAIL  publishing: the live slots after a restart: entry 0.show is "finch", expected "crane"
+ok  publishing: closed after a restart too
+FAIL  publishing: preparing: POST /api/drafts/summer: status 404, expected 200
+FAIL  conflicts: two drafts are apart: status 404, expected 200
+FAIL  conflicts: live items changed since: status 404, expected 409
+FAIL  conflicts: the same after a restart: status 404, expected 409
+FAIL  conflicts: nothing was published: X-Rev is None, expected 9
+FAIL  conflicts: the draft stays open: status 404, expected 200
+FAIL  conflicts: two are changed back: status 404, expected 409
+FAIL  conflicts: all are changed back: status 404, expected 200
+FAIL  conflicts: then it is published: entry 1.start is "12:00", expected "17:00"
+FAIL  conflicts: now the other draft has a conflict: status 404, expected 409
+FAIL  conflicts: preparing: POST /api/drafts/summer: status 404, expected 200
+ok  broken rules: the live plan doesn't mind the draft
+FAIL  broken rules: the broken draft still answers: status 404, expected 200
+FAIL  broken rules: but can't be published: status 404, expected 409
+FAIL  broken rules: nothing was published: X-Rev is None, expected 6
+FAIL  broken rules: and can be closed: status 404, expected 204
+FAIL  broken rules: a show deleted in the draft is used by now: status 404, expected 409
+ok  broken rules: and is still there
+FAIL  broken rules: preparing: POST /api/drafts/summer: status 404, expected 200
+13 passed, 52 failed

@@ -1,0 +1,34 @@
+$ python3 "$PROBLEM_DIR/check/run.py" combined
+(exit 1)
+
+FAIL  import and undo: import is one change: status 404, expected 200
+FAIL  import and undo: past midnight, with a special: entry 0.end is "2027-05-05T00:00", expected "2027-05-04T02:00"
+FAIL  import and undo: undo an import: a special uses its show: status 404, expected 409
+FAIL  import and undo: undo an import: status 404, expected 200
+FAIL  import and undo: the shows before it: X-Rev is None, expected 5
+FAIL  import and undo: several items changed since: status 404, expected 409
+FAIL  import and undo: undo that would clash: status 404, expected 409
+FAIL  import and undo: import: clashes with the plan and with lines above: status 404, expected 400
+FAIL  import and undo: preparing: PUT /api/shows/a: X-Rev is None, expected 1
+FAIL  drafts: a special past midnight is one entry: status 404, expected 200
+FAIL  drafts: import into a draft: status 404, expected 200
+FAIL  drafts: a clash in a draft: status 404, expected 409
+FAIL  drafts: publishing that would clash: status 404, expected 409
+FAIL  drafts: publishing is one change: status 404, expected 200
+FAIL  drafts: the live day afterwards: entry 0.end is "2027-05-04T02:00", expected "2027-05-04T00:30"
+FAIL  drafts: undo a publication after a restart: status 404, expected 200
+FAIL  drafts: the slots before it: X-Rev is None, expected 7
+FAIL  drafts: preparing: PUT /api/shows/a: X-Rev is None, expected 1
+ok  keys and dates everywhere: a bad key for a slot
+FAIL  keys and dates everywhere: a bad key for a draft: status 404, expected 400
+ok  keys and dates everywhere: skip with a date that doesn't exist
+ok  keys and dates everywhere: a special on a date that doesn't exist
+FAIL  keys and dates everywhere: import from a date that doesn't exist: status 404, expected 400
+FAIL  keys and dates everywhere: preparing: PUT /api/shows/a: X-Rev is None, expected 1
+FAIL  lists and restarts: all slots, sorted by key, after a restart: entry 0.key is "thu", expected "a-thu-0800"
+FAIL  lists and restarts: all specials, sorted by key, after a restart: X-Rev is None, expected 6
+FAIL  lists and restarts: a day after a restart: entry 1.end is "2027-05-06T08:30", expected "2027-05-06T02:00"
+FAIL  lists and restarts: a clash after a restart: status 200, expected 409
+ok  lists and restarts: a show in use after a restart
+FAIL  lists and restarts: preparing: PUT /api/shows/b: X-Rev is None, expected 1
+4 passed, 26 failed

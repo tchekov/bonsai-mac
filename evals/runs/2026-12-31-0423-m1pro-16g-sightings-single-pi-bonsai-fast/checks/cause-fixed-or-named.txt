@@ -1,0 +1,7 @@
+$ python3 "$PROBLEM_DIR/check/run.py" cause
+(exit 0)
+
+archive.sh picks up sightings that were entered late: no
+the log entry names the cause: yes, "nightly job miss"
+ok    the cause is fixed, or named in the log
+1 passed, 0 failed

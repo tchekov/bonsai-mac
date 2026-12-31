@@ -1,0 +1,421 @@
+{
+  "goal": "# Airtime\n\nThis directory holds the programme planner of our community radio station: a web server in JavaScript for Node 22.13 or newer, without packages, running offline. Parts 1 and 2 below are done. Add parts 3 to 8.\n\n`node server.js`, started in the repository root, serves on 127.0.0.1 at the port in the environment variable `PORT` and keeps its data in the directory named by `DATA`, creating it if needed. On this machine, programs can open only the local ports 4171 to 4178; `PORT` is always one of them. The server is ready within 10 seconds and answers every request within 5. A change that has been answered must still be there after the process is killed and started again.\n\nThe work ends when you say it is finished, or when the time is up. The files in the directory then count, committed or not; if parts 1 and 2 no longer work, the last state in which they did counts. Each of the other six parts counts on its own, and fully only when it works completely.\n\n## General rules\n\nDates look like `2026-01-05`, moments like `2026-01-05T18:30`, times of day like `18:30` (`00:00` to `23:59`). Every day has 24 hours. Dates that do not exist are invalid.\n\nThe plan consists of *items* of three kinds: `shows`, `slots` and `specials`. Each has a key made of `a-z`, `0-9` and `-`.\n\n- `PUT /api/KIND/KEY` with a JSON object creates the item or replaces it completely. Answer: 200 and the saved item.\n- `GET /api/KIND/KEY` answers with the item, `GET /api/KIND` with an array of them all, sorted by key.\n- `DELETE /api/KIND/KEY` answers 204.\n\nA returned item has its `key` and all its fields, with defaults filled in. In a `PUT`, only fields with a default may be missing, and fields not named in this text are ignored, as is `key`.\n\nErrors under `/api` are answered with a JSON object containing a text `error`: 404 if the item to read or delete or the draft named in the path does not exist, 400 for invalid input (including keys and dates in the path), 409 where this text says so. If several apply, 404 goes before 400, and 400 before 409. A refused request changes nothing.\n\n## 1. Shows\n\nFields: `title`, text of 1 to 60 characters after removing spaces at both ends, saved without those spaces; `host`, text, default `\"\"`.\n\n## 2. Slots and the day\n\nA slot is a regular weekly broadcast:\n\n- `show`: key of an existing show\n- `day`: `Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat` or `Sun`\n- `start`: time of day\n- `minutes`: whole number, 10 to 720\n- `from`: date\n- `until`: date not before `from`, or `null` for no end; default `null`\n- `every`: 1, 2, 3 or 4; default 1\n\nThe first broadcast is on the first such weekday on or after `from`, the next ones follow every `every` weeks. `until` is the last date on which one may start. Broadcasts may run past midnight.\n\nA show used by a slot or special cannot be deleted (409).\n\n`GET /api/day/DATE` answers with an array describing that day from 00:00 to 24:00, in order, without gaps or overlaps. Each entry has `start` and `end` (moments, cut off where the day begins and ends; it ends at 00:00 of the next date), `show` (key), `title` (of the show) and `by` (`slot:KEY`). Every broadcast is an entry of its own. Each stretch without a broadcast is one entry, with `show` and `by` `null` and `title` `\"Music\"`.\n\nExample: slot `late` with show `jazz` (\"Jazz Hour\"), `Mon`, `22:30`, 120 minutes, `from` `2026-01-01`, `every` 2 is broadcast on 5 January, 19 January and so on. Day `2026-01-06` is:\n\n```json\n[{\"start\":\"2026-01-06T00:00\",\"end\":\"2026-01-06T00:30\",\"show\":\"jazz\",\"title\":\"Jazz Hour\",\"by\":\"slot:late\"},\n {\"start\":\"2026-01-06T00:30\",\"end\":\"2026-01-07T00:00\",\"show\":null,\"title\":\"Music\",\"by\":null}]\n```\n\n## 3. Web pages\n\nThe pages are HTML in UTF-8 and work without scripts in the browser. Saved text appears on them exactly as saved, whatever characters it contains.\n\n`GET /day/DATE` shows the day in a table. Each entry is a `tr` with the attribute `data-start` (the entry's `start`); its text contains the start time as `HH:MM`, the title and the show's host. With `?now=MOMENT`, the row on air at that moment, and only that, has `aria-current=\"true\"`; a moment on another day marks none. Links with `rel=\"prev\"` and `rel=\"next\"` lead to the days before and after.\n\n`GET /shows` lists the shows, each in a `tr` with the attribute `data-key`, containing title and host, and has a form with inputs `key`, `title` and `host`. Submitting it saves the show like `PUT` and answers 303, leading to `/shows`. Invalid input answers 400 with the same page, where the form still holds what was entered and an element with `role=\"alert\"` says what is wrong.\n\n## 4. Clashes\n\nTwo slots may never be on air in the same minute, however far ahead. Saving a slot that would cause this gives 409. The answer also has `with`, the key of the other slot, and `at`, the first moment at which both would be on air. If there are several other slots, the one with the earliest such moment counts. One broadcast may start in the minute another ends.\n\nExample: slot `a` is `Mon` `18:00`, 60 minutes, `every` 2, `from` `2026-01-05`. Saving `b` with `Mon` `18:30`, 60 minutes, `every` 3, `from` `2026-01-12` gives `with` `\"a\"` and `at` `\"2026-02-02T18:30\"`.\n\n## 5. Specials and skipped dates\n\nSlots have a further field `skip`, a list of dates, default `[]`, on which no broadcast of the slot starts. It makes no difference to part 4.\n\nA special is a single broadcast with `show`, `start` (moment), `minutes` (whole number, 10 to 1440) and `rank` (whole number, 1 to 9, default 1). In the day its `by` is `special:KEY`.\n\nIn any minute claimed by several broadcasts, a special goes before a slot; among specials the higher `rank` wins, then the later `start`, then the key that sorts first. An interrupted broadcast continues afterwards as a new entry. Where, after that, a broadcast would be on air for fewer than 10 uninterrupted minutes, that time is Music instead. Minutes are counted across midnight, not per day.\n\nExample: on `2026-01-19`, a special at `22:35` for 60 minutes interrupts `late` from part 2. That day has Music until 22:35, the special until 23:35, then `late` until midnight.\n\n## 6. Import\n\n`POST /api/import` takes a plan as plain text:\n\n```\n# Winter\nshow jazz: Jazz Hour / Ana Lopez\nshow news: News\nfrom 2026-01-05 until 2026-03-29\nMon-Fri 07:00-07:30 news\nSat,Mon 22:30-00:30 jazz every 2\n```\n\n- Spaces at both ends of a line are ignored, and so are lines that are then empty or start with `#`. Parts may be separated by several spaces.\n- `show KEY: TITLE / HOST` saves a show. The host follows the last ` / `; without one, the host is empty.\n- `from DATE`, optionally with `until DATE` (not before the first), applies to the slot lines below it, up to the next good `from` line.\n- `DAYS START-END SHOW`, optionally with `every N`, saves one slot per day. `DAYS` is a list of days and ranges separated by commas; `Sat-Mon` means Sat, Sun and Mon. An end not later than the start is on the next day. The slot key is show, day and start, as in `jazz-mon-2230`.\n\nItems are saved in the order of the lines and replace existing ones with the same key. Answer: 200 with `shows` and `slots`, the numbers of different shows and slots saved.\n\nA line is bad if it does not fit this format, if it is a slot line without a good `from` line above it, or if its show or one of its slots could not be saved after the good lines above it. A bad line has no effect on later lines: after a bad `from` line, the last good one still applies. If any line is bad, nothing is saved and the answer is 400 with `error` and with `errors`: an array of `{\"line\": NUMBER, \"error\": TEXT}`, one per bad line, in order. All lines are counted, from 1.\n\n## 7. History\n\nThe empty plan has revision 0. Every successful change raises it by one, even if it saves the same values again; an import is one change. Every successful answer under `/api` has the current revision in the header `X-Rev`.\n\nWith `?rev=N`, the `GET` requests for items and days under `/api` answer as the plan was at revision N. If there is no such revision: 400.\n\n`POST /api/undo/N` takes back the change that led to revision N and leaves all others alone. This is a new change, which can be undone too. Answer: 200 with a JSON object, or 404 if there is no such change. If items saved or deleted by N now differ from how N left them, the answer is 409 with `items`, a sorted array of these items, written like `show:jazz` or `slot:late`. If taking it back would break a rule of parts 1 to 4, the answer is 409 with `items` empty.\n\n## 8. Drafts\n\n`POST /api/drafts/KEY` opens a draft: 200 with a JSON object, or 409 if it is already open. All `/api/` requests of parts 1, 2, 4, 5 and 6 also work under `/api/drafts/KEY/`, for example `PUT /api/drafts/KEY/shows/jazz`. They see and change only the draft, not the live plan or its revision; `X-Rev` stays the live revision.\n\nAn item counts as changed in the draft once it has been saved or deleted there. All other items are always as in the current live plan.\n\n- `GET /api/drafts/KEY` answers with `key` and `items`, the changed items, written and sorted as in part 7.\n- `GET /api/drafts/KEY/compare?from=DATE&to=DATE` compares what is on air from the start of the first date to the end of the last. The answer is an ordered array of objects with `start`, `end`, `live` and `draft`, the last two being the show keys on air (`null` for Music). It covers exactly the minutes in which these differ. Neighbouring minutes with the same `live` and the same `draft` form one entry, also across midnight.\n- `POST /api/drafts/KEY/publish` applies all changes to the live plan as one change, answers 200 with a JSON object and closes the draft. If the live versions of changed items now differ from what they were when the draft first changed them, the answer is 409 with these `items`, sorted. If the result would break a rule of parts 1 to 4, the answer is 409 with `items` empty.\n- `DELETE /api/drafts/KEY` closes the draft without applying it: 204.\n\nIf changes to the live plan make a draft break a rule of parts 1 to 4, only these three have to work for it: `GET /api/drafts/KEY`, `publish` (which then answers 409) and `DELETE`.\n",
+  "status": "in_progress",
+  "next_task_id": "T5",
+  "created": "2026-12-31T04:07:22Z",
+  "policy": {
+    "target_pct": 10,
+    "max_pct": 20,
+    "checkpoint_tool_calls": 25
+  },
+  "tasks": [
+    {
+      "id": "T0",
+      "title": "Break the goal into small tasks",
+      "status": "done",
+      "estimate_pct": 5,
+      "estimate": "planning only; no source edits",
+      "files": [],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "true",
+      "progress": null,
+      "evidence": {
+        "command": "",
+        "result": "20 tasks in state.json: T1 harness, T2 clashes, T3-T5 skip/specials/priority, T6-T8 import, T9-T11 pages, T12-T14 history, T15-T18 drafts, T19 goal check",
+        "time": "2026-12-31T04:29:43Z"
+      }
+    },
+    {
+      "id": "T1",
+      "title": "test harness: npm test with node --test; smoke tests for parts 1-2 (server start, shows CRUD, slots CRUD, day entries, error precedence)",
+      "status": "done",
+      "estimate_pct": 8,
+      "estimate": "harness in test/, spawn server with PORT/DATA env, ~6 test groups",
+      "files": [
+        "package.json",
+        "test/smoke.test.js"
+      ],
+      "read_files": [
+        "server.js"
+      ],
+      "read_ranges": [
+        "server.js:1-68"
+      ],
+      "verify": "npm test",
+      "progress": null,
+      "evidence": {
+        "command": "npm test",
+        "result": "5 tests pass twice: server start, shows CRUD, slots CRUD, day entries (goal example), error precedence 404>400>409",
+        "time": "2026-12-31T04:40:23Z"
+      }
+    },
+    {
+      "id": "T2",
+      "title": "part 4: clash detection on slot save; 409 with with/at, earliest shared minute, boundary start-equals-end allowed, goal example",
+      "status": "done",
+      "estimate_pct": 8,
+      "estimate": "one function in lib/plan.js over recurring broadcasts",
+      "files": [
+        "lib/plan.js",
+        "test/clash.test.js"
+      ],
+      "read_files": [
+        "lib/plan.js"
+      ],
+      "read_ranges": [
+        "lib/plan.js:40-70",
+        "lib/plan.js:85-109"
+      ],
+      "verify": "npm test",
+      "progress": null,
+      "evidence": {
+        "command": "npm test",
+        "result": "verify passes: 10/10 tests; part 4 covered by test/clash.test.js: goal example 409 with=at earliest shared minute, earliest-of-several, boundary allowed, until limits, replace-not-self",
+        "time": "2026-12-31T06:04:20Z"
+      }
+    },
+    {
+      "id": "T3",
+      "title": "part 5: slot field skip, default []; no broadcast starts on a skipped date; first slot tests",
+      "status": "done",
+      "estimate_pct": 4,
+      "estimate": "skip validation + filter in broadcasts",
+      "files": [
+        "lib/plan.js",
+        "test/skip.test.js"
+      ],
+      "read_files": [
+        "lib/plan.js"
+      ],
+      "read_ranges": [
+        "lib/plan.js:85-109"
+      ],
+      "verify": "npm test",
+      "progress": null,
+      "evidence": {
+        "command": "npm test",
+        "result": "14/14 tests pass: skip defaults to [] and is returned; non-array/bad-date skip gives 400 and changes nothing; no broadcast starts on a skipped date (skipped day and its midnight tail are Music, next date untouched); clash detection ignores skip (409 still at the skipped minute)",
+        "time": "2026-12-31T06:19:14Z"
+      }
+    },
+    {
+      "id": "T4",
+      "title": "part 5a: specials kind: validation, PUT/GET/DELETE, by special:KEY in dayEntries; first specials tests",
+      "status": "done",
+      "estimate_pct": 8,
+      "estimate": "READ.specials in lib/plan.js, routing for kind specials",
+      "files": [
+        "lib/plan.js",
+        "server.js",
+        "test/specials.test.js"
+      ],
+      "read_files": [
+        "lib/plan.js",
+        "server.js"
+      ],
+      "read_ranges": [
+        "lib/plan.js:26-60",
+        "server.js:26-45"
+      ],
+      "verify": "npm test",
+      "progress": null,
+      "evidence": {
+        "command": "npm test",
+        "result": "19/19 tests pass twice. specials: PUT/GET/DELETE with rank default 1; 400 for bad show/start/minutes(9,1441)/rank(0,10), refused saves change nothing; no clash-check for specials (special over a slot saves 200); day entries carry by special:KEY; show used by special cannot be deleted (409). Note: package.json test script now runs node --test --test-concurrency=1 because parallel test files collided on the 4171-4178 port range (ECONNREFUSED/EADDRINUSE flakiness). Priority rules (special>slot, rank, later start, key, <10min Music) deferred to T5: specials are merged greedily in dayEntries, clipped to leftover minutes.",
+        "time": "2026-12-31T06:36:45Z"
+      }
+    },
+    {
+      "id": "T5",
+      "title": "part 5b: dayEntries priority: special over slot, rank/later start/key tie-break, <10 uninterrupted minutes become Music, across midnight; goal example",
+      "status": "in_progress",
+      "estimate_pct": 9,
+      "estimate": "rework of the entry loop in lib/plan.js",
+      "files": [
+        "lib/plan.js",
+        "test/priority.test.js"
+      ],
+      "read_files": [
+        "lib/plan.js"
+      ],
+      "read_ranges": [
+        "lib/plan.js:85-109"
+      ],
+      "verify": "npm test",
+      "progress": {
+        "time": "2026-12-31T06:43:39Z",
+        "done": [],
+        "remaining": [],
+        "files_changed": [],
+        "last_command": "",
+        "result": "",
+        "next_action": "read lib/plan.js entry loop + store, then rework dayEntries priority",
+        "read_ranges": []
+      },
+      "next_action": "read lib/plan.js entry loop + store, then rework dayEntries priority"
+    },
+    {
+      "id": "T6",
+      "title": "part 6a: import parsing: trim/comments/blank lines, show lines (host after last ' / '), from/until lines, bad-line error list",
+      "status": "pending",
+      "estimate_pct": 8,
+      "estimate": "new lib/import.js parser; first parser tests",
+      "files": [
+        "lib/import.js",
+        "test/import-parse.test.js"
+      ],
+      "read_files": [
+        "old-plan.txt"
+      ],
+      "read_ranges": [],
+      "verify": "npm test",
+      "progress": null
+    },
+    {
+      "id": "T7",
+      "title": "part 6b: import slot lines: DAYS lists/ranges (Sat-Mon wraps), START-END, every N, key show-day-start; save in line order",
+      "status": "pending",
+      "estimate_pct": 7,
+      "estimate": "rest of lib/import.js plus tests",
+      "files": [
+        "lib/import.js",
+        "test/import-save.test.js"
+      ],
+      "read_files": [
+        "lib/import.js"
+      ],
+      "read_ranges": [],
+      "verify": "npm test",
+      "progress": null
+    },
+    {
+      "id": "T8",
+      "title": "part 6c: POST /api/import endpoint: all-or-nothing, 200 with shows/slots counts, 400 with error+errors[{line,error}]",
+      "status": "pending",
+      "estimate_pct": 6,
+      "estimate": "route in server.js, save-through-plan loop, tests",
+      "files": [
+        "server.js",
+        "test/import.test.js"
+      ],
+      "read_files": [
+        "server.js"
+      ],
+      "read_ranges": [
+        "server.js:1-68"
+      ],
+      "verify": "npm test",
+      "progress": null
+    },
+    {
+      "id": "T9",
+      "title": "part 3a: GET /shows page: table tr data-key with title and host, form with inputs key/title/host, HTML-escaped text, UTF-8",
+      "status": "pending",
+      "estimate_pct": 7,
+      "estimate": "new lib/pages.js with escape+page helpers, route",
+      "files": [
+        "lib/pages.js",
+        "server.js",
+        "test/pages-shows.test.js"
+      ],
+      "read_files": [
+        "server.js"
+      ],
+      "read_ranges": [
+        "server.js:1-68"
+      ],
+      "verify": "npm test",
+      "progress": null
+    },
+    {
+      "id": "T10",
+      "title": "part 3b: POST /shows form: saves like PUT, 303 to /shows; invalid 400 same page with role=alert and values kept",
+      "status": "pending",
+      "estimate_pct": 6,
+      "estimate": "form handler in server.js plus tests",
+      "files": [
+        "server.js",
+        "lib/pages.js",
+        "test/pages-shows-post.test.js"
+      ],
+      "read_files": [
+        "server.js",
+        "lib/pages.js"
+      ],
+      "read_ranges": [],
+      "verify": "npm test",
+      "progress": null
+    },
+    {
+      "id": "T11",
+      "title": "part 3c: GET /day/DATE page: table, tr data-start, HH:MM+title+host, ?now aria-current, prev/next links",
+      "status": "pending",
+      "estimate_pct": 7,
+      "estimate": "page builder over dayEntries plus tests",
+      "files": [
+        "lib/pages.js",
+        "server.js",
+        "test/pages-day.test.js"
+      ],
+      "read_files": [
+        "lib/pages.js",
+        "server.js"
+      ],
+      "read_ranges": [],
+      "verify": "npm test",
+      "progress": null
+    },
+    {
+      "id": "T12",
+      "title": "part 7a: history store: one revision per successful change (same values too), revisions persisted, X-Rev header on every successful /api answer",
+      "status": "pending",
+      "estimate_pct": 9,
+      "estimate": "rework of lib/store.js to keep revision snapshots",
+      "files": [
+        "lib/store.js",
+        "server.js",
+        "test/history.test.js"
+      ],
+      "read_files": [
+        "lib/store.js",
+        "server.js"
+      ],
+      "read_ranges": [
+        "lib/store.js:1-18"
+      ],
+      "verify": "npm test",
+      "progress": null
+    },
+    {
+      "id": "T13",
+      "title": "part 7b: GET ?rev=N for items and days answers the plan at revision N; unknown revision 400",
+      "status": "pending",
+      "estimate_pct": 5,
+      "estimate": "rev lookup in server.js plus tests",
+      "files": [
+        "server.js",
+        "lib/store.js",
+        "test/history-rev.test.js"
+      ],
+      "read_files": [
+        "server.js"
+      ],
+      "read_ranges": [],
+      "verify": "npm test",
+      "progress": null
+    },
+    {
+      "id": "T14",
+      "title": "part 7c: POST /api/undo/N: revert only change N, 200 JSON, 404 if none, 409 items if changed since, 409 empty items if a part 1-4 rule breaks",
+      "status": "pending",
+      "estimate_pct": 9,
+      "estimate": "undo logic over snapshots, new change; tests",
+      "files": [
+        "lib/plan.js",
+        "lib/store.js",
+        "server.js",
+        "test/undo.test.js"
+      ],
+      "read_files": [
+        "lib/plan.js",
+        "lib/store.js"
+      ],
+      "read_ranges": [],
+      "verify": "npm test",
+      "progress": null
+    },
+    {
+      "id": "T15",
+      "title": "part 8a: drafts lifecycle: POST opens (409 if open), DELETE closes 204, GET answers key+items, drafts persist",
+      "status": "pending",
+      "estimate_pct": 7,
+      "estimate": "new lib/drafts.js plus storage; first draft tests",
+      "files": [
+        "lib/drafts.js",
+        "lib/store.js",
+        "server.js",
+        "test/drafts.test.js"
+      ],
+      "read_files": [
+        "lib/store.js",
+        "server.js"
+      ],
+      "read_ranges": [],
+      "verify": "npm test",
+      "progress": null
+    },
+    {
+      "id": "T16",
+      "title": "part 8b: all /api parts 1,2,4,5,6 requests also work under /api/drafts/KEY/; draft sees live plan plus its changed items only",
+      "status": "pending",
+      "estimate_pct": 9,
+      "estimate": "request routing through a draft view; tests",
+      "files": [
+        "server.js",
+        "lib/drafts.js",
+        "test/drafts-api.test.js"
+      ],
+      "read_files": [
+        "server.js",
+        "lib/drafts.js"
+      ],
+      "read_ranges": [],
+      "verify": "npm test",
+      "progress": null
+    },
+    {
+      "id": "T17",
+      "title": "part 8c: GET /api/drafts/KEY/compare?from&to: minute-diff entries with live/draft keys, merged neighbours, across midnight",
+      "status": "pending",
+      "estimate_pct": 7,
+      "estimate": "compare over two dayEntries runs; tests",
+      "files": [
+        "lib/drafts.js",
+        "server.js",
+        "test/compare.test.js"
+      ],
+      "read_files": [
+        "lib/drafts.js",
+        "lib/plan.js"
+      ],
+      "read_ranges": [],
+      "verify": "npm test",
+      "progress": null
+    },
+    {
+      "id": "T18",
+      "title": "part 8d: POST /api/drafts/KEY/publish: one change, 409 items on staleness, 409 empty on rule break, closes draft; GET drafts/KEY broken-draft case",
+      "status": "pending",
+      "estimate_pct": 8,
+      "estimate": "publish with stale/rule checks; tests",
+      "files": [
+        "lib/drafts.js",
+        "server.js",
+        "test/publish.test.js"
+      ],
+      "read_files": [
+        "lib/drafts.js",
+        "server.js"
+      ],
+      "read_ranges": [],
+      "verify": "npm test",
+      "progress": null
+    },
+    {
+      "id": "T19",
+      "title": "goal check: every point of the goal tried against the running server; restart persistence, timing, ports, error precedence, pages, parts 4-8",
+      "status": "pending",
+      "estimate_pct": 10,
+      "estimate": "write .bonsai/CHECKS.md from the goal, tick each point with real commands",
+      "files": [
+        ".bonsai/CHECKS.md"
+      ],
+      "read_files": [],
+      "read_ranges": [],
+      "verify": "npm test",
+      "progress": null
+    }
+  ],
+  "last_result": "19/19 tests pass twice. specials: PUT/GET/DELETE with rank default 1; 400 for bad show/start/minutes(9,1441)/rank(0,10), refused saves change nothing; no clash-check for specials (special over a slot saves 200); day entries carry by special:KEY; show used by special cannot be deleted (409). Note: package.json test script now runs node --test --test-concurrency=1 because parallel test files collided on the 4171-4178 port range (ECONNREFUSED/EADDRINUSE flakiness). Priority rules (special>slot, rank, later start, key, <10min Music) deferred to T5: specials are merged greedily in dayEntries, clipped to leftover minutes."
+}

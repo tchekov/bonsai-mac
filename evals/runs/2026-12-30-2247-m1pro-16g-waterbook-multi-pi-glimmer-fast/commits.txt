@@ -1,0 +1,30 @@
+44b8650 23:42 bonsai: #02 T1 Scaffold port: CLI exit codes, TSV loader with SQLite CAS
+
+ port/lib/io.mjs        |  42 ++++++++++++++++++
+ port/lib/load.mjs      |  64 +++++++++++++++++++++++++++
+ port/lib/sql.mjs       | 117 +++++++++++++++++++++++++++++++++++++++++++++++++
+ port/reports/index.mjs |  12 +++++
+ port/reports/plots.mjs |  29 ++++++++++++
+ port/waterbook.mjs     |  35 +++++++++++++++
+ tests/compare.mjs      |  44 +++++++++++++++++++
+ 7 files changed, 343 insertions(+)
+c9cb3e8 23:54 bonsai: #03 T2 Implement leases report (person LEFT JOIN, COUNT DISTINCT
+
+ port/reports/index.mjs  |  2 ++
+ port/reports/leases.mjs | 47 +++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 49 insertions(+)
+b614819 00:22 bonsai: #04 T3 Implement duties report (effort CAST/%h/hedge doubling, q
+
+ port/reports/duties.mjs | 76 +++++++++++++++++++++++++++++++++++++++++++++++++
+ port/reports/index.mjs  |  2 ++
+ 2 files changed, 78 insertions(+)
+e3cc89a 00:37 bonsai: #05 T4 Implement usage report (good_reading view, LAG windows, c
+
+ port/lib/views.mjs     | 16 +++++++++
+ port/reports/index.mjs |  2 ++
+ port/reports/usage.mjs | 92 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 110 insertions(+)
+1f79aec 01:02 eval: final working tree
+
+ port/reports/monthly.mjs | 164 +++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 164 insertions(+)

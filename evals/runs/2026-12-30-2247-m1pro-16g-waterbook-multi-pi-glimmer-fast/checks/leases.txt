@@ -1,0 +1,13 @@
+$ python3 "$PROBLEM_DIR/check/run.py" leases
+(exit 0)
+
+ok  nobody leases anything
+ok  open leases only
+ok  leases that end before they begin
+ok  the same plot again
+ok  leases of unknown people
+ok  a small garden
+ok  a garden
+ok  a garden with many leases
+ok  3000 leases
+9 passed, 0 failed
